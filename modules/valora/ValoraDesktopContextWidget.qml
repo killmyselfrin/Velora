@@ -102,7 +102,7 @@ ValoraSurface {
                     font.family: ValoraTheme.interfaceFont
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
-                    text: root.hasMedia ? (ValoraMedia.title || qsTr("Unknown track")) : qsTr("Your next favourite song")
+                    text: root.hasMedia ? (ValoraMedia.title || qsTr("Unknown track")) : qsTr("Media")
                     color: ValoraTheme.text
                     font.pixelSize: root.expanded ? 18 : 15
                     font.weight: Font.Bold
@@ -112,7 +112,7 @@ ValoraSurface {
                     font.family: ValoraTheme.interfaceFont
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
-                    text: root.hasMedia ? (ValoraMedia.artist || ValoraMedia.playerName) : qsTr("Start a player to bring this record to life")
+                    text: root.hasMedia ? (ValoraMedia.artist || ValoraMedia.playerName) : qsTr("Play a track to begin")
                     color: ValoraTheme.textMuted
                     font.pixelSize: 12
                     elide: Text.ElideRight
@@ -221,7 +221,7 @@ ValoraSurface {
             verticalAlignment: Text.AlignVCenter
             horizontalAlignment: Text.AlignHCenter
             text: !root.showLyrics ? (ValoraMedia.album || qsTr("No album information"))
-                : !root.hasMedia ? qsTr("Start playback in any MPRIS player")
+                : !root.hasMedia ? qsTr("Play a track to begin")
                 : ValoraLyrics.loading ? qsTr("Finding lyrics…")
                 : ValoraLyrics.instrumental ? "♫  " + qsTr("Instrumental")
                 : ValoraLyrics.errorText || qsTr("Lyrics will appear here when available")

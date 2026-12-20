@@ -1,4 +1,12 @@
 {
+  "↑↓ Navigate   Enter Open   Esc Close": "↑↓ Выбор   Enter Открыть   Esc Закрыть",
+  "Esc Close": "Esc Закрыть",
+  "← → Change month   Home Today": "← → Сменить месяц   Home Сегодня",
+  "Not checked yet": "Проверки ещё не было",
+  "Adjust screen warmth automatically": "Автоматически менять цветовую температуру",
+  "Show playback controls over the desktop": "Показывать управление плеером поверх рабочего стола",
+  "Appearance, scenes and system": "Оформление, сценарии и система",
+  "Play a track to begin": "Включите музыку",
   "Mouse cursor": "Курсор мыши",
   "Cursor size": "Размер курсора",
   "System cursor": "Системный",

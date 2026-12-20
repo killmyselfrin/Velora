@@ -93,7 +93,7 @@ Item {
                     color: ValoraTheme.text
                     selectionColor: ValoraTheme.accentSoft
                     selectedTextColor: ValoraTheme.text
-                    font.pixelSize: 10
+                    font.pixelSize: 13
                     clip: true
                     activeFocusOnTab: true
                     Accessible.name: qsTr("Search settings")
@@ -128,7 +128,7 @@ Item {
                     visible: root.query.length === 0 && !searchInput.activeFocus
                     text: qsTr("Search settings")
                     color: ValoraTheme.textFaint
-                    font.pixelSize: 9
+                    font.pixelSize: 12
                 }
             }
 
@@ -146,7 +146,7 @@ Item {
                     anchors.centerIn: parent
                     text: "Ctrl F"
                     color: ValoraTheme.textFaint
-                    font.pixelSize: 8
+                    font.pixelSize: ValoraTheme.typeLabel
                     font.weight: Font.Medium
                 }
             }
@@ -200,7 +200,7 @@ Item {
             anchors.centerIn: parent
             text: qsTr("No matching setting")
             color: ValoraTheme.textMuted
-            font.pixelSize: 10
+            font.pixelSize: 13
         }
 
         ListView {
@@ -222,7 +222,7 @@ Item {
                 required property var modelData
                 required property int index
                 width: resultsList.width
-                height: 38
+                height: 46
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
                 Accessible.name: modelData.label + ", " + modelData.detail
@@ -255,7 +255,7 @@ Item {
                             Layout.fillWidth: true
                             text: resultRow.modelData.label
                             color: ValoraTheme.text
-                            font.pixelSize: 9
+                            font.pixelSize: 12
                             font.weight: resultRow.index === root.currentIndex ? Font.DemiBold : Font.Medium
                             elide: Text.ElideRight
                         }
@@ -263,7 +263,7 @@ Item {
                         Text {
                             text: resultRow.modelData.detail
                             color: ValoraTheme.textFaint
-                            font.pixelSize: 8
+                            font.pixelSize: ValoraTheme.typeLabel
                         }
 
                         ValoraIcon {

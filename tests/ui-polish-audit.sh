@@ -506,7 +506,9 @@ rg -q 'root\.pickerRequested\("bluetooth"\)' "$quick_tile" \
   || fail 'Bluetooth tile no longer opens the inline device picker'
 rg -q 'readonly property bool bluetoothMode:[[:space:]]*mode === "bluetooth"' "$device_picker" \
   || fail 'Device picker lost Bluetooth mode'
-rg -q 'ValoraBluetooth\.devices\.slice' "$device_picker" \
+rg -q '^[[:space:]]*\? ValoraNetwork\.availableNetworks$' "$device_picker" \
+  || fail 'Wi-Fi picker must expose all scanned networks'
+rg -q '^[[:space:]]*\? ValoraBluetooth\.devices$' "$device_picker" \
   || fail 'Bluetooth picker no longer renders native device state'
 rg -q 'function toggleDevice\(device\): void' "$bluetooth" \
   || fail 'Bluetooth service lost device connect/disconnect action'

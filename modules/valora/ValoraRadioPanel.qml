@@ -7,6 +7,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 
 import qs.modules.valora.config
+import qs.modules.valora.services
 import "ValoraPanelPlacement.js" as Placement
 
 PanelWindow {
@@ -26,8 +27,10 @@ PanelWindow {
 
     screen: targetScreen
     visible: heldVisible && !ValoraState.screenLocked && !!targetScreen
-    implicitWidth: Math.min(720, placement.width)
-    implicitHeight: Math.min(implicitWidth < 420 ? 410 : 600, placement.height)
+    readonly property bool powered: ValoraState.radioPanelMode === "wifi"
+        ? ValoraNetwork.wifiEnabled : ValoraBluetooth.enabled
+    implicitWidth: Math.min(powered ? 720 : 460, placement.width)
+    implicitHeight: Math.min(!powered ? 313 : implicitWidth < 420 ? 410 : 600, placement.height)
     exclusiveZone: 0
     color: "transparent"
 
@@ -155,8 +158,10 @@ PanelWindow {
                 height: Math.max(implicitHeight, scroller.height)
                 mode: root.visible ? ValoraState.radioPanelMode : ""
                 standalone: true
+                viewportHeight: scroller.height
                 interactionActive: root.requested
                 onCloseRequested: root.closePanel()
+                onModeChanged: scroller.contentY = 0
                 onModeRequested: mode => ValoraState.setRadioPanelMode(mode)
                 onRevealRequested: Qt.callLater(() => {
                     if (root.visible)

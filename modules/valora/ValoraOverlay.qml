@@ -6,18 +6,18 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 
 import qs.modules.valora.services
+import qs.modules.valora.config
 
 // Valora-owned full-screen command deck. It stays lightweight while hidden
 // and routes feature entry points through the same native surface coordinator.
 Scope {
     id: root
 
-    property date now: new Date()
+    readonly property date now: timeSource.now
     readonly property var focusedScreen: Quickshell.screens.find(candidate => candidate.name === Hyprland.focusedMonitor?.name)
         ?? Quickshell.screens[0]
 
     function open(): void {
-        root.now = new Date()
         ValoraState.setPrimaryOpen("overlay", true)
     }
 
@@ -48,11 +48,9 @@ Scope {
         }
     }
 
-    Timer {
-        interval: 1000
-        repeat: true
+    ValoraTimeSource {
+        id: timeSource
         running: ValoraState.overlayOpen
-        onTriggered: root.now = new Date()
     }
 
     PanelWindow {
@@ -223,7 +221,7 @@ Scope {
                                 }
 
                                 Text {
-                                    text: Qt.formatTime(root.now, "HH:mm")
+                                    text: Qt.formatTime(root.now, ValoraConfig.barClock24Hour ? "HH:mm" : "h:mm AP")
                                     color: ValoraTheme.text
                                     font.pixelSize: 9
                                     font.weight: Font.DemiBold

@@ -204,7 +204,10 @@ Window {
                 card.choose()
                 win.check(picker.entriesExpanded && picker.selectedWifi === "Studio",
                           "secured shortcut did not open the password form")
+                picker.wifiPassword = "sample"
                 picker.interactionActive = false
+                win.check(!picker.wifiPassword && !picker.selectedWifi && !picker.entriesExpanded,
+                          "closing the panel kept credentials or selection")
                 win.check(!card.selectable, "closing picker still accepts shortcuts")
                 picker.interactionActive = true
                 ValoraBluetooth.devices = [{name: "Headphones", state: 9}]
@@ -220,6 +223,11 @@ Window {
                 win.check(ValoraBluetooth.chosen === "Headphones", "wrong Bluetooth shortcut")
                 ValoraBluetooth.connected = true
                 win.check(!card.selectable, "connected telemetry remains interactive")
+                ValoraBluetooth.devices = Array.from({length: 12}, (_, i) => ({name: "Device " + i}))
+                win.check(picker.visibleEntries.length === 12, "Bluetooth list was truncated")
+                picker.mode = "wifi"
+                ValoraNetwork.availableNetworks = Array.from({length: 12}, (_, i) => ({ssid: "AP " + i}))
+                win.check(picker.visibleEntries.length === 12, "Wi-Fi list was truncated")
                 probe.stop()
                 console.log("connection orbit checks passed")
                 Qt.quit()

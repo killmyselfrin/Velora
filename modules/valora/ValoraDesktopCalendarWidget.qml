@@ -6,16 +6,13 @@ import qs.modules.valora.config
 ValoraSurface {
     id: root
     property bool compact: false
-    property date today: new Date()
+    readonly property date today: timeSource.now
     readonly property var locale: Qt.locale(ValoraI18n.language)
     implicitHeight: 140
     idleColor: ValoraTheme.surfaceRaised
-    Timer {
+    ValoraTimeSource {
+        id: timeSource
         running: root.visible
-        interval: 60000
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: root.today = new Date()
     }
     ColumnLayout {
         anchors.fill: parent

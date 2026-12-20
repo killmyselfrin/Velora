@@ -19,7 +19,7 @@ Item {
 
     signal pageRequested(int index)
 
-    implicitWidth: compact ? 62 : 212
+    implicitWidth: compact ? 62 : 238
 
     property var collapsed: ({ [qsTr("SYSTEM")]: true, [qsTr("DESKTOP")]: true })
 
@@ -319,7 +319,7 @@ Item {
                                 Accessible.name: navDelegate.modelData.name
                                 Accessible.onPressAction: root.pageRequested(navDelegate.index)
                                 onActiveFocusChanged: { if (activeFocus) root.revealPage(navDelegate.index) }
-                                ToolTip.visible: root.compact && navMouse.containsMouse
+                                ToolTip.visible: (root.compact || navLabel.truncated) && navMouse.containsMouse
                                 ToolTip.text: navDelegate.modelData.name
                                 ToolTip.delay: 500
                                 hoverColor: ValoraTheme.surfaceSubtle
@@ -361,6 +361,7 @@ Item {
                                     Text {
                                         font.family: ValoraTheme.interfaceFont
                                         Layout.fillWidth: true
+                                        id: navLabel
                                         visible: !root.compact
                                         text: navDelegate.modelData.name
                                         color: navDelegate.selected ? ValoraTheme.text : ValoraTheme.textMuted

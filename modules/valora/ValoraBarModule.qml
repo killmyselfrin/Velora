@@ -164,7 +164,7 @@ Item {
         case "launcher": return launcherComponent
         case "workspaces": return workspacesComponent
         case "context": return ["mosaic", "prism"].includes(ValoraConfig.barStylePreset) && root.densityMode !== "icon"
-            && ["idle", "media", "window"].includes(ValoraContext.mode) ? mosaicPlayer : contextComponent
+            && ValoraContext.mode === "media" ? mosaicPlayer : contextComponent
         case "tray": return trayComponent
         case "system": return systemComponent
         case "clock": return clockComponent
@@ -262,7 +262,8 @@ Item {
             Text {
                 font.family: ValoraTheme.interfaceFont
                 Layout.preferredWidth: root.densityMode === "compact" ? 64 : 106
-                text: ValoraMedia.title || qsTr("Nothing is playing")
+                textFormat: Text.PlainText
+                text: ValoraMedia.title || ValoraMedia.playerName || qsTr("Media")
                 elide: Text.ElideRight
                 color: ValoraTheme.text
                 font.pixelSize: 11
@@ -512,17 +513,14 @@ Item {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.requestPrimary("calendar")
             }
-            property date now: new Date()
+            readonly property date now: timeSource.now
 
             implicitWidth: 38
             implicitHeight: root.showDate ? 48 : 36
 
-            Timer {
-                interval: 1000
-                repeat: true
+            ValoraTimeSource {
+                id: timeSource
                 running: root.hostActive
-                triggeredOnStart: true
-                onTriggered: verticalClock.now = new Date()
             }
 
             ColumnLayout {
@@ -532,7 +530,7 @@ Item {
                 Text {
                     font.family: ValoraTheme.interfaceFont
                     Layout.alignment: Qt.AlignHCenter
-                    text: Qt.formatTime(verticalClock.now, "HH")
+                    text: Qt.formatTime(verticalClock.now, ValoraConfig.barClock24Hour ? "HH" : "h AP")
                     color: ValoraTheme.text
                     font.pixelSize: ValoraTheme.typeCaption
                     font.weight: Font.DemiBold

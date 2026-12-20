@@ -8,7 +8,7 @@ QtObject {
     id: root
 
     readonly property var pages: [
-        { key: "home", name: qsTr("Home"), icon: "home", group: qsTr("GENERAL"), subtitle: qsTr("Valora at a glance"), source: "ValoraSettingsHome.qml" },
+        { key: "home", name: qsTr("Home"), icon: "home", group: qsTr("GENERAL"), subtitle: qsTr("Appearance, scenes and system"), source: "ValoraSettingsHome.qml" },
         { key: "profile", name: qsTr("Profile"), icon: "account_circle", group: qsTr("GENERAL"), subtitle: qsTr("Local identity used by Valora surfaces"), source: "ValoraSettingsSectionPage.qml" },
         { key: "sound", name: qsTr("Interface sounds"), icon: "volume_up", group: qsTr("GENERAL"), subtitle: qsTr("Button feedback"), source: "ValoraSettingsSectionPage.qml" },
         { key: "weather", name: qsTr("Weather"), icon: "partly_cloudy_day", group: qsTr("GENERAL"), subtitle: qsTr("Location, temperature and refresh interval"), source: "ValoraSettingsSectionPage.qml" },

@@ -52,6 +52,7 @@ required=(
   modules/valora/ValoraLyricTiming.js
   modules/valora/ValoraDesktopWidgets.qml
   modules/valora/ValoraDayPanel.qml
+  modules/valora/ValoraTimeSource.qml
   modules/valora/ValoraDesktopEditGrid.qml
   modules/valora/ValoraDesktop{Vela,Timer,Calendar,Weather}Widget.qml
   modules/valora/ValoraWallpaperCinema.qml

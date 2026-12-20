@@ -107,8 +107,9 @@ for contract in \
 done
 
 for contract in \
-  'text: "VALORA"' \
-  '↑↓ navigate' \
+  'root.selectedIndex . 1' \
+  'root.resultCount > 0' \
+  'qsTr.*↑↓ Navigate.*Enter Open.*Esc Close' \
   'ValoraTheme\.borderFaint'; do
   grep -Eq "$contract" "$footer" \
     || fail "Launcher Footer lost contract: $contract"

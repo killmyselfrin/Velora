@@ -257,7 +257,7 @@ rg -q 'ValoraMedia\.' "$music_faces" || fail 'alternate media widget faces lost 
 rg -q 'ValoraNetwork\.' "$system" || fail 'system widget lost native network service ownership'
 rg -q 'ValoraAudio\.' "$system" || fail 'system widget lost native audio service ownership'
 rg -q 'ValoraSystemInfo\.' "$system" || fail 'system widget lost native host-status ownership'
-rg -q 'Timer[[:space:]]*\{' "$clock" || fail 'clock widget lost its local idle-safe time source'
+rg -q 'ValoraTimeSource[[:space:]]*\{' "$clock" || fail 'clock widget lost its local idle-safe time source'
 rg -q 'Move quietly\. Keep going\.' "$motto" || fail 'motto widget lost native ambient copy'
 
 rg -q 'ValoraDesktopWidgetRegistry\.definitions\(\)' "$studio" \
@@ -350,7 +350,7 @@ for contract in \
   'implicitHeight: root.compact ? 154 : 190' \
   'showSheen: false' \
   'showInnerRim: false' \
-  'interval: 60000' \
+  'readonly property date now: timeSource.now' \
   'running: root.visible' \
   'rotation: root.now.getMinutes() * 6'; do
   rg -Fq "$contract" "$clock" \

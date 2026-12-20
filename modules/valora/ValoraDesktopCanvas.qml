@@ -6,6 +6,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 
 import qs.modules.valora.config
+import "ValoraPanelPlacement.js" as Placement
 
 Variants {
     id: root
@@ -144,6 +145,16 @@ Variants {
             anchors.fill: parent
             screen: desktopWindow.modelData
             shown: desktopWindow.canvasVisible
+            sideClearance: {
+                if (!ValoraConfig.barVertical || !ValoraState.barOpen)
+                    return 0
+                const screens = ValoraBarModuleRegistry.selectBarScreens(
+                    Quickshell.screens, ValoraConfig.barScreenList, Hyprland.focusedMonitor?.name ?? "")
+                if (!screens.some(s => s.name === desktopWindow.modelData.name))
+                    return 0
+                const bar = Placement.verticalBar(ValoraConfig.barHeight, ValoraConfig.barSurfaceStyle, ValoraConfig.barEdgeMargin)
+                return bar.thickness + bar.gap + 12
+            }
         }
     }
 }

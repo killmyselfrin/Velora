@@ -42,13 +42,11 @@ Scope {
     readonly property bool compactPanel: root.dashboardColumns === 1
     readonly property int inset: expanded ? ValoraTheme.spacingLarge : 8
     readonly property int gap: expanded ? ValoraTheme.spacing : 6
-    property date now: new Date()
+    readonly property date now: timeSource.now
 
-    Timer {
-        interval: 1000
-        repeat: true
+    ValoraTimeSource {
+        id: timeSource
         running: ValoraState.controlCenterOpen
-        onTriggered: root.now = new Date()
     }
 
     Connections {
@@ -65,7 +63,6 @@ Scope {
                 panelWindow.heldVisible = true
                 if (firstPresentation)
                     panelSurface.entered = false
-                root.now = new Date()
                 ValoraFocusGrab.addDismissable(panelWindow)
                 Qt.callLater(() => {
                     if (!ValoraState.controlCenterOpen)
@@ -292,7 +289,7 @@ Scope {
                         }
                         identityText: root.profileDisplayName.length > 0
                             ? root.profileDisplayName : root.systemIdentity
-                        timeText: Qt.formatTime(root.now, "HH:mm")
+                        timeText: Qt.formatTime(root.now, ValoraConfig.barClock24Hour ? "HH:mm" : "h:mm AP")
                         dateText: root.now.toLocaleDateString(Qt.locale(ValoraI18n.language), "ddd, d MMM") + (ValoraWeather.available ? " · " + ValoraWeather.temperature : "")
 
                         onLauncherRequested: panelWindow.openSurface("launcher")

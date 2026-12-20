@@ -347,6 +347,8 @@ Scope {
 
                 ValoraLauncherFooter {
                     id: footer
+                    resultCount: root.results.length
+                    selectedIndex: selection.currentIndex
 
                     Layout.fillWidth: true
                     Layout.preferredHeight: implicitHeight

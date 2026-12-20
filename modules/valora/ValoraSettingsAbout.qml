@@ -23,7 +23,9 @@ Item {
                 ? qsTr("Update check needs attention")
                 : ValoraUpdater.updateAvailable
                     ? qsTr("A new Valora build is available")
-                    : qsTr("Valora is up to date")
+                    : ValoraUpdater.lastCheckedText.length > 0
+                        ? qsTr("Valora is up to date")
+                        : qsTr("Not checked yet")
 
     readonly property string updateDetail: ValoraUpdater.applying
         ? qsTr("Valora is validating the official archive, applying the runtime and will restart automatically when it is ready.")
@@ -272,7 +274,10 @@ Item {
             SectionLabel { text: qsTr("Updates") }
 
             InfoRail {
-                icon: ValoraUpdater.updateAvailable ? "system_update_alt" : "verified"
+                icon: ValoraUpdater.checking || ValoraUpdater.applying ? "sync"
+                    : ValoraUpdater.errorText.length > 0 ? "error"
+                    : ValoraUpdater.updateAvailable ? "system_update_alt"
+                    : ValoraUpdater.lastCheckedText.length > 0 ? "verified" : "update"
                 title: root.updateTitle
                 detail: root.updateDetail
                 secondary: root.revisionSummary

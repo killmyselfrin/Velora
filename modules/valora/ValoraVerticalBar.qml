@@ -9,6 +9,7 @@ import Quickshell.Wayland
 
 import qs.modules.valora.config
 import qs.modules.valora.services
+import "ValoraPanelPlacement.js" as Placement
 
 Scope {
     id: root
@@ -54,10 +55,9 @@ Scope {
             readonly property bool contentShown: !fullscreenSuppressed && mustShow
             readonly property string surfaceStyle: ValoraConfig.barSurfaceStyle
             readonly property string groupStyle: ValoraConfig.barGroupStyle
-            readonly property int barThickness: Math.max(48, Math.min(82, ValoraConfig.barHeight + 18))
-            readonly property int edgeOffset: surfaceStyle === "hug" || surfaceStyle === "panel"
-                ? 0
-                : Math.max(0, Math.min(16, Math.round(ValoraConfig.barEdgeMargin / 3)))
+            readonly property var barGeometry: Placement.verticalBar(ValoraConfig.barHeight, surfaceStyle, ValoraConfig.barEdgeMargin)
+            readonly property int barThickness: barGeometry.thickness
+            readonly property int edgeOffset: barGeometry.gap
             readonly property int outerGap: edgeOffset
             readonly property int surfaceRadius: surfaceStyle === "hug"
                 ? Math.min(10, Math.max(0, Math.round(ValoraConfig.barRadius)))
