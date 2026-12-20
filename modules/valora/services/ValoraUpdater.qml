@@ -34,6 +34,7 @@ Singleton {
         root.channel = value ? "experimental" : "main"
         root.updateAvailable = false
         root.latestRevision = ""
+        root.lastCheckedText = ""
         preferenceFile.setText(value ? "experimental\n" : "manual\n")
         root.checkNow(false)
     }

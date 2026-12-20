@@ -6,6 +6,9 @@ import QtQuick.Layouts
 ColumnLayout {
     id: root
 
+    required property int resultCount
+    required property int selectedIndex
+
     spacing: ValoraTheme.spacingSmall
 
     Rectangle {
@@ -21,19 +24,23 @@ ColumnLayout {
         Layout.rightMargin: ValoraTheme.spacingTiny
 
         Text {
-            text: "VALORA"
+            visible: root.resultCount > 0 && root.selectedIndex >= 0
+            text: (root.selectedIndex + 1) + " / " + root.resultCount
             color: ValoraTheme.textMuted
-            font.pixelSize: 7
-            font.letterSpacing: 1.2
+            font.family: ValoraTheme.interfaceFont
+            font.pixelSize: ValoraTheme.typeLabel
             font.weight: Font.DemiBold
         }
 
-        Item { Layout.fillWidth: true }
-
         Text {
-            text: "↑↓ navigate   ↵ open   esc close"
-            color: ValoraTheme.textFaint
-            font.pixelSize: 7
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            horizontalAlignment: Text.AlignRight
+            text: root.resultCount > 0 ? qsTr("↑↓ Navigate   Enter Open   Esc Close") : qsTr("Esc Close")
+            elide: Text.ElideRight
+            color: ValoraTheme.textMuted
+            font.family: ValoraTheme.interfaceFont
+            font.pixelSize: ValoraTheme.typeLabel
         }
     }
 }

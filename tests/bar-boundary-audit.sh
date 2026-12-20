@@ -394,7 +394,8 @@ fi
 
 for symbol in \
   'property bool active:' \
-  '\bTimer[[:space:]]*\{' \
+  'ValoraTimeSource[[:space:]]*\{' \
+  'seconds: root\.showSeconds' \
   'running:[[:space:]]*root\.active'; do
   rg -q "$symbol" "$clock" || fail "ValoraClock lost idle-safe timer contract: $symbol"
 done

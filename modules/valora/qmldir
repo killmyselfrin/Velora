@@ -64,6 +64,7 @@ ValoraBarChromaticWash 1.0 ValoraBarChromaticWash.qml
 ValoraVerticalBar 1.0 ValoraVerticalBar.qml
 ValoraWorkspaces 1.0 ValoraWorkspaces.qml
 ValoraSystemIcons 1.0 ValoraSystemIcons.qml
+ValoraTimeSource 1.0 ValoraTimeSource.qml
 ValoraClock 1.0 ValoraClock.qml
 ValoraSysTray 1.0 ValoraSysTray.qml
 ValoraContextIsland 1.0 ValoraContextIsland.qml

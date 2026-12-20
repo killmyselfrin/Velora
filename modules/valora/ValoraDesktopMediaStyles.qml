@@ -129,7 +129,7 @@ ValoraSurface {
                 Layout.minimumWidth: 0
                 textFormat: Text.PlainText
                 text: root.hasMedia ? (ValoraMedia.artist || ValoraMedia.album || qsTr("Unknown artist"))
-                    : qsTr("Start playback in any MPRIS player")
+                    : qsTr("Play a track to begin")
                 color: root.aurora ? ValoraTheme.accent : ValoraTheme.textMuted
                 font.pixelSize: 10
                 elide: Text.ElideRight

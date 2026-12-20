@@ -4,12 +4,20 @@ import QtQuick
 import QtQuick.Layouts
 
 import qs.modules.valora.config
+import "ValoraPanelPlacement.js" as Placement
 
 Item {
     id: root
 
     property var screen
     property bool shown: true
+    property int sideClearance: 0
+
+    function railX(right: bool, columnWidth: real): real {
+        const margin = right === ValoraConfig.barRight ? Math.max(edge, sideClearance) : edge
+        const inset = Placement.railInset(margin, width, railScale)
+        return right ? width - columnWidth - inset : inset
+    }
 
     readonly property bool compact: ValoraConfig.desktopWidgetsCompact || width < 1280
     readonly property int edge: compact ? 28 : 44
@@ -418,8 +426,8 @@ Item {
         id: primaryColumn
         visible: root.layoutPreset !== "free"
 
-        x: root.layoutPreset === "right" ? parent.width - width - root.edge : root.edge
-        y: root.compact ? 68 : 82
+        x: root.railX(root.layoutPreset === "right", width)
+        y: Placement.railInset(root.compact ? 68 : 82, root.height, root.railScale)
         width: Math.min(root.compact ? 350 : 480, parent.width * 0.42)
         spacing: root.compact ? 8 : 9
 
@@ -441,9 +449,9 @@ Item {
         id: secondaryColumn
         visible: root.layoutPreset !== "free"
 
-        x: root.layoutPreset === "left" ? root.edge : parent.width - width - root.edge
+        x: root.railX(root.layoutPreset !== "left", width)
         y: root.layoutPreset === "balanced"
-            ? parent.height - height - (ValoraConfig.dockEnabled ? (root.compact ? 96 : 112) : root.edge)
+            ? parent.height - height - Placement.railInset(ValoraConfig.dockEnabled ? (root.compact ? 96 : 112) : root.edge, root.height, root.railScale)
             : Math.min(parent.height - height - root.edge, primaryColumn.y + primaryColumn.height + 12)
         width: root.cardWidth
         spacing: 8

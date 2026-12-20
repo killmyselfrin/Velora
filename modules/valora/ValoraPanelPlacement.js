@@ -1,12 +1,25 @@
 .pragma library
 
+function verticalBar(height, surface, margin) {
+    return {
+        thickness: Math.max(48, Math.min(82, height + 18)),
+        gap: surface === "hug" || surface === "panel"
+            ? 0 : Math.max(0, Math.min(16, Math.round(margin / 3)))
+    }
+}
+
+// Convert a physical edge inset to the local space of a centre-scaled canvas.
+function railInset(margin, extent, scale) {
+    return (margin - extent * (1 - scale) / 2) / scale
+}
+
 // Logical coordinates. The layer-shell anchor places the window; retain the
 // bar clearance separately from the visible gap between adjacent surfaces.
 function systemPanel(screenWidth, screenHeight, vertical, barRight, barBottom, barHeight, extraInset) {
     const gap = 12
     const cross = vertical ? screenWidth : screenHeight
     const inset = Math.min(Math.max(0, extraInset), Math.max(0, cross - 260))
-    const reserve = vertical ? Math.max(inset, Math.min(82, Math.max(48, barHeight + 18)))
+    const reserve = vertical ? Math.max(inset, verticalBar(barHeight, "panel", 0).thickness)
         : Math.max(inset, barHeight + 12)
     return {
         gap: gap,

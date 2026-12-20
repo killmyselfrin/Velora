@@ -42,6 +42,15 @@ Window {
 
         onTriggered: {
             if (step++ === 0) {
+                const side = Placement.verticalBar(44, "floating", 12)
+                win.check(side.thickness === 62 && side.gap === 4, "floating vertical geometry")
+                win.check(Placement.verticalBar(90, "panel", 30).gap === 0, "flush bar must touch edge")
+                for (const scale of [0.75, 1, 1.25]) {
+                    const margin = side.thickness + side.gap + 12
+                    const x = Placement.railInset(margin, 800, scale)
+                    win.check(Math.abs(400 + (x - 400) * scale - margin) < 0.01,
+                              "scaled widget entered the bar")
+                }
                 const top = Placement.systemPanel(1920, 1080, false, false, false, 40, 0)
                 const bottom = Placement.systemPanel(1280, 720, false, false, true, 40, 44)
                 const left = Placement.systemPanel(800, 600, true, false, false, 40, 0)

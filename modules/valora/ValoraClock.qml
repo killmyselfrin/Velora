@@ -15,7 +15,7 @@ Item {
     property bool use24Hour: ValoraConfig.barClock24Hour
     property bool showSeconds: ValoraConfig.barClockShowSeconds
     property string dateFormat: ValoraConfig.barClockDateFormat
-    property date now: new Date()
+    readonly property date now: timeSource.now
 
     implicitWidth: clockRow.implicitWidth
     implicitHeight: Math.max(24, clockRow.implicitHeight)
@@ -29,18 +29,10 @@ Item {
             : root.dateFormat === "compact" ? "d MMM"
             : "ddd d MMM")
 
-    onActiveChanged: {
-        if (active)
-            root.now = new Date()
-    }
-
-    Timer {
-        // Update only at the next minute boundary unless seconds are visible.
-        interval: root.showSeconds ? 1000 : Math.max(1000, (60 - root.now.getSeconds()) * 1000)
-        repeat: true
+    ValoraTimeSource {
+        id: timeSource
         running: root.active
-        triggeredOnStart: true
-        onTriggered: root.now = new Date()
+        seconds: root.showSeconds
     }
 
     readonly property bool stacked: ValoraConfig.barStylePreset === "mosaic" && effectiveShowDate

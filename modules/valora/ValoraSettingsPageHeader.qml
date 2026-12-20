@@ -70,6 +70,7 @@ Item {
 
             ColumnLayout {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 spacing: ValoraTheme.spacingTiny / 3
 
                 Text {
@@ -77,7 +78,7 @@ Item {
                     Layout.fillWidth: true
                     text: root.displayedPageInfo?.name ?? qsTr("Settings")
                     color: ValoraTheme.text
-                    font.pixelSize: 15
+                    font.pixelSize: 16
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
@@ -87,14 +88,9 @@ Item {
                     Layout.fillWidth: true
                     text: root.displayedPageInfo?.subtitle ?? ""
                     color: ValoraTheme.textMuted
-                    font.pixelSize: 8
+                    font.pixelSize: ValoraTheme.typeLabel
                     elide: Text.ElideRight
                 }
-            }
-
-            Item {
-                Layout.preferredWidth: root.compact ? 36 : 360
-                Layout.fillHeight: true
             }
         }
     }

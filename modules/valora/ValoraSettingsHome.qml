@@ -32,7 +32,7 @@ Item {
                     ? qsTr("Update available")
                     : ValoraUpdater.lastCheckedText.length > 0
                         ? qsTr("Up to date · %1").arg(ValoraUpdater.lastCheckedText)
-                        : qsTr("Up to date")
+                        : qsTr("Not checked yet")
 
     readonly property var commonSettings: [
         {
@@ -51,13 +51,13 @@ Item {
             type: "toggle",
             key: "nightLightAutomatic",
             label: qsTr("Automatic night light"),
-            detail: qsTr("Allow Valora display service to automate color temperature")
+            detail: qsTr("Adjust screen warmth automatically")
         },
         {
             type: "toggle",
             key: "mediaOverlayEnabled",
             label: qsTr("Media overlay"),
-            detail: qsTr("Enable Valora media overlay surfaces")
+            detail: qsTr("Show playback controls over the desktop")
         },
         {
             type: "toggle",
@@ -98,46 +98,6 @@ Item {
             y: ValoraTheme.spacingLarge
             spacing: ValoraTheme.spacingLarge
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 14
-                Image {
-                    source: Qt.resolvedUrl("../../assets/icons/valora.svg")
-                    fillMode: Image.PreserveAspectFit
-                    Layout.preferredWidth: 42
-                    Layout.preferredHeight: 42
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 2
-                    Text {
-                        text: "Valora"
-                        color: ValoraTheme.text
-                        font.pixelSize: 26
-                        font.weight: Font.DemiBold
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: qsTr("Your desktop, your atmosphere")
-                        color: ValoraTheme.textMuted
-                        font.pixelSize: 12
-                        elide: Text.ElideRight
-                    }
-                }
-                ValoraIconButton {
-                    icon: "info"
-                    Accessible.name: qsTr("About")
-                    onClicked: root.openPage("about")
-                }
-            }
-
-            SectionTitle {
-                title: qsTr("Current setup")
-                subtitle: qsTr("The settings that most often change during a session.")
-            }
-
-            // Three prominent dashboard tiles replace the previous list.
-            // These are the same existing routes; no duplicate setting owner.
             GridLayout {
                 id: setupGrid
                 Layout.fillWidth: true
@@ -165,7 +125,7 @@ Item {
                     icon: ValoraUpdater.errorText.length > 0 ? "error"
                         : ValoraUpdater.updateAvailable ? "new_releases"
                         : ValoraUpdater.checking || ValoraUpdater.applying ? "sync"
-                        : "verified"
+                        : ValoraUpdater.lastCheckedText.length > 0 ? "verified" : "update"
                     title: qsTr("Software updates")
                     detail: root.updateStatus
                     accent: ValoraUpdater.updateAvailable || ValoraUpdater.checking || ValoraUpdater.applying
@@ -176,7 +136,6 @@ Item {
 
             SectionTitle {
                 title: qsTr("Common settings")
-                subtitle: qsTr("Frequently used controls without repeating the navigation sidebar.")
             }
 
             ValoraSurface {
@@ -213,7 +172,6 @@ Item {
 
             SectionTitle {
                 title: qsTr("System summary")
-                subtitle: qsTr("A quick read-only snapshot of this machine.")
             }
 
             ValoraSurface {
@@ -282,35 +240,16 @@ Item {
         }
     }
 
-    component SectionTitle: ColumnLayout {
-        id: sectionTitle
-
+    component SectionTitle: Text {
         required property string title
-        property string subtitle: ""
-
         Layout.fillWidth: true
-        spacing: 2
-
-        Text {
-            Layout.fillWidth: true
-            text: sectionTitle.title
-            color: ValoraTheme.text
-            font.pixelSize: 13
-            font.weight: Font.DemiBold
-        }
-
-        Text {
-            visible: sectionTitle.subtitle.length > 0
-            Layout.fillWidth: true
-            text: sectionTitle.subtitle
-            color: ValoraTheme.textMuted
-            font.pixelSize: 9
-            wrapMode: Text.WordWrap
-        }
+        text: title
+        color: ValoraTheme.text
+        font.family: ValoraTheme.interfaceFont
+        font.pixelSize: 14
+        font.weight: Font.DemiBold
     }
 
-    // Compact dashboard modules communicate the active theme, scene and
-    // update state before opening their existing Settings route.
     component SetupTile: ValoraSurface {
         id: tile
 
@@ -324,7 +263,7 @@ Item {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
         Layout.preferredWidth: 240
-        Layout.preferredHeight: 132
+        Layout.preferredHeight: setupGrid.columns === 1 ? 58 : 78
         surfaceRadius: ValoraTheme.radiusHero
         raised: true
         showSheen: true
@@ -341,68 +280,63 @@ Item {
             : tile.accent ? ValoraTheme.warning : ValoraTheme.accent
         stateRailLength: 42
 
-        ColumnLayout {
+        Accessible.role: Accessible.Button
+        Accessible.name: title
+        Accessible.description: detail
+        Accessible.onPressAction: triggered()
+
+        RowLayout {
             anchors.fill: parent
-            anchors.margins: ValoraTheme.panelPadding
-            spacing: ValoraTheme.spacingTiny
+            anchors.leftMargin: ValoraTheme.panelPadding + 4
+            anchors.rightMargin: ValoraTheme.panelPadding
+            spacing: ValoraTheme.spacing
 
-            RowLayout {
+            ValoraIcon {
+                text: tile.icon
+                iconSize: 21
+                color: tile.stateRailColor
+            }
+
+            ColumnLayout {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                spacing: 2
 
-                ValoraSurface {
-                    Layout.preferredWidth: 36
-                    Layout.preferredHeight: 36
-                    surfaceRadius: ValoraTheme.radiusSmall
-                    active: true
-                    showSheen: false
-                    showInnerRim: false
-
-                    ValoraIcon {
-                        anchors.centerIn: parent
-                        text: tile.icon
-                        iconSize: 19
-                        fill: tile.accent ? 1 : 0
-                        color: tile.critical ? ValoraTheme.critical
-                            : tile.accent ? ValoraTheme.warning : ValoraTheme.accent
-                    }
+                Text {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: tile.title
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                    color: ValoraTheme.text
+                    elide: Text.ElideRight
                 }
-
-                Item { Layout.fillWidth: true }
-
-                ValoraIcon {
-                    text: "arrow_outward"
-                    iconSize: 15
-                    color: tile.hovered || tile.activeFocus
-                        ? ValoraTheme.accent : ValoraTheme.textFaint
+                Text {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: tile.detail
+                    textFormat: Text.PlainText
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeLabel
+                    color: tile.critical || tile.accent ? tile.stateRailColor : ValoraTheme.textMuted
+                    maximumLineCount: 2
+                    wrapMode: Text.WordWrap
+                    elide: Text.ElideRight
                 }
             }
 
-            Item { Layout.fillHeight: true }
-
-            Text {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                text: tile.title
-                color: ValoraTheme.text
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
-            }
-
-            Text {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                text: tile.detail
-                color: tile.critical ? ValoraTheme.critical
-                    : tile.accent ? ValoraTheme.warning : ValoraTheme.textMuted
-                font.pixelSize: 10
-                maximumLineCount: 2
-                wrapMode: Text.WordWrap
-                elide: Text.ElideRight
+            ValoraIcon {
+                text: "chevron_right"
+                iconSize: 16
+                color: tile.hovered ? ValoraTheme.accent : ValoraTheme.textMuted
             }
         }
 
-        HoverHandler { id: tileHover }
+        HoverHandler {
+            id: tileHover
+            cursorShape: Qt.PointingHandCursor
+        }
 
         TapHandler {
             id: tileTap
@@ -481,7 +415,7 @@ Item {
                 color: row.critical ? ValoraTheme.critical
                     : row.accent ? ValoraTheme.accent
                     : ValoraTheme.textMuted
-                font.pixelSize: 10
+                font.pixelSize: ValoraTheme.typeLabel
                 font.weight: Font.Medium
                 horizontalAlignment: Text.AlignRight
                 elide: Text.ElideRight
@@ -521,7 +455,7 @@ Item {
         required property string detail
 
         Layout.fillWidth: true
-        Layout.preferredHeight: 60
+        Layout.preferredHeight: 44
 
         RowLayout {
             anchors.fill: parent
@@ -551,7 +485,7 @@ Item {
                     ? Math.min(180, row.width * 0.42) : Math.min(430, implicitWidth)
                 text: row.detail.length > 0 ? row.detail : qsTr("Loading…")
                 color: ValoraTheme.textMuted
-                font.pixelSize: 10
+                font.pixelSize: ValoraTheme.typeLabel
                 horizontalAlignment: Text.AlignRight
                 elide: Text.ElideRight
             }

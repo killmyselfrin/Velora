@@ -14,7 +14,7 @@ Item {
     id: root
 
     required property var context
-    property date now: new Date()
+    readonly property date now: timeSource.now
     property bool entered: false
 
     readonly property bool cinema: ValoraConfig.lockStyle === "cinematic"
@@ -56,12 +56,9 @@ Item {
     }
 
     onVisibleChanged: entered = visible
-    Timer {
-        interval: 1000
-        repeat: true
+    ValoraTimeSource {
+        id: timeSource
         running: root.visible
-        triggeredOnStart: true
-        onTriggered: root.now = new Date()
     }
 
     Rectangle { anchors.fill: parent; color: ValoraTheme.surfaceDeep }
@@ -361,7 +358,7 @@ Item {
             Caption {
                 Layout.alignment: Qt.AlignHCenter
                 visible: stage.height >= 240
-                text: Qt.formatTime(root.now, "HH:mm")
+                text: Qt.formatTime(root.now, ValoraConfig.barClock24Hour ? "HH:mm" : "h:mm AP")
                 font.pixelSize: root.cinema && stage.height >= 420 ? 66 : 42; font.weight: root.cinema ? Font.Light : Font.DemiBold
             }
             Caption {

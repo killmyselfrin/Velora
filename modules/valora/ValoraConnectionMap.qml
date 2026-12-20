@@ -38,8 +38,13 @@ Item {
             ? Math.round(Math.min(100, value <= 1 ? value * 100 : value)) + "%" : "—"
     }
     readonly property bool stacked: width < 390
-    implicitHeight: stacked ? 248 : roomy ? Math.min(458, Math.round(width * 0.67))
+    // Reserve room for the header, mode switch and list button on short outputs.
+    property real availableHeight: 0
+    readonly property real naturalHeight: stacked ? 248 : roomy ? Math.min(458, Math.round(width * 0.67))
         : Math.min(344, 280 + Math.round((width - 390) * 0.18))
+
+    implicitHeight: showRadioPower && !radioPowerOn ? 205
+        : availableHeight > 0 ? Math.min(naturalHeight, Math.max(248, availableHeight - 136)) : naturalHeight
 
     // Paint the entrance once, then transform the small blossom textures
     // without repainting the branch artwork or the card labels.

@@ -58,7 +58,7 @@ Scope {
                 y: Math.min(72, panel.height * 0.13)
                 transformOrigin: Item.Top
                 scale: Math.min(1, (panel.width - 32) / width, (panel.height - y - 10) / height)
-                property date now: new Date()
+                readonly property date now: timeSource.now
                 property date month: now
                 readonly property var locale: Qt.locale(ValoraI18n.language)
                 readonly property var dataSet: ValoraWeather.result
@@ -93,7 +93,7 @@ Scope {
                 function metric(value, suffix) { return Number.isFinite(value) ? Math.round(value) + suffix : "—" }
                 function settings() { root.dismiss(); ValoraSettingsRouter.request("weather", "") }
 
-                Timer { interval: 1000; repeat: true; running: true; onTriggered: board.now = new Date() }
+                ValoraTimeSource { id: timeSource; running: board.visible; seconds: ValoraConfig.barClockShowSeconds }
 
                 component Label: Text {
                     font.family: ValoraTheme.interfaceFont
@@ -238,7 +238,9 @@ Scope {
                         y: 102; width: parent.width
                         font.pixelSize: ValoraConfig.barClock24Hour ? 52 : 40
                         font.weight: Font.Bold
-                        text: Qt.formatTime(board.now, ValoraConfig.barClock24Hour ? "HH:mm:ss" : "h:mm:ss AP")
+                        text: Qt.formatTime(board.now, ValoraConfig.barClock24Hour
+                            ? (timeSource.seconds ? "HH:mm:ss" : "HH:mm")
+                            : (timeSource.seconds ? "h:mm:ss AP" : "h:mm AP"))
                     }
                     Label { y: 170; width: parent.width; text: board.locale.toString(board.now, "dddd, d MMMM"); color: ValoraTheme.accent }
                     Label { x: 13; y: 216; width: 58; text: board.solar ? board.dawn : "00:00"; color: ValoraTheme.textMuted }
@@ -261,12 +263,11 @@ Scope {
                             }
                         }
                     }
-                    Action {
+                    Label {
                         visible: !board.ready
-                        x: 66; y: 265; width: 300; height: 44
-                        title: ValoraWeather.city || qsTr("Choose a city")
-                        onTriggered: board.settings()
-                        Label { anchors.centerIn: parent; width: parent.width - 24; text: parent.title; color: ValoraTheme.accent }
+                        y: 265; width: parent.width; height: 44
+                        text: qsTr("← → Change month   Home Today")
+                        color: ValoraTheme.textMuted
                     }
                 }
                 Card {
@@ -282,8 +283,17 @@ Scope {
                         y: 92; width: parent.width; spacing: 16
                         ValoraIcon { anchors.horizontalCenter: parent.horizontalCenter; iconSize: 74; text: "partly_cloudy_day"; color: ValoraTheme.accent }
                         Label {
+                            visible: ValoraWeather.loading || !!ValoraWeather.city
                             width: parent.width
-                            text: ValoraWeather.loading ? "…" : ValoraWeather.city ? qsTr("Check the city name and connection") : qsTr("Choose a city")
+                            text: ValoraWeather.loading ? "…" : qsTr("Check the city name and connection")
+                        }
+                        Action {
+                            visible: !ValoraWeather.loading && !ValoraWeather.city
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: 220; height: 44
+                            title: qsTr("Choose a city")
+                            onTriggered: board.settings()
+                            Label { anchors.centerIn: parent; text: parent.title; color: ValoraTheme.accent }
                         }
                     }
                     Item {

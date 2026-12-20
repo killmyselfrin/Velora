@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import qs.modules.valora.config
 
 // Two clock faces over the same one-minute time source as the classic face.
 // No network, shell process, animated shader or new service subscription.
@@ -10,7 +11,7 @@ ValoraSurface {
 
     property bool compact: false
     property string faceStyle: "minimal"
-    property date now: new Date()
+    readonly property date now: timeSource.now
 
     readonly property bool aurora: faceStyle === "aurora"
 
@@ -23,11 +24,9 @@ ValoraSurface {
     idleBorderColor: aurora ? ValoraTheme.accentBorder : ValoraTheme.borderFaint
     clip: true
 
-    Timer {
-        interval: 60000
+    ValoraTimeSource {
+        id: timeSource
         running: root.visible
-        repeat: true
-        onTriggered: root.now = new Date()
     }
 
     Rectangle {
@@ -94,7 +93,9 @@ ValoraSurface {
             Text {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                text: Qt.formatTime(root.now, "HH:mm")
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 16
+                text: Qt.formatTime(root.now, ValoraConfig.barClock24Hour ? "HH:mm" : "h:mm AP")
                 font.pixelSize: root.compact ? 52 : (root.aurora ? 74 : 68)
                 font.weight: root.aurora ? Font.Light : Font.DemiBold
                 font.letterSpacing: root.aurora ? -2.3 : -1.8

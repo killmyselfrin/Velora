@@ -11,6 +11,8 @@ Item {
 
     property string mode: ""
     property bool standalone: false
+    property real viewportHeight: 0
+    readonly property bool radioEnabled: wifiMode ? ValoraNetwork.wifiEnabled : bluetoothMode && ValoraBluetooth.enabled
     property bool interactionActive: true
     property bool entriesExpanded: false
     property string selectedWifi: ""
@@ -27,9 +29,9 @@ Item {
     readonly property bool outputMode: mode === "output"
     readonly property bool inputMode: mode === "input"
     readonly property var visibleEntries: wifiMode
-        ? ValoraNetwork.availableNetworks.slice(0, 6)
+        ? ValoraNetwork.availableNetworks
         : bluetoothMode
-            ? ValoraBluetooth.devices.slice(0, 8)
+            ? ValoraBluetooth.devices
             : outputMode
                 ? ValoraAudio.outputDevices.slice(0, 6)
                 : ValoraAudio.inputDevices.slice(0, 6)
@@ -90,17 +92,24 @@ Item {
         ValoraBluetooth.stopDiscovery()
     }
 
+    function clearSelection(): void {
+        selectedWifi = ""
+        wifiPassword = ""
+        entriesExpanded = false
+    }
+
+    onRadioEnabledChanged: if (!radioEnabled) clearSelection()
     onInteractionActiveChanged: {
-        if (!interactionActive)
+        if (!interactionActive) {
+            clearSelection()
             stopBluetoothDiscovery()
-        else if (root.mode === "bluetooth")
+        } else if (root.mode === "bluetooth") {
             startBluetoothDiscovery()
+        }
     }
 
     onModeChanged: {
-        root.entriesExpanded = false
-        root.selectedWifi = ""
-        root.wifiPassword = ""
+        clearSelection()
 
         // The derived mode flags can still have their old values while
         // QML dispatches modeChanged. Route side effects using the new mode.
@@ -261,8 +270,9 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         text: root.subtitle
-                        color: ValoraTheme.textFaint
-                        font.pixelSize: ValoraTheme.typeTiny
+                        textFormat: Text.PlainText
+                        color: ValoraTheme.textMuted
+                        font.pixelSize: ValoraTheme.typeLabel
                         elide: Text.ElideRight
                     }
                 }
@@ -349,7 +359,8 @@ Item {
                         root.showEntries()
                         root.selectEntry(entry)
                     }
-                    roomy: root.standalone
+                    roomy: root.standalone && (root.viewportHeight <= 0 || root.viewportHeight >= 590)
+                    availableHeight: root.viewportHeight
                     motionActive: root.interactionActive
                     showRadioPower: root.standalone
                     radioPowerOn: root.wifiMode ? ValoraNetwork.wifiEnabled : ValoraBluetooth.enabled
@@ -392,6 +403,7 @@ Item {
 
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: root.wifiMode
                                 ? (ValoraNetwork.networkName || qsTr("Not connected"))
                                 : root.bluetoothMode
@@ -435,7 +447,7 @@ Item {
             ActionButton {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.preferredWidth: 152
-                visible: root.standalone
+                visible: root.standalone && root.radioEnabled
                 icon: root.entriesExpanded ? "expand_less" : "expand_more"
                 label: root.wifiMode ? qsTr("Wi-Fi networks") : qsTr("Devices")
                 onTriggered: {
@@ -458,7 +470,7 @@ Item {
                     : true)
 
                 Repeater {
-                    model: root.visibleEntries
+                    model: deviceList.visible ? root.visibleEntries : []
 
                     DeviceRow {
                         required property var modelData
@@ -471,6 +483,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     visible: root.busy || root.statusError || root.visibleEntries.length === 0
+                    textFormat: Text.PlainText
                     text: root.statusMessage
                     color: root.statusError ? ValoraTheme.critical : ValoraTheme.textFaint
                     font.pixelSize: ValoraTheme.typeCaption
@@ -502,6 +515,7 @@ Item {
                         ValoraIcon { text: "lock"; iconSize: 14; color: ValoraTheme.accent }
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: qsTr("Password for %1").arg(root.selectedWifi)
                             color: ValoraTheme.text
                             font.pixelSize: ValoraTheme.typeMicro
@@ -662,13 +676,14 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: root.wifiMode
                         ? String(row.entry.ssid ?? "")
                         : root.bluetoothMode
                             ? ValoraBluetooth.deviceLabel(row.entry)
                             : String(row.entry.name ?? "")
                     color: ValoraTheme.text
-                    font.pixelSize: ValoraTheme.typeCaption
+                    font.pixelSize: ValoraTheme.typeBody
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
@@ -691,7 +706,7 @@ Item {
                                         : qsTr("Not paired"))
                             : (row.rowActive ? qsTr("Currently selected") : qsTr("Available device"))
                     color: row.rowActive ? ValoraTheme.success : ValoraTheme.textFaint
-                    font.pixelSize: ValoraTheme.typeTiny
+                    font.pixelSize: ValoraTheme.typeLabel
                     elide: Text.ElideRight
                 }
             }

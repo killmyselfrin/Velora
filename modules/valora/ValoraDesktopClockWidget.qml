@@ -2,12 +2,13 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import qs.modules.valora.config
 
 // One minute source drives both faces. No second hand or continuous animation.
 ValoraSurface {
     id: root
     property bool compact: false
-    property date now: new Date()
+    readonly property date now: timeSource.now
     readonly property bool narrow: width < 340
 
     implicitHeight: root.compact ? 154 : 190
@@ -18,11 +19,9 @@ ValoraSurface {
     showInnerRim: false
     clip: true
 
-    Timer {
-        interval: 60000
+    ValoraTimeSource {
+        id: timeSource
         running: root.visible
-        repeat: true
-        onTriggered: root.now = new Date()
     }
 
     RowLayout {
@@ -87,7 +86,7 @@ ValoraSurface {
                 color: ValoraTheme.accent
             }
             Accessible.role: Accessible.StaticText
-            Accessible.name: Qt.formatTime(root.now, "HH:mm")
+            Accessible.name: Qt.formatTime(root.now, ValoraConfig.barClock24Hour ? "HH:mm" : "h:mm AP")
         }
 
         ColumnLayout {
@@ -107,7 +106,7 @@ ValoraSurface {
             Text {
                 font.family: ValoraTheme.interfaceFont
                 Layout.fillWidth: true
-                text: Qt.formatTime(root.now, "HH:mm")
+                text: Qt.formatTime(root.now, ValoraConfig.barClock24Hour ? "HH:mm" : "h:mm AP")
                 color: ValoraTheme.text
                 font.pixelSize: root.compact ? 44 : 54
                 minimumPixelSize: 24
