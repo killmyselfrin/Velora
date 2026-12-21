@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Layouts
 import QtQml
 import Quickshell
-import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 
@@ -579,19 +578,5 @@ Scope {
                 }
             }
         }
-    }
-
-    IpcHandler {
-        target: "bar"
-        function toggle(): void { ValoraState.barOpen = !ValoraState.barOpen }
-        function open(): void { ValoraState.barOpen = true }
-        function close(): void { ValoraState.barOpen = false }
-        function mode(): string { return "horizontal" }
-    }
-
-    CompositorGlobalShortcut {
-        name: "barToggle"
-        description: "Toggles the Valora bar"
-        onPressed: ValoraState.barOpen = !ValoraState.barOpen
     }
 }

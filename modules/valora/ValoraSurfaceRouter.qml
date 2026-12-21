@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
+import qs.modules.valora.config
 import qs.modules.valora.services
 
 // Resident control plane for shell surfaces whose presentation is loaded on
@@ -15,6 +16,17 @@ Scope {
         if (!ValoraScreenTranslation.start())
             return
         ValoraState.setPrimaryOpen("screenTranslator", false)
+    }
+
+    // The two bar loaders overlap during orientation changes. Keep one
+    // resident owner for their shared IPC target and compositor shortcut.
+    IpcHandler {
+        target: "bar"
+
+        function toggle(): void { ValoraState.barOpen = !ValoraState.barOpen }
+        function open(): void { ValoraState.barOpen = true }
+        function close(): void { ValoraState.barOpen = false }
+        function mode(): string { return ValoraConfig.barVertical ? "vertical" : "horizontal" }
     }
 
     IpcHandler {
@@ -79,6 +91,12 @@ Scope {
         function onTranslationFinished(): void {
             ValoraState.setPrimaryOpen("screenTranslator", true)
         }
+    }
+
+    CompositorGlobalShortcut {
+        name: "barToggle"
+        description: "Toggles the Valora bar"
+        onPressed: ValoraState.barOpen = !ValoraState.barOpen
     }
 
     CompositorGlobalShortcut {
