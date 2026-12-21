@@ -36,7 +36,7 @@ Variants {
             && backgroundWindow.activeWorkspaceFullscreen
 
         readonly property string requestedPath: {
-            if (ValoraConfig.wallpaperPreview && ValoraWallpapers.previewPath.length > 0
+            if (ValoraState.wallpaperSelectorOpen && ValoraWallpapers.previewPath.length > 0
                     && (ValoraWallpapers.previewScreenName.length === 0
                         || ValoraWallpapers.previewScreenName === String(modelData.name)))
                 return ValoraWallpapers.previewPath
@@ -59,7 +59,7 @@ Variants {
 
         readonly property bool currentIsVideo: ValoraWallpapers.isVideo(currentPath)
         readonly property bool previewingVideo: currentIsVideo
-            && ValoraConfig.wallpaperPreview
+            && ValoraState.wallpaperSelectorOpen
             && ValoraWallpapers.previewPath === currentPath
             && (ValoraWallpapers.previewScreenName.length === 0
                 || ValoraWallpapers.previewScreenName === String(modelData.name))

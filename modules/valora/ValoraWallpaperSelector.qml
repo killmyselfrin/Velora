@@ -24,6 +24,10 @@ Scope {
     property string pendingPath: ""
     property string targetScreenName: ""
     property bool studioExpanded: false
+    property int selectionRevision: 0
+
+    onTargetScreenNameChanged: ++selectionRevision
+    onPendingPathChanged: ++selectionRevision
 
     Timer {
         interval: 180
@@ -81,15 +85,20 @@ Scope {
         if (!path || path.length === 0)
             return
 
-        ValoraWallpapers.stopPreview()
+        const screenName = root.targetScreenName
+        const revision = ++root.selectionRevision
+        // Keep the preview while the file is validated to avoid a flash of
+        // the previous wallpaper. Discard callbacks from a closed picker.
         // Keep the selector open until the file probe has validated the
         // chosen path; a bad selection must not close the UI.
         ValoraWallpapers.select(path, true, finalPath => {
+            if (revision !== root.selectionRevision || !ValoraState.wallpaperSelectorOpen)
+                return
             // "All monitors" is deliberate: remove per-output overrides
             // only for this explicit Apply, never for auto-rotation.
-            if (!root.targetScreenName.length)
+            if (!screenName.length)
                 ValoraConfig.wallpaperMonitors = ({})
-            ValoraWallpapers.apply(finalPath, true, root.targetScreenName)
+            ValoraWallpapers.apply(finalPath, true, screenName)
             root.close()
         })
     }
@@ -106,7 +115,8 @@ Scope {
             exclusiveZone: 0
             WlrLayershell.namespace: "quickshell:valora-wallpaper-selector"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+            WlrLayershell.keyboardFocus: ValoraState.wallpaperSelectorOpen && !ValoraState.screenLocked
+                ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             anchors {
                 top: true
@@ -123,9 +133,11 @@ Scope {
                 root.resetPending()
                 ValoraFocusGrab.addDismissable(panelWindow)
                 selector.entered = false
+                selector.forceActiveFocus()
                 Qt.callLater(() => selector.entered = true)
             }
             Component.onDestruction: {
+                ++root.selectionRevision
                 ValoraWallpapers.stopPreview()
                 ValoraWallpapers.videosOnly = false
                 ValoraFocusGrab.removeDismissable(panelWindow)
@@ -152,6 +164,7 @@ Scope {
                 id: selector
                 property bool entered: false
                 readonly property bool cinematicMode: ValoraConfig.wallpaperPickerStyle !== "grid"
+                focus: true
 
                 width: Math.max(1, Math.min(parent.width - 32, cinematicMode ? 1400 : 1040))
                 height: Math.max(1, Math.min(parent.height - 48, cinematicMode ? 790 : 720))
@@ -191,6 +204,8 @@ Scope {
                     } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_F) {
                         searchField.forceActiveFocus()
                         event.accepted = true
+                    } else if (!selector.cinematicMode && !searchField.activeFocus && gallery.moveSelection(event.key)) {
+                        event.accepted = true
                     } else if (selector.cinematicMode && event.key === Qt.Key_Left) {
                         if (cinemaLoader.item)
                             cinemaLoader.item.step(-1)
@@ -229,10 +244,10 @@ Scope {
                                 showInnerRim: false
                                 idleColor: Qt.rgba(ValoraTheme.background.r,
                                     ValoraTheme.background.g, ValoraTheme.background.b,
-                                    ValoraTheme.dark ? 0.42 : 0.68)
+                                    ValoraTheme.dark ? 0.82 : 0.9)
                                 activeColor: Qt.rgba(ValoraTheme.background.r,
                                     ValoraTheme.background.g, ValoraTheme.background.b,
-                                    ValoraTheme.dark ? 0.65 : 0.84)
+                                    ValoraTheme.dark ? 0.92 : 0.96)
                                 idleBorderColor: ValoraTheme.borderFaint
                                 activeBorderColor: ValoraTheme.accentBorder
 
@@ -257,8 +272,8 @@ Scope {
                                         background: null
                                         color: ValoraTheme.text
                                         placeholderText: qsTr("Search wallpapers")
-                                        placeholderTextColor: ValoraTheme.textFaint
-                                        font.pixelSize: ValoraTheme.typeMicro
+                                        placeholderTextColor: ValoraTheme.textMuted
+                                        font.pixelSize: ValoraTheme.typeLabel
                                         selectByMouse: true
                                         onTextChanged: ValoraWallpapers.searchQuery = text
                                     }
@@ -289,6 +304,7 @@ Scope {
                             }
                             NavButton {
                                 icon: "casino"
+                                Accessible.name: qsTr("Random wallpaper")
                                 visible: !ValoraWallpapers.videosOnly
                                 onTriggered: {
                                     ValoraWallpapers.stopPreview()
@@ -299,6 +315,7 @@ Scope {
 
                             NavButton {
                                 icon: "close"
+                                Accessible.name: qsTr("Close")
                                 onTriggered: root.close()
                             }
                             Item { Layout.fillWidth: true }
@@ -717,8 +734,52 @@ Scope {
                                     visible: !selector.cinematicMode
                                     model: selector.cinematicMode ? null : ValoraWallpapers.folderModel
                                     boundsBehavior: Flickable.StopAtBounds
-                                    cellWidth: width / Math.max(1, width >= 650 ? 3 : 2)
-                                    cellHeight: Math.max(158, Math.min(198, cellWidth * 0.69))
+                                    // Keep the saved preference on small outputs, even if fewer
+                                    // columns fit. Decode thumbnails in buckets, never at photo size.
+                                    readonly property int columns: Math.max(1, Math.min(ValoraConfig.wallpaperColumns, Math.floor(width / 122)))
+                                    cellWidth: width / columns
+                                    cellHeight: Math.max(102, Math.min(260, Math.round(cellWidth * 0.64)))
+                                    readonly property int thumbnailWidth: cellWidth <= 196 ? 288 : cellWidth <= 360 ? 512 : 768
+                                    readonly property size thumbnailSize: Qt.size(thumbnailWidth, Math.round(thumbnailWidth * 0.7))
+                                    property bool browsing: false
+                                    keyNavigationEnabled: false
+                                    onModelChanged: browsing = false
+                                    onCountChanged: browsing = false
+
+                                    function moveSelection(key: int): bool {
+                                        if (!count)
+                                            return false
+                                        const delta = key === Qt.Key_Left ? -1 : key === Qt.Key_Right ? 1
+                                            : key === Qt.Key_Up ? -columns : key === Qt.Key_Down ? columns : 0
+                                        if (!delta) {
+                                            if (!browsing || (key !== Qt.Key_Return && key !== Qt.Key_Enter))
+                                                return false
+                                            if (currentItem?.isDirectory) {
+                                                root.selectPath(currentItem.filePath, true)
+                                                return true
+                                            }
+                                            return false
+                                        }
+                                        currentIndex = Math.max(0, Math.min(count - 1, currentIndex + delta))
+                                        browsing = true
+                                        positionViewAtIndex(currentIndex, GridView.Contain)
+                                        if (!model.get(currentIndex, "fileIsDir")) {
+                                            root.pendingPath = String(model.get(currentIndex, "filePath") ?? "")
+                                            previewDelay.restart()
+                                        }
+                                        return true
+                                    }
+
+                                    Timer {
+                                        id: previewDelay
+                                        interval: 170
+                                        onTriggered: {
+                                            const cell = gallery.currentItem
+                                            if (gallery.visible && ValoraConfig.wallpaperPreview && cell && !cell.isDirectory
+                                                    && (cell.pointed || gallery.browsing))
+                                                ValoraWallpapers.startPreview(cell.filePath, root.targetScreenName)
+                                        }
+                                    }
 
                                     ScrollBar.vertical: ScrollBar {
                                         id: galleryScroll
@@ -746,6 +807,7 @@ Scope {
                                         readonly property string filePath: modelData.filePath ?? ""
                                         readonly property string fileName: modelData.fileName ?? filePath.split("/").pop()
                                         readonly property bool video: root.isVideo(filePath)
+                                        readonly property bool pointed: cellMouse.containsMouse
                                         readonly property bool selected: !isDirectory && filePath === root.pendingPath
                                         readonly property bool applied: !isDirectory && filePath === root.appliedPath()
 
@@ -755,7 +817,7 @@ Scope {
                                             anchors.margins: ValoraTheme.spacingSmall - 1
                                             surfaceRadius: ValoraTheme.radiusLarge
                                             active: cell.selected
-                                            hovered: cellMouse.containsMouse
+                                            hovered: cellMouse.containsMouse || (gallery.browsing && cell.GridView.isCurrentItem)
                                             pressed: cellMouse.pressed
                                             interactive: true
                                             raised: false
@@ -772,6 +834,7 @@ Scope {
                                             Image {
                                                 anchors.fill: parent
                                                 visible: !cell.isDirectory && !cell.video
+                                                sourceSize: gallery.thumbnailSize
                                                 source: !cell.isDirectory && !cell.video && cell.filePath.length > 0
                                                     ? ValoraPaths.fileUrl(cell.filePath)
                                                     : ""
@@ -783,6 +846,7 @@ Scope {
                                             Image {
                                                 id: gridPoster
                                                 anchors.fill: parent
+                                                sourceSize: gallery.thumbnailSize
                                                 visible: cell.video
                                                 source: cell.video ? ValoraWallpapers.generatedVideoPosterUrl(cell.filePath) : ""
                                                 fillMode: Image.PreserveAspectCrop
@@ -910,9 +974,12 @@ Scope {
 
                                                 Text {
                                                     Layout.fillWidth: true
+                                                    id: nameLabel
+                                                    Layout.minimumWidth: 0
                                                     text: cell.fileName
+                                                    textFormat: Text.PlainText
                                                     color: ValoraTheme.text
-                                                    font.pixelSize: ValoraTheme.typeTiny
+                                                    font.pixelSize: ValoraTheme.typeLabel
                                                     font.weight: Font.DemiBold
                                                     elide: Text.ElideMiddle
                                                 }
@@ -924,15 +991,27 @@ Scope {
                                                 hoverEnabled: true
                                                 cursorShape: Qt.PointingHandCursor
                                                 onEntered: {
+                                                    gallery.browsing = false
                                                     gallery.currentIndex = cell.index
                                                     if (!cell.isDirectory && ValoraConfig.wallpaperPreview)
-                                                        ValoraWallpapers.startPreview(cell.filePath)
+                                                        previewDelay.restart()
                                                 }
                                                 onExited: {
-                                                    if (!cell.isDirectory && ValoraConfig.wallpaperPreview && cell.filePath !== root.pendingPath)
-                                                        ValoraWallpapers.stopPreview()
+                                                    if (!gallery.browsing && ValoraConfig.wallpaperPreview
+                                                            && ValoraWallpapers.previewPath === cell.filePath && cell.filePath !== root.pendingPath) {
+                                                        if (root.pendingPath && root.pendingPath !== root.appliedPath())
+                                                            root.previewPending()
+                                                        else
+                                                            ValoraWallpapers.stopPreview()
+                                                    }
                                                 }
-                                                onClicked: root.selectPath(cell.filePath, cell.isDirectory)
+                                                ToolTip.visible: cellMouse.containsMouse && nameLabel.truncated
+                                                ToolTip.delay: 550
+                                                ToolTip.text: cell.fileName.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+                                                onClicked: {
+                                                    selector.forceActiveFocus()
+                                                    root.selectPath(cell.filePath, cell.isDirectory)
+                                                }
                                                 onDoubleClicked: {
                                                     if (!cell.isDirectory) {
                                                         root.selectPath(cell.filePath, false)
@@ -977,26 +1056,10 @@ Scope {
                                 }
                             }
 
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 1
-                                color: ValoraTheme.borderFaint
-                            }
-
                             RowLayout {
-                                Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignHCenter
                                 Layout.preferredHeight: 40
                                 spacing: ValoraTheme.spacingSmall + 2
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: root.pendingPath.length > 0
-                                        ? root.pendingPath.split("/").pop()
-                                        : qsTr("Select a wallpaper")
-                                    color: ValoraTheme.textMuted
-                                    font.pixelSize: ValoraTheme.typeTiny
-                                    elide: Text.ElideMiddle
-                                }
 
                                 FooterButton {
                                     visible: root.isVideo(root.pendingPath)
@@ -1009,10 +1072,13 @@ Scope {
                                 }
 
                                 FooterButton {
-                                    icon: "visibility"
-                                    label: qsTr("Preview")
+                                    visible: !ValoraConfig.wallpaperPreview
+                                    readonly property bool previewing: ValoraWallpapers.previewPath.length > 0
+                                        && ValoraWallpapers.previewPath === root.pendingPath
+                                    icon: previewing ? "visibility_off" : "visibility"
+                                    label: previewing ? qsTr("Stop preview") : qsTr("Preview")
                                     enabled: root.pendingPath.length > 0
-                                    onTriggered: root.previewPending()
+                                    onTriggered: previewing ? ValoraWallpapers.stopPreview() : root.previewPending()
                                 }
 
                                 FooterButton {
@@ -1187,7 +1253,12 @@ Scope {
         implicitWidth: footerRow.implicitWidth + ValoraTheme.spacingLarge + ValoraTheme.spacingSmall
         implicitHeight: 34
         surfaceRadius: ValoraTheme.radius
-        active: footer.accent
+        active: footer.accent && enabled
+        activeColor: ValoraTheme.accent
+        idleColor: ValoraTheme.backgroundElevated
+        Accessible.role: Accessible.Button
+        Accessible.name: footer.label
+        Accessible.onPressAction: if (enabled) triggered()
         showSheen: false
         showInnerRim: footer.accent
         interactive: true
@@ -1196,7 +1267,7 @@ Scope {
         hoverScale: 1
         pressedScale: 1
         activeFocusOnTab: enabled
-        opacity: enabled ? 1 : ValoraMotion.disabledOpacity
+        opacity: enabled ? 1 : 0.82
         idleBorderColor: ValoraTheme.borderFaint
         hoverBorderColor: ValoraTheme.borderStrong
         pressedBorderColor: ValoraTheme.borderStrong
@@ -1211,17 +1282,14 @@ Scope {
                 text: footer.icon
                 iconSize: 13
                 fill: footer.accent ? 1 : footer.hovered ? 0.35 : 0
-                color: footer.accent || footer.hovered
-                    ? ValoraTheme.accent
-                    : ValoraTheme.textMuted
+                color: footer.active ? ValoraTheme.onAccent : ValoraTheme.textMuted
             }
 
             Text {
                 text: footer.label
-                color: footer.accent || footer.hovered
-                    ? ValoraTheme.text
-                    : ValoraTheme.textMuted
-                font.pixelSize: ValoraTheme.typeTiny
+                color: footer.active ? ValoraTheme.onAccent : footer.enabled ? ValoraTheme.text : ValoraTheme.textMuted
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeLabel
                 font.weight: Font.Medium
             }
         }
