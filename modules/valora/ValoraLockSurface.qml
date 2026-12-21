@@ -347,7 +347,7 @@ Item {
                     width: 154
                     height: 138
                     scale: parent.width / 212
-                    flutter: arrival.running || (root.motionAllowed && root.context.currentText.length > 0)
+                    flutter: arrival.running
                     Timer {
                         id: arrival
                         running: root.entered && root.motionAllowed && avatar.status !== Image.Ready

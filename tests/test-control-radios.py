@@ -153,7 +153,7 @@ def singleton(folder, name, body):
 
 
 def prepare(folder):
-    for name in ("QuickControlTile", "ConnectionMap", "Surface", "IconButton", "Icon", "QuickControlRegistry", "ControlCenterHeader"):
+    for name in ("QuickControlTile", "ConnectionMap", "Surface", "IconButton", "Icon", "QuickControlRegistry", "ControlCenterHeader", "DesktopVelaWidget"):
         shutil.copy(SOURCE / f"Valora{name}.qml", folder)
     shutil.copy(SOURCE / "ValoraRoseVine.js", folder)
     shutil.copy(SOURCE / "services/NetworkSnapshot.js", folder)
@@ -196,9 +196,9 @@ def prepare(folder):
         property int easeEmphasized: 0
         property real disabledOpacity: 0.6
     """)
-    colors = ("accent accentSecondary accentSoft accentBorder border borderStrong borderFaint "
+    colors = ("accent accentBlue accentSecondary accentSoft accentBorder border borderStrong borderFaint "
               "critical highlight surface surfaceDeep surfaceSubtle surfaceRaised surfacePressed surfaceHover "
-              "surfaceContainerHigh backgroundElevated text textMuted textFaint")
+              "surfaceContainerHigh background backgroundElevated text textMuted textFaint")
     sizes = "typeClock typeCaption radiusSmall radius radiusLarge spacing spacingSmall spacingTiny typeLabel typeBody typeTitle typeDisplay"
     singleton(folder, "ValoraTheme", """
         property string interfaceFont: "Sans Serif"

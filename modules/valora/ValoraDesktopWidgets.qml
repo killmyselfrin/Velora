@@ -41,8 +41,11 @@ Item {
             property real py: height * (home?.y ?? 0.4)
             property real vx: 0
             property real vy: 0
-            property real destX: 0
-            property real destY: 0
+            // Keep the landing point reachable after a mode change or rotation.
+            property real targetU: 0.5
+            property real targetV: 0.5
+            readonly property real destX: margin + targetU * (width - 2 * margin)
+            readonly property real destY: margin + targetV * (height - 2 * margin)
             property real heading: 0
             property real bank: 0
             property real elapsed: 0
@@ -59,8 +62,8 @@ Item {
                 glide = Math.max(0, glide - dt)
                 burst -= dt
                 if (!seeking && !rest) {
-                    destX = margin + Math.random() * (width - 2 * margin)
-                    destY = margin + Math.random() * (height - 2 * margin)
+                    targetU = Math.random()
+                    targetV = Math.random()
                     speed = Math.min(350, Math.max(140, width * 0.17)) * (0.72 + Math.random() * 0.58)
                     seeking = true
                     glide = 0
@@ -114,8 +117,9 @@ Item {
                 effort: Math.min(1, Math.hypot(sky.vx, sky.vy) / 280)
                 tilt: sky.bank
                 scale: (0.5 + 0.07 * effort) * (sky.home?.size ?? 1)
-                x: sky.px - width / 2
-                y: sky.py - height / 2 - 3 * effort * Math.sin(beat)
+                // Position stays on screen even when the frame clock is stopped at rest.
+                x: Math.max(sky.margin, Math.min(sky.width - sky.margin, sky.px)) - width / 2
+                y: Math.max(sky.margin, Math.min(sky.height - sky.margin, sky.py)) - height / 2 - 3 * effort * Math.sin(beat)
                 rotation: sky.heading * 180 / Math.PI
             }
         }

@@ -26,7 +26,7 @@ required=(
   qmldir
   VERSION
   assets
-  assets/icons/valora-logo.svg
+  assets/icons/valora-settings.svg
   assets/icons/valora.svg
   assets/cursors/Valora-Iris/cursors/left_ptr
   assets/cursors/Valora-Frost/cursors/left_ptr

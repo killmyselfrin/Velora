@@ -229,7 +229,7 @@ Item {
                 visible: ValoraConfig.barStylePreset !== "mosaic"
                 anchors.centerIn: parent
                 width: 22; height: 22
-                source: ValoraPaths.fileUrl(ValoraPaths.join(ValoraPaths.assetsPath, "icons/valora-logo.svg"))
+                source: ValoraPaths.fileUrl(ValoraPaths.join(ValoraPaths.assetsPath, "icons/valora.svg"))
                 sourceSize: Qt.size(44, 44)
             }
             transparentIdle: true

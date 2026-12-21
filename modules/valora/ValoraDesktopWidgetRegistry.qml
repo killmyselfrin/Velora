@@ -56,7 +56,7 @@ QtObject {
             id: "vela", key: "desktopWidgetVela",
             source: "ValoraDesktopVelaWidget.qml",
             freeWidth: 236, freeHeight: 138, icon: "flutter_dash",
-            title: qsTr("Vela"), detail: qsTr("A butterfly that follows your pointer"),
+            title: qsTr("Vela"), detail: qsTr("A butterfly in flight or at rest with reduced motion"),
             preferredZone: "primary"
         },
         calendar: {

@@ -1,4 +1,5 @@
 {
+  "A butterfly in flight or at rest with reduced motion": "Летает по экрану и отдыхает при отключённой анимации",
   "Stop preview": "Завершить просмотр",
   "Close": "Закрыть",
   "↑↓ Navigate   Enter Open   Esc Close": "↑↓ Выбор   Enter Открыть   Esc Закрыть",
@@ -341,7 +342,7 @@
   "Made for Hyprland": "Создано для Hyprland",
   "Make yourself at home": "Чувствуй себя как дома",
   "Your desktop, your atmosphere": "Твой рабочий стол, твоя атмосфера",
-  "Welcome": "Знакомство",
+  "Welcome": "Добро пожаловать",
   "Previous track": "Предыдущий трек",
   "Next track": "Следующий трек",
   "Play": "Воспроизвести",
