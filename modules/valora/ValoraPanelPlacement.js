@@ -13,6 +13,18 @@ function railInset(margin, extent, scale) {
     return (margin - extent * (1 - scale) / 2) / scale
 }
 
+// Two rails can share the same height on opposite edges. On one edge they
+// need room for both stacks and the gap, regardless of the saved zoom.
+function fitRails(requested, balanced, width, height, firstWidth, firstHeight, secondWidth, secondHeight) {
+    const gap = firstHeight > 0 && secondHeight > 0 ? 12 : 0
+    const neededHeight = balanced ? Math.max(firstHeight, secondHeight) : firstHeight + secondHeight + gap
+    const w1 = firstHeight > 0 ? firstWidth : 0
+    const w2 = secondHeight > 0 ? secondWidth : 0
+    const neededWidth = balanced ? w1 + w2 + gap : Math.max(w1, w2)
+    return Math.min(requested, Math.max(1, width) / Math.max(1, neededWidth),
+        Math.max(1, height) / Math.max(1, neededHeight))
+}
+
 // Logical coordinates. The layer-shell anchor places the window; retain the
 // bar clearance separately from the visible gap between adjacent surfaces.
 function systemPanel(screenWidth, screenHeight, vertical, barRight, barBottom, barHeight, extraInset) {
