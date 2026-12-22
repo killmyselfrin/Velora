@@ -126,7 +126,7 @@ Scope {
         // destroying this on-demand Scope until after the hold has elapsed.
         property bool heldVisible: false
 
-        visible: heldVisible
+        visible: heldVisible && !!root.focusedScreen
         screen: root.focusedScreen
         exclusionMode: root.dockedToIsland ? ExclusionMode.Ignore : ExclusionMode.Normal
         exclusiveZone: 0

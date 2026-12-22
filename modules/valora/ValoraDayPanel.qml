@@ -9,6 +9,8 @@ import qs.modules.valora.services
 
 Scope {
     id: root
+    readonly property var focusedScreen: Quickshell.screens.find(screen => screen.name === Hyprland.focusedMonitor?.name)
+        ?? Quickshell.screens[0]
 
     function toggle(): void {
         if (!ValoraState.screenLocked) ValoraState.togglePrimary("calendar")
@@ -32,7 +34,8 @@ Scope {
         active: ValoraState.calendarOpen && !ValoraState.screenLocked
         PanelWindow {
             id: panel
-            screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
+            visible: ValoraState.calendarOpen && !ValoraState.screenLocked && !!root.focusedScreen
+            screen: root.focusedScreen
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"

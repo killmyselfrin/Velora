@@ -12,6 +12,9 @@ fail() {
 focused_surfaces=(
   modules/valora/ValoraLauncher.qml
   modules/valora/ValoraControlCenter.qml
+  modules/valora/ValoraDayPanel.qml
+  modules/valora/ValoraDisplaySettings.qml
+  modules/valora/ValoraTaskManager.qml
   modules/valora/ValoraSettings.qml
   modules/valora/ValoraMediaOverlay.qml
   modules/valora/ValoraOverview.qml
@@ -37,6 +40,15 @@ for file in "${focused_surfaces[@]}"; do
     || fail "$file lost its safe primary-screen fallback"
   rg -q 'screen:[[:space:]]*root\.focusedScreen' "$file" \
     || fail "$file PanelWindow is not bound to the focused screen"
+done
+
+# A removed Wayland output can unmap a layer while its open flag is still
+# true. Re-evaluate visibility when the chosen output changes. Reading the
+# PanelWindow's own screen inside visible causes a Qt binding loop.
+for surface in Launcher ControlCenter DayPanel Settings DisplaySettings TaskManager MediaOverlay Overview Overlay WallpaperSelector; do
+  file="modules/valora/Valora$surface.qml"
+  rg -q '^\s*visible: .*&& !!root\.focusedScreen$' "$file" \
+    || fail "$file can stay hidden after the active output is unplugged"
 done
 
 # DropShelf can be invoked by a specific hot corner. It therefore remembers the

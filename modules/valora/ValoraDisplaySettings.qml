@@ -142,7 +142,7 @@ Scope {
     PanelWindow {
         id: panelWindow
 
-        visible: ValoraState.displaySettingsOpen
+        visible: ValoraState.displaySettingsOpen && !!root.focusedScreen
         screen: root.focusedScreen
         color: "transparent"
         exclusiveZone: 0

@@ -129,7 +129,7 @@ Scope {
     PanelWindow {
         id: panelWindow
 
-        visible: ValoraState.mediaOverlayOpen && !ValoraState.screenLocked
+        visible: ValoraState.mediaOverlayOpen && !ValoraState.screenLocked && !!root.focusedScreen
         screen: root.focusedScreen
         exclusiveZone: 0
         exclusionMode: root.lyricsFocus ? ExclusionMode.Ignore : ExclusionMode.Normal

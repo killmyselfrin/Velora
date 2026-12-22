@@ -177,7 +177,7 @@ Scope {
     PanelWindow {
         id: taskWindow
 
-        visible: ValoraState.taskManagerOpen
+        visible: ValoraState.taskManagerOpen && !!root.focusedScreen
         screen: root.focusedScreen
         implicitWidth: Math.min(1040, Math.max(760, screen?.width - 160 ?? 960))
         implicitHeight: Math.min(700, Math.max(540, screen?.height - 140 ?? 620))

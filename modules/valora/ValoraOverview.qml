@@ -178,7 +178,7 @@ Scope {
 
         property bool presented: false
 
-        visible: presented
+        visible: presented && !!root.focusedScreen
         screen: root.focusedScreen
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
