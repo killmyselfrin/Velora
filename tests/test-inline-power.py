@@ -19,9 +19,10 @@ with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     helpers["prepare"](folder)
     helpers["singleton"](folder, "ValoraActionRegistry", "function hotCornerOptions() { return [] }")
-    for name in ("ValoraPowerStrip", "ValoraHoldArea", "ValoraSettingsPageRegistry"):
+    for name in ("ValoraPowerStrip", "ValoraHoldArea", "ValoraSettingsPageRegistry", "ValoraDesktopWidgetRegistry"):
         shutil.copy(helpers["SOURCE"] / (name + ".qml"), folder)
     with (folder / "qmldir").open("a") as manifest:
+        manifest.write("singleton ValoraDesktopWidgetRegistry 1.0 ValoraDesktopWidgetRegistry.qml\n")
         manifest.write("singleton ValoraSettingsPageRegistry 1.0 ValoraSettingsPageRegistry.qml\n")
     (folder / "Check.qml").write_text("""
 import QtQuick

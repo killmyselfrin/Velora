@@ -19,7 +19,8 @@ Item {
     readonly property string extensionSource: ValoraSettingsSectionRegistry.source(root.sectionKey)
     readonly property bool compactLayout: width < 700
 
-    readonly property var tabs: ValoraSettingsSectionRegistry.extension(sectionKey)?.tabs ?? []
+    readonly property var extension: ValoraSettingsSectionRegistry.extension(sectionKey)
+    readonly property var tabs: extension?.tabs ?? []
     property int subpage: 0
 
     function selectTab(index: int): void {
@@ -28,19 +29,13 @@ Item {
         highlightedControl = ""
     }
 
-    function entryHeight(entry): int {
-        if (entry?.type === "number")
-            return root.compactLayout ? 80 : 56
-        if (entry?.type === "text")
-            return 64
-        return 56
-    }
-
-    function entryOffset(index: int): real {
-        let offset = 0
-        for (let i = 0; i < index && i < root.entries.length; ++i)
-            offset += root.entryHeight(root.entries[i])
-        return offset
+    function reveal(item): void {
+        if (!item || !item.visible)
+            return
+        sectionColumn.forceLayout()
+        const top = item.mapToItem(sectionColumn, 0, 0).y + sectionColumn.y
+        settingsFlick.contentY = Math.max(0, Math.min(settingsFlick.contentHeight - settingsFlick.height,
+            top - ValoraTheme.spacingLarge))
     }
 
     function replayEntrance(): void {
@@ -55,21 +50,36 @@ Item {
         if (needle === "")
             return
         if (ValoraSettingsSectionRegistry.ownsControl(root.sectionKey, needle)) {
-            root.selectTab(["barModuleLayout", "barVerticalModuleLayout"].includes(needle) ? 2 : 1)
+            const group = ValoraSettingsSectionRegistry.controlGroup(root.sectionKey, needle)
+            root.selectTab(root.tabs.length ? (group === "modules" ? 2 : 1) : 0)
+            root.highlightedControl = needle
+            Qt.callLater(() => {
+                if (root.highlightedControl !== needle)
+                    return
+                const editor = extensionLoader.item
+                const target = typeof editor?.controlTarget === "function" ? editor.controlTarget(group) : null
+                root.reveal(target ?? extensionHost)
+                highlightTimer.restart()
+            })
             return
         }
         root.selectTab(0)
         const normalized = needle.toLowerCase()
-        const index = root.entries.findIndex(entry => String(entry.label).toLowerCase().includes(normalized) || entry.key.toLowerCase().includes(normalized))
-        if (index >= 0) {
-            root.highlightedControl = String(root.entries[index].key ?? "")
-            const row = settingsRows.itemAt(index)
-            const rowY = row ? row.y : root.entryOffset(index)
-            const offset = sectionColumn.y + settingsSurface.y + settingsList.y + rowY
-            settingsFlick.contentY = Math.max(0, Math.min(Math.max(0, settingsFlick.contentHeight - settingsFlick.height),
-                offset - ValoraTheme.spacingLarge))
+        let index = root.entries.findIndex(entry => entry.key.toLowerCase() === normalized)
+        if (index < 0)
+            index = root.entries.findIndex(entry => entry.label.toLowerCase().includes(normalized)
+                || entry.key.toLowerCase().includes(normalized))
+        if (index < 0)
+            return
+        const key = root.entries[index].key
+        root.highlightedControl = key
+        Qt.callLater(() => {
+            if (root.highlightedControl !== key)
+                return
+            settingsList.forceLayout()
+            root.reveal(settingsRows.itemAt(index))
             highlightTimer.restart()
-        }
+        })
     }
 
     onSectionKeyChanged: {
@@ -98,6 +108,33 @@ Item {
         interval: Math.max(1, ValoraMotion.staggerStep * 2)
         repeat: false
         onTriggered: root.extensionEntered = true
+    }
+
+    component SectionIntro: Column {
+        id: heading
+        required property string title
+        required property string note
+        spacing: 4
+
+        Text {
+            visible: text !== ""
+            width: parent.width
+            text: heading.title
+            color: ValoraTheme.text
+            font.family: ValoraTheme.interfaceFont
+            font.pixelSize: 13
+            font.weight: Font.DemiBold
+            wrapMode: Text.WordWrap
+        }
+        Text {
+            visible: text !== ""
+            width: parent.width
+            text: heading.note
+            color: ValoraTheme.textMuted
+            font.family: ValoraTheme.interfaceFont
+            font.pixelSize: 11
+            wrapMode: Text.WordWrap
+        }
     }
 
     RowLayout {
@@ -185,30 +222,12 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: ValoraTheme.spacing
 
-
-            Column {
-                visible: root.subpage === 0
+            SectionIntro {
+                visible: root.subpage === 0 && (title !== "" || note !== "")
                 width: parent.width
-                spacing: 2
-
-                Text {
-                    font.family: ValoraTheme.interfaceFont
-                    width: parent.width
-                    text: root.sectionTitle
-                    color: ValoraTheme.text
-                    font.pixelSize: 12
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                }
-
-                Text {
-                    font.family: ValoraTheme.interfaceFont
-                    width: parent.width
-                    text: root.sectionDescription
-                    color: ValoraTheme.textMuted
-                    font.pixelSize: 9
-                    wrapMode: Text.WordWrap
-                }
+                title: ValoraSettingsPageRegistry.subsections[root.sectionKey]
+                    && root.sectionTitle !== root.pageInfo?.name ? root.sectionTitle : ""
+                note: root.sectionDescription
             }
 
             Loader {
@@ -219,10 +238,11 @@ Item {
             }
 
             Loader {
-                id: desktopPreviewLoader
+                readonly property string preview: root.sectionKey === "desktop" ? "ValoraDesktopPreview.qml"
+                    : root.extension?.previewSource ?? ""
                 width: parent.width
-                active: root.sectionKey === "desktop"
-                source: active ? Qt.resolvedUrl("ValoraDesktopPreview.qml") : ""
+                active: root.subpage === 0 && preview !== ""
+                source: active ? Qt.resolvedUrl(preview) : ""
                 visible: active
                 height: item ? item.implicitHeight : 0
             }
@@ -267,14 +287,30 @@ Item {
                         id: settingsRows
                         model: root.entries
 
-                        delegate: ValoraSettingsControlRow {
+                        delegate: Column {
+                            id: setting
                             required property var modelData
                             required property int index
 
                             width: settingsList.width
-                            entry: modelData
-                            lastRow: index >= root.entries.length - 1
-                            highlighted: String(modelData?.key ?? "") === root.highlightedControl
+                            spacing: ValoraTheme.spacingSmall
+                            Loader {
+                                width: parent.width
+                                active: Boolean(setting.modelData.heading)
+                                visible: active
+                                sourceComponent: SectionIntro {
+                                    topPadding: ValoraTheme.spacing
+                                    title: setting.modelData.heading
+                                    note: setting.modelData.note
+                                }
+                            }
+                            ValoraSettingsControlRow {
+                                width: parent.width
+                                entry: setting.modelData
+                                lastRow: setting.index >= root.entries.length - 1
+                                    || Boolean(root.entries[setting.index + 1]?.heading)
+                                highlighted: setting.modelData.key === root.highlightedControl
+                            }
                         }
                     }
                 }
@@ -307,7 +343,7 @@ Item {
                 Loader {
                     id: extensionLoader
                     width: parent.width
-                    active: root.subpage > 0 && root.extensionSource !== ""
+                    active: root.extensionSource !== "" && (!root.tabs.length || root.subpage > 0)
                     source: root.extensionSource
 
                     onLoaded: {

@@ -35,37 +35,12 @@ Item {
                         : qsTr("Not checked yet")
 
     readonly property var commonSettings: [
-        {
-            type: "toggle",
-            key: "contextIslandEnabled",
-            label: qsTr("Context Island"),
-            detail: qsTr("Show live media, privacy and active-window context")
-        },
-        {
-            type: "toggle",
-            key: "dockAutoHide",
-            label: qsTr("Auto-hide dock"),
-            detail: qsTr("Hide the dock when it is not in use")
-        },
-        {
-            type: "toggle",
-            key: "nightLightAutomatic",
-            label: qsTr("Automatic night light"),
-            detail: qsTr("Adjust screen warmth automatically")
-        },
-        {
-            type: "toggle",
-            key: "mediaOverlayEnabled",
-            label: qsTr("Media overlay"),
-            detail: qsTr("Show playback controls over the desktop")
-        },
-        {
-            type: "toggle",
-            key: "wallpaperHideWhenFullscreen",
-            label: qsTr("Hide wallpaper on fullscreen"),
-            detail: qsTr("Reduce background rendering behind fullscreen clients")
-        }
-    ]
+        ["general", "contextIslandEnabled"],
+        ["bar", "dockAutoHide"],
+        ["general", "nightLightAutomatic"],
+        ["general", "mediaOverlayEnabled"],
+        ["wallpapers", "wallpaperHideWhenFullscreen"]
+    ].map(pair => ValoraSettingsPageRegistry.sectionEntries(pair[0]).find(entry => entry.key === pair[1]))
 
     function openPage(page): void {
         ValoraSettingsRouter.request(String(page ?? ""), "")

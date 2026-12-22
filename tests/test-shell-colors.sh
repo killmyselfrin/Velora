@@ -8,6 +8,12 @@ trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 mkdir -p qs/modules/valora/{config,services}
 cp "$src"/Valora{ShellColors,MaterialYouEditor,WallpaperStudio,WallpaperHero,Slider,Theme,Surface,Icon,IconButton,BarFlow,BarChromaticWash}.qml "$src/ValoraColor.js" .
+cp "$src"/Valora{SettingsPageRegistry,SettingsControlRow,DesktopWidgetRegistry,Switch,Divider}.qml .
+cat > ValoraActionRegistry.qml <<'QML'
+pragma Singleton
+import QtQuick
+QtObject { function hotCornerOptions() { return [] } }
+QML
 cat > ValoraThemeLibrary.qml <<'QML'
 pragma Singleton
 import QtQuick
@@ -47,6 +53,10 @@ QtObject {
     property string wallpaperTransitionEffect: "fade"
     property real wallpaperTransitionStrength: 0.65
     property string wallpaperPickerStyle: "classic"
+    property bool wallpaperPreview: true
+    property bool wallpaperHideWhenFullscreen: false
+    property int wallpaperColumns: 4
+    property var lastControlEdit: null
     property bool ready: true
     property int wallpaperTransitionDuration: 0
     property string themePreset: ""

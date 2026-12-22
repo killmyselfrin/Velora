@@ -50,7 +50,7 @@ Item {
 
     function configureLoadedPage(): void {
         const page = root.currentPageInfo
-        if (!pageLoader.item || !page)
+        if (!page || pageExit.running || !root.isLoaded(page.source))
             return
         if (pageLoader.item.hasOwnProperty("sectionKey"))
             pageLoader.item.sectionKey = page.key

@@ -310,13 +310,19 @@ done
 properties=(
   desktopWidgetsEnabled desktopWidgetClock desktopWidgetContext
   desktopWidgetSystem desktopWidgetMotto desktopWidgetsCompact
+  desktopWidgetVela desktopWidgetWeather desktopWidgetCalendar desktopWidgetTimer
 )
 for property_name in "${properties[@]}"; do
   rg -q "property bool ${property_name}:" "$config" \
     || fail "native config is missing $property_name"
   rg -q "on${property_name^}Changed:[[:space:]]*scheduleSave\(\)" "$config" \
     || fail "$property_name is not persisted"
-  rg -q "key:[[:space:]]*\"${property_name}\"" "$registry" \
+  source_registry="$registry"
+  if [[ $property_name != desktopWidgets* ]]; then
+    source_registry=modules/valora/ValoraDesktopWidgetRegistry.qml
+    rg -Fq 'ValoraDesktopWidgetRegistry.definitions()' "$registry" || fail 'search bypasses the widget registry'
+  fi
+  rg -q "key:[[:space:]]*\"${property_name}\"" "$source_registry" \
     || fail "Settings registry does not expose $property_name"
 done
 

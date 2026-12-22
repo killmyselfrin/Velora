@@ -13,15 +13,14 @@ Item {
     property var pages: []
     property int currentPage: 0
     property bool compact: false
-    property bool detailed: false
-    readonly property var primaryPages: ["interface", "wallpapers", "bar", "widgets", "preferences",
-        "hyprland", "lockscreen", "services", "about"]
+    readonly property int homeIndex: ValoraSettingsPageRegistry.resolvePageIndex("home")
+    readonly property int profileIndex: ValoraSettingsPageRegistry.resolvePageIndex("profile")
 
     signal pageRequested(int index)
 
     implicitWidth: compact ? 62 : 238
 
-    property var collapsed: ({ [qsTr("SYSTEM")]: true, [qsTr("DESKTOP")]: true })
+    property var collapsed: ({})
 
     function setCollapsed(group: string, value: bool): void {
         const next = Object.assign({}, root.collapsed)
@@ -37,7 +36,7 @@ Item {
 
     function revealPage(index: int): void {
         const item = navRepeater.itemAt(index)
-        if (!item)
+        if (!item || !item.visible)
             return
         const top = item.y
         const bottom = item.y + item.height
@@ -48,11 +47,24 @@ Item {
     }
 
     function focusPage(index: int): void {
-        if (!root.primaryPages.includes(root.pages[index]?.key)) root.detailed = true
+        if (index === root.homeIndex || index === root.profileIndex) {
+            const item = index === root.homeIndex ? homeButton : profileButton
+            item.forceActiveFocus(Qt.TabFocusReason)
+            return
+        }
         root.expandPage(index)
-        const item = navRepeater.itemAt(Math.max(0, Math.min(root.pages.length - 1, index)))
-        if (item)
-            item.focusControl()
+        navRepeater.itemAt(index)?.focusControl()
+    }
+
+    function focusNext(index: int, step: int): void {
+        for (let i = index + step; i >= 0 && i < root.pages.length; i += step) {
+            const row = navRepeater.itemAt(i)
+            if (row && !row.folded) {
+                root.focusPage(i)
+                return
+            }
+        }
+        root.focusPage(step < 0 ? root.homeIndex : root.profileIndex)
     }
 
     onCurrentPageChanged: {
@@ -66,86 +78,59 @@ Item {
         anchors.margins: ValoraTheme.spacingSmall
         spacing: ValoraTheme.spacingSmall
 
-        Item {
+        ValoraSurface {
+            id: homeButton
             Layout.fillWidth: true
             Layout.preferredHeight: 44
+            surfaceRadius: ValoraTheme.radius
+            active: root.currentPage === root.homeIndex
+            activeColor: ValoraTheme.accentSoft
+            showSheen: false
+            showStateRail: false
+            transparentIdle: true
+            interactive: true
+            hovered: homeMouse.containsMouse || activeFocus
+            pressed: homeMouse.pressed
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Button
+            Accessible.name: root.pages[root.homeIndex]?.name ?? ""
+            Accessible.selected: active
+            Accessible.onPressAction: root.pageRequested(root.homeIndex)
+            Keys.onReturnPressed: root.pageRequested(root.homeIndex)
+            Keys.onEnterPressed: root.pageRequested(root.homeIndex)
+            Keys.onSpacePressed: root.pageRequested(root.homeIndex)
+            Keys.onDownPressed: root.focusNext(root.homeIndex, 1)
+            ToolTip.visible: root.compact && (homeMouse.containsMouse || activeFocus)
+            ToolTip.text: Accessible.name
 
             RowLayout {
                 anchors.fill: parent
+                anchors.leftMargin: root.compact ? 0 : ValoraTheme.spacing
                 spacing: ValoraTheme.spacing
-
-                ValoraSurface {
+                Image {
                     Layout.preferredWidth: 26
                     Layout.preferredHeight: 26
-                    surfaceRadius: ValoraTheme.radiusLarge
-                    raised: false
-                    active: false
-                    showSheen: false
-                    idleColor: ValoraTheme.surfaceSubtle
-                    idleBorderColor: "transparent"
-
-                    Image {
-                        source: Qt.resolvedUrl("../../assets/icons/valora.svg")
-                        fillMode: Image.PreserveAspectFit
-                        anchors.fill: parent
-                        anchors.margins: 2
-                    }
+                    Layout.alignment: Qt.AlignCenter
+                    source: Qt.resolvedUrl("../../assets/icons/valora.svg")
+                    fillMode: Image.PreserveAspectFit
                 }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
+                Text {
                     visible: !root.compact
-                    spacing: ValoraTheme.spacingTiny / 3
-
-                    Text {
-                        font.family: ValoraTheme.interfaceFont
-                        text: "VALORA"
-                        color: ValoraTheme.text
-                        font.pixelSize: ValoraTheme.typeClock
-                        font.weight: Font.DemiBold
-                        font.letterSpacing: 1.1
-                    }
-
-                    Text {
-                        font.family: ValoraTheme.interfaceFont
-                        text: qsTr("System settings")
-                        color: ValoraTheme.textFaint
-                        font.pixelSize: ValoraTheme.typeCaption
-                    }
+                    Layout.fillWidth: true
+                    font.family: ValoraTheme.interfaceFont
+                    text: homeButton.Accessible.name
+                    color: homeButton.active ? ValoraTheme.accent : ValoraTheme.text
+                    font.pixelSize: 14
+                    font.weight: Font.DemiBold
                 }
             }
-        }
 
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            color: ValoraTheme.borderFaint
-        }
-
-        ValoraSurface {
-            visible: !root.compact
-            Layout.fillWidth: true
-            Layout.preferredHeight: 32
-            surfaceRadius: 9
-            hovered: more.containsMouse
-            active: root.detailed
-            Text {
-                anchors.centerIn: parent
-                text: root.detailed ? qsTr("Essentials") : qsTr("More settings")
-                color: ValoraTheme.text
-                font.pixelSize: 12
-                font.family: ValoraTheme.interfaceFont
-            }
             MouseArea {
-                id: more
+                id: homeMouse
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    root.detailed = !root.detailed
-                    root.expandPage(root.currentPage)
-                    Qt.callLater(() => root.revealPage(root.currentPage))
-                }
+                onClicked: root.pageRequested(root.homeIndex)
             }
         }
 
@@ -175,7 +160,7 @@ Item {
                 width: navigation.width
                 height: navColumn.implicitHeight
 
-                readonly property var selectedDelegate: navRepeater.itemAt(root.currentPage)
+                readonly property var selectedDelegate: navRepeater.count ? navRepeater.itemAt(root.currentPage) : null
                 readonly property real selectedY: selectedDelegate
                     ? selectedDelegate.y + selectedDelegate.height - 34
                     : 0
@@ -231,10 +216,9 @@ Item {
                             function focusControl(): void { navItem.forceActiveFocus(Qt.TabFocusReason) }
 
                             width: navColumn.width
-                            readonly property bool folded: !root.compact && (root.detailed
-                                ? Boolean(root.collapsed[modelData.group])
-                                : !selected && !root.primaryPages.includes(modelData.key))
-                            readonly property bool heading: root.detailed && !root.compact && firstInGroup
+                            readonly property bool pinned: index === root.homeIndex || index === root.profileIndex
+                            readonly property bool folded: pinned || (!root.compact && Boolean(root.collapsed[modelData.group]))
+                            readonly property bool heading: !pinned && !root.compact && firstInGroup
                             visible: heading || !folded
                             height: (heading ? 34 : 0) + (folded ? 0 : 34)
 
@@ -245,6 +229,7 @@ Item {
                                 height: 34
                                 activeFocusOnTab: visible
                                 Accessible.role: Accessible.Button
+                                onActiveFocusChanged: if (activeFocus) root.revealPage(navDelegate.index)
                                 Accessible.name: navDelegate.modelData.group
                                 Accessible.onPressAction: toggle()
                                 function toggle(): void {
@@ -252,6 +237,9 @@ Item {
                                 }
                                 Keys.onSpacePressed: toggle()
                                 Keys.onReturnPressed: toggle()
+                                Keys.onEnterPressed: toggle()
+                                Keys.onRightPressed: root.setCollapsed(navDelegate.modelData.group, false)
+                                Keys.onLeftPressed: root.setCollapsed(navDelegate.modelData.group, true)
                                 ValoraIcon {
                                     anchors.left: parent.left
                                     anchors.leftMargin: 8
@@ -314,12 +302,13 @@ Item {
                                 pressed: !navDelegate.selected && navMouse.pressed
                                 hoverScale: 1
                                 pressedScale: 1
-                                activeFocusOnTab: true
+                                activeFocusOnTab: visible
+                                Accessible.selected: navDelegate.selected
                                 Accessible.role: Accessible.Button
                                 Accessible.name: navDelegate.modelData.name
                                 Accessible.onPressAction: root.pageRequested(navDelegate.index)
                                 onActiveFocusChanged: { if (activeFocus) root.revealPage(navDelegate.index) }
-                                ToolTip.visible: (root.compact || navLabel.truncated) && navMouse.containsMouse
+                                ToolTip.visible: (root.compact || navLabel.truncated) && (navMouse.containsMouse || activeFocus)
                                 ToolTip.text: navDelegate.modelData.name
                                 ToolTip.delay: 500
                                 hoverColor: ValoraTheme.surfaceSubtle
@@ -385,7 +374,10 @@ Item {
                                 }
 
                                 Keys.onPressed: event => {
-                                    if (event.key === Qt.Key_Home) {
+                                    if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                                        root.focusNext(navDelegate.index, event.key === Qt.Key_Up ? -1 : 1)
+                                        event.accepted = true
+                                    } else if (event.key === Qt.Key_Home) {
                                         root.focusPage(0)
                                         event.accepted = true
                                     } else if (event.key === Qt.Key_End) {
@@ -410,13 +402,28 @@ Item {
         }
 
         ValoraSurface {
+            id: profileButton
             Layout.fillWidth: true
             Layout.preferredHeight: 44
+            active: root.currentPage === root.profileIndex
+            activeColor: ValoraTheme.accentSoft
+            showStateRail: false
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Button
+            Accessible.name: root.pages[root.profileIndex]?.name ?? ""
+            Accessible.selected: active
+            Accessible.onPressAction: root.pageRequested(root.profileIndex)
+            Keys.onReturnPressed: root.pageRequested(root.profileIndex)
+            Keys.onSpacePressed: root.pageRequested(root.profileIndex)
+            Keys.onEnterPressed: root.pageRequested(root.profileIndex)
+            Keys.onUpPressed: root.focusNext(root.pages.length, -1)
+            ToolTip.visible: root.compact && (profileMouse.containsMouse || activeFocus)
+            ToolTip.text: Accessible.name
             surfaceRadius: ValoraTheme.radiusLarge
             transparentIdle: true
             showSheen: false
             interactive: true
-            hovered: profileMouse.containsMouse
+            hovered: profileMouse.containsMouse || activeFocus
             pressed: profileMouse.pressed
             hoverScale: 1
             pressedScale: 1
@@ -510,11 +517,7 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    const index = ValoraSettingsPageRegistry.resolvePageIndex("profile")
-                    if (index >= 0)
-                        root.pageRequested(index)
-                }
+                onClicked: root.pageRequested(root.profileIndex)
             }
         }
     }

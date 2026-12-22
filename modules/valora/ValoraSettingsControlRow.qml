@@ -81,7 +81,7 @@ ValoraSurface {
     function currentChoiceIndex(): int {
         if (!root.entry || root.choiceOptions.length === 0)
             return -1
-        const current = String(ValoraConfig[root.entry.key] ?? "")
+        const current = String(root.currentValue ?? "")
         for (let i = 0; i < root.choiceOptions.length; ++i) {
             const option = root.choiceOptions[i]
             if (String(option.value) === current || (option.aliases ?? []).includes(current))
@@ -99,9 +99,7 @@ ValoraSurface {
         if (!root.entry || index < 0 || index >= root.choiceOptions.length)
             return
         const optionValue = root.choiceOptions[index].value
-        ValoraConfig[root.entry.key] = typeof optionValue === "number"
-            ? Number(optionValue)
-            : String(optionValue)
+        root.writeValue(optionValue)
     }
 
     function changeChoice(delta: int): void {
@@ -356,16 +354,13 @@ ValoraSurface {
                 anchors.leftMargin: 12
                 anchors.rightMargin: 12
                 verticalAlignment: TextInput.AlignVCenter
-                text: root.entry ? String(ValoraConfig[root.entry.key] ?? "") : ""
+                text: root.entry ? String(root.currentValue ?? "") : ""
                 color: ValoraTheme.text
                 selectionColor: ValoraTheme.accentSoft
                 selectedTextColor: ValoraTheme.text
                 font.pixelSize: 12
                 clip: true
-                onEditingFinished: {
-                    if (root.entry)
-                        ValoraConfig[root.entry.key] = text
-                }
+                onEditingFinished: root.writeValue(text)
             }
         }
     }

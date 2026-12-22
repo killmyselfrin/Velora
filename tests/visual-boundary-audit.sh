@@ -109,9 +109,15 @@ for key in \
   rg -q "${key}" "$config" || fail "native style schema missing: $key"
   rg -q "\"${key}\"" "$defaults" || fail "native style defaults missing: $key"
 done
-for key in dockHoverScale contextIslandScale contextIslandDetail contextIslandIndicators notificationScale notificationCompact notificationBodyLines; do
+for key in dockHoverScale contextIslandScale contextIslandDetail contextIslandIndicators; do
   rg -q "${key}" "$catalog" || fail "Advanced Surfaces UI missing: $key"
 done
+for key in notificationScale notificationCompact notificationBodyLines; do
+  rg -q "style: true, key: \"$key\"" modules/valora/ValoraSettingsPageRegistry.qml || fail "notification editor missing: $key"
+  if rg -q "$key" "$catalog"; then fail "duplicate notification control in Appearance: $key"; fi
+done
+if rg -q 'styleValue\("motionScale"' "$catalog"; then fail 'duplicate motion control in Appearance'; fi
+rg -q 'next.motionScale =' modules/valora/ValoraPreferencesHub.qml || fail 'shared motion editor missing'
 rg -q 'dockHoverScale' "$dock" || fail 'Dock does not consume advanced hover scale'
 rg -q 'contextIslandScale' "$context" || fail 'Context Island does not consume advanced scale'
 rg -q 'contextIslandDetail' "$context" || fail 'Context Island does not consume detail visibility'

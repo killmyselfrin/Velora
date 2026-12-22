@@ -14,51 +14,33 @@ QtObject {
             source: "ValoraBarStudio.qml",
             tabs: [qsTr("Dock"), qsTr("Bar Studio"), qsTr("Bar modules")],
             shellSource: "ValoraBarStudioShell.qml",
-            controlKeys: [
-                "barBottom",
-                "barVertical",
-                "barRight",
-                "barAutoHide",
-                "barAutoHidePushWindows",
-                "barShowOnSuper",
-                "barShowOnSuperDelay",
-                "barShowDate",
-                "barScreenList",
-                "barStylePreset",
-                "barSurfaceStyle",
-                "barGroupStyle",
-                "barShowBackground",
-                "barShadow",
-                "barDividerStyle",
-                "barDividerSpacing",
-                "barHeight",
-                "barRadius",
-                "barOpacity",
-                "barEdgeMargin",
-                "barModuleSpacing",
-                "barHorizontalPadding",
-                "barModuleLayout",
-                "barVerticalModuleLayout",
-                "barWorkspaceCount",
-                "barWorkspaceStyle",
-                "barClock24Hour",
-                "barClockShowSeconds",
-                "barClockDateFormat"
-            ]
+            previewSource: "ValoraDockPreview.qml",
+            controlGroups: {
+                presets: ["barStylePreset"],
+                position: ["barBottom", "barVertical", "barRight", "barSurfaceStyle", "barGroupStyle"],
+                behavior: ["barShowBackground", "barShadow", "barAutoHide", "barAutoHidePushWindows",
+                    "barShowOnSuper", "barShowDate"],
+                workspaces: ["barWorkspaceCount", "barWorkspaceStyle"],
+                clock: ["barClock24Hour", "barClockShowSeconds", "barClockDateFormat"],
+                colors: ["barChromaticFlow", "barChromaticIntensity", "barChromaticSeconds"],
+                geometry: ["barHeight", "barRadius", "barOpacity", "barEdgeMargin", "barModuleSpacing",
+                    "barHorizontalPadding", "barShowOnSuperDelay"],
+                divider: ["barDividerStyle", "barDividerSpacing"],
+                screens: ["barScreenList"],
+                modules: ["barModuleLayout", "barVerticalModuleLayout"]
+            }
         },
         quick: {
-            tabs: [qsTr("Sliders"), qsTr("Quick Control tiles")],
             source: "ValoraQuickControlsStudio.qml",
             controlKeys: ["quickControlTiles"]
         },
         general: {
-            tabs: [qsTr("General"), qsTr("Media overlay")],
             source: "ValoraMediaStudio.qml",
-            controlKeys: [
-                "mediaOverlayPosition",
-                "mediaOverlayGamingPosition",
-                "mediaOverlayGamingAutoHideSeconds"
-            ]
+            controlGroups: {
+                placement: ["mediaOverlayPosition", "mediaOverlayGamingPosition", "mediaOverlayGamingAutoHideSeconds"],
+                lyrics: ["widgetLyricMode"],
+                effects: ["lyricEffectMode"]
+            }
         }
     })
 
@@ -72,11 +54,16 @@ QtObject {
         return entry?.shellSource ?? entry?.source ?? ""
     }
 
+    function controlGroup(sectionKey: string, key: string): string {
+        const groups = root.extension(sectionKey)?.controlGroups ?? {}
+        return Object.keys(groups).find(name => groups[name].includes(key)) ?? ""
+    }
+
     function ownsControl(sectionKey: string, controlKey: string): bool {
         const key = String(controlKey ?? "").trim()
         if (key === "")
             return false
         const keys = root.extension(sectionKey)?.controlKeys ?? []
-        return keys.includes(key)
+        return keys.includes(key) || root.controlGroup(sectionKey, key) !== ""
     }
 }

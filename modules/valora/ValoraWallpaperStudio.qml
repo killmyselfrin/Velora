@@ -64,9 +64,28 @@ Item {
         onAccepted: ValoraWallpapers.setDirectory(ValoraWallpapers.cleanPath(selectedFolder))
     }
 
+    property string highlightedControl: ""
+
     function goTo(control: string): void {
         transitions = ["transition", "wallpaperTransitionMode", "wallpaperTransitionDuration",
             "wallpaperTransitionEffect", "wallpaperTransitionStrength"].includes(control)
+        highlightedControl = control
+        Qt.callLater(() => {
+            if (root.highlightedControl !== control)
+                return
+            const index = pickerOptions.model.findIndex(entry => entry.key === control)
+            const target = index >= 0 ? pickerOptions.itemAt(index)
+                : control === "wallpaperDirectory" ? directoryCard : pickerHeading
+            const top = root.transitions ? 0 : target.mapToItem(studioColumn, 0, 0).y
+            scroller.contentY = Math.max(0, Math.min(top, scroller.contentHeight - scroller.height))
+            flash.restart()
+        })
+    }
+
+    Timer {
+        id: flash
+        interval: 1300
+        onTriggered: root.highlightedControl = ""
     }
 
     property bool transitions: false
@@ -79,7 +98,7 @@ Item {
         width: Math.min(484, parent.width - 32)
         spacing: 5
         Repeater {
-            model: [qsTr("Wallpapers"), qsTr("Transition")]
+            model: [qsTr("Library"), qsTr("Transitions")]
             delegate: Button {
                 id: tab
                 required property int index
@@ -140,6 +159,8 @@ Item {
                 }
 
                 ValoraSurface {
+                    id: directoryCard
+                    active: root.highlightedControl === "wallpaperDirectory"
                     Layout.fillWidth: true
                     Layout.preferredHeight: 58
                     surfaceRadius: 12
@@ -192,6 +213,7 @@ Item {
 
 
                 Text {
+                    id: pickerHeading
                     text: qsTr("Wallpaper picker")
                     font.pixelSize: ValoraTheme.typeTitle
                     font.weight: Font.DemiBold
@@ -227,22 +249,23 @@ Item {
                                 color: ValoraTheme.surfaceDeep
                                 radius: 8
                                 clip: true
+                                readonly property int columns: Math.max(2, Math.min(8, ValoraConfig.wallpaperColumns))
                                 readonly property bool gridMode: styleCard.index === 1
                                 readonly property bool classicMode: styleCard.index === 0
                                 Repeater {
-                                    model: sample.gridMode ? 12 : 5
+                                    model: sample.gridMode ? sample.columns * 3 : 5
                                     delegate: Rectangle {
                                         required property int index
                                         id: miniTile
                                         readonly property int distance: Math.abs(index - 2)
                                         readonly property real slotWidth: sample.width / 5
-                                        width: sample.gridMode ? sample.width / 4 - 4
+                                        width: sample.gridMode ? Math.max(1, sample.width / sample.columns - 4)
                                             : slotWidth * (index === 2 ? 1.52 : 0.94)
                                         height: sample.gridMode ? sample.height / 3 - 4
                                             : sample.height * (0.88 - distance * 0.14)
-                                        x: sample.gridMode ? index % 4 * sample.width / 4 + 2
+                                        x: sample.gridMode ? index % sample.columns * sample.width / sample.columns + 2
                                             : (index + 0.5) * slotWidth - width / 2
-                                        y: sample.gridMode ? Math.floor(index / 4) * sample.height / 3 + 2
+                                        y: sample.gridMode ? Math.floor(index / sample.columns) * sample.height / 3 + 2
                                             : (sample.height - height) / 2
                                         z: sample.gridMode ? 0 : 3 - distance
                                         radius: 3
@@ -274,6 +297,16 @@ Item {
                     }
                 }
 
+                Repeater {
+                    id: pickerOptions
+                    model: ValoraSettingsPageRegistry.sectionEntries("wallpapers")
+                    delegate: ValoraSettingsControlRow {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        entry: modelData
+                        highlighted: modelData.key === root.highlightedControl
+                    }
+                }
             }
             ColumnLayout {
                 Layout.fillWidth: true
@@ -284,11 +317,12 @@ Item {
                     Layout.fillWidth: true
                     spacing: 12
 
-                    ColumnLayout {
+                    Text {
                         Layout.fillWidth: true
-                        spacing: 2
-                        Text { text: qsTr("Transition"); color: ValoraTheme.text; font.pixelSize: ValoraTheme.typeBody; font.weight: Font.DemiBold }
-                        Text { text: qsTr("Choose how the next wallpaper is revealed"); color: ValoraTheme.textMuted; font.pixelSize: ValoraTheme.typeLabel }
+                        text: qsTr("Choose how the next wallpaper is revealed")
+                        color: ValoraTheme.textMuted
+                        font.pixelSize: ValoraTheme.typeBody
+                        wrapMode: Text.WordWrap
                     }
 
                     ValoraSurface {

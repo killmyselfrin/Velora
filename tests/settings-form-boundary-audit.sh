@@ -18,15 +18,18 @@ done
 
 for contract in \
   'readonly property bool compactLayout:' \
-  'function entryHeight\(entry\): int' \
-  'function entryOffset\(index: int\): real' \
-  'root\.entryOffset\(index\)' \
+  'function reveal\(item\): void' \
+  'settingsList\.forceLayout\(\)' \
+  'sectionColumn\.forceLayout\(\)' \
+  'item\.mapToItem\(sectionColumn, 0, 0\)\.y' \
+  'root\.reveal\(settingsRows\.itemAt\(index\)\)' \
+  'settingsFlick\.contentHeight - settingsFlick\.height' \
   'root\.compactLayout \? 680 : 1080' \
   'ValoraSettingsControlRow[[:space:]]*\{'; do
   grep -Eq "$contract" "$section" || fail "Settings section lost form-layout contract: $contract"
 done
 
-if grep -Eq 'index[[:space:]]*\*[[:space:]]*72' "$section"; then
+if grep -Eq 'index[[:space:]]*\*[[:space:]]*[0-9]|function entryHeight\(' "$section"; then
   fail 'Settings deep-link scrolling regressed to fixed index-based row offsets'
 fi
 

@@ -1,0 +1,132 @@
+"""Run the actual Settings registries, localized search and IPC routing in Qt."""
+
+import json
+import os
+from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import tempfile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULE = ROOT / "modules/valora"
+SINGLETON = runpy.run_path(str(ROOT / "tests/test-control-radios.py"))["singleton"]
+LOCALIZE = runpy.run_path(str(ROOT / "scripts/localize-runtime.py"))["localize"]
+CHECK = """
+import QtQuick
+
+Window {
+    id: win
+    visible: true
+    function check(ok, label) {
+        if (!ok) {
+            console.error(label)
+            Qt.exit(1)
+            throw Error(label)
+        }
+    }
+
+    Timer {
+        interval: 20
+        running: true
+        onTriggered: {
+            const registry = ValoraSettingsPageRegistry
+            const router = ValoraSettingsRouter
+            const extensions = ValoraSettingsSectionRegistry
+            const index = registry.searchEntries()
+            const seen = new Set()
+            const labels = new Set()
+            for (const entry of index) {
+                const route = registry.resolveRoute(entry.section, entry.key)
+                const id = entry.section + ":" + entry.key
+                win.check(route?.page === entry.section && route.control === entry.key, "dead route " + id)
+                win.check(!seen.has(id), "duplicate search target " + id)
+                win.check(!labels.has(entry.label), "ambiguous result " + entry.label)
+                seen.add(id)
+                labels.add(entry.label)
+            }
+            for (const page of registry.pages)
+                win.check(seen.has(page.key + ":"), "page missing from search " + page.key)
+
+            const keys = new Set()
+            for (const section of registry.sectionOrder) {
+                for (const entry of registry.sectionEntries(section)) {
+                    win.check(!keys.has(entry.key), "two owners for " + entry.key)
+                    keys.add(entry.key)
+                    win.check(seen.has(section + ":" + entry.key), "missing control " + entry.key)
+                }
+            }
+
+            for (const widget of ValoraDesktopWidgetRegistry.definitions())
+                win.check(seen.has("widgets:" + widget.key), "widget missing " + widget.key)
+            for (const entry of index.filter(e => ["bar", "quick", "general"].includes(e.section))) {
+                if (entry.key && !keys.has(entry.key))
+                    win.check(extensions.ownsControl(entry.section, entry.key), "unreachable extension " + entry.key)
+            }
+            for (const key of ["quick", "general"])
+                win.check(!extensions.extension(key).tabs?.length, "duplicate tab " + key)
+
+            const legacyRoutes = [
+                ["sound", "notifications", "uiSounds"], ["idle", "lockscreen", "awakeDuringMedia"],
+                ["interface:hotCornersEnabled", "hyprland", "hotCornersEnabled"],
+                ["appearance:notificationBodyLines", "notifications", "notificationBodyLines"],
+                ["interface:motionScale", "preferences", "motion"],
+                ["desktop:wallpaperColumns", "wallpapers", "wallpaperColumns"],
+                ["appearance:cursor", "interface", "cursor"],
+                ["desktop widgets", "widgets", ""], ["shortcuts", "preferences", "keybinds"]
+            ]
+            for (const [request, page, control] of legacyRoutes) {
+                win.check(router.request(request, ""), "refused old route " + request)
+                win.check(router.requestedPageKey === page && router.requestedControlKey === control,
+                          "misrouted " + request)
+            }
+            const first = router.routeRevision
+            router.request("widgets:desktopWidgetVela", "")
+            router.acknowledgeRoute(first)
+            win.check(router.requestedControlKey === "desktopWidgetVela", "stale acknowledgment lost target")
+            win.check(!router.request("no-such-page", ""), "invalid page opened")
+            win.check(registry.rankedSearch(index, "vela")[0].key === "desktopWidgetVela", "Vela not found")
+            win.check(registry.rankedSearch(index, "LOCAL_QUERY")[0].key === "hotCornersEnabled", "corner search")
+            console.log("Settings routes passed", index.length)
+            Qt.quit()
+        }
+    }
+}
+"""
+
+
+def check(locale):
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        if locale == "ru":
+            translations = json.loads((ROOT / "translations/ru_RU.json").read_text())
+            for fragment in sorted((ROOT / "translations/valora").glob("ru_RU*.json")):
+                translations.update(json.loads(fragment.read_text()))
+            SINGLETON(folder / "qs/modules/valora/config", "ValoraLocale",
+                      "property var strings: (" + json.dumps(translations) + ")\n"
+                      "function tr(text) { return strings[text] ?? text }")
+        SINGLETON(folder, "ValoraActionRegistry", "function hotCornerOptions() { return [] }")
+        SINGLETON(folder, "ValoraState", "function setPrimaryOpen(key, value) {}")
+        for name in ["ValoraSettingsPageRegistry", "ValoraSettingsSectionRegistry",
+                     "ValoraSettingsRouter", "ValoraDesktopWidgetRegistry"]:
+            path = folder / (name + ".qml")
+            shutil.copy(MODULE / path.name, path)
+            if locale == "ru":
+                LOCALIZE(path)
+            with (folder / "qmldir").open("a") as manifest:
+                manifest.write(f"singleton {name} 1.0 {path.name}\n")
+
+        query = translations["Hot corners"] if locale == "ru" else "hot corners"
+        (folder / "Check.qml").write_text(CHECK.replace("LOCAL_QUERY", query))
+        env = dict(os.environ, QML_IMPORT_PATH=tmp, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
+        result = subprocess.run([env.get("QML", "qml"), "Check.qml"], cwd=folder, env=env, timeout=12,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        print(locale, result.stdout.strip())
+        if result.returncode or "Settings routes passed" not in result.stdout or "file:///" in result.stdout:
+            raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    for locale in ("en", "ru"):
+        check(locale)

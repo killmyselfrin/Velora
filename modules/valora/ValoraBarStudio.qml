@@ -9,7 +9,13 @@ Item {
     id: root
     property bool modulesOnly: false
 
-    property string orientation: ValoraConfig.barVertical ? "vertical" : "horizontal"
+    property string moduleOrientation: ValoraConfig.barVertical ? "vertical" : "horizontal"
+    readonly property string orientation: modulesOnly ? moduleOrientation
+        : ValoraConfig.barVertical ? "vertical" : "horizontal"
+
+    function controlTarget(group: string): var {
+        return root.modulesOnly ? null : appearance.item?.controlTarget(group)
+    }
 
     implicitHeight: studioColumn.implicitHeight
 
@@ -18,32 +24,8 @@ Item {
         width: parent.width
         spacing: 10
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 10
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 2
-
-                Text {
-                    text: qsTr("Bar Studio")
-                    color: ValoraTheme.text
-                    font.pixelSize: 14
-                    font.weight: Font.DemiBold
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: qsTr("Configure appearance and drag modules into the layout. Changes apply live and are saved automatically.")
-                    color: ValoraTheme.textMuted
-                    font.pixelSize: 9
-                    wrapMode: Text.WordWrap
-                }
-            }
-        }
-
         ValoraSurface {
+            visible: root.modulesOnly
             Layout.fillWidth: true
             Layout.preferredHeight: 48
             surfaceRadius: ValoraTheme.radiusLarge
@@ -63,7 +45,7 @@ Item {
                     Layout.leftMargin: 5
                     text: qsTr("Editing layout")
                     color: ValoraTheme.textFaint
-                    font.pixelSize: 9
+                    font.pixelSize: 12
                     font.weight: Font.Medium
                 }
 
@@ -88,7 +70,16 @@ Item {
                         active: selected
                         transparentIdle: !selected
                         interactive: true
-                        hovered: modeMouse.containsMouse
+                        hovered: modeMouse.containsMouse || activeFocus
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: modelData.label
+                        Accessible.checked: selected
+                        Accessible.onPressAction: choose()
+                        Keys.onReturnPressed: choose()
+                        Keys.onSpacePressed: choose()
+                        Keys.onEnterPressed: choose()
+                        function choose(): void { root.moduleOrientation = String(modelData.id) }
                         pressed: modeMouse.pressed
                         showSheen: false
                         showInnerRim: false
@@ -112,7 +103,7 @@ Item {
                             Text {
                                 text: modeButton.modelData.label
                                 color: modeButton.selected ? ValoraTheme.text : ValoraTheme.textMuted
-                                font.pixelSize: 9
+                                font.pixelSize: 12
                                 font.weight: modeButton.selected ? Font.DemiBold : Font.Medium
                             }
                         }
@@ -122,22 +113,26 @@ Item {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.orientation = String(modeButton.modelData.id)
+                            onClicked: modeButton.choose()
                         }
                     }
                 }
             }
         }
 
-        ValoraBarAppearanceSettings {
-            visible: !root.modulesOnly
+        Loader {
+            id: appearance
+            active: !root.modulesOnly
+            visible: active
             Layout.fillWidth: true
+            sourceComponent: ValoraBarAppearanceSettings {}
         }
 
-        ValoraBarLayoutEditor {
-            visible: root.modulesOnly
+        Loader {
+            active: root.modulesOnly
+            visible: active
             Layout.fillWidth: true
-            orientation: root.orientation
+            sourceComponent: ValoraBarLayoutEditor { orientation: root.orientation }
         }
     }
 }
