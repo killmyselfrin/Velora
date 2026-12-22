@@ -76,7 +76,7 @@ Item {
             const index = pickerOptions.model.findIndex(entry => entry.key === control)
             const target = index >= 0 ? pickerOptions.itemAt(index)
                 : control === "wallpaperDirectory" ? directoryCard : pickerHeading
-            const top = root.transitions ? 0 : target.mapToItem(studioColumn, 0, 0).y
+            const top = root.transitions ? 0 : (target ?? pickerHeading).mapToItem(studioColumn, 0, 0).y
             scroller.contentY = Math.max(0, Math.min(top, scroller.contentHeight - scroller.height))
             flash.restart()
         })

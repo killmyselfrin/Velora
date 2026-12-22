@@ -218,6 +218,9 @@ Scope {
 
             ValoraSettingsSearch {
                 id: settingsSearch
+                // Give focus back to the panel before the next page is built.
+                // Clearing a text input alone leaves keyboard focus unowned.
+                onDismissed: workspace.forceActiveFocus()
                 visible: true
                 z: 50
                 width: Math.min(690, Math.max(160, workspace.width - 275))
@@ -243,6 +246,14 @@ Scope {
 
                 Behavior on opacity {
                     NumberAnimation { duration: ValoraMotion.standard }
+                }
+            }
+
+            Connections {
+                target: ValoraSettingsRouter
+                function onPageRequested(): void {
+                    if (settingsSearch.active)
+                        settingsSearch.dismiss()
                 }
             }
 

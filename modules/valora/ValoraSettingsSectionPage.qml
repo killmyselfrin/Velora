@@ -7,7 +7,8 @@ import QtQuick.Layouts
 Item {
     id: root
 
-    property string sectionKey: "general"
+    property string sectionKey: ""
+    property bool sectionReady: false
     property bool settingsEntered: false
     property bool extensionEntered: false
     property string highlightedControl: ""
@@ -22,6 +23,23 @@ Item {
     readonly property var extension: ValoraSettingsSectionRegistry.extension(sectionKey)
     readonly property var tabs: extension?.tabs ?? []
     property int subpage: 0
+
+    // Resolve the tab before enabling its loaders. A direct link to an editor
+    // should never construct the default section or the tabs it skips.
+    function openSection(key: string, control: string): void {
+        const changed = root.sectionKey !== key
+        if (changed) {
+            root.sectionReady = false
+            root.sectionKey = key
+        }
+        if (control !== "")
+            root.goTo(control)
+        else if (changed)
+            root.selectTab(0)
+        root.sectionReady = true
+        if (changed)
+            root.replayEntrance()
+    }
 
     function selectTab(index: int): void {
         subpage = index
@@ -51,7 +69,7 @@ Item {
             return
         if (ValoraSettingsSectionRegistry.ownsControl(root.sectionKey, needle)) {
             const group = ValoraSettingsSectionRegistry.controlGroup(root.sectionKey, needle)
-            root.selectTab(root.tabs.length ? (group === "modules" ? 2 : 1) : 0)
+            root.selectTab(root.extension?.groupTabs?.[group] ?? (root.tabs.length ? 1 : 0))
             root.highlightedControl = needle
             Qt.callLater(() => {
                 if (root.highlightedControl !== needle)
@@ -81,12 +99,6 @@ Item {
             highlightTimer.restart()
         })
     }
-
-    onSectionKeyChanged: {
-        root.selectTab(0)
-        Qt.callLater(root.replayEntrance)
-    }
-    Component.onCompleted: root.replayEntrance()
 
 
     Timer {
@@ -241,7 +253,7 @@ Item {
                 readonly property string preview: root.sectionKey === "desktop" ? "ValoraDesktopPreview.qml"
                     : root.extension?.previewSource ?? ""
                 width: parent.width
-                active: root.subpage === 0 && preview !== ""
+                active: root.sectionReady && root.subpage === 0 && preview !== ""
                 source: active ? Qt.resolvedUrl(preview) : ""
                 visible: active
                 height: item ? item.implicitHeight : 0
@@ -285,7 +297,7 @@ Item {
 
                     Repeater {
                         id: settingsRows
-                        model: root.entries
+                        model: root.sectionReady && root.subpage === 0 ? root.entries : []
 
                         delegate: Column {
                             id: setting
@@ -343,12 +355,12 @@ Item {
                 Loader {
                     id: extensionLoader
                     width: parent.width
-                    active: root.extensionSource !== "" && (!root.tabs.length || root.subpage > 0)
+                    active: root.sectionReady && root.extensionSource !== "" && (!root.tabs.length || root.subpage > 0)
                     source: root.extensionSource
 
                     onLoaded: {
-                        if (item && item.hasOwnProperty("modulesOnly"))
-                            item.modulesOnly = Qt.binding(() => root.subpage === 2)
+                        if (item && item.hasOwnProperty("subpage"))
+                            item.subpage = Qt.binding(() => root.subpage)
                     }
                 }
             }

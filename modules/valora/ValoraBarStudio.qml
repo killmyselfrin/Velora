@@ -7,7 +7,8 @@ import qs.modules.valora.config
 
 Item {
     id: root
-    property bool modulesOnly: false
+    property int subpage: 1
+    readonly property bool modulesOnly: subpage === 2
 
     property string moduleOrientation: ValoraConfig.barVertical ? "vertical" : "horizontal"
     readonly property string orientation: modulesOnly ? moduleOrientation
@@ -122,7 +123,7 @@ Item {
 
         Loader {
             id: appearance
-            active: !root.modulesOnly
+            active: root.subpage === 1
             visible: active
             Layout.fillWidth: true
             sourceComponent: ValoraBarAppearanceSettings {}

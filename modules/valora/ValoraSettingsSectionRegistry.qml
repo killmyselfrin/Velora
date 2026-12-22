@@ -13,6 +13,7 @@ QtObject {
             // shellSource composes it with the native live preview.
             source: "ValoraBarStudio.qml",
             tabs: [qsTr("Dock"), qsTr("Bar Studio"), qsTr("Bar modules")],
+            groupTabs: { modules: 2 },
             shellSource: "ValoraBarStudioShell.qml",
             previewSource: "ValoraDockPreview.qml",
             controlGroups: {

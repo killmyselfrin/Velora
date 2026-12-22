@@ -36,6 +36,10 @@ Item {
         scale: 1 / root.scale
         sourceComponent: Item {
             id: sky
+            // Keep the landing point while large panels cover the desktop.
+            readonly property bool inFlight: visible && !perch.running && !ValoraStartupState.introVisible
+                && !ValoraState.settingsOpen && !ValoraState.displaySettingsOpen
+                && !ValoraState.overviewOpen && !ValoraState.regionSelectorOpen
             readonly property var home: ValoraConfig.desktopWidgetPlacement(root.monitorName, "vela")
             readonly property real margin: Math.min(width / 2, height / 2, 60 + 96 * insect.scale)
             property real px: width * (home?.x ?? 0.5)
@@ -95,7 +99,7 @@ Item {
             }
 
             FrameAnimation {
-                running: sky.visible && !perch.running
+                running: sky.inFlight
                 onTriggered: {
                     sky.fly(Math.min(0.05, frameTime))
                     if (sky.rest > 0 && Math.hypot(sky.vx, sky.vy) < 20)
@@ -111,7 +115,7 @@ Item {
                 id: insect
                 width: 154
                 height: 138
-                flutter: !perch.running
+                flutter: sky.inFlight
                 airborne: true
                 gliding: sky.glide > 0
                 resting: sky.rest > 0

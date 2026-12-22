@@ -5,7 +5,7 @@ import QtQuick.Layouts
 
 Item {
     id: root
-    property bool modulesOnly: false
+    property int subpage: 0
 
     implicitHeight: shellColumn.implicitHeight
 
@@ -25,7 +25,7 @@ Item {
 
         ValoraBarStudio {
             id: editor
-            modulesOnly: root.modulesOnly
+            subpage: root.subpage
             Layout.fillWidth: true
             Layout.preferredHeight: implicitHeight
         }
