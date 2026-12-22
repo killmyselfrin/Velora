@@ -79,7 +79,33 @@ Singleton {
     signal thumbnailGenerated(directory: string)
     signal thumbnailGeneratedFile(filePath: string)
 
-    function load(): void {}
+    // Load titles once, on the first visit to the picker. Personal files keep
+    // their original names even when they share a basename with a bundled file.
+    property var bundledTitles: ({})
+    function load(): void {
+        if (!catalogFile.path)
+            catalogFile.path = ValoraPaths.join(ValoraPaths.bundledWallpaperDirectory, "catalog.json")
+    }
+
+    FileView {
+        id: catalogFile
+        onLoaded: {
+            const titles = {}
+            try {
+                for (const entry of JSON.parse(catalogFile.text())) {
+                    if (entry?.file && entry.title)
+                        titles[ValoraPaths.join(ValoraPaths.bundledWallpaperDirectory, entry.file)] = entry.title
+                }
+                root.bundledTitles = titles
+            } catch (error) {
+                console.warn("[Valora] Cannot read wallpaper titles:", error)
+            }
+        }
+    }
+
+    function displayName(path: string, fileName): string {
+        return root.bundledTitles[path] || fileName || path.split("/").pop()
+    }
 
     function cleanPath(value): string {
         return ValoraPaths.cleanPath(value)
