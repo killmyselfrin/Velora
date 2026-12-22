@@ -166,6 +166,8 @@ rg -q 'Reset overrides' modules/valora/ValoraMaterialYouEditor.qml \
   || fail 'Material You Studio lost reset-all control'
 rg -q 'wallpaperAdaptiveTheme' modules/valora/ValoraMaterialYouEditor.qml \
   || fail 'Material You Studio lost adaptive theme enable control'
+! rg -q 'wallpaperAdaptiveTheme[[:space:]]*=' modules/valora/ValoraThemeCatalog.qml \
+  || fail 'Appearance exposes a second Matugen switch'
 rg -q 'MATUGEN' modules/valora/ValoraMaterialYouEditor.qml \
   || fail 'Material You Studio does not identify its single Matugen palette engine'
 rg -q 'property string wallpaperPaletteProvider: "matugen"' modules/valora/config/ValoraConfig.qml \

@@ -8,7 +8,12 @@ trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 mkdir -p qs/modules/valora/{config,services}
 cp "$src"/Valora{ShellColors,MaterialYouEditor,WallpaperStudio,WallpaperHero,Slider,Theme,Surface,Icon,IconButton,BarFlow,BarChromaticWash}.qml "$src/ValoraColor.js" .
-cp "$src"/Valora{SettingsPageRegistry,SettingsControlRow,DesktopWidgetRegistry,Switch,Divider}.qml .
+cp "$src"/Valora{SettingsPageRegistry,SettingsControlRow,SettingsSearch,SettingsRouter,DesktopWidgetRegistry,Switch,Divider}.qml .
+cat > ValoraState.qml <<'QML'
+pragma Singleton
+import QtQuick
+QtObject { function setPrimaryOpen(key, value) {} }
+QML
 cat > ValoraActionRegistry.qml <<'QML'
 pragma Singleton
 import QtQuick
@@ -113,6 +118,16 @@ import QtQuick
 import qs.modules.valora.config
 import qs.modules.valora.services
 Item {
+    id: screen
+    property bool dismissed: false
+    ValoraSettingsSearch {
+        id: search
+        width: 440
+        onDismissed: {
+            screen.dismissed = true
+            screen.forceActiveFocus()
+        }
+    }
     ValoraBarFlow { id: clock; onScreen: true }
     Rectangle {
         width: 360; height: 48
@@ -127,6 +142,13 @@ Item {
     ValoraShellColors { id: narrow; width: 320; height: implicitHeight }
     function check(ok, label) { if (!ok) throw Error(label) }
     Component.onCompleted: {
+        search.focusSearch()
+        search.query = "matugen"
+        check(search.filteredEntries.length === 1, "unique color search result")
+        search.activate(0)
+        check(screen.dismissed && !search.query && screen.focus, "focus not restored after search")
+        check(ValoraSettingsRouter.requestedPageKey === "themes"
+            && ValoraSettingsRouter.requestedControlKey === "wallpaperAdaptiveTheme", "color shortcut")
         check(!clock.animating, "disabled clock")
         ValoraConfig.barChromaticFlow = true
         check(clock.animating && clock.primary == ValoraConfig.wallpaperFlowColorA, "raw color pair")
@@ -156,11 +178,13 @@ Item {
         editor.roleFilter = "on primary"
         check(editor.filteredRoles(["primary","on_primary"]).length === 1, "role search")
         editor.setRoleColor("primary","#aa1122")
+        check(editor.overrideCount === 1, "override count stale")
         check(String(ValoraTheme.accent) === "#aa1122", "manual")
         ValoraConfig.wallpaperAdaptiveTheme = false
         check(String(ValoraTheme.accent) === "#aa1122", "keep manual")
         check(String(clock.primary) === "#aa1122", "manual bar")
         editor.clearRoleColor("primary")
+        check(editor.overrideCount === 0, "clear left a custom color")
         ValoraConfig.themePreset = ""
         check(String(ValoraTheme.accent) === original && editor.colorFor("primary") == ValoraTheme.accent,"restore")
         console.log("PASS shell colors")

@@ -68,6 +68,9 @@ Window {
                 win.check(!extensions.extension(key).tabs?.length, "duplicate tab " + key)
 
             const legacyRoutes = [
+                ["matugen", "themes", "wallpaperAdaptiveTheme"],
+                ["interface:wallpaperAdaptiveTheme", "themes", "wallpaperAdaptiveTheme"],
+                ["wallpapers:wallpaperAdaptiveTheme", "themes", "wallpaperAdaptiveTheme"],
                 ["sound", "notifications", "uiSounds"], ["idle", "lockscreen", "awakeDuringMedia"],
                 ["interface:hotCornersEnabled", "hyprland", "hotCornersEnabled"],
                 ["appearance:notificationBodyLines", "notifications", "notificationBodyLines"],
@@ -87,6 +90,9 @@ Window {
             win.check(router.requestedControlKey === "desktopWidgetVela", "stale acknowledgment lost target")
             win.check(!router.request("no-such-page", ""), "invalid page opened")
             win.check(registry.rankedSearch(index, "vela")[0].key === "desktopWidgetVela", "Vela not found")
+            win.check(registry.rankedSearch(index, "matugen")[0].key === "wallpaperAdaptiveTheme", "Matugen missing")
+            win.check(registry.rankedSearch(index, "barStylePreset")[0].section === "bar", "Bar presets missing")
+            win.check(registry.rankedSearch(index, "shortcuts")[0].key === "keybinds", "Keyboard alias lost")
             win.check(registry.rankedSearch(index, "LOCAL_QUERY")[0].key === "hotCornersEnabled", "corner search")
             console.log("Settings routes passed", index.length)
             Qt.quit()

@@ -161,7 +161,7 @@ Item {
                 clip: true
                 Image {
                     anchors.fill: parent
-                    source: ValoraConfig.wallpaperPath.length && !ValoraWallpapers.isVideo(ValoraConfig.wallpaperPath)
+                    source: root.appearanceOnly ? "" : ValoraConfig.wallpaperPath.length && !ValoraWallpapers.isVideo(ValoraConfig.wallpaperPath)
                         ? ValoraPaths.fileUrl(ValoraConfig.wallpaperPath) : ValoraPaths.defaultWallpaperUrl
                     fillMode: Image.PreserveAspectCrop
                     sourceSize.width: 1280
@@ -191,7 +191,7 @@ Item {
                 Layout.leftMargin: 16; Layout.rightMargin: 16
                 spacing: 10
                 Repeater {
-                    model: root.starterWallpapers
+                    model: root.appearanceOnly ? [] : root.starterWallpapers
                     delegate: Rectangle {
                         required property var modelData
                         readonly property string path: ValoraPaths.join(modelData.directory?.length ? modelData.directory : ValoraPaths.bundledWallpaperDirectory, modelData.file)
@@ -607,15 +607,6 @@ Item {
                     visible: root.appearanceOnly
                     Layout.fillWidth: true
                 }
-                StyleToggle {
-                    visible: root.appearanceOnly
-                    Layout.fillWidth: true
-                    title: "Matugen"
-                    detail: qsTr("Apply wallpaper colors to the entire shell")
-                    checked: ValoraConfig.wallpaperAdaptiveTheme
-                    onUserToggled: value => ValoraConfig.wallpaperAdaptiveTheme = value
-                }
-
                 StyleSlider { icon: "rounded_corner"; Layout.fillWidth: true; title: qsTr("Corner radius"); detail: qsTr("Global roundness without changing layout"); value: Number(root.styleValue("radiusScale", 1.0)); minimum: 0.7; maximum: 1.4; step: 0.05; multiplier: 100; suffix: "%"; onUserChanged: value => root.setStyle("radiusScale", value) }
             }
 
@@ -790,7 +781,7 @@ Item {
                         rowSpacing: 7
 
                         Repeater {
-                            model: root.accents
+                            model: root.appearanceOnly ? [] : root.accents
 
                             delegate: ValoraSurface {
                                 id: accentButton
@@ -852,7 +843,7 @@ Item {
                         rowSpacing: 7
 
                         Repeater {
-                            model: root.palette
+                            model: root.appearanceOnly ? [] : root.palette
 
                             delegate: Rectangle {
                                 id: swatch
@@ -1128,8 +1119,10 @@ Item {
                 }
             }
 
-            ValoraThemePresetManager {
-                visible: !root.appearanceOnly
+            Loader {
+                active: !root.appearanceOnly
+                visible: active
+                sourceComponent: ValoraThemePresetManager {}
                 Layout.fillWidth: true
                 Layout.leftMargin: 16
                 Layout.rightMargin: 16

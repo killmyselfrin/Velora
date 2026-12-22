@@ -8,6 +8,15 @@ on:
       - 'modules/valora/ValoraDesktopVelaWidget.qml'
       - 'modules/valora/ValoraPanelPlacement.js'
       - 'modules/valora/ValoraWallpaperStudio.qml'
+      - 'modules/valora/ValoraMaterialYouEditor.qml'
+      - 'modules/valora/ValoraBarStudio*.qml'
+      - 'modules/valora/ValoraClock.qml'
+      - 'modules/valora/ValoraDayPanel.qml'
+      - 'modules/valora/ValoraTimeSource.qml'
+      - 'modules/valora/services/ValoraMonitorManager.qml'
+      - 'translations/valora/ru_RU*.json'
+      - 'tests/test-time-source.py'
+      - 'tests/test-settings-policies.py'
       - 'assets/icons/valora*.svg'
       - 'tests/test-settings-routes.py'
       - 'tests/test-vela.py'
@@ -23,6 +32,15 @@ on:
       - 'modules/valora/ValoraDesktopVelaWidget.qml'
       - 'modules/valora/ValoraPanelPlacement.js'
       - 'modules/valora/ValoraWallpaperStudio.qml'
+      - 'modules/valora/ValoraMaterialYouEditor.qml'
+      - 'modules/valora/ValoraBarStudio*.qml'
+      - 'modules/valora/ValoraClock.qml'
+      - 'modules/valora/ValoraDayPanel.qml'
+      - 'modules/valora/ValoraTimeSource.qml'
+      - 'modules/valora/services/ValoraMonitorManager.qml'
+      - 'translations/valora/ru_RU*.json'
+      - 'tests/test-time-source.py'
+      - 'tests/test-settings-policies.py'
       - 'assets/icons/valora*.svg'
       - 'tests/test-settings-routes.py'
       - 'tests/test-vela.py'
@@ -54,6 +72,8 @@ jobs:
           pip install PySide6-Essentials==6.11.2
           export QML=pyside6-qml
           python tests/test-settings-routes.py
+          python tests/test-time-source.py
+          python tests/test-settings-policies.py
           python tests/test-vela.py
           python tests/test-system-panel.py
           python tests/test-control-radios.py

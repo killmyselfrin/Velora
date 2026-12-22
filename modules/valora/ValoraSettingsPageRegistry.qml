@@ -67,6 +67,7 @@ QtObject {
     })
 
     readonly property var routeAliases: ({
+        "matugen": { page: "themes", control: "wallpaperAdaptiveTheme" },
         [qsTr("Idle").toLowerCase()]: { page: "lockscreen", control: "awakeDuringMedia" },
         [qsTr("Interface sounds").toLowerCase()]: { page: "notifications", control: "uiSounds" },
         "idle": { page: "lockscreen", control: "awakeDuringMedia" },
@@ -265,6 +266,8 @@ QtObject {
     })
 
     readonly property var searchOnlyEntries: [
+        { section: "themes", key: "wallpaperAdaptiveTheme", label: qsTr("Wallpaper adaptive theme"), detail: "Matugen · Material You", icon: "palette" },
+        { section: "bar", key: "barStylePreset", label: qsTr("Bar presets"), detail: qsTr("Bar Studio"), icon: "dock_to_top" },
         { section: "wallpapers", key: "wallpaperTransitionEffect", label: qsTr("Wallpaper transitions"), detail: qsTr("Wallpapers") },
         { section: "wallpapers", key: "wallpaperPickerStyle", label: qsTr("Wallpaper picker"), detail: qsTr("Wallpapers") },
         { section: "wallpapers", key: "wallpaperDirectory", label: qsTr("Wallpaper directory"), detail: qsTr("Wallpapers") },
@@ -320,6 +323,8 @@ QtObject {
         if (index < 0)
             return null
         const pageKey = root.pages[index].key
+        if (explicitControl === "wallpaperAdaptiveTheme" && ["interface", "wallpapers"].includes(pageKey))
+            return { page: "themes", control: explicitControl }
         if (pageKey === "desktop" && root.sectionSchemas.wallpapers.entries.some(entry => entry.key === explicitControl))
             return { page: "wallpapers", control: explicitControl }
         if (pageKey === "interface" && explicitControl) {
@@ -389,7 +394,23 @@ QtObject {
                 })
             }
         }
-        return result
+        // Build the localized index once per catalog change, not per keystroke.
+        const aliases = Object.keys(root.aliases).filter(alias => !root.routeAliases[alias])
+        const routes = Object.keys(root.routeAliases)
+        return result.map(entry => {
+            const names = aliases.filter(alias => root.aliases[alias] === entry.section)
+            for (const alias of routes) {
+                const route = root.routeAliases[alias]
+                if (route.page === entry.section && route.control === entry.key)
+                    names.push(alias)
+            }
+            const text = root.normalizeSearch([entry.label, entry.detail, entry.description ?? "",
+                entry.key, entry.section, names.join(" ")].join(" "))
+            return Object.assign({}, entry, {
+                searchLabel: root.normalizeSearch(entry.label), searchKey: root.normalizeSearch(entry.key),
+                searchText: text, searchTokens: text.split(" ")
+            })
+        })
     }
 
     function normalizeSearch(value: string): string {
@@ -416,18 +437,12 @@ QtObject {
         const ranked = []
         for (let index = 0; index < entries.length; ++index) {
             const entry = entries[index]
-            const label = root.normalizeSearch(entry.label)
-            const key = root.normalizeSearch(entry.key)
-            const aliases = Object.keys(root.aliases).filter(alias => {
-                const route = root.routeAliases[alias]
-                return route ? route.page === entry.section && route.control === entry.key
-                    : root.aliases[alias] === entry.section
-            })
-            const text = root.normalizeSearch([entry.label, entry.detail, entry.description ?? "",
-                entry.key, entry.section, aliases.join(" ")].join(" "))
+            const label = entry.searchLabel
+            const key = entry.searchKey
+            const text = entry.searchText
             const exact = words.every(word => text.includes(word))
             if (!exact && !words.every(word => text.includes(word)
-                    || text.split(" ").some(token => root.transposed(word, token))))
+                    || (word.length >= 4 && entry.searchTokens.some(token => root.transposed(word, token)))))
                 continue
             const score = !exact ? 10 : label === query || key === query ? 100
                 : label.startsWith(query) ? 80

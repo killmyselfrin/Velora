@@ -20,9 +20,14 @@ Item {
         { title: qsTr("Status & borders"), roles: ["error", "on_error", "error_container", "on_error_container", "outline", "outline_variant", "inverse_surface", "inverse_on_surface", "inverse_primary", "scrim", "shadow", "surface_tint"] }
     ]
 
-    function overrides(): var {
-        return ValoraConfig.sanitizeStyle(ValoraConfig.style).materialOverrides
+    readonly property var overrides: ValoraConfig.sanitizeStyle(ValoraConfig.style).materialOverrides
+    readonly property int overrideCount: Object.keys(root.overrides).length
+
+    function focusSource(): void {
+        scroller.contentY = 0
+        adaptiveSwitch.forceActiveFocus()
     }
+
     function filteredRoles(roles: var): var {
         const query = root.roleFilter.trim().toLowerCase()
         return query.length === 0
@@ -30,7 +35,7 @@ Item {
             : roles.filter(role => role.replace(/_/g, " ").toLowerCase().includes(query))
     }
     function colorFor(role: string): color {
-        const manual = root.overrides()[role]
+        const manual = root.overrides[role]
         if (manual) return manual
         const palette = ValoraConfig.wallpaperAdaptivePalette
         const modePalette = palette && palette[root.selectedMode] ? palette[root.selectedMode] : ({})
@@ -54,12 +59,12 @@ Item {
     function setRoleColor(role: string, value: string): void {
         const hex = String(value ?? "")
         if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return
-        const next = Object.assign({}, root.overrides())
+        const next = Object.assign({}, root.overrides)
         next[role] = hex.toLowerCase()
         root.writeOverrides(next)
     }
     function clearRoleColor(role: string): void {
-        const next = Object.assign({}, root.overrides())
+        const next = Object.assign({}, root.overrides)
         delete next[role]
         root.writeOverrides(next)
     }
@@ -69,14 +74,24 @@ Item {
             ValoraConfig.wallpaperPaletteProvider = "matugen"
     }
 
+    component RoleAction: ValoraIconButton {
+        required property string title
+        Accessible.role: Accessible.Button
+        Accessible.name: title
+        Accessible.onPressAction: clicked()
+        Controls.ToolTip.visible: hovered
+        Controls.ToolTip.delay: 450
+        Controls.ToolTip.text: title
+    }
+
     ColorDialog {
         id: picker
         title: qsTr("Edit Material You color")
-        selectedColor: root.colorFor(root.selectedRole)
         onAccepted: root.setRoleColor(root.selectedRole, selectedColor.toString())
     }
 
     Flickable {
+        id: scroller
         anchors.fill: parent
         contentWidth: width
         contentHeight: page.implicitHeight + 40
@@ -86,76 +101,65 @@ Item {
         ColumnLayout {
             id: page
             width: parent.width
-            spacing: 18
+            spacing: ValoraTheme.spacingLarge
 
-            GridLayout {
-                id: studioHeader
-                readonly property bool compact: width < 430
-                columns: compact ? 1 : 2
+            ValoraSurface {
                 Layout.fillWidth: true
                 Layout.leftMargin: 20
                 Layout.rightMargin: 20
-                Layout.topMargin: 18
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 3
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("Material You Studio"); color: ValoraTheme.text; font.pixelSize: 22; font.weight: Font.DemiBold }
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: qsTr("A complete semantic color system for the whole shell."); color: ValoraTheme.textMuted; font.pixelSize: 12 }
-                }
-                Controls.Button {
-                    Layout.alignment: studioHeader.compact ? Qt.AlignLeft : Qt.AlignRight
-                    text: qsTr("Reset overrides")
-                    enabled: Object.keys(root.overrides()).length > 0
-                    onClicked: root.writeOverrides({})
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.leftMargin: 20
-                Layout.rightMargin: 20
-                radius: 18
-                color: ValoraTheme.surfaceRaised
-                border.color: ValoraTheme.border
+                Layout.topMargin: 8
+                surfaceRadius: ValoraTheme.radiusLarge
+                idleColor: ValoraTheme.surfaceRaised
+                border.color: adaptiveSwitch.activeFocus ? ValoraTheme.accent : ValoraTheme.borderFaint
+                showSheen: false
                 implicitHeight: sourcePanel.implicitHeight + 28
+
                 ColumnLayout {
                     id: sourcePanel
                     anchors.fill: parent
                     anchors.margins: 14
-                    spacing: 8
+                    spacing: ValoraTheme.spacing
                     RowLayout {
                         Layout.fillWidth: true
-                        Text { Layout.fillWidth: true; text: qsTr("Color source"); color: ValoraTheme.text; font.pixelSize: 14; font.weight: Font.DemiBold }
-                        Item { Layout.fillWidth: true }
+                        spacing: ValoraTheme.spacing
+                        ValoraIcon {
+                            text: "palette"
+                            color: ValoraTheme.accent
+                            iconSize: 20
+                        }
+                        Text {
+                            id: sourceTitle
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            text: qsTr("Wallpaper adaptive theme")
+                            color: ValoraTheme.text
+                            font.family: ValoraTheme.interfaceFont
+                            font.pixelSize: ValoraTheme.typeBody
+                            font.weight: Font.DemiBold
+                            wrapMode: Text.WordWrap
+                        }
                         Text {
                             text: qsTr("MATUGEN")
                             color: ValoraTheme.accent
+                            font.letterSpacing: 0.8
                             font.pixelSize: 10
                             font.weight: Font.DemiBold
                         }
+                        ValoraSwitch {
+                            id: adaptiveSwitch
+                            checked: ValoraConfig.wallpaperAdaptiveTheme
+                            Accessible.role: Accessible.CheckBox
+                            Accessible.name: sourceTitle.text
+                            Accessible.checked: checked
+                            Accessible.onPressAction: toggled(!checked)
+                            onToggled: value => ValoraConfig.wallpaperAdaptiveTheme = value
+                        }
                     }
-                    Controls.Switch {
+                    ValoraShellColors {
+                        embedded: true
                         Layout.fillWidth: true
-                        text: qsTr("Wallpaper adaptive theme")
-                        checked: ValoraConfig.wallpaperAdaptiveTheme
-                        onToggled: ValoraConfig.wallpaperAdaptiveTheme = checked
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: ValoraConfig.wallpaperAdaptiveTheme
-                            ? qsTr("Matugen generates the full dark and light Material You schemes from your wallpaper. Manual role overrides have priority.")
-                            : qsTr("Enable adaptive colors to let Matugen apply wallpaper-derived semantic roles across Valora.")
-                        color: ValoraTheme.textMuted
-                        font.pixelSize: 11
-                        wrapMode: Text.WordWrap
                     }
                 }
-            }
-
-            ValoraShellColors {
-                Layout.fillWidth: true
-                Layout.leftMargin: 20
-                Layout.rightMargin: 20
             }
 
             Rectangle {
@@ -186,21 +190,45 @@ Item {
                             font.weight: Font.DemiBold
                             wrapMode: Text.WordWrap
                         }
-                        Controls.Button {
-                            Layout.fillWidth: previewHeader.compact
-                            Layout.minimumWidth: 0
-                            text: qsTr("Dark")
-                            checkable: true
-                            checked: root.selectedMode === "dark"
-                            onClicked: root.selectedMode = "dark"
-                        }
-                        Controls.Button {
-                            Layout.fillWidth: previewHeader.compact
-                            Layout.minimumWidth: 0
-                            text: qsTr("Light")
-                            checkable: true
-                            checked: root.selectedMode === "light"
-                            onClicked: root.selectedMode = "light"
+                        Repeater {
+                            model: ["dark", "light"]
+                            delegate: ValoraSurface {
+                                id: previewMode
+                                required property string modelData
+                                Layout.fillWidth: previewHeader.compact
+                                implicitWidth: Math.max(84, modeLabel.implicitWidth + 26)
+                                implicitHeight: 32
+                                surfaceRadius: ValoraTheme.radiusSmall
+                                active: root.selectedMode === modelData
+                                activeColor: ValoraTheme.accentSoft
+                                hovered: modeMouse.containsMouse || activeFocus
+                                showSheen: false
+                                activeFocusOnTab: true
+                                Accessible.role: Accessible.RadioButton
+                                Accessible.name: modeLabel.text
+                                Accessible.checked: active
+                                Accessible.onPressAction: selectMode()
+                                Keys.onReturnPressed: selectMode()
+                                Keys.onEnterPressed: selectMode()
+                                Keys.onSpacePressed: selectMode()
+                                function selectMode(): void { root.selectedMode = modelData }
+                                Text {
+                                    id: modeLabel
+                                    anchors.centerIn: parent
+                                    text: previewMode.modelData === "dark" ? qsTr("Dark") : qsTr("Light")
+                                    font.family: ValoraTheme.interfaceFont
+                                    font.pixelSize: ValoraTheme.typeLabel
+                                    font.weight: Font.DemiBold
+                                    color: previewMode.active ? ValoraTheme.accent : ValoraTheme.text
+                                }
+                                MouseArea {
+                                    id: modeMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: previewMode.selectMode()
+                                }
+                            }
                         }
                     }
                     Rectangle {
@@ -253,13 +281,6 @@ Item {
                             }
                         }
                     }
-                    Text {
-                        Layout.fillWidth: true
-                        text: qsTr("Changes are saved to native.json and immediately update components using the shared theme roles.")
-                        color: ValoraTheme.textFaint
-                        font.pixelSize: 10
-                        wrapMode: Text.WordWrap
-                    }
                 }
             }
 
@@ -270,9 +291,27 @@ Item {
                 spacing: 12
                 RowLayout {
                     Layout.fillWidth: true
-                    Text { text: qsTr("Semantic color roles"); color: ValoraTheme.text; font.pixelSize: 16; font.weight: Font.DemiBold }
-                    Item { Layout.fillWidth: true }
-                    Text { text: qsTr("%1 custom").arg(Object.keys(root.overrides()).length); color: ValoraTheme.textMuted; font.pixelSize: 11 }
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        wrapMode: Text.WordWrap
+                        text: qsTr("Semantic color roles")
+                        color: ValoraTheme.text
+                        font.pixelSize: 16
+                        font.weight: Font.DemiBold
+                    }
+                    Text {
+                        visible: root.overrideCount > 0
+                        text: qsTr("%1 custom").arg(root.overrideCount)
+                        color: ValoraTheme.textMuted
+                        font.pixelSize: ValoraTheme.typeLabel
+                    }
+                    RoleAction {
+                        visible: root.overrideCount > 0
+                        icon: "restart_alt"
+                        title: qsTr("Reset overrides")
+                        onClicked: root.writeOverrides({})
+                    }
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -280,14 +319,30 @@ Item {
                     Controls.TextField {
                         id: roleSearch
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        implicitHeight: 36
+                        leftPadding: 12
+                        rightPadding: 12
+                        color: ValoraTheme.text
+                        selectedTextColor: ValoraTheme.onAccent
+                        selectionColor: ValoraTheme.accent
+                        placeholderTextColor: ValoraTheme.textMuted
+                        font.family: ValoraTheme.interfaceFont
+                        font.pixelSize: ValoraTheme.typeLabel
+                        background: Rectangle {
+                            radius: ValoraTheme.radiusSmall
+                            color: ValoraTheme.surfaceDeep
+                            border.color: roleSearch.activeFocus ? ValoraTheme.accent : ValoraTheme.borderFaint
+                        }
                         placeholderText: qsTr("Search semantic roles")
                         text: root.roleFilter
                         selectByMouse: true
                         onTextChanged: root.roleFilter = text
                     }
-                    Controls.ToolButton {
+                    RoleAction {
                         visible: root.roleFilter.length > 0
-                        text: qsTr("Clear")
+                        icon: "close"
+                        title: qsTr("Clear")
                         onClicked: { roleSearch.clear(); roleSearch.forceActiveFocus() }
                     }
                 }
@@ -307,12 +362,16 @@ Item {
                             Repeater {
                                 model: root.filteredRoles(modelData.roles)
                                 delegate: Rectangle {
+                                    id: roleRow
                                     required property string modelData
+                                    readonly property string title: modelData.replace(/_/g, " ")
+                                    readonly property bool custom: Boolean(root.overrides[modelData])
+                                    readonly property color tone: root.colorFor(modelData)
                                     Layout.fillWidth: true
                                     implicitHeight: 54
                                     radius: 12
                                     color: ValoraTheme.surface
-                                    border.color: root.overrides()[modelData] ? ValoraTheme.accent : ValoraTheme.borderFaint
+                                    border.color: custom ? ValoraTheme.accent : ValoraTheme.borderFaint
                                     RowLayout {
                                         anchors.fill: parent
                                         anchors.margins: 8
@@ -321,23 +380,46 @@ Item {
                                             Layout.preferredWidth: 34
                                             Layout.preferredHeight: 34
                                             radius: 9
-                                            color: root.colorFor(modelData)
+                                            color: roleRow.tone
                                             border.color: ValoraTheme.border
                                         }
                                         ColumnLayout {
                                             Layout.fillWidth: true
                                             spacing: 1
-                                            Text { text: modelData.replace(/_/g, " "); color: ValoraTheme.text; font.pixelSize: 11; font.weight: Font.Medium }
-                                            Text { text: root.overrides()[modelData] ? qsTr("Custom override") : qsTr("Generated / preset"); color: ValoraTheme.textFaint; font.pixelSize: 9 }
+                                            Layout.minimumWidth: 0
+                                            Text {
+                                                Layout.fillWidth: true
+                                                elide: Text.ElideRight
+                                                text: roleRow.title
+                                                color: ValoraTheme.text
+                                                font.pixelSize: ValoraTheme.typeLabel
+                                                font.weight: Font.Medium
+                                            }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                elide: Text.ElideRight
+                                                text: String(roleRow.tone).toUpperCase()
+                                                color: roleRow.custom ? ValoraTheme.accent : ValoraTheme.textMuted
+                                                font.pixelSize: ValoraTheme.typeTiny
+                                            }
                                         }
-                                        Controls.ToolButton {
-                                            text: qsTr("Edit")
-                                            onClicked: { root.selectedRole = modelData; picker.open() }
+                                        RoleAction {
+                                            icon: "edit"
+                                            title: qsTr("Edit") + " " + roleRow.title
+                                            onClicked: {
+                                                root.selectedRole = roleRow.modelData
+                                                picker.selectedColor = roleRow.tone
+                                                picker.open()
+                                            }
                                         }
-                                        Controls.ToolButton {
-                                            visible: Boolean(root.overrides()[modelData])
-                                            text: qsTr("Reset")
-                                            onClicked: root.clearRoleColor(modelData)
+                                        Loader {
+                                            active: roleRow.custom
+                                            visible: active
+                                            sourceComponent: RoleAction {
+                                                icon: "undo"
+                                                title: qsTr("Reset") + " " + roleRow.title
+                                                onClicked: root.clearRoleColor(roleRow.modelData)
+                                            }
                                         }
                                     }
                                 }
