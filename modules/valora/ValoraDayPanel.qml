@@ -34,8 +34,8 @@ Scope {
         active: ValoraState.calendarOpen && !ValoraState.screenLocked
         PanelWindow {
             id: panel
-            visible: ValoraState.calendarOpen && !ValoraState.screenLocked && !!root.focusedScreen
             screen: root.focusedScreen
+            onScreenChanged: ValoraFocusGrab.remapLoadedPanel(panel, "calendar")
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"

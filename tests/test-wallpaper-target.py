@@ -8,7 +8,10 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlComponent, QQmlEngine
 
-source = (Path(__file__).resolve().parents[1] / "modules/valora/ValoraWallpaperSelector.qml").read_text()
+module = Path(__file__).resolve().parents[1] / "modules/valora"
+source = (module / "ValoraWallpaperSelector.qml").read_text()
+focus = (module / "ValoraFocusGrab.qml").read_text()
+remap = focus[focus.index("    function remapLoadedPanel("):focus.index("    function hasActive(")]
 
 
 def section(start, end):
@@ -45,7 +48,9 @@ Item {
     QtObject {
         id: shell
         property bool wallpaperSelectorOpen: true
+        property bool screenLocked: false
         function setPrimaryOpen(name, open) { wallpaperSelectorOpen = open }
+        function surfaceOpen(name) { return name === "wallpaper" && wallpaperSelectorOpen }
     }
     QtObject {
         id: config
@@ -72,7 +77,23 @@ Item {
         property bool browsing: true
         property var currentItem: ({filePath:"mist", isDirectory:false, pointed:true})
     }
-""" + state + handlers + timer + picker + """
+    QtObject {
+        id: layer
+        property bool visible: false
+        property var screen
+    }
+    readonly property bool mapped: layer.visible
+""" + state + handlers + timer + picker + remap + """
+    function move(mode: string): void {
+        layer.visible = false
+        layer.screen = mode === "detached" ? null : {name:"B"}
+        shell.screenLocked = false
+        shell.wallpaperSelectorOpen = true
+        remapLoadedPanel(layer, "wallpaper")
+        if (mode === "close") shell.wallpaperSelectorOpen = false
+        if (mode === "lock") shell.screenLocked = true
+    }
+
     function check(): string {
         const choice = targetMonitorChoice
         choice.activated(1)
@@ -149,4 +170,9 @@ assert component.isReady(), [error.toString() for error in component.errors()]
 probe = component.create()
 result = probe.check()
 assert result == "ok", result
+for mode in ("open", "close", "lock", "detached"):
+    probe.move(mode)
+    assert not probe.property("mapped"), "panel was mapped during the screen change"
+    app.processEvents()
+    assert probe.property("mapped") == (mode == "open"), mode
 print("Wallpaper picker target, preview, unplug, reconnect and explicit application passed")

@@ -161,8 +161,8 @@ Scope {
         sourceComponent: PanelWindow {
             id: panelWindow
 
-            visible: ValoraState.wallpaperSelectorOpen && !ValoraState.screenLocked && !!root.focusedScreen
             screen: root.focusedScreen
+            onScreenChanged: ValoraFocusGrab.remapLoadedPanel(panelWindow, "wallpaper")
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             exclusiveZone: 0

@@ -50,6 +50,17 @@ Singleton {
         root.removePersistent(window)
     }
 
+    // Only for windows whose lifetime is controlled by a Loader. Quickshell
+    // unmaps them when an output disappears. Showing them in the middle of
+    // the screen change can create a regular window instead of a layer.
+    function remapLoadedPanel(window, surfaceId: string): void {
+        Qt.callLater(() => {
+            if (window?.screen && !window.visible && !ValoraState.screenLocked
+                    && ValoraState.surfaceOpen(surfaceId))
+                window.visible = true
+        })
+    }
+
     function hasActive(element): bool {
         if (!element)
             return false

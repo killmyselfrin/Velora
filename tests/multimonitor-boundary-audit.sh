@@ -45,11 +45,20 @@ done
 # A removed Wayland output can unmap a layer while its open flag is still
 # true. Re-evaluate visibility when the chosen output changes. Reading the
 # PanelWindow's own screen inside visible causes a Qt binding loop.
-for surface in Launcher ControlCenter DayPanel Settings DisplaySettings TaskManager MediaOverlay Overview Overlay WallpaperSelector; do
+for surface in Launcher ControlCenter Settings DisplaySettings TaskManager MediaOverlay Overview Overlay; do
   file="modules/valora/Valora$surface.qml"
   rg -q '^\s*visible: .*&& !!root\.focusedScreen$' "$file" \
     || fail "$file can stay hidden after the active output is unplugged"
 done
+for pair in 'DayPanel:calendar' 'WallpaperSelector:wallpaper'; do
+  file="modules/valora/Valora${pair%:*}.qml"
+  rg -q "onScreenChanged: ValoraFocusGrab\.remapLoadedPanel\(\w+, \"${pair#*:}\"\)" "$file" \
+    || fail "$file must wait for layer-shell to switch screens before remapping"
+done
+rg -Uq 'function remapLoadedPanel\([^\n]+\n\s*Qt\.callLater\(' modules/valora/ValoraFocusGrab.qml \
+  || fail 'Loader-owned panels must recover outside the screen-change handler'
+rg -Fq 'ValoraState.surfaceOpen(surfaceId)' modules/valora/ValoraFocusGrab.qml \
+  || fail 'never reshow a closed panel'
 
 # DropShelf can be invoked by a specific hot corner. It therefore remembers the
 # concrete invocation monitor in its transient service and only falls back to
