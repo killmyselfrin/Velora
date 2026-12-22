@@ -117,33 +117,27 @@ Scope {
                             ctx.fillStyle = aura
                             ctx.globalAlpha = 0.22
                             ctx.fillRect(-250, -250, 500, 500)
-                            for (let side = 0; side < 2; side++) {
-                                ctx.scale(-1, 1)
-                                for (let i = 0; i < 32; i++) {
-                                    const f = i / 31
-                                    ctx.beginPath()
-                                    ctx.moveTo(32, -6)
-                                    ctx.bezierCurveTo(120, -116 - 90 * f, 246 + 150 * f, -138, 202 + 94 * f, -92 + 35 * f)
-                                    ctx.bezierCurveTo(157, 17 + 27 * f, 91, 24 - 22 * f, 32, -6)
-                                    ctx.moveTo(30, 8)
-                                    ctx.bezierCurveTo(144, -5, 221 + 26 * f, 38 + 65 * f, 128, 69 + 40 * f)
-                                    ctx.bezierCurveTo(82, 98, 63, 45, 30, 8)
-                                    ctx.strokeStyle = i < 16 ? ink : edge
-                                    ctx.globalAlpha = 0.05 + 0.17 * Math.sin(Math.PI * f)
-                                    ctx.lineWidth = 0.8
-                                    ctx.stroke()
-                                }
-                            }
-                            ctx.fillStyle = ink
-                            for (let i = 1; i < 230; ++i) {
-                                const angle = i * 2.4
-                                const r = Math.sqrt(i / 230)
-                                const x = 440 * r * Math.cos(angle)
-                                const y = 224 * r * Math.sin(angle)
-                                if (y > 115 && Math.abs(x) < 200) continue
-                                ctx.globalAlpha = (1 - r) * 0.78
-                                const size = i % 9 ? 1.4 : 3
-                                ctx.fillRect(x, y, size, size)
+                            // A single, static trail falls away to either edge.
+                            // The mark moves over it without repainting the canvas.
+                            const trail = ctx.createLinearGradient(-440, 0, 440, 0)
+                            const clear = Qt.rgba(ink.r, ink.g, ink.b, 0)
+                            trail.addColorStop(0, clear)
+                            trail.addColorStop(0.23, ink)
+                            trail.addColorStop(0.47, clear)
+                            trail.addColorStop(0.53, clear)
+                            trail.addColorStop(0.77, edge)
+                            trail.addColorStop(1, clear)
+                            ctx.strokeStyle = trail
+                            ctx.lineWidth = 0.9
+                            for (let i = 0; i < 21; ++i) {
+                                const f = i / 20
+                                ctx.globalAlpha = 0.08 + 0.16 * Math.sin(Math.PI * f)
+                                ctx.beginPath()
+                                ctx.moveTo(-450, 62 - 50 * f)
+                                ctx.bezierCurveTo(-305, 138 - 88 * f, -252, -161 + 190 * f, -94, 9)
+                                ctx.moveTo(94, 9)
+                                ctx.bezierCurveTo(232, 115 - 140 * f, 298, -135 + 40 * f, 450, -136 + 126 * f)
+                                ctx.stroke()
                             }
                         }
                     }
@@ -152,9 +146,9 @@ Scope {
                 ValoraDesktopVelaWidget {
                     anchors.horizontalCenter: parent.horizontalCenter
                     enabled: false
-                    y: 115
-                    width: 154
-                    height: 138
+                    y: 110
+                    width: 182
+                    height: 148
                     flutter: reveal.running && window.animate
                     airborne: window.flight < 0.96
                     opacity: Math.min(1, window.flight * 3)
@@ -168,7 +162,7 @@ Scope {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: 296
+                    y: 284
                     width: 450
                     height: 68
                     text: "VALORA"
@@ -185,10 +179,10 @@ Scope {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: 370
+                    y: 356
                     width: 490
                     height: 44
-                    text: qsTr("Welcome to Valora")
+                    text: qsTr("Welcome")
                     color: ValoraTheme.textMuted
                     font.family: ValoraTheme.interfaceFont
                     font.pixelSize: 16

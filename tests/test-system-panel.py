@@ -50,6 +50,15 @@ Window {
                     const x = Placement.railInset(margin, 800, scale)
                     win.check(Math.abs(400 + (x - 400) * scale - margin) < 0.01,
                               "scaled widget entered the bar")
+                    for (const balanced of [true, false]) {
+                        const fit = Placement.fitRails(scale, balanced, 694, 376, 336, 462, 226, 290)
+                        const stack = balanced ? 462 : 462 + 290 + 12
+                        const across = balanced ? 336 + 226 + 12 : 336
+                        win.check(fit <= scale && fit > 0 && fit * stack <= 376.01 && fit * across <= 694.01,
+                                  "desktop widgets cropped or overlapping at 800x540")
+                        win.check(Placement.fitRails(scale, balanced, 1760, 960, 480, 452, 278, 256) === scale,
+                                  "unnecessary zoom change with enough space")
+                    }
                 }
                 const top = Placement.systemPanel(1920, 1080, false, false, false, 40, 0)
                 const bottom = Placement.systemPanel(1280, 720, false, false, true, 40, 44)

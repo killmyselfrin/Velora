@@ -519,22 +519,25 @@ for file in "$bar" "$vertical"; do
     'mask:[[:space:]]*Region' \
     'barWindow\.fullscreenSuppressed[[:space:]]*\?[[:space:]]*0' \
     'monitorHasSpecialOpen \|\| superShow' \
-    'WlrLayer\.Overlay' \
-    'target:[[:space:]]*"bar"' \
-    'function toggle\(\): void' \
-    'function open\(\): void' \
-    'function close\(\): void' \
-    'function mode\(\): string' \
-    'name:[[:space:]]*"barToggle"'; do
+    'WlrLayer\.Overlay'; do
     rg -q "$symbol" "$file" || fail "$file lost shared resident bar/runtime contract: $symbol"
   done
 done
-rg -q 'return[[:space:]]+"horizontal"' "$bar" \
-  || fail 'horizontal bar does not identify its active runtime mode'
-rg -q 'return[[:space:]]+"vertical"' "$vertical" \
-  || fail 'vertical bar does not identify its active runtime mode'
-rg -q '^import Quickshell\.Io$' "$vertical" \
-  || fail 'vertical bar does not import Quickshell.Io for its IPC handler'
+# Both orientations share the same resident endpoint during handoff.
+router=modules/valora/ValoraSurfaceRouter.qml
+for token in 'target: "bar"' 'name: "barToggle"'; do
+  [[ $(rg --no-filename -F "$token" modules/valora -g '*.qml' | wc -l) -eq 1 ]] || fail "expected exactly one $token"
+  rg -Fq "$token" "$router" || fail "bar routing must survive both bar loaders: $token"
+done
+rg -Fxq 'import Quickshell.Io' "$router" || fail 'resident bar IPC has no Quickshell.Io import'
+bar_ipc="$(sed -n '/target: "bar"/,/^    }/p' "$router")"
+for contract in \
+  'function toggle(): void { ValoraState.barOpen = !ValoraState.barOpen }' \
+  'function open(): void { ValoraState.barOpen = true }' \
+  'function close(): void { ValoraState.barOpen = false }' \
+  'function mode(): string { return ValoraConfig.barVertical ? "vertical" : "horizontal" }'; do
+  grep -Fq "$contract" <<< "$bar_ipc" || fail "bar IPC lost contract: $contract"
+done
 
 for symbol in \
   'ValoraConfig\.barAutoHide' \

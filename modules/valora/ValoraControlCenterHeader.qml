@@ -54,11 +54,16 @@ Item {
                 showSheen: false
                 showInnerRim: false
 
-                Image {
-                    source: Qt.resolvedUrl("../../assets/icons/valora.svg")
-                    fillMode: Image.PreserveAspectFit
+                ValoraDesktopVelaWidget {
                     anchors.fill: parent
-                    anchors.margins: 2
+                    anchors.margins: 3
+                    Accessible.ignored: true
+                    flutter: opening.running
+                    Timer {
+                        id: opening
+                        interval: 1150
+                        running: root.visible && ValoraMotion.transformMotionEnabled
+                    }
                 }
             }
 

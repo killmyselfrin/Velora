@@ -107,7 +107,7 @@
   "Close active window": "Закрыть активное окно",
   "Close the currently focused Hyprland window": "Закрыть текущее активное окно Hyprland",
   "Color depth": "Глубина цвета",
-  "Columns in the wallpaper selector": "Количество столбцов в выборе обоев",
+  "Columns in the wallpaper selector": "Максимум столбцов при выборе обоев",
   "Command Deck": "Панель команд",
   "Command used by profile/session password actions": "Команда для операций с паролем профиля и сеанса",
   "Command, e.g. firefox or kitty": "Команда, например firefox или kitty",

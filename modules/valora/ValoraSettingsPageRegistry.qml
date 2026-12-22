@@ -10,34 +10,40 @@ QtObject {
     readonly property var pages: [
         { key: "home", name: qsTr("Home"), icon: "home", group: qsTr("GENERAL"), subtitle: qsTr("Appearance, scenes and system"), source: "ValoraSettingsHome.qml" },
         { key: "profile", name: qsTr("Profile"), icon: "account_circle", group: qsTr("GENERAL"), subtitle: qsTr("Local identity used by Valora surfaces"), source: "ValoraSettingsSectionPage.qml" },
-        { key: "sound", name: qsTr("Interface sounds"), icon: "volume_up", group: qsTr("GENERAL"), subtitle: qsTr("Button feedback"), source: "ValoraSettingsSectionPage.qml" },
-        { key: "weather", name: qsTr("Weather"), icon: "partly_cloudy_day", group: qsTr("GENERAL"), subtitle: qsTr("Location, temperature and refresh interval"), source: "ValoraSettingsSectionPage.qml" },
-        { key: "language", name: qsTr("Language"), icon: "language", group: qsTr("GENERAL"), subtitle: qsTr("Choose the language used by Valora"), source: "ValoraSettingsLanguage.qml" },
-        { key: "backup", name: qsTr("Backup & Restore"), icon: "inventory_2", group: qsTr("GENERAL"), subtitle: qsTr("Portable Valora settings, wallpapers and monitor profiles"), source: "ValoraBackupSettings.qml" },
-        { key: "interface", name: qsTr("Appearance"), icon: "wand_stars", group: qsTr("PERSONALIZE"), subtitle: qsTr("Material, geometry and motion"), source: "ValoraAppearanceStudio.qml" },
+        { key: "interface", name: qsTr("Appearance"), icon: "wand_stars", group: qsTr("PERSONALIZE"), subtitle: qsTr("Surfaces, fonts, cursors and effects"), source: "ValoraAppearanceStudio.qml" },
         { key: "themes", name: qsTr("Material You"), icon: "palette", group: qsTr("PERSONALIZE"), subtitle: qsTr("Dynamic palettes, semantic color roles and live theme editing"), source: "ValoraThemeStudio.qml" },
         { key: "wallpapers", name: qsTr("Wallpapers"), icon: "wallpaper", group: qsTr("PERSONALIZE"), subtitle: qsTr("Current wallpaper, library and transition effects"), source: "ValoraWallpaperStudio.qml", hideHeader: true },
-        { key: "lockscreen", name: qsTr("Lock screen"), icon: "lock", group: qsTr("PERSONALIZE"), subtitle: qsTr("Wallpaper and dimming"), source: "ValoraSettingsSectionPage.qml" },
-        { key: "desktop", name: qsTr("Desktop & Spaces"), icon: "view_quilt", group: qsTr("DESKTOP"), subtitle: qsTr("Wallpaper, transitions and workspace overview"), source: "ValoraSettingsSectionPage.qml" },
-        { key: "widgets", name: qsTr("Desktop Widgets"), icon: "widgets", group: qsTr("DESKTOP"), subtitle: qsTr("Choose the quiet information shown on your wallpaper"), source: "ValoraWidgetStudio.qml" },
+        { key: "lockscreen", name: qsTr("Lock screen"), icon: "lock", group: qsTr("PERSONALIZE"), subtitle: qsTr("Background, privacy and automatic locking"), source: "ValoraSettingsSectionPage.qml" },
+        { key: "desktop", name: qsTr("Workspaces"), icon: "view_quilt", group: qsTr("DESKTOP"), subtitle: qsTr("Number of desktops and overview grid"), source: "ValoraSettingsSectionPage.qml" },
+        { key: "widgets", name: qsTr("Widgets"), icon: "widgets", group: qsTr("DESKTOP"), subtitle: qsTr("Choose widgets and arrange them on the desktop"), source: "ValoraWidgetStudio.qml" },
+        { key: "weather", name: qsTr("Weather"), icon: "partly_cloudy_day", group: qsTr("DESKTOP"), subtitle: qsTr("Location, temperature and refresh interval"), source: "ValoraSettingsSectionPage.qml" },
         { key: "displays", name: qsTr("Displays"), icon: "monitor", group: qsTr("DESKTOP"), subtitle: qsTr("Resolution, refresh rate, scale and multi-monitor layout"), source: "", externalSurface: "displaySettings" },
-        { key: "bar", name: qsTr("Bar & Dock"), icon: "dock_to_bottom", group: qsTr("SHELL"), subtitle: qsTr("Placement, reveal behavior, modules and dock sizing"), source: "ValoraSettingsSectionPage.qml" },
+        { key: "bar", name: qsTr("Bar & Dock"), icon: "dock_to_bottom", group: qsTr("SHELL"), subtitle: qsTr("Position, modules and visibility"), source: "ValoraSettingsSectionPage.qml" },
+        { key: "quick", name: qsTr("Quick Controls"), icon: "instant_mix", group: qsTr("SHELL"), subtitle: qsTr("Sliders and tiles in Control Center"), source: "ValoraSettingsSectionPage.qml" },
+        { key: "notifications", name: qsTr("Notifications"), icon: "notifications", group: qsTr("SHELL"), subtitle: qsTr("Notification cards and interface sounds"), source: "ValoraSettingsSectionPage.qml" },
         { key: "launcher", name: qsTr("Launcher"), icon: "search", group: qsTr("SHELL"), subtitle: qsTr("Search results and pinned apps"), source: "ValoraSettingsSectionPage.qml" },
+        { key: "general", name: qsTr("Media & OSD"), icon: "music_note", group: qsTr("SHELL"), subtitle: qsTr("Playback controls, on-screen indicators and night light"), source: "ValoraSettingsSectionPage.qml" },
         { key: "screenshot", name: qsTr("Screenshots"), icon: "screenshot", group: qsTr("SHELL"), subtitle: qsTr("Clipboard and local copies"), source: "ValoraSettingsSectionPage.qml" },
-        { key: "quick", name: qsTr("Quick Controls"), icon: "instant_mix", group: qsTr("SHELL"), subtitle: qsTr("Choose controls shown in the compact command surface"), source: "ValoraSettingsSectionPage.qml" },
-        { key: "notifications", name: qsTr("Notifications"), icon: "notifications", group: qsTr("SHELL"), subtitle: qsTr("Card size, density and message preview"), source: "ValoraSettingsSectionPage.qml" },
-        { key: "general", name: qsTr("Media & OSD"), icon: "music_note", group: qsTr("SHELL"), subtitle: qsTr("Context Island, media overlay and display feedback"), source: "ValoraSettingsSectionPage.qml" },
         { key: "scenes", name: qsTr("Scenes"), icon: "tune", group: qsTr("SHELL"), subtitle: qsTr("Context-aware modes and application rules"), source: "ValoraSettingsScenes.qml" },
-        { key: "wellbeing", name: qsTr("Screen time"), icon: "timelapse", group: qsTr("SYSTEM"), subtitle: qsTr("App focus time in this session"), source: "ValoraSettingsSectionPage.qml" },
-        { key: "idle", name: qsTr("Idle"), icon: "bedtime", group: qsTr("SYSTEM"), subtitle: qsTr("Automatic keep awake"), source: "ValoraSettingsSectionPage.qml" },
-        { key: "hyprland", name: qsTr("Hyprland"), icon: "select_window_2", group: qsTr("SYSTEM"), subtitle: qsTr("Compositor-facing behavior and interaction boundaries"), source: "ValoraSettingsSectionPage.qml" },
         { key: "preferences", name: qsTr("Keyboard & Motion"), icon: "keyboard", group: qsTr("SYSTEM"), subtitle: qsTr("Shortcuts, application bindings and animation behavior"), source: "ValoraSettingsPreferences.qml" },
+        { key: "language", name: qsTr("Language"), icon: "language", group: qsTr("SYSTEM"), subtitle: qsTr("Choose the language used by Valora"), source: "ValoraSettingsLanguage.qml" },
+        { key: "wellbeing", name: qsTr("Screen time"), icon: "timelapse", group: qsTr("SYSTEM"), subtitle: qsTr("App focus time in this session"), source: "ValoraSettingsSectionPage.qml" },
+        { key: "hyprland", name: qsTr("Hyprland"), icon: "select_window_2", group: qsTr("SYSTEM"), subtitle: qsTr("Screen frame, hot corners and compositor integration"), source: "ValoraSettingsSectionPage.qml" },
         { key: "services", name: qsTr("Integrations"), icon: "hub", group: qsTr("SYSTEM"), subtitle: qsTr("External commands and native system helpers"), source: "ValoraSettingsSectionPage.qml" },
+        { key: "backup", name: qsTr("Backup & Restore"), icon: "inventory_2", group: qsTr("SYSTEM"), subtitle: qsTr("Portable Valora settings, wallpapers and monitor profiles"), source: "ValoraBackupSettings.qml" },
         { key: "about", name: qsTr("About"), icon: "info", group: qsTr("SYSTEM"), subtitle: qsTr("Version, runtime and system information"), source: "ValoraSettingsAbout.qml" }
     ]
 
     readonly property var aliases: ({
         "appearance": "interface",
+        "desktop widgets": "widgets",
+        [qsTr("Desktop Widgets").toLowerCase()]: "widgets",
+        [qsTr("Desktop & Spaces").toLowerCase()]: "desktop",
+        [qsTr("Interface sounds").toLowerCase()]: "notifications",
+        [qsTr("Idle").toLowerCase()]: "lockscreen",
+        "idle": "lockscreen",
+        "sound": "notifications",
+        "interface sounds": "notifications",
         "wallpaper": "wallpapers",
         "wallpaper studio": "wallpapers",
         "display": "displays",
@@ -61,6 +67,12 @@ QtObject {
     })
 
     readonly property var routeAliases: ({
+        "matugen": { page: "themes", control: "wallpaperAdaptiveTheme" },
+        [qsTr("Idle").toLowerCase()]: { page: "lockscreen", control: "awakeDuringMedia" },
+        [qsTr("Interface sounds").toLowerCase()]: { page: "notifications", control: "uiSounds" },
+        "idle": { page: "lockscreen", control: "awakeDuringMedia" },
+        "sound": { page: "notifications", control: "uiSounds" },
+        "interface sounds": { page: "notifications", control: "uiSounds" },
         "keybinds": { page: "preferences", control: "keybinds" },
         "shortcuts": { page: "preferences", control: "keybinds" },
         "keyboard": { page: "preferences", control: "keybinds" },
@@ -70,8 +82,15 @@ QtObject {
     })
 
     readonly property var sectionOrder: [
-        "weather", "wellbeing", "sound", "notifications", "lockscreen", "launcher", "screenshot", "idle", "quick", "general", "bar", "desktop", "widgets", "interface", "hyprland", "services", "profile"
+        "weather", "wellbeing", "notifications", "lockscreen", "launcher", "screenshot", "quick", "general", "bar", "desktop", "wallpapers", "widgets", "hyprland", "services", "profile"
     ]
+
+    // A subsection has one visible owner. Its old route still opens its first control.
+    readonly property var subsections: ({
+        notifications: "sound",
+        lockscreen: "idle",
+        hyprland: "interface"
+    })
 
     readonly property var sectionSchemas: ({
         weather: {
@@ -103,7 +122,6 @@ QtObject {
         },
         launcher: {
             title: qsTr("Search layout"),
-            description: qsTr("Open the launcher to try these settings."),
             entries: [
                 { type: "number", key: "launcherWidth", label: qsTr("Launcher width"), detail: qsTr("Maximum width in logical pixels"), min: 520, max: 920, step: 10 },
                 { type: "number", key: "launcherResults", label: qsTr("Result limit"), detail: qsTr("Maximum matches for each search"), min: 3, max: 12, step: 1 },
@@ -150,7 +168,6 @@ QtObject {
         },
         quick: {
             title: qsTr("Control layout"),
-            description: qsTr("Choose the controls that belong in the compact Control Center surface."),
             entries: [
                 { type: "toggle", key: "quickSliderBrightness", label: qsTr("Brightness slider"), detail: qsTr("Show display brightness in Quick Controls") },
                 { type: "toggle", key: "quickSliderVolume", label: qsTr("Volume slider"), detail: qsTr("Show speaker volume in Quick Controls") },
@@ -159,18 +176,16 @@ QtObject {
         },
         general: {
             title: qsTr("Playback & display feedback"),
-            description: qsTr("Tune Context Island, media presentation, OSD timing and night-light behavior."),
             entries: [
                 { type: "toggle", key: "contextIslandEnabled", label: qsTr("Context Island"), detail: qsTr("Show live media, privacy and active-window context") },
-                { type: "toggle", key: "mediaOverlayEnabled", label: qsTr("Media overlay"), detail: qsTr("Enable Valora media overlay surfaces") },
+                { type: "toggle", key: "mediaOverlayEnabled", label: qsTr("Media overlay"), detail: qsTr("Show playback controls over the desktop") },
                 { type: "number", key: "osdTimeout", label: qsTr("OSD timeout"), detail: qsTr("Milliseconds before the native OSD closes"), min: 250, max: 10000, step: 250 },
                 { type: "number", key: "colorTemperature", label: qsTr("Night temperature"), detail: qsTr("Target color temperature in Kelvin"), min: 1000, max: 10000, step: 250 },
-                { type: "toggle", key: "nightLightAutomatic", label: qsTr("Automatic night light"), detail: qsTr("Allow Valora display service to automate color temperature") }
+                { type: "toggle", key: "nightLightAutomatic", label: qsTr("Automatic night light"), detail: qsTr("Adjust screen warmth automatically") }
             ]
         },
         bar: {
             title: qsTr("Dock"),
-            description: qsTr("Control dock visibility and icon size."),
             entries: [
                 { type: "toggle", key: "dockEnabled", label: qsTr("Dock"), detail: qsTr("Enable the Valora dock") },
                 { type: "toggle", key: "dockAutoHide", label: qsTr("Auto-hide dock"), detail: qsTr("Hide the dock when it is not in use") },
@@ -178,26 +193,25 @@ QtObject {
                 { type: "number", key: "dockIconSize", label: qsTr("Dock icon size"), detail: qsTr("Native dock icon size in pixels"), min: 26, max: 72, step: 2 }
             ]
         },
-        desktop: {
-            title: qsTr("Wallpaper & overview"),
-            description: qsTr("Configure wallpaper browsing, transitions and the Spaces overview grid."),
+        wallpapers: {
+            title: qsTr("Wallpaper picker"),
             entries: [
                 { type: "toggle", key: "wallpaperPreview", label: qsTr("Wallpaper preview"), detail: qsTr("Preview wallpapers before applying them") },
                 { type: "toggle", key: "wallpaperHideWhenFullscreen", label: qsTr("Hide wallpaper on fullscreen"), detail: qsTr("Reduce background rendering behind fullscreen clients") },
-                { type: "number", key: "wallpaperColumns", label: qsTr("Wallpaper columns"), detail: qsTr("Columns in the wallpaper selector"), min: 2, max: 8, step: 1 },
+                { type: "number", key: "wallpaperColumns", label: qsTr("Wallpaper columns"), detail: qsTr("Columns in the wallpaper selector"), min: 2, max: 8, step: 1 }
+            ]
+        },
+        desktop: {
+            title: qsTr("Workspaces"),
+            entries: [
                 { type: "number", key: "overviewWorkspaceCount", label: qsTr("Overview workspaces"), detail: qsTr("Workspace count represented in Overview"), min: 2, max: 12, step: 1 },
                 { type: "number", key: "overviewColumns", label: qsTr("Overview columns"), detail: qsTr("Workspace grid columns"), min: 1, max: 4, step: 1 }
             ]
         },
         widgets: {
             title: qsTr("Desktop composition"),
-            description: qsTr("Build a calm desktop composition from native Valora widgets."),
             entries: [
                 { type: "toggle", key: "desktopWidgetsEnabled", label: qsTr("Desktop widgets"), detail: qsTr("Show the native widget layer on the wallpaper") },
-                { type: "toggle", key: "desktopWidgetClock", label: qsTr("Clock and date"), detail: qsTr("Large time with a restrained secondary label") },
-                { type: "toggle", key: "desktopWidgetContext", label: qsTr("Live context"), detail: qsTr("Show media, privacy or active-window context") },
-                { type: "toggle", key: "desktopWidgetSystem", label: qsTr("System status"), detail: qsTr("Show network, audio and host status") },
-                { type: "toggle", key: "desktopWidgetMotto", label: qsTr("Quiet motto"), detail: qsTr("Add a small ambient motto card") },
                 { type: "toggle", key: "desktopWidgetsCompact", label: qsTr("Compact layout"), detail: qsTr("Reduce spacing and card sizes on smaller screens") },
                 { type: "number", key: "desktopWidgetsScale", label: qsTr("Widget scale"), detail: qsTr("Resize the complete desktop composition"), min: 0.75, max: 1.25, step: 0.05 },
                 { type: "number", key: "desktopWidgetsOpacity", label: qsTr("Surface opacity"), detail: qsTr("Blend widgets softly into the wallpaper"), min: 0.45, max: 1.0, step: 0.05 }
@@ -205,7 +219,6 @@ QtObject {
         },
         interface: {
             title: qsTr("Screen framing"),
-            description: qsTr("Refine screen framing, rounding and hot-corner presentation."),
             entries: [
                 { type: "toggle", key: "frameEnabled", label: qsTr("Screen frame"), detail: qsTr("Draw the native Valora screen frame") },
                 { type: "number", key: "frameThickness", label: qsTr("Frame thickness"), detail: qsTr("Screen frame thickness in pixels"), min: 1, max: 24, step: 1 },
@@ -224,7 +237,6 @@ QtObject {
         },
         hyprland: {
             title: qsTr("Interaction"),
-            description: qsTr("Configure Hyprland-facing interaction behavior owned by Valora."),
             entries: [
                 { type: "toggle", key: "integrationMode", label: qsTr("Integration mode"), detail: qsTr("Keep Hyprland integration features enabled") },
                 { type: "toggle", key: "deadPixelWorkaround", label: qsTr("Dead-pixel workaround"), detail: qsTr("Enable the native screen-edge workaround") },
@@ -236,7 +248,6 @@ QtObject {
         },
         services: {
             title: qsTr("External tools"),
-            description: qsTr("Choose commands Valora launches for system configuration and helper tools."),
             entries: [
                 { type: "text", key: "networkCommand", label: qsTr("Network command"), detail: qsTr("Program launched for Wi-Fi/network settings") },
                 { type: "text", key: "networkEthernetCommand", label: qsTr("Ethernet command"), detail: qsTr("Program launched for wired network settings") },
@@ -247,7 +258,6 @@ QtObject {
         },
         profile: {
             title: qsTr("Identity"),
-            description: qsTr("Set the local identity used by Settings and session surfaces."),
             entries: [
                 { type: "text", key: "profileDisplayName", label: qsTr("Display name"), detail: qsTr("Name shown in Valora profile surfaces") },
                 { type: "text", key: "profileAvatarPath", label: qsTr("Avatar path"), detail: qsTr("Absolute local path to your profile image") }
@@ -256,8 +266,15 @@ QtObject {
     })
 
     readonly property var searchOnlyEntries: [
+        { section: "themes", key: "wallpaperAdaptiveTheme", label: qsTr("Wallpaper adaptive theme"), detail: "Matugen · Material You", icon: "palette" },
+        { section: "bar", key: "barStylePreset", label: qsTr("Bar presets"), detail: qsTr("Bar Studio"), icon: "dock_to_top" },
+        { section: "wallpapers", key: "wallpaperTransitionEffect", label: qsTr("Wallpaper transitions"), detail: qsTr("Wallpapers") },
+        { section: "wallpapers", key: "wallpaperPickerStyle", label: qsTr("Wallpaper picker"), detail: qsTr("Wallpapers") },
+        { section: "wallpapers", key: "wallpaperDirectory", label: qsTr("Wallpaper directory"), detail: qsTr("Wallpapers") },
         { section: "interface", key: "cursor", label: qsTr("Mouse cursor"), detail: "Iris · Frost · Ink", description: "cursor pointer", icon: "mouse" },
         { section: "interface", key: "fish", label: qsTr("Fish terminal theme"), detail: "Valora Nocturne", icon: "terminal" },
+        { section: "bar", key: "barChromaticFlow", label: qsTr("Wallpaper gradient"), detail: qsTr("Bar Studio") },
+        { section: "bar", key: "barHeight", label: qsTr("Bar height"), detail: qsTr("Bar Studio") },
         { section: "bar", key: "barAutoHide", label: qsTr("Auto-hide bar"), detail: qsTr("Bar Studio") },
         { section: "bar", key: "barShowDate", label: qsTr("Show date"), detail: qsTr("Bar Studio") },
         { section: "bar", key: "barShowOnSuper", label: qsTr("Reveal on Super"), detail: qsTr("Bar Studio") },
@@ -268,15 +285,15 @@ QtObject {
         { section: "bar", key: "barClockShowSeconds", label: qsTr("Show seconds"), detail: qsTr("Bar Studio") },
         { section: "bar", key: "barClockDateFormat", label: qsTr("Date format"), detail: qsTr("Bar Studio") },
         { section: "quick", key: "quickControlTiles", label: qsTr("Quick Control tiles"), detail: qsTr("Quick Controls Studio") },
+        { section: "general", key: "widgetLyricMode", label: qsTr("Desktop lyrics"), detail: qsTr("Media & OSD") },
+        { section: "general", key: "lyricEffectMode", label: qsTr("Lyric effects"), detail: qsTr("Media & OSD") },
         { section: "general", key: "mediaOverlayPosition", label: qsTr("Player position"), detail: qsTr("Media & OSD") },
         { section: "general", key: "mediaOverlayGamingPosition", label: qsTr("Gaming position"), detail: qsTr("Media & OSD") },
-        { section: "scenes", key: "scenes", label: qsTr("Scenes and app rules"), detail: qsTr("Scenes") },
+        { section: "general", key: "mediaOverlayGamingAutoHideSeconds", label: qsTr("Gaming auto-hide"), detail: qsTr("Media overlay") },
         { section: "widgets", key: "desktopWidgetsLayout", label: qsTr("Composition preset"), detail: qsTr("Desktop Widgets") },
         { section: "widgets", key: "desktopWidgetComposition", label: qsTr("Widget positions"), detail: qsTr("Desktop Widgets") },
         { section: "preferences", key: "keybinds", label: qsTr("Keyboard shortcuts"), detail: qsTr("Keyboard & Motion") },
-        { section: "preferences", key: "motion", label: qsTr("Motion & animations"), detail: qsTr("Keyboard & Motion") },
-        { section: "backup", key: "backup", label: qsTr("Backup & Restore"), detail: qsTr("System") },
-        { section: "language", key: "language", label: qsTr("Interface language"), detail: qsTr("System") }
+        { section: "preferences", key: "motion", label: qsTr("Motion & animations"), detail: qsTr("Keyboard & Motion") }
     ]
 
     function isFirstInGroup(index: int): bool {
@@ -305,7 +322,20 @@ QtObject {
         const index = root.resolvePageIndex(requested)
         if (index < 0)
             return null
-        return { page: root.pages[index].key, control: explicitControl }
+        const pageKey = root.pages[index].key
+        if (explicitControl === "wallpaperAdaptiveTheme" && ["interface", "wallpapers"].includes(pageKey))
+            return { page: "themes", control: explicitControl }
+        if (pageKey === "desktop" && root.sectionSchemas.wallpapers.entries.some(entry => entry.key === explicitControl))
+            return { page: "wallpapers", control: explicitControl }
+        if (pageKey === "interface" && explicitControl) {
+            if (root.sectionSchemas.interface.entries.some(entry => entry.key === explicitControl))
+                return { page: "hyprland", control: explicitControl }
+            if (explicitControl === "motionScale")
+                return { page: "preferences", control: "motion" }
+            if (root.sectionSchemas.notifications.entries.some(entry => entry.key === explicitControl))
+                return { page: "notifications", control: explicitControl }
+        }
+        return { page: pageKey, control: explicitControl }
     }
 
     function sectionSchema(key: string): var {
@@ -322,22 +352,31 @@ QtObject {
     }
 
     function sectionEntries(key: string): var {
-        return root.sectionSchema(key)?.entries ?? []
+        const entries = root.sectionSchema(key)?.entries ?? []
+        if (key === "widgets") {
+            return entries.concat(ValoraDesktopWidgetRegistry.definitions().map(widget => ({
+                key: widget.key, type: "toggle", label: widget.id === "weather" ? qsTr("Weather widget") : widget.title,
+                detail: widget.detail, keywords: widget.id === "vela" ? "Vela" : ""
+            })))
+        }
+        const extra = root.sectionSchemas[root.subsections[key]]
+        if (!extra)
+            return entries
+        return entries.concat(extra.entries.map((entry, index) => index > 0 ? entry
+            : Object.assign({}, entry, { heading: extra.title, note: extra.description ?? "" })))
     }
 
     function searchEntries(): var {
         const result = root.searchOnlyEntries.slice()
         for (const pageInfo of root.pages) {
-            if (!result.some(entry => entry.section === pageInfo.key && entry.label === pageInfo.name)) {
-                result.push({
-                    section: pageInfo.key,
-                    key: "",
-                    label: pageInfo.name,
-                    detail: pageInfo.group,
-                    description: pageInfo.subtitle,
-                    icon: pageInfo.icon
-                })
-            }
+            result.push({
+                section: pageInfo.key,
+                key: "",
+                label: pageInfo.name,
+                detail: pageInfo.group,
+                description: pageInfo.subtitle,
+                icon: pageInfo.icon
+            })
         }
         for (let i = 0; i < root.sectionOrder.length; ++i) {
             const sectionKey = root.sectionOrder[i]
@@ -350,12 +389,28 @@ QtObject {
                     key: entry.key,
                     label: entry.label,
                     detail: pageInfo?.name ?? sectionKey,
-                    description: entry.detail,
+                    description: [entry.heading, entry.detail, entry.keywords].filter(Boolean).join(" "),
                     icon: pageInfo?.icon ?? "tune"
                 })
             }
         }
-        return result
+        // Build the localized index once per catalog change, not per keystroke.
+        const aliases = Object.keys(root.aliases).filter(alias => !root.routeAliases[alias])
+        const routes = Object.keys(root.routeAliases)
+        return result.map(entry => {
+            const names = aliases.filter(alias => root.aliases[alias] === entry.section)
+            for (const alias of routes) {
+                const route = root.routeAliases[alias]
+                if (route.page === entry.section && route.control === entry.key)
+                    names.push(alias)
+            }
+            const text = root.normalizeSearch([entry.label, entry.detail, entry.description ?? "",
+                entry.key, entry.section, names.join(" ")].join(" "))
+            return Object.assign({}, entry, {
+                searchLabel: root.normalizeSearch(entry.label), searchKey: root.normalizeSearch(entry.key),
+                searchText: text, searchTokens: text.split(" ")
+            })
+        })
     }
 
     function normalizeSearch(value: string): string {
@@ -382,14 +437,12 @@ QtObject {
         const ranked = []
         for (let index = 0; index < entries.length; ++index) {
             const entry = entries[index]
-            const label = root.normalizeSearch(entry.label)
-            const key = root.normalizeSearch(entry.key)
-            const aliases = Object.keys(root.aliases).filter(alias => root.aliases[alias] === entry.section)
-            const text = root.normalizeSearch([entry.label, entry.detail, entry.description ?? "",
-                entry.key, entry.section, aliases.join(" ")].join(" "))
+            const label = entry.searchLabel
+            const key = entry.searchKey
+            const text = entry.searchText
             const exact = words.every(word => text.includes(word))
             if (!exact && !words.every(word => text.includes(word)
-                    || text.split(" ").some(token => root.transposed(word, token))))
+                    || (word.length >= 4 && entry.searchTokens.some(token => root.transposed(word, token)))))
                 continue
             const score = !exact ? 10 : label === query || key === query ? 100
                 : label.startsWith(query) ? 80

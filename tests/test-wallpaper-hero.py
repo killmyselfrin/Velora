@@ -123,8 +123,6 @@ def prepare_hero(folder):
     theme = folder / "ValoraTheme.qml"
     current_theme = theme.read_text().rstrip()
     theme.write_text(current_theme[:-1] + """
-        property color background: "#151924"
-        property color accentBlue: "#8DB5E8"
         property int radiusHero: 20
         property int spacingLarge: 14
         property bool wallpaperAdaptiveThemeActive: true

@@ -8,6 +8,7 @@ Item {
     id: root
 
     property string query: ""
+    signal dismissed()
     property int currentIndex: 0
     property real maximumResultsHeight: 340
     readonly property bool active: searchInput.activeFocus || root.query.length > 0
@@ -44,13 +45,18 @@ Item {
         searchInput.text = ""
     }
 
+    function dismiss(): void {
+        root.clear()
+        root.dismissed()
+    }
+
     function activate(index: int): void {
         if (root.filteredEntries.length === 0)
             return
         const safeIndex = Math.max(0, Math.min(root.filteredEntries.length - 1, index))
         const entry = root.filteredEntries[safeIndex]
+        root.dismiss()
         ValoraSettingsRouter.requestSearch(entry.section, entry.key)
-        root.clear()
     }
 
     ValoraSurface {
@@ -116,8 +122,7 @@ Item {
                             root.activate(root.currentIndex)
                             event.accepted = true
                         } else if (event.key === Qt.Key_Escape) {
-                            root.clear()
-                            focus = false
+                            root.dismiss()
                             event.accepted = true
                         }
                     }

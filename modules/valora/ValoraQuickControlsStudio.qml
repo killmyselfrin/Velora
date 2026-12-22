@@ -90,7 +90,7 @@ Item {
 
                     Text {
                         Layout.fillWidth: true
-                        text: qsTr("Active tiles")
+                        text: qsTr("Live preview")
                         color: ValoraTheme.text
                         font.pixelSize: 10
                         font.weight: Font.DemiBold

@@ -3,14 +3,50 @@ name: Settings form boundary
 on:
   push:
     paths:
-      - 'modules/valora/ValoraSettingsSectionPage.qml'
-      - 'modules/valora/ValoraSettingsControlRow.qml'
+      - 'modules/valora/ValoraSettings*.qml'
+      - 'modules/valora/ValoraDesktopWidget*.qml'
+      - 'modules/valora/ValoraDesktopVelaWidget.qml'
+      - 'modules/valora/ValoraPanelPlacement.js'
+      - 'modules/valora/ValoraWallpaperStudio.qml'
+      - 'modules/valora/ValoraMaterialYouEditor.qml'
+      - 'modules/valora/ValoraBarStudio*.qml'
+      - 'modules/valora/ValoraClock.qml'
+      - 'modules/valora/ValoraDayPanel.qml'
+      - 'modules/valora/ValoraTimeSource.qml'
+      - 'modules/valora/services/ValoraMonitorManager.qml'
+      - 'translations/valora/ru_RU*.json'
+      - 'tests/test-time-source.py'
+      - 'tests/test-settings-policies.py'
+      - 'assets/icons/valora*.svg'
+      - 'tests/test-settings-routes.py'
+      - 'tests/test-vela.py'
+      - 'tests/test-control-radios.py'
+      - 'tests/test-system-panel.py'
+      - 'tests/test-shell-colors.sh'
       - 'tests/settings-form-boundary-audit.sh'
       - '.github/workflows/settings-form-boundary.yml'
   pull_request:
     paths:
-      - 'modules/valora/ValoraSettingsSectionPage.qml'
-      - 'modules/valora/ValoraSettingsControlRow.qml'
+      - 'modules/valora/ValoraSettings*.qml'
+      - 'modules/valora/ValoraDesktopWidget*.qml'
+      - 'modules/valora/ValoraDesktopVelaWidget.qml'
+      - 'modules/valora/ValoraPanelPlacement.js'
+      - 'modules/valora/ValoraWallpaperStudio.qml'
+      - 'modules/valora/ValoraMaterialYouEditor.qml'
+      - 'modules/valora/ValoraBarStudio*.qml'
+      - 'modules/valora/ValoraClock.qml'
+      - 'modules/valora/ValoraDayPanel.qml'
+      - 'modules/valora/ValoraTimeSource.qml'
+      - 'modules/valora/services/ValoraMonitorManager.qml'
+      - 'translations/valora/ru_RU*.json'
+      - 'tests/test-time-source.py'
+      - 'tests/test-settings-policies.py'
+      - 'assets/icons/valora*.svg'
+      - 'tests/test-settings-routes.py'
+      - 'tests/test-vela.py'
+      - 'tests/test-control-radios.py'
+      - 'tests/test-system-panel.py'
+      - 'tests/test-shell-colors.sh'
       - 'tests/settings-form-boundary-audit.sh'
       - '.github/workflows/settings-form-boundary.yml'
 
@@ -22,9 +58,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Valora
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: Validate Settings form contract
         shell: bash
         run: |
           bash -n tests/settings-form-boundary-audit.sh
           bash tests/settings-form-boundary-audit.sh
+
+      # QtGui links these libraries even with the offscreen software backend.
+      - name: Install Qt runtime libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libfontconfig1 fonts-dejavu-core
+
+      - name: Exercise localized routes, motion and layout in offscreen Qt
+        run: |
+          python3 -m venv /tmp/valora-ui
+          source /tmp/valora-ui/bin/activate
+          pip install PySide6-Essentials==6.11.2
+          export QML=pyside6-qml
+          python tests/test-settings-routes.py
+          python tests/test-time-source.py
+          python tests/test-settings-policies.py
+          python tests/test-vela.py
+          python tests/test-system-panel.py
+          python tests/test-control-radios.py
+          bash tests/test-shell-colors.sh

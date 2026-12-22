@@ -41,9 +41,9 @@ ValoraSurface {
                 }
 
                 Text {
-                    text: qsTr("Dock")
+                    text: qsTr("Live preview")
                     color: ValoraTheme.text
-                    font.pixelSize: 10
+                    font.pixelSize: 13
                     font.weight: Font.DemiBold
                 }
             }
@@ -54,7 +54,7 @@ ValoraSurface {
                     ? qsTr("Auto-hide dock")
                     : qsTr("Pin dock")
                 color: ValoraTheme.textFaint
-                font.pixelSize: 8
+                font.pixelSize: 11
                 elide: Text.ElideRight
             }
 
@@ -62,7 +62,7 @@ ValoraSurface {
                 Layout.fillWidth: true
                 text: ValoraConfig.dockIconSize + " px"
                 color: ValoraTheme.textMuted
-                font.pixelSize: 8
+                font.pixelSize: 11
                 elide: Text.ElideRight
             }
         }

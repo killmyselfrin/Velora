@@ -105,17 +105,16 @@ for file in modules/valora/ValoraBar.qml modules/valora/ValoraVerticalBar.qml; d
     'monitorHasFullscreen' \
     'fullscreenSuppressed' \
     'ValoraConfig\.barShowOnSuper' \
-    'ValoraState\.superDown' \
-    'target:[[:space:]]*"bar"' \
-    'function mode\(\): string' \
-    'name:[[:space:]]*"barToggle"'; do
+    'ValoraState\.superDown'; do
     rg -q "$symbol" "$file" || fail "$file lost Phase 4 bar contract: $symbol"
   done
 done
-rg -q 'return[[:space:]]+"horizontal"' modules/valora/ValoraBar.qml \
-  || fail 'horizontal bar lost runtime mode identity'
-rg -q 'return[[:space:]]+"vertical"' modules/valora/ValoraVerticalBar.qml \
-  || fail 'vertical bar lost runtime mode identity'
+for token in 'target: "bar"' 'name: "barToggle"' 'function mode(): string { return ValoraConfig.barVertical ? "vertical" : "horizontal" }'; do
+  rg -Fq "$token" modules/valora/ValoraSurfaceRouter.qml || fail "missing resident bar contract: $token"
+done
+if rg 'target: "bar"|name: "barToggle"' modules/valora/Valora{,Vertical}Bar.qml; then
+  fail 'orientation-specific bar still owns a shared IPC handler or shortcut'
+fi
 
 for file in \
   modules/valora/ValoraOverlay.qml \

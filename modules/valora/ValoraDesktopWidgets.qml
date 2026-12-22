@@ -33,16 +33,24 @@ Item {
         active: root.flying
         z: 3
         anchors.fill: parent
+        scale: 1 / root.scale
         sourceComponent: Item {
             id: sky
+            // Keep the landing point while large panels cover the desktop.
+            readonly property bool inFlight: visible && !perch.running && !ValoraStartupState.introVisible
+                && !ValoraState.settingsOpen && !ValoraState.displaySettingsOpen
+                && !ValoraState.overviewOpen && !ValoraState.regionSelectorOpen
             readonly property var home: ValoraConfig.desktopWidgetPlacement(root.monitorName, "vela")
             readonly property real margin: Math.min(width / 2, height / 2, 60 + 96 * insect.scale)
             property real px: width * (home?.x ?? 0.5)
             property real py: height * (home?.y ?? 0.4)
             property real vx: 0
             property real vy: 0
-            property real destX: 0
-            property real destY: 0
+            // Keep the landing point reachable after a mode change or rotation.
+            property real targetU: 0.5
+            property real targetV: 0.5
+            readonly property real destX: margin + targetU * (width - 2 * margin)
+            readonly property real destY: margin + targetV * (height - 2 * margin)
             property real heading: 0
             property real bank: 0
             property real elapsed: 0
@@ -59,8 +67,8 @@ Item {
                 glide = Math.max(0, glide - dt)
                 burst -= dt
                 if (!seeking && !rest) {
-                    destX = margin + Math.random() * (width - 2 * margin)
-                    destY = margin + Math.random() * (height - 2 * margin)
+                    targetU = Math.random()
+                    targetV = Math.random()
                     speed = Math.min(350, Math.max(140, width * 0.17)) * (0.72 + Math.random() * 0.58)
                     seeking = true
                     glide = 0
@@ -91,7 +99,7 @@ Item {
             }
 
             FrameAnimation {
-                running: sky.visible && !perch.running
+                running: sky.inFlight
                 onTriggered: {
                     sky.fly(Math.min(0.05, frameTime))
                     if (sky.rest > 0 && Math.hypot(sky.vx, sky.vy) < 20)
@@ -107,15 +115,16 @@ Item {
                 id: insect
                 width: 154
                 height: 138
-                flutter: !perch.running
+                flutter: sky.inFlight
                 airborne: true
                 gliding: sky.glide > 0
                 resting: sky.rest > 0
                 effort: Math.min(1, Math.hypot(sky.vx, sky.vy) / 280)
                 tilt: sky.bank
-                scale: (0.5 + 0.07 * effort) * (sky.home?.size ?? 1)
-                x: sky.px - width / 2
-                y: sky.py - height / 2 - 3 * effort * Math.sin(beat)
+                scale: (0.5 + 0.07 * effort) * (sky.home?.size ?? 1) * ValoraConfig.desktopWidgetsScale
+                // Position stays on screen even when the frame clock is stopped at rest.
+                x: Math.max(sky.margin, Math.min(sky.width - sky.margin, sky.px)) - width / 2
+                y: Math.max(sky.margin, Math.min(sky.height - sky.margin, sky.py)) - height / 2 - 3 * effort * Math.sin(beat)
                 rotation: sky.heading * 180 / Math.PI
             }
         }
@@ -135,7 +144,13 @@ Item {
 
     // Expose exact input geometry to the desktop PanelWindow mask. The mask
     // covers only widgets, so empty wallpaper remains right-clickable.
-    readonly property real railScale: ValoraConfig.desktopWidgetsScale
+    readonly property real requestedScale: root.layoutPreset === "free" ? 1 : ValoraConfig.desktopWidgetsScale
+    readonly property int railTop: compact ? 68 : 82
+    readonly property int railBottom: ValoraConfig.dockEnabled ? (compact ? 96 : 112) : edge
+    readonly property real railScale: root.layoutPreset === "free" ? 1 : Placement.fitRails(
+        root.requestedScale, root.layoutPreset === "balanced",
+        width - edge - Math.max(edge, sideClearance), height - railTop - railBottom,
+        primaryColumn.width, primaryColumn.height, secondaryColumn.width, secondaryColumn.height)
     readonly property real railOffsetX: (root.width - root.width * root.railScale) / 2
     readonly property real railOffsetY: (root.height - root.height * root.railScale) / 2
     readonly property rect primaryHitRect: Qt.rect(
@@ -183,7 +198,7 @@ Item {
     opacity: root.desktopEditActive ? 1 : (shown ? ValoraConfig.desktopWidgetsOpacity : 0)
     // In free mode the global scale is applied per widget, so coordinate
     // clamping still uses the physical monitor bounds, not a scaled canvas.
-    scale: root.layoutPreset === "free" ? 1 : ValoraConfig.desktopWidgetsScale
+    scale: root.railScale
     transformOrigin: Item.Center
     visible: opacity > 0
 
@@ -427,7 +442,7 @@ Item {
         visible: root.layoutPreset !== "free"
 
         x: root.railX(root.layoutPreset === "right", width)
-        y: Placement.railInset(root.compact ? 68 : 82, root.height, root.railScale)
+        y: Placement.railInset(root.railTop, root.height, root.railScale)
         width: Math.min(root.compact ? 350 : 480, parent.width * 0.42)
         spacing: root.compact ? 8 : 9
 
@@ -451,8 +466,8 @@ Item {
 
         x: root.railX(root.layoutPreset !== "left", width)
         y: root.layoutPreset === "balanced"
-            ? parent.height - height - Placement.railInset(ValoraConfig.dockEnabled ? (root.compact ? 96 : 112) : root.edge, root.height, root.railScale)
-            : Math.min(parent.height - height - root.edge, primaryColumn.y + primaryColumn.height + 12)
+            ? parent.height - height - Placement.railInset(root.railBottom, root.height, root.railScale)
+            : primaryColumn.y + primaryColumn.height + (primaryColumn.height > 0 ? 12 : 0)
         width: root.cardWidth
         spacing: 8
 

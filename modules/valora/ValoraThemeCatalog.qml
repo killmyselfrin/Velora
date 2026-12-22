@@ -161,7 +161,7 @@ Item {
                 clip: true
                 Image {
                     anchors.fill: parent
-                    source: ValoraConfig.wallpaperPath.length && !ValoraWallpapers.isVideo(ValoraConfig.wallpaperPath)
+                    source: root.appearanceOnly ? "" : ValoraConfig.wallpaperPath.length && !ValoraWallpapers.isVideo(ValoraConfig.wallpaperPath)
                         ? ValoraPaths.fileUrl(ValoraConfig.wallpaperPath) : ValoraPaths.defaultWallpaperUrl
                     fillMode: Image.PreserveAspectCrop
                     sourceSize.width: 1280
@@ -191,7 +191,7 @@ Item {
                 Layout.leftMargin: 16; Layout.rightMargin: 16
                 spacing: 10
                 Repeater {
-                    model: root.starterWallpapers
+                    model: root.appearanceOnly ? [] : root.starterWallpapers
                     delegate: Rectangle {
                         required property var modelData
                         readonly property string path: ValoraPaths.join(modelData.directory?.length ? modelData.directory : ValoraPaths.bundledWallpaperDirectory, modelData.file)
@@ -607,17 +607,7 @@ Item {
                     visible: root.appearanceOnly
                     Layout.fillWidth: true
                 }
-                StyleToggle {
-                    visible: root.appearanceOnly
-                    Layout.fillWidth: true
-                    title: "Matugen"
-                    detail: qsTr("Apply wallpaper colors to the entire shell")
-                    checked: ValoraConfig.wallpaperAdaptiveTheme
-                    onUserToggled: value => ValoraConfig.wallpaperAdaptiveTheme = value
-                }
-
                 StyleSlider { icon: "rounded_corner"; Layout.fillWidth: true; title: qsTr("Corner radius"); detail: qsTr("Global roundness without changing layout"); value: Number(root.styleValue("radiusScale", 1.0)); minimum: 0.7; maximum: 1.4; step: 0.05; multiplier: 100; suffix: "%"; onUserChanged: value => root.setStyle("radiusScale", value) }
-                StyleSlider { icon: "motion_photos_on"; Layout.fillWidth: true; title: qsTr("Motion"); detail: qsTr("0 disables shared motion"); value: Number(root.styleValue("motionScale", 1.0)); minimum: 0.0; maximum: 1.4; step: 0.1; multiplier: 100; suffix: "%"; onUserChanged: value => root.setStyle("motionScale", value) }
             }
 
             ValoraShellColors {
@@ -791,7 +781,7 @@ Item {
                         rowSpacing: 7
 
                         Repeater {
-                            model: root.accents
+                            model: root.appearanceOnly ? [] : root.accents
 
                             delegate: ValoraSurface {
                                 id: accentButton
@@ -853,7 +843,7 @@ Item {
                         rowSpacing: 7
 
                         Repeater {
-                            model: root.palette
+                            model: root.appearanceOnly ? [] : root.palette
 
                             delegate: Rectangle {
                                 id: swatch
@@ -979,8 +969,6 @@ Item {
                 StyleSlider { icon: "contrast"; Layout.fillWidth: true; title: qsTr("Selection emphasis"); detail: qsTr("Strength of active states and selection"); value: Number(root.styleValue("accentStrength", 1.0)); minimum: 0.45; maximum: 1.5; step: 0.05; multiplier: 100; suffix: "%"; onUserChanged: value => root.setStyle("accentStrength", value) }
                 StyleSlider { icon: "dock_to_bottom"; Layout.fillWidth: true; title: qsTr("Dock hover lift"); detail: qsTr("How much dock items grow on hover"); value: Number(root.styleValue("dockHoverScale", 1.04)); minimum: 1.0; maximum: 1.12; step: 0.01; multiplier: 100; suffix: "%"; onUserChanged: value => root.setStyle("dockHoverScale", value) }
                 StyleSlider { icon: "view_agenda"; Layout.fillWidth: true; title: qsTr("Context Island size"); detail: qsTr("Independent scale for the center island"); value: Number(root.styleValue("contextIslandScale", 1.0)); minimum: 0.8; maximum: 1.25; step: 0.05; multiplier: 100; suffix: "%"; onUserChanged: value => root.setStyle("contextIslandScale", value) }
-                StyleSlider { icon: "notifications"; Layout.fillWidth: true; title: qsTr("Notification scale"); detail: qsTr("Overall notification card density"); value: Number(root.styleValue("notificationScale", 1.0)); minimum: 0.85; maximum: 1.15; step: 0.05; multiplier: 100; suffix: "%"; onUserChanged: value => root.setStyle("notificationScale", value) }
-                StyleSlider { icon: "notes"; Layout.fillWidth: true; title: qsTr("Notification body lines"); detail: qsTr("Maximum body lines before text is elided"); value: Number(root.styleValue("notificationBodyLines", 4)); minimum: 1; maximum: 6; step: 1; multiplier: 1; suffix: ""; onUserChanged: value => root.setStyle("notificationBodyLines", Math.round(value)) }
             }
 
             ValoraSurface {
@@ -1007,7 +995,6 @@ Item {
 
                     StyleToggle { Layout.fillWidth: true; title: qsTr("Context detail"); detail: qsTr("Show the second line inside Context Island"); checked: Boolean(root.styleValue("contextIslandDetail", true)); onUserToggled: value => root.setStyle("contextIslandDetail", value) }
                     StyleToggle { Layout.fillWidth: true; title: qsTr("Context indicators"); detail: qsTr("Show the three quiet state dots on the right"); checked: Boolean(root.styleValue("contextIslandIndicators", true)); onUserToggled: value => root.setStyle("contextIslandIndicators", value) }
-                    StyleToggle { Layout.fillWidth: true; title: qsTr("Compact notifications"); detail: qsTr("Use tighter notification spacing and fewer actions"); checked: Boolean(root.styleValue("notificationCompact", false)); onUserToggled: value => root.setStyle("notificationCompact", value) }
                 }
             }
 
@@ -1132,8 +1119,10 @@ Item {
                 }
             }
 
-            ValoraThemePresetManager {
-                visible: !root.appearanceOnly
+            Loader {
+                active: !root.appearanceOnly
+                visible: active
+                sourceComponent: ValoraThemePresetManager {}
                 Layout.fillWidth: true
                 Layout.leftMargin: 16
                 Layout.rightMargin: 16

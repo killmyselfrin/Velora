@@ -17,7 +17,7 @@ The tour uses a Sway test session with sample weather and lyrics. Valora targets
 ### Try Éther
 
 - Open **Bar & Dock** to compare Éther, Silk, Nova and Minimal. Nova expands on track changes. Existing layouts stay untouched until you select a preset.
-- Choose **Dashboard**, **Cinematic** or **Minimal** under Lock screen. Private mode omits the profile, weather, app names and media. Use **More settings** to show every page.
+- Choose **Dashboard**, **Cinematic** or **Minimal** under Lock screen. Private mode omits the profile, weather, app names and media. Keep-awake rules are on the same page.
 - Start a 25-minute focus session from the notification header. The timer temporarily pauses popups and preserves your manual Do Not Disturb preference.
 - Open lyrics and select fullscreen. Click the view to exit. Local enhanced LRC files can highlight individual words. Optional CAVA uses the PulseAudio monitor during fullscreen playback.
 - **About** offers the main and experimental update channels. Experimental updates require manual approval. Switching channels turns off automatic installation.
@@ -52,7 +52,7 @@ The launcher is `valora`, the user service is `valora.service`, and the default 
 | ![Three lyric modes in Valora](assets/showcase/valora/lyrics.gif) | **Flow** follows the song. Click a line to jump to it when the player supports seeking.<br><br>**Focus** displays one large phrase at a time.<br><br>**Karaoke** highlights words from their timestamps or estimates their timing from the line duration. |
 | :---: | :--- |
 
-Open **Edit widgets → Media and live context**, select Classic and start an MPRIS player. Switch modes on the card or under **More settings → Media & OSD → Media overlay**. Compact cards show the current line.
+Open **Edit widgets → Media and live context**, select Classic and start an MPRIS player. Switch modes on the card or under **Settings → Media & OSD**. Compact cards show the current line.
 
 <details>
 <summary>Use local lyrics or correct a timing offset</summary>
@@ -69,15 +69,17 @@ The recording uses a test MPRIS player and original sample lyrics. The cover is 
 
 Replay the butterfly intro from **Settings → About → Introduction → Show again**. The first-run animation settles into a still image and waits for a key or click.
 
-Drag the title to the left of the search box to move Settings. Double-click the title to recenter it. **More settings** reveals secondary pages. At the bottom of **Appearance → Window material**, choose Solid, Blur, Liquid glass, Satin or Prism. Adjust blur and tint, then tune refraction and highlights for glass. The effect samples the current monitor’s wallpaper only. Game Mode turns it off. Software rendering and power saving use a softened background without refraction.
+Drag the title to the left of the search box to move Settings. Double-click the title to recenter it. Press **Ctrl + F** to find a control. Home and Profile stay at the top and bottom of the sidebar. Find interface sounds under **Notifications** and hot corners under **Hyprland**.
 
-Under **Bar & Dock → Presets**, try **Silk** for floating groups, **Eclipse** for a bottom bar or **Prism** for separate tiles around the player. These presets change the module order.
+At the bottom of **Appearance → Window material**, choose Solid, Blur, Liquid glass, Satin or Prism. Adjust blur and tint, then tune refraction and highlights for glass. The effect samples the current monitor’s wallpaper only. Game Mode turns it off. Software rendering and power saving use a softened background without refraction.
+
+Under **Bar & Dock → Bar Studio**, compare the layout thumbnails. Try **Silk** for a slim continuous panel, **Eclipse** for a bottom bar or **Prism** for separate tiles around the player. These presets change the module order.
 
 Select **Mosaic** to restore the player, stacked clock with seconds and weather shortcut in the default order. Saved module layouts are preserved until you apply the preset.
 
-Under **Wallpapers**, choose a folder below the wallpaper picker button. **Super + W** opens the gallery. Select **Videos** beside search to browse local clips. Two bundled loops appear when the folder contains no videos. The sliders button opens favorites and collections.
+In **Wallpapers → Library**, choose a folder, a picker layout and up to eight grid columns. Smaller windows fit as many columns as space allows. **Super + W** opens the gallery. Select **Videos** beside search to browse local clips. Two bundled loops appear when the folder contains no videos. The sliders button opens favorites and collections.
 
-**Transition** offers 22 previews, random selection, duration and strength controls. With Qt software rendering, advanced shaders fall back to a gentle zoom.
+**Transitions** offers 22 previews, random selection, duration and strength controls. With Qt software rendering, advanced shaders fall back to a gentle zoom.
 
 ## Fonts and colors
 
@@ -101,6 +103,8 @@ New interactive sessions use the current Valora palette, including Matugen color
 Valora Nocturne highlights commands, shortens paths and shows Git status, failed exit codes and slow command durations. Install Fish separately. Search Settings for **Fish** or open **Appearance → Fish terminal theme** below Interface font. Try the theme with `valora fish preview`, enable it with `valora fish enable` or remove it with `valora fish disable`. Open a new Fish session after changing it. The CLI manages a single link in Fish’s `conf.d` directory. It leaves `config.fish` and your login shell unchanged. A prompt defined later in your own config takes precedence.
 
 ## Widget editor
+
+Choose the widgets to display in **Settings → Widgets**. Search for **Vela** to enable the butterfly.
 
 Right-click the desktop and choose **Edit widgets**. Pick a category at the bottom. A dot marks widgets already on the desktop. Select one to resize it or change its style where available. The grid button enables 32-pixel snapping. Choose **Done** or press **Esc** to finish.
 
@@ -220,7 +224,7 @@ In **Settings → Bar & Dock → Bar Studio**, select **Mosaic** for a modular t
 
 The left sidebar and its managed Super+A binding have been retired. The shell leaves that shortcut free after Hyprland preferences are synced. Super+C opens Control Center.
 
-Use **Settings → Wallpapers** to select a persistent picker layout. Under **Transition**, hover a card to preview it or select one to switch from random to fixed mode. Duration zero disables desktop transitions. Strength controls distortion in Silk wave, Lens and Glass blinds, and the scale of Zoom. Videos use a fade. Qt Quick's software renderer substitutes a zoom fade for the three shader effects. The compiled shader is shipped with its source in `modules/valora/shaders`.
+Use **Settings → Wallpapers** to select a persistent picker layout. Under **Transitions**, hover a card to preview it or select one to switch from random to fixed mode. Duration zero disables desktop transitions. Strength controls distortion in Silk wave, Lens and Glass blinds, and the scale of Zoom. Videos use a fade. Qt Quick's software renderer substitutes a zoom fade for the three shader effects. The compiled shader is shipped with its source in `modules/valora/shaders`.
 
 Launcher search supports app names, `/` for actions, `>` for commands, `=` for calculations and `:` for clipboard history.
 
@@ -251,7 +255,7 @@ See [Theme format](docs/THEMES.md) for the JSON schema and validation rules.
 
 ### Wallpaper colors and Matugen
 
-The Arch installer includes **Matugen**. Enable it under Appearance to apply wallpaper colors to the shell.
+The Arch installer includes **Matugen**. Use **Settings → Material You → Wallpaper adaptive theme** or search for `Matugen` to apply wallpaper colors to the shell.
 
 - The built-in provider remains the fallback when Matugen is not installed or returns unusable output.
 - Matugen is invoked in a bounded, non-interactive dry-run using a temporary isolated configuration; the user's Matugen templates and hooks are not loaded.

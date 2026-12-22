@@ -187,13 +187,7 @@ Item {
             Layout.preferredHeight: 38
             spacing: 6
 
-            Text {
-                Layout.fillWidth: true
-                text: root.section === "motion" ? qsTr("Motion") : qsTr("Keybinds")
-                color: ValoraTheme.textMuted
-                font.pixelSize: 9
-                font.weight: Font.Medium
-            }
+            Item { Layout.fillWidth: true }
 
             TabButton {
                 icon: "keyboard"

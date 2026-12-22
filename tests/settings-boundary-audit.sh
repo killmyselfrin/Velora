@@ -206,6 +206,9 @@ rg -Fq 'anchors.topMargin: 52' "$settings" || fail 'universal Settings search la
 rg -Fq 'maximumResultsHeight:' "$settings" || fail 'universal Settings results are not bounded to the window'
 rg -q 'Qt\.ControlModifier' "$settings" || fail 'Settings lost Ctrl+F search shortcut'
 rg -q 'settingsSearch\.focusSearch\(\)' "$settings" || fail 'Settings lost keyboard search focus'
+rg -Fq 'onDismissed: workspace.forceActiveFocus()' "$settings" || fail 'Finishing search no longer restores panel focus'
+rg -Fq 'onFocusedControlChanged: Qt.callLater(root.revealFocus)' "$content" || fail 'Tab focus can move below the visible form'
+rg -Fq 'control.mapToItem(viewport.contentItem' "$content" || fail 'Focus scrolling must use measured positions'
 if rg -n 'preferencesOpen|backupOpen|openPreferences\(|openBackup\(|showMainSettings\(|onPreferencesRequested|onBackupRequested|onLanguageRequested' "$settings"; then
   fail 'Settings window reintroduced special overlay state'
 fi

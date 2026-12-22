@@ -555,6 +555,7 @@ Item {
                                     Layout.fillWidth: true
                                     minimumPixelSize: 9
                                     text: tile.title
+                                    textFormat: Text.PlainText
                                     color: "#ffffff"
                                     font.pixelSize: 12
                                     font.weight: Font.DemiBold
@@ -614,28 +615,6 @@ Item {
                 }
             }
 
-        }
-
-        Text {
-            Layout.fillWidth: true
-            text: root.selectedPath.length > 0
-                ? root.selectedPath.split("/").pop()
-                : qsTr("Choose an image to preview")
-            color: ValoraTheme.text
-            font.pixelSize: 15
-            font.weight: Font.DemiBold
-            elide: Text.ElideMiddle
-            horizontalAlignment: Text.AlignHCenter
-        }
-
-        Text {
-            Layout.fillWidth: true
-            visible: false
-            text: qsTr("Scroll or use the arrows to explore. Double-click to apply.")
-            color: ValoraTheme.textMuted
-            font.pixelSize: 10
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
         }
     }
 

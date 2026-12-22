@@ -238,9 +238,7 @@ Scope {
                         y: 102; width: parent.width
                         font.pixelSize: ValoraConfig.barClock24Hour ? 52 : 40
                         font.weight: Font.Bold
-                        text: Qt.formatTime(board.now, ValoraConfig.barClock24Hour
-                            ? (timeSource.seconds ? "HH:mm:ss" : "HH:mm")
-                            : (timeSource.seconds ? "h:mm:ss AP" : "h:mm AP"))
+                        text: timeSource.formatted(ValoraConfig.barClock24Hour)
                     }
                     Label { y: 170; width: parent.width; text: board.locale.toString(board.now, "dddd, d MMMM"); color: ValoraTheme.accent }
                     Label { x: 13; y: 216; width: 58; text: board.solar ? board.dawn : "00:00"; color: ValoraTheme.textMuted }

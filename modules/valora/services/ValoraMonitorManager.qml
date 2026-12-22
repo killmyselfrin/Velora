@@ -277,55 +277,58 @@ Singleton {
         }
     }
 
+    function readMonitorOutput(exitCode: int, output: string): void {
+        root.refreshing = false
+        root.ready = true
+        // hyprctl can write connection errors to stdout. Only a successful
+        // query is a monitor snapshot, even if the failure looks like JSON.
+        if (exitCode !== 0) {
+            root.errorMessage = qsTr("hyprctl could not read the monitor state.")
+            return
+        }
+        try {
+            const parsed = JSON.parse(output)
+            if (!Array.isArray(parsed) || parsed.some(item => typeof item?.name !== "string" || !item.name.trim()))
+                throw new Error("Expected a monitor list")
+            const next = parsed.map(item => ({
+                name: item.name,
+                description: String(item?.description ?? ""),
+                make: String(item?.make ?? ""),
+                model: String(item?.model ?? ""),
+                serial: String(item?.serial ?? ""),
+                width: Number(item?.width ?? 0),
+                height: Number(item?.height ?? 0),
+                refreshRate: Number(item?.refreshRate ?? 0),
+                x: Number(item?.x ?? 0),
+                y: Number(item?.y ?? 0),
+                scale: Number(item?.scale ?? 1),
+                transform: Number(item?.transform ?? 0),
+                focused: Boolean(item?.focused),
+                disabled: Boolean(item?.disabled),
+                dpmsStatus: item?.dpmsStatus === undefined ? true : Boolean(item.dpmsStatus),
+                vrr: Boolean(item?.vrr),
+                currentFormat: String(item?.currentFormat ?? ""),
+                mirrorOf: String(item?.mirrorOf ?? "none"),
+                availableModes: Array.isArray(item?.availableModes)
+                    ? item.availableModes.map(mode => root.normalizeMode(mode))
+                    : []
+            }))
+            root.monitors = next
+            root.errorMessage = ""
+            root.applySavedProfiles()
+        } catch (error) {
+            root.errorMessage = qsTr("Could not parse Hyprland monitor information.")
+            console.warn("[ValoraMonitorManager] hyprctl monitor parse failed:", error)
+        }
+    }
+
     Process {
         id: monitorProbe
         environment: ({ LANG: "C", LC_ALL: "C" })
 
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const parsed = JSON.parse(text)
-                    const next = Array.isArray(parsed) ? parsed.map(item => ({
-                        name: String(item?.name ?? ""),
-                        description: String(item?.description ?? ""),
-                        make: String(item?.make ?? ""),
-                        model: String(item?.model ?? ""),
-                        serial: String(item?.serial ?? ""),
-                        width: Number(item?.width ?? 0),
-                        height: Number(item?.height ?? 0),
-                        refreshRate: Number(item?.refreshRate ?? 0),
-                        x: Number(item?.x ?? 0),
-                        y: Number(item?.y ?? 0),
-                        scale: Number(item?.scale ?? 1),
-                        transform: Number(item?.transform ?? 0),
-                        focused: Boolean(item?.focused),
-                        disabled: Boolean(item?.disabled),
-                        dpmsStatus: item?.dpmsStatus === undefined ? true : Boolean(item.dpmsStatus),
-                        vrr: Boolean(item?.vrr),
-                        currentFormat: String(item?.currentFormat ?? ""),
-                        mirrorOf: String(item?.mirrorOf ?? "none"),
-                        availableModes: Array.isArray(item?.availableModes)
-                            ? item.availableModes.map(mode => root.normalizeMode(mode))
-                            : []
-                    })).filter(item => item.name.length > 0) : []
-                    root.monitors = next
-                    root.errorMessage = ""
-                    root.ready = true
-                    root.applySavedProfiles()
-                } catch (error) {
-                    root.errorMessage = qsTr("Could not parse Hyprland monitor information.")
-                    console.warn("[ValoraMonitorManager] hyprctl monitor parse failed:", error)
-                }
-            }
-        }
+        stdout: StdioCollector { id: monitorOutput }
 
-        onExited: (exitCode, exitStatus) => {
-            root.refreshing = false
-            if (exitCode !== 0) {
-                root.ready = true
-                root.errorMessage = qsTr("hyprctl could not read the monitor state.")
-            }
-        }
+        onExited: (exitCode, exitStatus) => root.readMonitorOutput(exitCode, monitorOutput.text)
     }
 
     Timer {

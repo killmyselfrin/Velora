@@ -46,12 +46,17 @@ for symbol in \
   'ScrollBar\.vertical' \
   'readonly property bool selected:' \
   'gallery\.currentIndex[[:space:]]*=[[:space:]]*cell\.index' \
-  'ValoraWallpapers\.startPreview\(cell\.filePath\)' \
+  'ValoraConfig\.wallpaperColumns' \
+  'cellWidth: width / columns' \
+  'previewDelay\.restart\(\)' \
+  'ValoraWallpapers\.startPreview\(cell\.filePath, root\.targetScreenName\)' \
   'ValoraWallpapers\.stopPreview\(\)' \
   'root\.selectPath\(cell\.filePath,[[:space:]]*cell\.isDirectory\)'; do
   rg -q "$symbol" "$selector" || fail "wallpaper gallery lost interaction contract: $symbol"
 done
 
+[[ "$(rg -Fc 'sourceSize: gallery.thumbnailSize' "$selector")" == 2 ]] \
+  || fail 'grid images and video posters must both use bounded thumbnail decoding'
 rg -Fq 'ValoraWallpaperCinema 1.0 ValoraWallpaperCinema.qml' "$qmldir" \
   || fail 'cinematic wallpaper picker is not a registered native QML type'
 rg -Fq 'Qt.resolvedUrl("ValoraWallpaperCinema.qml")' "$selector" \

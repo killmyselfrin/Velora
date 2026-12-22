@@ -30,6 +30,10 @@ Item {
         { value: "expressive", label: qsTr("Expressive") }
     ]
 
+    function controlTarget(group: string): var {
+        return group === "lyrics" ? widgetModeRow.parent : group === "effects" ? lyricEffects : null
+    }
+
     function previewPlayer(): void {
         ValoraState.mediaOverlayOpen = true
     }
@@ -264,6 +268,7 @@ Item {
         }
 
         ValoraSurface {
+            id: lyricEffects
             Layout.fillWidth: true
             Layout.preferredHeight: 72
             surfaceRadius: ValoraTheme.radiusLarge
