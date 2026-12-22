@@ -19,7 +19,7 @@ backend, and is not claimed in this release.
 
 ## Using the library
 
-In **Settings → Desktop Widgets**, scroll to **Widget Library** and select
+In **Settings → Widgets**, scroll to **Widget Library** and select
 Classic, Minimal, or Aurora for Clock, Music, or System independently.
 Changes are reflected in the existing desktop slot and survive shell restarts.
 The `Style` button in **right-click desktop → Desktop widgets** edit mode
