@@ -1,4 +1,4 @@
-"""Offline checks for weather requests and the lifetime of focus statistics."""
+"""Offline checks for weather, focus statistics and monitor state."""
 from pathlib import Path
 import runpy
 import tempfile
@@ -76,4 +76,46 @@ with tempfile.TemporaryDirectory() as tmp:
     assert component.isReady(), component.errors()
     probe = component.create()
     assert probe.probe()
-print("Weather and focus policies passed")
+
+    # Keep process I/O outside the test and exercise the real response handler.
+    manager = (helpers["SOURCE"] / "services/ValoraMonitorManager.qml").read_text()
+
+    def function(name):
+        start = manager.index("    function " + name + "(")
+        return manager[start:manager.index("\n    }", start) + 6]
+
+    monitor = """
+import QtQuick
+QtObject {
+    id: root
+    property bool refreshing: true
+    property bool ready: false
+    property string errorMessage: ""
+    property var monitors: []
+    property int applied: 0
+    function applySavedProfiles() { applied++ }
+""" + function("normalizeMode") + "\n" + function("readMonitorOutput") + """
+    function probe(): bool {
+        readMonitorOutput(0, '[{"name":"A","width":1680,"availableModes":["1680x1050@60Hz"]}]')
+        if (refreshing || !ready || errorMessage || monitors[0].availableModes[0] !== "1680x1050@60")
+            return false
+        readMonitorOutput(1, '[{"name":"B"}]')
+        if (!errorMessage || monitors[0].name !== "A" || applied !== 1)
+            return false
+        for (const bad of ["{", "{}", "[null]"]) {
+            readMonitorOutput(0, bad)
+            if (!errorMessage || monitors[0].name !== "A" || applied !== 1)
+                return false
+        }
+        readMonitorOutput(0, '[{"name":"B"},{"name":"C"}]')
+        if (errorMessage || monitors.length !== 2 || monitors[1].name !== "C")
+            return false
+        readMonitorOutput(0, "[]")
+        return !errorMessage && monitors.length === 0
+    }
+}"""
+    component.setData(monitor.encode(), QUrl.fromLocalFile(str(folder / "Outputs.qml")))
+    assert component.isReady(), component.errors()
+    outputs = component.create()
+    assert outputs.probe()
+print("Weather, focus and monitor policies passed")
