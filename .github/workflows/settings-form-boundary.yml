@@ -58,12 +58,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Valora
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: Validate Settings form contract
         shell: bash
         run: |
           bash -n tests/settings-form-boundary-audit.sh
           bash tests/settings-form-boundary-audit.sh
+
+      # QtGui links these libraries even with the offscreen software backend.
+      - name: Install Qt runtime libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libfontconfig1 fonts-dejavu-core
 
       - name: Exercise localized routes, motion and layout in offscreen Qt
         run: |
