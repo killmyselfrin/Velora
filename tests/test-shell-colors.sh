@@ -117,6 +117,7 @@ cat > Check.qml <<'QML'
 import QtQuick
 import qs.modules.valora.config
 import qs.modules.valora.services
+import "ValoraColor.js" as ColorUtils
 Item {
     id: screen
     property bool dismissed: false
@@ -141,6 +142,18 @@ Item {
     ValoraWallpaperStudio { width: 680; height: 700 }
     ValoraShellColors { id: narrow; width: 320; height: implicitHeight }
     function check(ok, label) { if (!ok) throw Error(label) }
+    function checkForegrounds() {
+        const theme = ValoraTheme
+        for (const role of ["Accent", "AccentSecondary", "AccentBlue", "Background",
+                "PrimaryContainer", "SecondaryContainer", "TertiaryContainer", "Error", "ErrorContainer",
+                "PrimaryFixed", "SecondaryFixed", "TertiaryFixed",
+                "PrimaryFixedVariant", "SecondaryFixedVariant", "TertiaryFixedVariant"]) {
+            const fill = theme[role[0].toLowerCase() + role.slice(1).replace("Variant", "")]
+            const base = fill.a < 1 ? Qt.tint(theme.background, fill) : fill
+            const ratio = ColorUtils.contrastRatio(theme["on" + role], base)
+            check(ratio >= 4.5, theme.presetName + " on" + role + " contrast " + ratio)
+        }
+    }
     Component.onCompleted: {
         search.focusSearch()
         search.query = "matugen"
@@ -174,6 +187,7 @@ Item {
         check(!narrow.fallback && String(ValoraTheme.accent) === "#a1b2c3","dark palette")
         ValoraConfig.themePreset = ValoraTheme.presets.find(t => !t.dark).id
         check(String(ValoraTheme.accent) === "#254360" && editor.colorFor("primary") == ValoraTheme.accent,"light palette")
+        checkForegrounds()
         check(clock.primary == ValoraTheme.accent && vertical.firstTone.hslLightness > 0.6, "light bar")
         editor.roleFilter = "on primary"
         check(editor.filteredRoles(["primary","on_primary"]).length === 1, "role search")
@@ -187,6 +201,15 @@ Item {
         check(editor.overrideCount === 0, "clear left a custom color")
         ValoraConfig.themePreset = ""
         check(String(ValoraTheme.accent) === original && editor.colorFor("primary") == ValoraTheme.accent,"restore")
+        for (const preset of ValoraTheme.builtInPresets) {
+            ValoraConfig.themePreset = preset.id
+            checkForegrounds()
+        }
+        editor.setRoleColor("primary", "#171717")
+        editor.setRoleColor("on_primary", "#202020")
+        checkForegrounds()
+        editor.setRoleColor("on_primary", "#dceefd")
+        check(String(ValoraTheme.onAccent) === "#dceefd", "readable manual foreground was discarded")
         console.log("PASS shell colors")
         Qt.quit()
     }
