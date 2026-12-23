@@ -79,7 +79,7 @@ Scope {
             performance: {
                 gameMode: ValoraPerformance.gameModeActive,
                 busy: ValoraPerformance.busy,
-                error: ValoraPerformance.lastError
+                error: ValoraPerformance.lastError || ValoraPerformance.probeError
             },
             context: {
                 mode: ValoraContext.mode,

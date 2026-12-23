@@ -7,6 +7,7 @@ Item {
     id: root
 
     required property string identityText
+    property url avatarSource
     required property string timeText
     required property string dateText
 
@@ -45,26 +46,12 @@ Item {
             Layout.minimumWidth: 0
             spacing: ValoraTheme.spacingSmall
 
-            ValoraSurface {
+            ValoraProfileAvatar {
                 Layout.preferredWidth: 38
                 Layout.preferredHeight: 38
                 visible: root.width >= 270
-                surfaceRadius: ValoraTheme.radius
-                active: true
-                showSheen: false
-                showInnerRim: false
-
-                ValoraDesktopVelaWidget {
-                    anchors.fill: parent
-                    anchors.margins: 3
-                    Accessible.ignored: true
-                    flutter: opening.running
-                    Timer {
-                        id: opening
-                        interval: 1150
-                        running: root.visible && ValoraMotion.transformMotionEnabled
-                    }
-                }
+                identity: root.identityText
+                source: root.avatarSource
             }
 
             ColumnLayout {
@@ -150,20 +137,20 @@ Item {
                 hovered: searchMouse.containsMouse || activeFocus
                 pressed: searchMouse.pressed
                 activeFocusOnTab: true
-                idleColor: ValoraTheme.surfaceSubtle
+                idleColor: root.iconSearch ? ValoraTheme.surface : ValoraTheme.surfaceSubtle
                 idleBorderColor: ValoraTheme.borderFaint
                 hoverBorderColor: ValoraTheme.borderStrong
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: ValoraTheme.spacing
-                    anchors.rightMargin: ValoraTheme.spacing
+                    anchors.leftMargin: root.iconSearch ? 0 : ValoraTheme.spacing
+                    anchors.rightMargin: root.iconSearch ? 0 : ValoraTheme.spacing
                     spacing: ValoraTheme.spacingSmall
 
                     ValoraIcon {
                         Layout.fillWidth: root.iconSearch
                         text: "search"
-                        iconSize: 16
+                        iconSize: 18
                         color: searchButton.hovered ? ValoraTheme.accent : ValoraTheme.textMuted
                     }
 

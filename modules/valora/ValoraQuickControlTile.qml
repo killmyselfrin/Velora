@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls as Controls
 
 import qs.modules.valora.config
 import qs.modules.valora.services
@@ -11,9 +10,7 @@ ValoraSurface {
     id: root
 
     property bool iconOnly: false
-    Controls.ToolTip.visible: root.iconOnly && root.hovered && root.visible
-    Controls.ToolTip.delay: 300
-    Controls.ToolTip.text: root.title + (root.subtitle ? " · " + root.subtitle : "")
+    property bool unavailableHover: false
     property string tileId: ""
     property string pickerMode: ""
     signal pickerRequested(string mode)
@@ -24,6 +21,7 @@ ValoraSurface {
     readonly property bool available: root.definition !== null
     readonly property bool serviceAvailable: root.tileId === "bluetooth" ? ValoraBluetooth.available
         : root.tileId === "easyEffects" ? ValoraEasyEffects.available
+        : root.tileId === "gameMode" ? !ValoraPerformance.probeError
         : true
     readonly property string tileState: !root.serviceAvailable ? "unavailable"
         : root.tileBusy ? "busy"
@@ -75,6 +73,7 @@ ValoraSurface {
         : root.tileId === "nightLight" ? (ValoraConfig.nightLightAutomatic ? qsTr("Automatic") : qsTr("Manual"))
         : root.tileId === "gameMode" ? (root.tileBusy
             ? qsTr("Applying…")
+            : ValoraPerformance.probeError ? ValoraPerformance.probeError
             : root.tileError
                 ? qsTr("Hyprland rejected the change")
                 : ValoraPerformance.gameModeActive ? qsTr("Low latency") : qsTr("Desktop effects"))
@@ -100,11 +99,16 @@ ValoraSurface {
     Accessible.description: root.subtitle
     Accessible.checked: root.tileActive
     Accessible.onPressAction: root.triggerPrimary()
+    ValoraHint {
+        visible: root.visible && (root.unavailableHover
+            || (root.hovered && (root.iconOnly || detail.truncated || root.tileError)))
+        text: root.title + (root.subtitle ? " · " + root.subtitle : "")
+    }
 
     visible: root.available
     enabled: root.available && root.serviceAvailable && !root.tileBusy
-    Layout.preferredHeight: visible ? (root.iconOnly ? 62 : root.showMenu ? 64 : 56) : 0
-    surfaceRadius: root.iconOnly ? ValoraTheme.radiusSmall : root.showMenu ? Math.min(28, height / 2) : ValoraTheme.radiusLarge
+    Layout.preferredHeight: visible ? (root.iconOnly ? 50 : root.showMenu ? 60 : 56) : 0
+    surfaceRadius: root.iconOnly ? ValoraTheme.radiusSmall : ValoraTheme.radiusLarge
     active: root.tileActive
     showSheen: false
     transparentIdle: false
@@ -215,8 +219,9 @@ ValoraSurface {
             surfaceRadius: ValoraTheme.radiusLarge
             showSheen: false
             showInnerRim: false
-            active: root.tileActive || root.menuOpen || root.tileError
-            idleColor: root.hovered ? ValoraTheme.surfaceHover : ValoraTheme.surfaceSubtle
+            active: !root.iconOnly && (root.tileActive || root.menuOpen || root.tileError)
+            transparentIdle: root.iconOnly
+            idleColor: root.iconOnly ? "transparent" : root.hovered ? ValoraTheme.surfaceHover : ValoraTheme.surfaceSubtle
             activeColor: root.tileError
                 ? Qt.rgba(ValoraTheme.critical.r, ValoraTheme.critical.g, ValoraTheme.critical.b, 0.10)
                 : root.filled ? Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.10) : ValoraTheme.accentSoft
@@ -267,8 +272,10 @@ ValoraSurface {
             }
 
             Text {
+                id: detail
                 Layout.fillWidth: true
                 text: root.subtitle
+                textFormat: Text.PlainText
                 color: root.tileError || root.filled ? root.ink
                     : root.tileActive ? ValoraTheme.textMuted : ValoraTheme.textFaint
                 font.pixelSize: ValoraTheme.typeLabel

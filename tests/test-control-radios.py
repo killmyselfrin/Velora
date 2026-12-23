@@ -153,14 +153,29 @@ def singleton(folder, name, body):
 
 
 def prepare(folder):
-    for name in ("QuickControlTile", "ConnectionMap", "Surface", "IconButton", "Icon", "QuickControlRegistry", "ControlCenterHeader", "DesktopVelaWidget"):
+    for name in ("QuickControlTile", "ConnectionMap", "Surface", "IconButton", "Icon",
+                 "QuickControlRegistry", "ControlCenterHeader", "DesktopVelaWidget", "ProfileAvatar", "Hint"):
         shutil.copy(SOURCE / f"Valora{name}.qml", folder)
     shutil.copy(SOURCE / "ValoraRoseVine.js", folder)
     shutil.copy(SOURCE / "services/NetworkSnapshot.js", folder)
     (folder / "qmldir").write_text("singleton ValoraQuickControlRegistry 1.0 ValoraQuickControlRegistry.qml\n")
     services = folder / "qs/modules/valora/services"
-    singleton(services.parent / "config", "ValoraConfig", "")
-    singleton(services, "ValoraPerformance", "property bool gameModeActive: false")
+    singleton(services.parent / "config", "ValoraConfig", """
+        property var quickControlTiles: []
+        property bool nightLightAutomatic: true
+        property bool quickSliderVolume: true
+        property bool quickSliderBrightness: true
+        property bool quickSliderMic: false
+        property bool barClock24Hour: true
+        property var style: ({})
+    """)
+    singleton(services, "ValoraPerformance", """
+        property bool gameModeActive: false
+        property bool busy: false
+        property string lastError: ""
+        property string probeError: ""
+        function refreshGameMode() {}
+    """)
     singleton(services, "ValoraNetwork", """
         property string wifiIpv4: ""
         property string networkName: ""

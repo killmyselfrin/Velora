@@ -26,6 +26,9 @@ FocusScope {
     implicitHeight: Math.max(24, handleHeight + 4)
     activeFocusOnTab: enabled
     opacity: enabled ? 1 : ValoraMotion.disabledOpacity
+    Accessible.role: Accessible.Slider
+    Accessible.onIncreaseAction: if (enabled) root.nudge(1)
+    Accessible.onDecreaseAction: if (enabled) root.nudge(-1)
 
     function clamp(valueToClamp: real): real {
         return Math.max(from, Math.min(to, valueToClamp))
@@ -74,13 +77,9 @@ FocusScope {
         id: track
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width
-        height: Math.min(root.trackHeight, root.hovered || pointer.pressed ? 8 : 6)
+        height: Math.max(0, Math.min(root.height, root.trackHeight))
         radius: height / 2
         color: ValoraTheme.borderStrong
-        Behavior on height {
-            enabled: ValoraMotion.transformMotionEnabled
-            NumberAnimation { duration: ValoraMotion.micro }
-        }
         Rectangle {
             width: Math.min(parent.width, root.knobX)
             height: parent.height

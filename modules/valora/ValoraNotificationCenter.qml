@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import QtQuick.Controls as Controls
 
 import qs.modules.valora.services
@@ -10,6 +11,7 @@ ValoraSurface {
     id: root
 
     readonly property var notifications: ValoraNotifications.list.slice().reverse()
+    readonly property bool compact: height < 148
 
     implicitHeight: 320
     // Match Valora Flow's shared quiet glass on the notification rail.
@@ -28,81 +30,56 @@ ValoraSurface {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: ValoraTheme.spacing
-        spacing: ValoraTheme.spacingSmall
+        anchors.margins: root.compact ? ValoraTheme.spacingTiny : ValoraTheme.spacing
+        spacing: root.compact ? ValoraTheme.spacingTiny : ValoraTheme.spacingSmall
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 36
+            Layout.preferredHeight: root.compact ? 28 : 32
             spacing: ValoraTheme.spacingSmall
 
-            ValoraSurface {
-                Layout.preferredWidth: 32
-                Layout.preferredHeight: 32
-                Layout.alignment: Qt.AlignVCenter
-                surfaceRadius: ValoraTheme.radiusSmall
-                active: ValoraNotifications.unread > 0 && !ValoraNotifications.silent
-                raised: false
-                showSheen: false
-                showInnerRim: false
-                idleColor: ValoraTheme.surfaceDeep
-                idleBorderColor: "transparent"
-
-                ValoraIcon {
-                    anchors.centerIn: parent
-                    text: ValoraNotifications.silent ? "notifications_off" : "notifications"
-                    iconSize: 16
-                    fill: ValoraNotifications.unread > 0 && !ValoraNotifications.silent ? 1 : 0
-                    symbolWeight: ValoraNotifications.unread > 0 ? 540 : 420
-                    color: ValoraNotifications.silent ? ValoraTheme.textFaint
-                        : ValoraNotifications.unread > 0 ? ValoraTheme.accent : ValoraTheme.textMuted
-                }
-            }
-
-            ColumnLayout {
+            Text {
                 Layout.fillWidth: true
-                spacing: Math.max(1, ValoraTheme.spacingTiny - 2)
-
-                Text {
-                    font.family: ValoraTheme.interfaceFont
-                    text: qsTr("Notifications")
-                    color: ValoraTheme.text
-                    font.pixelSize: ValoraTheme.typeClock
-                    font.weight: Font.DemiBold
-                    font.letterSpacing: -0.1
-                }
-
-                Text {
-                    font.family: ValoraTheme.interfaceFont
-                    text: ValoraNotifications.unread > 0
-                        ? qsTr("%1 unread").arg(ValoraNotifications.unread)
-                        : qsTr("You're all caught up")
-                    color: ValoraTheme.textMuted
-                    font.pixelSize: ValoraTheme.typeMicro
-                }
+                Layout.minimumWidth: 0
+                Layout.leftMargin: ValoraTheme.spacingTiny
+                font.family: ValoraTheme.interfaceFont
+                text: qsTr("Notifications")
+                color: ValoraTheme.text
+                font.pixelSize: ValoraTheme.typeBody
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
             }
 
             ValoraSurface {
                 visible: ValoraNotifications.unread > 0
-                implicitWidth: unreadText.implicitWidth + ValoraTheme.spacing
+                implicitWidth: unreadBadge.implicitWidth + ValoraTheme.spacing
                 implicitHeight: 22
                 surfaceRadius: ValoraTheme.radius
                 active: true
                 showSheen: false
                 showInnerRim: false
 
-                Text {
-                    font.family: ValoraTheme.interfaceFont
-                    id: unreadText
+                Row {
+                    id: unreadBadge
                     anchors.centerIn: parent
-                    text: String(ValoraNotifications.unread)
-                    color: ValoraTheme.accent
-                    font.pixelSize: ValoraTheme.typeMicro
-                    font.weight: Font.DemiBold
+                    spacing: ValoraTheme.spacingTiny
+                    ValoraIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "mark_email_unread"
+                        iconSize: 13
+                        color: ValoraTheme.accent
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        font.family: ValoraTheme.interfaceFont
+                        text: String(ValoraNotifications.unread)
+                        Accessible.name: qsTr("%1 unread").arg(ValoraNotifications.unread)
+                        color: ValoraTheme.accent
+                        font.pixelSize: ValoraTheme.typeMicro
+                        font.weight: Font.DemiBold
+                    }
                 }
             }
-
-            Item { Layout.fillWidth: true }
 
             ActionButton {
                 icon: active ? "timer_off" : "timer"
@@ -158,13 +135,25 @@ ValoraSurface {
                 model: root.notifications
                 boundsBehavior: Flickable.StopAtBounds
                 flickDeceleration: 2400
+                Controls.ScrollBar.vertical: Controls.ScrollBar {
+                    id: scrollBar
+                    policy: listView.contentHeight > listView.height ? Controls.ScrollBar.AlwaysOn : Controls.ScrollBar.AlwaysOff
+                    width: 7
+                    padding: 1
+                    background: null
+                    contentItem: Rectangle {
+                        implicitWidth: 5
+                        radius: width / 2
+                        color: scrollBar.pressed || scrollBar.hovered ? ValoraTheme.accent : ValoraTheme.borderStrong
+                    }
+                }
 
                 delegate: Item {
                     id: centerEntry
                     required property var modelData
                     property bool entered: false
 
-                    width: listView.width
+                    width: Math.max(0, listView.width - (scrollBar.visible ? scrollBar.width + ValoraTheme.spacingTiny : 0))
                     height: card.implicitHeight
                     opacity: entered || !ValoraMotion.panelMotionEnabled || !root.visible ? 1 : 0
 
@@ -184,48 +173,79 @@ ValoraSurface {
                 }
             }
 
-            Column {
-                anchors.centerIn: parent
-                spacing: ValoraTheme.spacingSmall
-                visible: ValoraNotifications.list.length === 0
+            Item {
+                id: quiet
+                anchors.fill: parent
+                visible: root.notifications.length === 0
+                // Keep one line legible even when the drawer has very little height.
+                readonly property bool inlineArt: height < 82
+                readonly property real room: inlineArt ? Math.min(height, 58) : Math.min(134, height - caption.implicitHeight - ValoraTheme.spacingSmall)
+                readonly property bool illustrated: room >= 34 && width >= (inlineArt ? caption.implicitWidth + 136 : 148)
 
                 Item {
+                    id: flight
+                    visible: quiet.illustrated
+                    width: 280
+                    height: 128
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: 144
-                    height: Math.max(0, Math.min(96, parent.parent.height - 52))
-                    visible: height >= 32
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.horizontalCenterOffset: quiet.inlineArt ? -(caption.implicitWidth + ValoraTheme.spacingSmall) / 2 : 0
+                    anchors.verticalCenterOffset: quiet.inlineArt ? 0 : -(caption.implicitHeight + ValoraTheme.spacingSmall) / 2
+                    scale: Math.max(0, Math.min(quiet.width / width, quiet.room / height))
+
+                    // A single, tapered loop behind Vela. The path is fixed in the
+                    // scene graph, including while the wings move.
+                    Shape {
+                        anchors.fill: parent
+                        preferredRendererType: Shape.CurveRenderer
+                        ShapePath {
+                            strokeWidth: -1
+                            fillGradient: LinearGradient {
+                                x1: 8; y1: 0; x2: 172; y2: 0
+                                GradientStop { position: 0; color: "transparent" }
+                                GradientStop { position: 0.62; color: ValoraTheme.accentBlue }
+                                GradientStop { position: 1; color: ValoraTheme.accent }
+                            }
+                            PathSvg { path: "M5 87 C68 45 100 118 119 95 C133 77 103 64 93 86 C80 115 131 128 165 82 C134 131 76 116 91 85 C102 60 136 78 120 96 C99 121 68 47 5 87 Z" }
+                        }
+                        opacity: 0.62
+                    }
+
                     ValoraDesktopVelaWidget {
-                        anchors.centerIn: parent
-                        width: 154
-                        height: 138
-                        scale: parent.height / 150
                         id: restingVela
+                        anchors.centerIn: parent
+                        anchors.horizontalCenterOffset: 34
+                        anchors.verticalCenterOffset: -5
+                        width: 124
+                        height: 104
+                        rotation: 17
                         flutter: true
-                        rotation: -9
-                        SequentialAnimation on rotation {
-                            running: restingVela.visible && ValoraMotion.transformMotionEnabled
-                            loops: Animation.Infinite
-                            NumberAnimation { to: 9; duration: 1700; easing.type: Easing.InOutSine }
-                            NumberAnimation { to: -9; duration: 1700; easing.type: Easing.InOutSine }
+                        transform: Translate {
+                            id: drift
+                            SequentialAnimation on y {
+                                running: restingVela.visible && ValoraMotion.transformMotionEnabled
+                                loops: Animation.Infinite
+                                NumberAnimation { from: 0; to: 7; duration: 1550; easing.type: Easing.InOutSine }
+                                NumberAnimation { to: 0; duration: 1550; easing.type: Easing.InOutSine }
+                                onStopped: drift.y = 0
+                            }
                         }
                     }
                 }
+
                 Text {
-                    font.family: ValoraTheme.interfaceFont
+                    id: caption
                     anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenterOffset: quiet.illustrated && !quiet.inlineArt ? (flight.height * flight.scale + ValoraTheme.spacingSmall) / 2 : 0
+                    anchors.horizontalCenterOffset: quiet.illustrated && quiet.inlineArt ? (flight.width * flight.scale + ValoraTheme.spacingSmall) / 2 : 0
+                    width: Math.min(implicitWidth, parent.width)
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    font.family: ValoraTheme.interfaceFont
                     text: qsTr("No notifications")
                     color: ValoraTheme.textMuted
                     font.pixelSize: ValoraTheme.typeLabel
-                    font.weight: Font.DemiBold
-                }
-
-                Text {
-                    font.family: ValoraTheme.interfaceFont
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    visible: parent.parent.height >= 48
-                    text: qsTr("New activity will appear here")
-                    color: ValoraTheme.textFaint
-                    font.pixelSize: ValoraTheme.typeMicro
                 }
             }
         }
@@ -236,8 +256,10 @@ ValoraSurface {
 
         property string tooltip: ""
         Accessible.name: tooltip
-        Controls.ToolTip.visible: hovered || activeFocus
-        Controls.ToolTip.text: tooltip
+        ValoraHint {
+            visible: action.visible && action.hovered
+            text: action.tooltip
+        }
         signal triggered()
 
         buttonSize: 28

@@ -26,6 +26,19 @@ on:
       - 'tests/test-settings-routes.py'
       - 'tests/test-vela.py'
       - 'tests/test-control-radios.py'
+      - 'modules/valora/ValoraControlCenter*.qml'
+      - 'modules/valora/ValoraQuickControl*.qml'
+      - 'modules/valora/ValoraSlider.qml'
+      - 'modules/valora/ValoraSceneSwitcher.qml'
+      - 'modules/valora/ValoraPowerStrip.qml'
+      - 'modules/valora/ValoraHoldArea.qml'
+      - 'modules/valora/ValoraNotification*.qml'
+      - 'modules/valora/ValoraProfileAvatar.qml'
+      - 'modules/valora/ValoraHint.qml'
+      - 'modules/valora/services/ValoraPerformance.qml'
+      - 'tests/test-inline-power.py'
+      - 'tests/test-drawer.py'
+      - 'tests/test-performance-probe.py'
       - 'tests/test-system-panel.py'
       - 'tests/test-shell-colors.sh'
       - 'tests/settings-form-boundary-audit.sh'
@@ -55,6 +68,19 @@ on:
       - 'tests/test-settings-routes.py'
       - 'tests/test-vela.py'
       - 'tests/test-control-radios.py'
+      - 'modules/valora/ValoraControlCenter*.qml'
+      - 'modules/valora/ValoraQuickControl*.qml'
+      - 'modules/valora/ValoraSlider.qml'
+      - 'modules/valora/ValoraSceneSwitcher.qml'
+      - 'modules/valora/ValoraPowerStrip.qml'
+      - 'modules/valora/ValoraHoldArea.qml'
+      - 'modules/valora/ValoraNotification*.qml'
+      - 'modules/valora/ValoraProfileAvatar.qml'
+      - 'modules/valora/ValoraHint.qml'
+      - 'modules/valora/services/ValoraPerformance.qml'
+      - 'tests/test-inline-power.py'
+      - 'tests/test-drawer.py'
+      - 'tests/test-performance-probe.py'
       - 'tests/test-system-panel.py'
       - 'tests/test-shell-colors.sh'
       - 'tests/settings-form-boundary-audit.sh'
@@ -94,4 +120,7 @@ jobs:
           python tests/test-vela.py
           python tests/test-system-panel.py
           python tests/test-control-radios.py
+          python tests/test-drawer.py
+          python tests/test-inline-power.py
+          python tests/test-performance-probe.py
           bash tests/test-shell-colors.sh

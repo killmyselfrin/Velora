@@ -13,6 +13,7 @@ Singleton {
     property bool requestedGameMode: false
     property bool applyPending: false
     property string lastError: ""
+    property string probeError: ""
     property string commandError: ""
     property double lastRefreshMs: 0
 
@@ -72,19 +73,41 @@ Singleton {
         errorRefreshTimer.restart()
     }
 
-    function finishProbe(parsed: bool): void {
+    // A missing value is not "animations off". Cache only a complete,
+    // successful read and never confirm a command from a later refresh.
+    function finishProbe(exitCode: int, output: string): void {
+        const confirming = root.applyPending
+        root.applyPending = false
         root.busy = false
-        if (!parsed || !root.applyPending)
+        let value
+        if (exitCode === 0) {
+            try {
+                const payload = JSON.parse(output)
+                value = payload?.int ?? payload?.bool ?? payload?.value
+            } catch (_) {
+                value = undefined
+            }
+        }
+        if (![true, false, 1, 0, "1", "0", "true", "false"].includes(value)) {
+            root.probeError = exitCode === 0 ? qsTr("Could not read Hyprland animation state")
+                : qsTr("Could not query Hyprland performance state")
+            if (confirming)
+                root.lastError = root.probeError
             return
+        }
 
+        if (root.lastError === root.probeError)
+            root.lastError = ""
+        root.probeError = ""
+        root.gameModeActive = [false, 0, "0", "false"].includes(value)
+        if (!confirming)
+            return
         if (root.gameModeActive === root.requestedGameMode) {
-            root.applyPending = false
             root.lastError = ""
             root.gameModeApplied(root.gameModeActive)
             return
         }
 
-        root.applyPending = false
         root.lastError = qsTr("Hyprland did not apply the requested performance state")
     }
 
@@ -141,7 +164,7 @@ Singleton {
 
     Process {
         id: gameModeProbe
-        property bool parsed: false
+        property string response: ""
 
         // We only need shell fallback semantics for Hyprland's old/new option
         // spelling. A non-login shell avoids user profile startup on every
@@ -153,37 +176,14 @@ Singleton {
 
         onRunningChanged: {
             if (running)
-                parsed = false
+                response = ""
         }
 
         stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const payload = JSON.parse(String(text ?? "{}"))
-                    const raw = payload.int ?? payload.bool ?? payload.value
-                    root.gameModeActive = Number(raw) === 0 || raw === false
-                    gameModeProbe.parsed = true
-                } catch (error) {
-                    root.lastError = qsTr("Could not read Hyprland animation state")
-                }
-            }
+            onStreamFinished: gameModeProbe.response = String(text ?? "")
         }
 
-        stderr: StdioCollector {
-            onStreamFinished: {
-                const value = String(text ?? "").trim()
-                if (value.length > 0)
-                    root.commandError = value.split("\n").pop()
-            }
-        }
-
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0 && root.lastError.length === 0)
-                root.lastError = root.commandError.length > 0
-                    ? root.commandError
-                    : qsTr("Could not query Hyprland performance state")
-            root.finishProbe(exitCode === 0 && gameModeProbe.parsed)
-        }
+        onExited: exitCode => root.finishProbe(exitCode, gameModeProbe.response)
     }
 
     Timer {

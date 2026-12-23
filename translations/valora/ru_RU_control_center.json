@@ -1,4 +1,7 @@
 {
+  "On": "Включено",
+  "Off": "Выключено",
+  "Mute or unmute": "Выключить или включить звук",
   "Wi-Fi status, network picker and radio toggle": "Состояние Wi-Fi, выбор сети и переключение радиомодуля",
   "Bluetooth power, connection state and manager": "Питание Bluetooth, состояние подключений и менеджер устройств",
   "Color temperature and automatic night-light mode": "Цветовая температура и автоматический режим ночного света",

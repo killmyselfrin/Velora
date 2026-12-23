@@ -9,13 +9,13 @@ Item {
     id: root
 
     readonly property var scenes: [
-        { id: "balanced", label: qsTr("Balanced"), icon: "tune" },
+        { id: "balanced", label: qsTr("Balance"), icon: "tune" },
         { id: "gaming", label: qsTr("Gaming"), icon: "sports_esports" },
         { id: "focus", label: qsTr("Focus"), icon: "center_focus_strong" },
         { id: "work", label: qsTr("Work"), icon: "work" }
     ]
 
-    implicitHeight: 58
+    implicitHeight: 54
 
     ValoraSurface {
         anchors.fill: parent
@@ -33,29 +33,8 @@ Item {
 
         RowLayout {
             anchors.fill: parent
-            anchors.margins: ValoraTheme.spacingSmall
+            anchors.margins: ValoraTheme.spacingTiny
             spacing: Math.max(2, ValoraTheme.spacingSmall - 1)
-
-            ColumnLayout {
-                Layout.preferredWidth: 72
-                Layout.leftMargin: ValoraTheme.spacingTiny + 1
-                spacing: 0
-
-                Text {
-                    text: qsTr("Scene")
-                    color: ValoraTheme.textMuted
-                    font.pixelSize: 8
-                    font.weight: Font.DemiBold
-                }
-
-                Text {
-                    text: ValoraScenes.autoSceneActive ? qsTr("AUTO") : qsTr("MANUAL")
-                    color: ValoraScenes.autoSceneActive ? ValoraTheme.accent : ValoraTheme.textFaint
-                    font.pixelSize: 7
-                    font.weight: Font.DemiBold
-                    font.letterSpacing: 0.7
-                }
-            }
 
             Repeater {
                 model: root.scenes
@@ -68,6 +47,16 @@ Item {
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    Layout.preferredWidth: 1
+                    Layout.minimumWidth: 0
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: modelData.label
+                    Accessible.checked: selected
+                    Accessible.onPressAction: ValoraScenes.activate(sceneButton.modelData.id, "control-center")
+                    ValoraHint {
+                        visible: sceneButton.visible && sceneLabel.truncated && sceneButton.hovered
+                        text: sceneButton.modelData.label
+                    }
                     surfaceRadius: ValoraTheme.radius
                     active: selected
                     raised: false
@@ -82,26 +71,33 @@ Item {
                     activeFocusOnTab: true
                     idleBorderColor: ValoraTheme.borderFaint
                     hoverBorderColor: ValoraTheme.borderStrong
-                    activeBorderColor: ValoraTheme.accentBorder
+                    activeColor: ValoraTheme.accent
+                    activeBorderColor: activeFocus ? ValoraTheme.text : ValoraTheme.accent
+                    pressedColor: selected ? ValoraTheme.accent : ValoraTheme.surfacePressed
 
                     Column {
                         anchors.centerIn: parent
-                        spacing: Math.max(1, ValoraTheme.spacingTiny - 1)
+                        width: parent.width
+                        spacing: 2
 
                         ValoraIcon {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: sceneButton.modelData.icon
-                            iconSize: 14
+                            iconSize: 16
                             fill: sceneButton.selected ? 1 : 0
                             symbolWeight: sceneButton.selected ? 560 : 430
-                            color: sceneButton.selected ? ValoraTheme.accent : ValoraTheme.textMuted
+                            color: sceneButton.selected ? ValoraTheme.onAccent : ValoraTheme.textMuted
                         }
 
                         Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
+                            id: sceneLabel
+                            width: parent.width - 4
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
                             text: sceneButton.modelData.label
-                            color: sceneButton.selected ? ValoraTheme.text : ValoraTheme.textMuted
-                            font.pixelSize: 7
+                            color: sceneButton.selected ? ValoraTheme.onAccent : ValoraTheme.textMuted
+                            font.family: ValoraTheme.interfaceFont
+                            font.pixelSize: ValoraTheme.typeLabel
                             font.weight: sceneButton.selected ? Font.DemiBold : Font.Medium
                         }
                     }
@@ -125,11 +121,21 @@ Item {
             }
 
             ValoraIconButton {
+                id: autoSwitch
                 Layout.preferredWidth: 34
                 Layout.preferredHeight: 34
                 buttonSize: 34
                 iconSize: 15
-                icon: ValoraScenes.autoSwitchEnabled ? "auto_awesome" : "motion_photos_off"
+                icon: ValoraScenes.autoSwitchEnabled ? "auto_mode" : "motion_photos_off"
+                Accessible.role: Accessible.CheckBox
+                Accessible.name: qsTr("Automatic scene switching")
+                Accessible.checked: ValoraScenes.autoSwitchEnabled
+                Accessible.onPressAction: ValoraScenes.setAutoSwitch(!ValoraScenes.autoSwitchEnabled)
+                ValoraHint {
+                    visible: autoSwitch.visible && autoSwitch.hovered
+                    text: qsTr("Automatic scene switching") + " · "
+                        + (ValoraScenes.autoSwitchEnabled ? qsTr("On") : qsTr("Off"))
+                }
                 emphasized: ValoraScenes.autoSwitchEnabled
                 transparentIdle: !ValoraScenes.autoSwitchEnabled
                 showSheen: false

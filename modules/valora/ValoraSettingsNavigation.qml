@@ -446,31 +446,13 @@ Item {
                     }
                 }
 
-                ValoraSurface {
+                ValoraProfileAvatar {
                     Layout.preferredWidth: 30
                     Layout.preferredHeight: 30
-                    surfaceRadius: ValoraTheme.radiusLarge
-                    showSheen: false
-                    clip: true
-
-                    Image {
-                        id: avatar
-                        anchors.fill: parent
-                        source: ValoraConfig.profileAvatarPath !== ""
-                            ? "file://" + ValoraConfig.profileAvatarPath
-                            : ValoraPaths.defaultAvatarUrl
-                        fillMode: Image.PreserveAspectCrop
-                        visible: status === Image.Ready
-                        asynchronous: true
-                    }
-
-                    ValoraIcon {
-                        anchors.centerIn: parent
-                        visible: !avatar.visible
-                        text: "account_circle"
-                        iconSize: 18
-                        color: ValoraTheme.textMuted
-                    }
+                    identity: profileName.text
+                    source: ValoraConfig.profileAvatarPath !== ""
+                        ? ValoraPaths.fileUrl(ValoraConfig.profileAvatarPath)
+                        : identity ? "" : ValoraPaths.defaultAvatarUrl
                 }
 
                 ColumnLayout {
@@ -481,6 +463,8 @@ Item {
                     Text {
                         font.family: ValoraTheme.interfaceFont
                         Layout.fillWidth: true
+                        id: profileName
+                        textFormat: Text.PlainText
                         text: ValoraConfig.profileDisplayName === ""
                             ? ValoraSystemInfo.username
                             : ValoraConfig.profileDisplayName

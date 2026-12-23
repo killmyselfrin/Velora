@@ -70,6 +70,8 @@ ValoraSysTray 1.0 ValoraSysTray.qml
 ValoraContextIsland 1.0 ValoraContextIsland.qml
 ValoraControlCenter 1.0 ValoraControlCenter.qml
 ValoraControlCenterHeader 1.0 ValoraControlCenterHeader.qml
+ValoraProfileAvatar 1.0 ValoraProfileAvatar.qml
+ValoraHint 1.0 ValoraHint.qml
 ValoraControlCenterFooter 1.0 ValoraControlCenterFooter.qml
 ValoraControlCenterStatusStrip 1.0 ValoraControlCenterStatusStrip.qml
 ValoraControlCenterActionDock 1.0 ValoraControlCenterActionDock.qml
