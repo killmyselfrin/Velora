@@ -4,8 +4,10 @@ on:
   push:
     paths:
       - 'modules/valora/ValoraSettings*.qml'
-      - 'modules/valora/ValoraDesktopWidget*.qml'
-      - 'modules/valora/ValoraDesktopVelaWidget.qml'
+      - 'modules/valora/ValoraDesktop*.qml'
+      - 'modules/valora/ValoraFreeWidgetStudio.qml'
+      - 'modules/valora/ValoraLyricTiming.js'
+      - 'modules/valora/services/ValoraLyrics.qml'
       - 'modules/valora/ValoraPanelPlacement.js'
       - 'modules/valora/ValoraWallpaperStudio.qml'
       - 'modules/valora/ValoraWallpaperSelector.qml'
@@ -20,6 +22,9 @@ on:
       - 'modules/valora/ValoraWorkspaces.qml'
       - 'modules/valora/ValoraContext*.qml'
       - 'tests/test-bar-viewport.py'
+      - 'tests/test-widget-karaoke.py'
+      - 'tests/test-media-hud.py'
+      - 'tests/test-desktop-layout.py'
       - 'modules/valora/ValoraClock.qml'
       - 'modules/valora/ValoraDayPanel.qml'
       - 'modules/valora/ValoraTimeSource.qml'
@@ -43,7 +48,7 @@ on:
       - 'modules/valora/ValoraLauncher*.qml'
       - 'modules/valora/ValoraSurfaceRouter.qml'
       - 'modules/valora/ValoraState.qml'
-      - 'modules/valora/ValoraMediaOverlay.qml'
+      - 'modules/valora/ValoraMedia*.qml'
       - 'modules/valora/services/ValoraSearch.qml'
       - 'tests/test-launcher-results.py'
       - 'tests/test-connection-orbit.py'
@@ -58,8 +63,10 @@ on:
   pull_request:
     paths:
       - 'modules/valora/ValoraSettings*.qml'
-      - 'modules/valora/ValoraDesktopWidget*.qml'
-      - 'modules/valora/ValoraDesktopVelaWidget.qml'
+      - 'modules/valora/ValoraDesktop*.qml'
+      - 'modules/valora/ValoraFreeWidgetStudio.qml'
+      - 'modules/valora/ValoraLyricTiming.js'
+      - 'modules/valora/services/ValoraLyrics.qml'
       - 'modules/valora/ValoraPanelPlacement.js'
       - 'modules/valora/ValoraWallpaperStudio.qml'
       - 'modules/valora/ValoraWallpaperSelector.qml'
@@ -74,6 +81,9 @@ on:
       - 'modules/valora/ValoraWorkspaces.qml'
       - 'modules/valora/ValoraContext*.qml'
       - 'tests/test-bar-viewport.py'
+      - 'tests/test-widget-karaoke.py'
+      - 'tests/test-media-hud.py'
+      - 'tests/test-desktop-layout.py'
       - 'modules/valora/ValoraClock.qml'
       - 'modules/valora/ValoraDayPanel.qml'
       - 'modules/valora/ValoraTimeSource.qml'
@@ -97,7 +107,7 @@ on:
       - 'modules/valora/ValoraLauncher*.qml'
       - 'modules/valora/ValoraSurfaceRouter.qml'
       - 'modules/valora/ValoraState.qml'
-      - 'modules/valora/ValoraMediaOverlay.qml'
+      - 'modules/valora/ValoraMedia*.qml'
       - 'modules/valora/services/ValoraSearch.qml'
       - 'tests/test-launcher-results.py'
       - 'tests/test-connection-orbit.py'
@@ -144,6 +154,9 @@ jobs:
           python tests/test-vela.py
           python tests/test-system-panel.py
           python tests/test-bar-viewport.py
+          python tests/test-desktop-layout.py
+          python tests/test-widget-karaoke.py
+          python tests/test-media-hud.py
           python tests/test-control-radios.py
           python tests/test-drawer.py
           python tests/test-launcher-results.py

@@ -17,6 +17,7 @@ ValoraSurface {
     readonly property bool aurora: faceStyle === "aurora"
     readonly property bool miniLyrics: root.hasMedia && ValoraLyrics.syncedAvailable
     readonly property bool hasMedia: ValoraMedia.available
+    readonly property bool emptyFace: !hasMedia
     readonly property string artwork: hasMedia ? String(ValoraMedia.artUrl ?? "") : ""
 
     implicitHeight: compact ? 146 : 164

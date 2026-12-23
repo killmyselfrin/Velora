@@ -126,8 +126,12 @@ fi
 
 for symbol in \
   'ValoraConfig\.barAutoHide' 'ValoraConfig\.barScreenList' 'ValoraConfig\.barShowDate' \
-  'ValoraState\.barOpen' 'ValoraState\.togglePrimary\("controlCenter"\)' 'ValoraState\.screenLocked'; do
+  'ValoraState\.barOpen' 'ValoraState\.togglePrimary\(surfaceId\)' 'ValoraState\.screenLocked' \
+  'primaryAction: root\.togglePrimarySurface'; do
   rg -q "$symbol" "$bar" || fail "ValoraBar lost native symbol: $symbol"
+done
+for symbol in 'root\.requestControlCenter\(\)' 'root\.requestPrimary\("controlCenter"\)' 'root\.primaryAction\(surfaceId\)'; do
+  rg -q "$symbol" modules/valora/ValoraBarModule.qml || fail "Bar module lost Control Center routing: $symbol"
 done
 if rg -n '^import qs$|^import qs\.modules\.common|\bConfig\.|\bGlobalStates\.' "$bar"; then
   fail 'ValoraBar regressed to inherited framework'

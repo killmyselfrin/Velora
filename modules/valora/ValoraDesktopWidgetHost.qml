@@ -11,6 +11,11 @@ Item {
     required property string widgetId
     property bool compact: false
     property bool shown: true
+    // Keep the face loaded to receive changes from its own service. Only
+    // free placement reserves a permanent target for an empty face.
+    property bool reserveSpace: false
+    readonly property bool present: widgetEnabled && shown
+        && (reserveSpace || contentLoader.item?.emptyFace !== true)
 
     signal widgetMenuRequested(string widgetId, real screenX, real screenY)
 
@@ -20,9 +25,9 @@ Item {
     readonly property string faceStyle: ValoraConfig.desktopWidgetStyle(root.widgetId)
 
     Layout.fillWidth: true
-    Layout.preferredHeight: root.widgetEnabled && root.shown ? contentLoader.height : 0
+    Layout.preferredHeight: root.present ? contentLoader.height : 0
     implicitHeight: Layout.preferredHeight
-    visible: root.widgetEnabled && root.shown
+    visible: root.present
 
     Loader {
         id: contentLoader

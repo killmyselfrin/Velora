@@ -24,6 +24,8 @@ Item {
     readonly property int cardWidth: compact ? 226 : 278
     readonly property string layoutPreset: ValoraConfig.desktopWidgetsLayout
     readonly property string monitorName: String(root.screen?.name ?? "default")
+    readonly property var initial: root.layoutPreset === "free"
+        ? ValoraDesktopWidgetRegistry.initialLayout(width, height, ValoraConfig) : null
     readonly property bool desktopEditActive: root.shown && !ValoraState.screenLocked
         && ValoraState.desktopWidgetEditMode
         && ValoraState.desktopWidgetEditScreenName === root.monitorName
@@ -40,7 +42,7 @@ Item {
             readonly property bool inFlight: visible && !perch.running && !ValoraStartupState.introVisible
                 && !ValoraState.settingsOpen && !ValoraState.displaySettingsOpen
                 && !ValoraState.overviewOpen && !ValoraState.regionSelectorOpen
-            readonly property var home: ValoraConfig.desktopWidgetPlacement(root.monitorName, "vela")
+            readonly property var home: ValoraConfig.desktopWidgetPlacement(root.monitorName, "vela", root.initial)
             readonly property real margin: Math.min(width / 2, height / 2, 60 + 96 * insect.scale)
             property real px: width * (home?.x ?? 0.5)
             property real py: height * (home?.y ?? 0.4)
@@ -167,21 +169,21 @@ Item {
     function freeHitRect(id: string): rect {
         if (!root.shown || root.layoutPreset !== "free" || (id === "vela" && root.flying))
             return Qt.rect(0, 0, 0, 0)
-        const def = ValoraDesktopWidgetRegistry.definition(id)
-        if (!def || !ValoraConfig[def.key])
+        // A face can change height after loading, on a track switch or
+        // when lyrics become available. Read the actual delegate so the
+        // input region follows its geometry, including fractional scale.
+        const index = ValoraDesktopWidgetRegistry.widgetIds.indexOf(id)
+        const item = index >= 0 && index < freeWidgets.count ? freeWidgets.itemAt(index) : null
+        if (!item || !item.visible || item.height <= 0)
             return Qt.rect(0, 0, 0, 0)
-        const place = ValoraConfig.desktopWidgetPlacement(root.monitorName, id)
-        const s = (place?.size ?? 1) * ValoraConfig.desktopWidgetsScale
-        const faceWidth = Math.max(1, Math.min((root.width - 32) / Math.max(0.01, s),
-            def.freeWidth ?? 280))
-        const compactHeights = { clock: 154, context: 146, system: 122, motto: 40 }
-        const faceHeight = root.compact ? (compactHeights[id] ?? def.freeHeight) : def.freeHeight
-        const w = faceWidth * s
-        const h = faceHeight * s
-        return Qt.rect(
-            Math.max(0, root.width - w) * (place?.x ?? 0),
-            Math.max(0, root.height - h) * (place?.y ?? 0),
-            w, h)
+        return Qt.rect(item.x, item.y, item.width * item.scale, item.height * item.scale)
+    }
+
+    function showFace(id: string, free: bool): bool {
+        return root.shown && (root.layoutPreset === "free") === free
+            && !(root.flying && id === "vela")
+            && !(id === "context" && ValoraState.mediaOverlayOutput === root.monitorName
+                && !root.desktopEditActive)
     }
 
     function openWidgetContext(widgetId: string, x: real, y: real): void {
@@ -226,7 +228,7 @@ Item {
 
                 readonly property string widgetId: String(modelData)
                 readonly property var definition: ValoraDesktopWidgetRegistry.definition(widgetId)
-                readonly property var placement: ValoraConfig.desktopWidgetPlacement(root.monitorName, widgetId)
+                readonly property var placement: ValoraConfig.desktopWidgetPlacement(root.monitorName, widgetId, root.initial)
                 readonly property real itemSize: placement?.size ?? 1
                 property bool editingInteraction: false
                 property real workingX: 0
@@ -302,7 +304,7 @@ Item {
                     const xFraction = travelX > 0 ? snapX / travelX : 0
                     const yFraction = travelY > 0 ? snapY / travelY : 0
                     ValoraConfig.setDesktopWidgetPlacement(root.monitorName, widgetId,
-                        xFraction, yFraction, workingSize)
+                        xFraction, yFraction, workingSize, root.initial)
                     editingInteraction = false
                 }
 
@@ -311,8 +313,9 @@ Item {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     widgetId: placedWidget.widgetId
+                    reserveSpace: true
                     compact: root.compact
-                    shown: root.shown && root.layoutPreset === "free" && !(root.flying && placedWidget.widgetId === "vela")
+                    shown: root.showFace(placedWidget.widgetId, true)
                     onWidgetMenuRequested: (id, px, py) => root.openWidgetContext(id, px, py)
                 }
 
@@ -423,6 +426,13 @@ Item {
 
         Binding {
             target: editGridLoader.item
+            property: "initial"
+            value: root.initial
+            when: editGridLoader.item !== null
+        }
+
+        Binding {
+            target: editGridLoader.item
             property: "monitorName"
             value: root.monitorName
             when: editGridLoader.item !== null
@@ -454,7 +464,7 @@ Item {
 
                 widgetId: String(modelData)
                 compact: root.compact
-                shown: root.shown && root.layoutPreset !== "free" && !(root.flying && widgetId === "vela")
+                shown: root.showFace(widgetId, false)
                 onWidgetMenuRequested: (id, x, y) => root.openWidgetContext(id, x, y)
             }
         }
@@ -479,7 +489,7 @@ Item {
 
                 widgetId: String(modelData)
                 compact: root.compact
-                shown: root.shown && root.layoutPreset !== "free" && !(root.flying && widgetId === "vela")
+                shown: root.showFace(widgetId, false)
                 onWidgetMenuRequested: (id, x, y) => root.openWidgetContext(id, x, y)
             }
         }

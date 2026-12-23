@@ -23,6 +23,7 @@ QtObject {
     }
 
     property bool mediaOverlayOpen: false
+    property string mediaOverlayOutput: ""
     property bool calendarOpen: false
     property bool wallpaperSelectorOpen: false
     property bool overviewOpen: false

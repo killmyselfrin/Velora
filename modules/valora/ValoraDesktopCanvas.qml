@@ -12,6 +12,14 @@ Variants {
     id: root
     model: Quickshell.screens
 
+    component WidgetRegion: Region {
+        required property rect bounds
+        x: Math.floor(bounds.x)
+        y: Math.floor(bounds.y)
+        width: bounds.width > 0 ? Math.ceil(bounds.x + bounds.width) - x : 0
+        height: bounds.height > 0 ? Math.ceil(bounds.y + bounds.height) - y : 0
+    }
+
     PanelWindow {
         id: desktopWindow
         required property var modelData
@@ -78,66 +86,16 @@ Variants {
                 width: desktopWindow.editInputEnabled ? desktopWindow.width : 0
                 height: desktopWindow.editInputEnabled ? desktopWindow.height : 0
             }
-            Region {
-                x: desktopWidgets.primaryHitRect.x
-                y: desktopWidgets.primaryHitRect.y
-                width: desktopWidgets.primaryHitRect.width
-                height: desktopWidgets.primaryHitRect.height
-            }
-            Region {
-                x: desktopWidgets.secondaryHitRect.x
-                y: desktopWidgets.secondaryHitRect.y
-                width: desktopWidgets.secondaryHitRect.width
-                height: desktopWidgets.secondaryHitRect.height
-            }
-            Region {
-                x: desktopWidgets.freeHitRect("clock").x
-                y: desktopWidgets.freeHitRect("clock").y
-                width: desktopWidgets.freeHitRect("clock").width
-                height: desktopWidgets.freeHitRect("clock").height
-            }
-            Region {
-                x: desktopWidgets.freeHitRect("context").x
-                y: desktopWidgets.freeHitRect("context").y
-                width: desktopWidgets.freeHitRect("context").width
-                height: desktopWidgets.freeHitRect("context").height
-            }
-            Region {
-                x: desktopWidgets.freeHitRect("system").x
-                y: desktopWidgets.freeHitRect("system").y
-                width: desktopWidgets.freeHitRect("system").width
-                height: desktopWidgets.freeHitRect("system").height
-            }
-            Region {
-                x: desktopWidgets.freeHitRect("vela").x
-                y: desktopWidgets.freeHitRect("vela").y
-                width: desktopWidgets.freeHitRect("vela").width
-                height: desktopWidgets.freeHitRect("vela").height
-            }
-            Region {
-                x: desktopWidgets.freeHitRect("calendar").x
-                y: desktopWidgets.freeHitRect("calendar").y
-                width: desktopWidgets.freeHitRect("calendar").width
-                height: desktopWidgets.freeHitRect("calendar").height
-            }
-            Region {
-                x: desktopWidgets.freeHitRect("weather").x
-                y: desktopWidgets.freeHitRect("weather").y
-                width: desktopWidgets.freeHitRect("weather").width
-                height: desktopWidgets.freeHitRect("weather").height
-            }
-            Region {
-                x: desktopWidgets.freeHitRect("timer").x
-                y: desktopWidgets.freeHitRect("timer").y
-                width: desktopWidgets.freeHitRect("timer").width
-                height: desktopWidgets.freeHitRect("timer").height
-            }
-            Region {
-                x: desktopWidgets.freeHitRect("motto").x
-                y: desktopWidgets.freeHitRect("motto").y
-                width: desktopWidgets.freeHitRect("motto").width
-                height: desktopWidgets.freeHitRect("motto").height
-            }
+            WidgetRegion { bounds: desktopWidgets.primaryHitRect }
+            WidgetRegion { bounds: desktopWidgets.secondaryHitRect }
+            WidgetRegion { bounds: desktopWidgets.freeHitRect("clock") }
+            WidgetRegion { bounds: desktopWidgets.freeHitRect("context") }
+            WidgetRegion { bounds: desktopWidgets.freeHitRect("system") }
+            WidgetRegion { bounds: desktopWidgets.freeHitRect("vela") }
+            WidgetRegion { bounds: desktopWidgets.freeHitRect("calendar") }
+            WidgetRegion { bounds: desktopWidgets.freeHitRect("weather") }
+            WidgetRegion { bounds: desktopWidgets.freeHitRect("timer") }
+            WidgetRegion { bounds: desktopWidgets.freeHitRect("motto") }
         }
 
         ValoraDesktopWidgets {

@@ -9,6 +9,65 @@ QtObject {
 
     readonly property var widgetIds: ["clock", "context", "system", "motto", "vela", "calendar", "weather", "timer"]
 
+    // Reserve the largest face of each player. Shrinking a face around a
+    // normalized position always keeps it inside the same reserved space.
+    function faceHeight(id: string, compact: bool): real {
+        const heights = { clock: 154, context: 176, system: 122, motto: 40 }
+        return (compact ? heights[id] : undefined) ?? root.definition(id)?.freeHeight ?? 120
+    }
+
+    // Used only on new outputs and on explicit reset. A first drag stores
+    // this whole arrangement so moving one widget never jumps its neighbours.
+    function initialLayout(width: real, height: real, config): var {
+        const result = config.defaultDesktopWidgetFreePlacements()
+        if (width <= 0 || height <= 0)
+            return result
+        const compact = config.desktopWidgetsCompact || width < 1280
+        const edge = compact ? 12 : 28
+        const gap = compact ? 6 : 12
+        const side = config.barVertical ? config.barHeight + 26 : 0
+        const left = Math.max(edge, config.barRight ? 0 : side)
+        const right = Math.max(edge, config.barRight ? side : 0)
+        const bar = config.barVertical ? 0 : config.barHeight + (compact ? 8 : 18)
+        const top = Math.max(edge, config.barBottom ? 0 : bar)
+        const bottom = Math.max(edge, config.barBottom ? bar : 0, config.dockEnabled ? config.dockHeight + 4 : 0)
+        const room = height - top - bottom
+        const columns = width >= 1000
+            ? [["clock", "context"], ["vela", "timer"], ["calendar", "weather", "system", "motto"]]
+            : config.desktopWidgetVela
+                ? [["clock", "context", "timer", "motto"], ["vela", "calendar", "weather", "system"]]
+                : [["clock", "context", "timer"], ["calendar", "weather", "system", "motto"]]
+        const stacks = columns.map(ids => {
+            const faces = ids.map(id => root.definition(id)).filter(face => config[face.key])
+            return {
+                faces: faces,
+                width: Math.max(0, ...faces.map(face => face.freeWidth)),
+                height: faces.reduce((sum, face) => sum + root.faceHeight(face.id, compact), 0),
+                spacing: gap * Math.max(0, faces.length - 1)
+            }
+        })
+        const zoom = config.desktopWidgetsScale
+        const across = stacks.reduce((sum, stack) => sum + stack.width, 0)
+        const fit = Math.min(zoom, (width - left - right - gap * (stacks.length - 1)) / Math.max(1, across),
+            ...stacks.map(stack => (room - stack.spacing) / Math.max(1, stack.height)))
+        const size = Math.max(0.65, fit / zoom)
+        const scale = size * zoom
+        const middle = (left + stacks[0].width * scale + width - right - stacks[stacks.length - 1].width * scale) / 2
+        const fraction = (v, span) => Math.max(0, Math.min(1, v / Math.max(1, span)))
+        stacks.forEach((stack, index) => {
+            const align = index / (stacks.length - 1)
+            let y = top + Math.max(0, room - stack.spacing - stack.height * scale) * align
+            for (const face of stack.faces) {
+                const w = face.freeWidth * scale
+                const h = root.faceHeight(face.id, compact) * scale
+                const x = align === 0 ? left : align === 1 ? width - right - w : middle - w / 2
+                result[face.id] = { x: fraction(x, width - w), y: fraction(y, height - h), size: size }
+                y += h + gap
+            }
+        })
+        return result
+    }
+
     // One persistent style key per existing widget slot. Each alternative
     // is a lightweight presentation of the same services, not another widget
     // instance or backend.
@@ -37,8 +96,8 @@ QtObject {
             freeWidth: 420,
             freeHeight: 360,
             icon: "music_note",
-            title: qsTr("Media and live context"),
-            detail: qsTr("Album art, track progress, privacy and active-window state"),
+            title: qsTr("Media player"),
+            detail: qsTr("Appears when a player is open. Always visible in Free layout."),
             preferredZone: "primary"
         },
         system: {

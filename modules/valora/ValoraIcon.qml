@@ -11,20 +11,16 @@ Text {
     property real grade: 0
     property real opticalSize: iconSize
     readonly property real resolvedFill: Math.max(0, Math.min(1, fill))
-    readonly property bool textualLyrics: root.text === "lyrics" && root.iconSize <= 20
 
     renderType: Text.NativeRendering
     horizontalAlignment: Text.AlignHCenter
     verticalAlignment: Text.AlignVCenter
 
     font {
-        family: root.textualLyrics ? "sans-serif" : "Material Symbols Rounded"
-        pixelSize: root.textualLyrics ? 8 : root.iconSize
-        weight: root.textualLyrics ? Font.DemiBold : Font.Normal
-        capitalization: root.textualLyrics ? Font.AllUppercase : Font.MixedCase
-        letterSpacing: root.textualLyrics ? 0.35 : 0
+        family: "Material Symbols Rounded"
+        pixelSize: root.iconSize
         hintingPreference: Font.PreferNoHinting
-        variableAxes: root.textualLyrics ? ({}) : {
+        variableAxes: {
             "FILL": root.resolvedFill,
             "wght": Math.max(100, Math.min(700, root.symbolWeight)),
             "GRAD": Math.max(-50, Math.min(200, root.grade)),

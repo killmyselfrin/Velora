@@ -62,7 +62,7 @@ for contract in \
   'signal togglePlayingRequested\(\)' \
   'signal nextRequested\(\)' \
   'signal volumeRequested\(real value\)' \
-  'implicitHeight: root\.lyricsOpen \? 74 : root\.gamingEdgeMode \? 90 : 108' \
+  'implicitHeight: root\.lyricsOpen \? 52 : root\.gamingEdgeMode \? 90 : 108' \
   'id: cover' \
   'onMoved: ratio => root\.seekRequested\(ratio\)' \
   'onClicked: root\.cyclePlayerRequested\(-1\)' \

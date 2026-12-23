@@ -50,20 +50,20 @@ Item {
             Image {
                 id: cover
                 anchors.fill: parent
-                source: root.artUrl
+                source: root.visible && root.mediaAvailable ? root.artUrl : ""
+                sourceSize: Qt.size(96, 96)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: false
                 visible: status === Image.Ready
             }
 
-            Text {
+            ValoraIcon {
                 anchors.centerIn: parent
                 visible: cover.status !== Image.Ready
-                text: "音"
+                text: "music_note"
                 color: root.accent
-                font.pixelSize: 16
-                font.weight: Font.DemiBold
+                iconSize: 19
             }
         }
 
@@ -73,9 +73,13 @@ Item {
 
             Text {
                 Layout.fillWidth: true
+                HoverHandler { id: titleHover }
+                ValoraHint { visible: titleHover.hovered && parent.truncated; text: parent.text }
                 text: root.title
+                textFormat: Text.PlainText
+                font.family: ValoraTheme.interfaceFont
                 color: ValoraTheme.text
-                font.pixelSize: 11
+                font.pixelSize: 13
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
             }
@@ -83,8 +87,10 @@ Item {
             Text {
                 Layout.fillWidth: true
                 text: root.subtitle
-                color: ValoraTheme.textFaint
-                font.pixelSize: 8
+                textFormat: Text.PlainText
+                font.family: ValoraTheme.interfaceFont
+                color: ValoraTheme.textMuted
+                font.pixelSize: 11
                 elide: Text.ElideRight
             }
         }
@@ -120,9 +126,12 @@ Item {
     }
 
     component MiniButton: ValoraIconButton {
+        id: mini
         property string tooltip: ""
-        buttonSize: 28
-        iconSize: 14
+        Accessible.name: tooltip
+        ValoraHint { visible: mini.hovered && mini.visible; text: mini.tooltip }
+        buttonSize: 30
+        iconSize: 17
         transparentIdle: true
         showSheen: false
         hoverScale: 1

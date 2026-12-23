@@ -67,6 +67,7 @@ function escapeText(text) {
 }
 
 function highlight(line, position, color) {
+    if (!line || typeof line.text !== "string") return ""
     const marks = line.words || []
     let end = line.text.length
     for (const mark of marks) {

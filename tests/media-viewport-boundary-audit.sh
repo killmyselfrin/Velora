@@ -25,7 +25,7 @@ for contract in \
   'lyricsStage\.centerCurrentLine\(animated\)' \
   'ValoraMediaLyricsStage[[:space:]]*\{' \
   'id: lyricsStage' \
-  'lines: ValoraLyrics\.displayLines' \
+  'lines: panelWindow\.visible && root\.lyricsOpen \? ValoraLyrics\.displayLines : \[\]' \
   'focusMode: root\.lyricsFocus' \
   'syncedAvailable: ValoraLyrics\.syncedAvailable' \
   'syncedIndex: ValoraLyrics\.currentLineIndex' \

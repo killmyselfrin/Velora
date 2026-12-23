@@ -449,17 +449,17 @@ Singleton {
         return result
     }
 
-    function desktopWidgetPlacement(monitor, widgetId): var {
+    function desktopWidgetPlacement(monitor, widgetId, initial): var {
         const name = String(monitor ?? "default")
         const id = String(widgetId ?? "")
         const defaults = root.defaultDesktopWidgetFreePlacements()
         if (!Object.prototype.hasOwnProperty.call(defaults, id))
             return null
         const placements = root.desktopWidgetFreeLayouts[name]
-        return placements?.[id] ?? defaults[id]
+        return placements?.[id] ?? initial?.[id] ?? defaults[id]
     }
 
-    function setDesktopWidgetPlacement(monitor, widgetId, x, y, size): void {
+    function setDesktopWidgetPlacement(monitor, widgetId, x, y, size, initial): void {
         const name = String(monitor ?? "default")
         const id = String(widgetId ?? "")
         if (!/^[a-zA-Z0-9_.:-]{1,80}$/.test(name) || ["__proto__", "prototype", "constructor"].includes(name) || !Object.prototype.hasOwnProperty.call(root.defaultDesktopWidgetFreePlacements(), id))
@@ -467,7 +467,7 @@ Singleton {
         const next = Object.assign({}, root.desktopWidgetFreeLayouts)
         if (!Object.prototype.hasOwnProperty.call(next, name) && Object.keys(next).length >= 8)
             return
-        const data = Object.assign({}, root.sanitizeDesktopWidgetFreePlacements(next[name]))
+        const data = root.sanitizeDesktopWidgetFreePlacements(next[name] ?? initial)
         data[id] = {
             x: root.clampNumber(x, 0, 1, data[id].x),
             y: root.clampNumber(y, 0, 1, data[id].y),
