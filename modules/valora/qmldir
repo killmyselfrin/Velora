@@ -23,6 +23,7 @@ CompositorGlobalShortcut 1.0 CompositorGlobalShortcut.qml
 ValoraPanelLoader 1.0 ValoraPanelLoader.qml
 ValoraSurfaceRouter 1.0 ValoraSurfaceRouter.qml
 ValoraBarModule 1.0 ValoraBarModule.qml
+ValoraBarViewport 1.0 ValoraBarViewport.qml
 ValoraQuickControlTile 1.0 ValoraQuickControlTile.qml
 ValoraSceneSwitcher 1.0 ValoraSceneSwitcher.qml
 ValoraIcon 1.0 ValoraIcon.qml

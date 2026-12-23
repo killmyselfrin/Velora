@@ -14,7 +14,12 @@ on:
       - 'modules/valora/ValoraMaterialYouEditor.qml'
       - 'modules/valora/ValoraTheme.qml'
       - 'modules/valora/ValoraColor.js'
-      - 'modules/valora/ValoraBarStudio*.qml'
+      - 'modules/valora/ValoraBar*.qml'
+      - 'modules/valora/ValoraSurface.qml'
+      - 'modules/valora/ValoraIconButton.qml'
+      - 'modules/valora/ValoraWorkspaces.qml'
+      - 'modules/valora/ValoraContext*.qml'
+      - 'tests/test-bar-viewport.py'
       - 'modules/valora/ValoraClock.qml'
       - 'modules/valora/ValoraDayPanel.qml'
       - 'modules/valora/ValoraTimeSource.qml'
@@ -63,7 +68,12 @@ on:
       - 'modules/valora/ValoraMaterialYouEditor.qml'
       - 'modules/valora/ValoraTheme.qml'
       - 'modules/valora/ValoraColor.js'
-      - 'modules/valora/ValoraBarStudio*.qml'
+      - 'modules/valora/ValoraBar*.qml'
+      - 'modules/valora/ValoraSurface.qml'
+      - 'modules/valora/ValoraIconButton.qml'
+      - 'modules/valora/ValoraWorkspaces.qml'
+      - 'modules/valora/ValoraContext*.qml'
+      - 'tests/test-bar-viewport.py'
       - 'modules/valora/ValoraClock.qml'
       - 'modules/valora/ValoraDayPanel.qml'
       - 'modules/valora/ValoraTimeSource.qml'
@@ -133,6 +143,7 @@ jobs:
           python tests/test-wallpaper-target.py
           python tests/test-vela.py
           python tests/test-system-panel.py
+          python tests/test-bar-viewport.py
           python tests/test-control-radios.py
           python tests/test-drawer.py
           python tests/test-launcher-results.py

@@ -56,9 +56,9 @@ Item {
             return 36
         switch (id) {
         case "launcher": return 30
-        case "workspaces": return root.compactWorkspaces ? 85
-            : Math.max(28, Math.min(260, ValoraConfig.overviewWorkspaceCount * 23 + 4))
-        case "context": return root.densityMode === "icon" ? 42
+        case "workspaces": return root.minimalWorkspaces ? 28 : root.compactWorkspaces ? 76
+            : Math.max(28, Math.min(260, ValoraConfig.barWorkspaceCount * 23 + 4))
+        case "context": return root.densityMode === "icon" || ValoraContext.mode === "idle" ? 42
             : root.densityMode === "compact" ? 154 : 188
         case "tray": return 0
         case "system": return 54
@@ -85,7 +85,8 @@ Item {
     width: implicitWidth
     height: implicitHeight
     Layout.preferredWidth: implicitWidth
-    Layout.preferredHeight: !root.vertical && ValoraConfig.barStylePreset === "mosaic" ? 40 : implicitHeight
+    Layout.minimumWidth: !root.vertical && root.moduleId === "clock" ? implicitWidth : 0
+    Layout.preferredHeight: root.mosaic ? 36 : implicitHeight
     // Item.visible inherits the host visibility. Reading it back here can
     // permanently hide a loaded module after the bar has been hidden.
     visible: root.canShow && root.known
@@ -188,8 +189,8 @@ Item {
         // Do not stack a neutral semi-opaque rectangle over a chromatic
         // island. Hover and active controls retain their own local feedback.
         idleColor: root.chromaticBackground ? "transparent"
-            : root.mosaic ? (["clock", "workspaces", "context"].includes(root.moduleId)
-                ? "transparent" : ValoraTheme.surfaceBright)
+            : root.mosaic ? (["clock", "workspaces", "context", "control", "tray"].includes(root.moduleId)
+                ? "transparent" : Qt.alpha(ValoraTheme.surfaceBright, 0.65))
             : (ValoraConfig.barShadow ? ValoraTheme.surfaceRaised : ValoraTheme.surface)
         showInnerRim: !root.mosaic && !root.chromaticBackground
         border.width: root.mosaic || root.chromaticBackground ? 0 : 1
@@ -207,9 +208,10 @@ Item {
         id: settingsComponent
         ValoraIconButton {
             buttonSize: 34
-            iconSize: 18
+            iconSize: 19
             icon: "settings"
             transparentIdle: true
+            emphasized: ValoraState.settingsOpen
             Accessible.name: qsTr("Settings")
             onClicked: ValoraSettingsRouter.request("home", "")
         }
@@ -298,7 +300,7 @@ Item {
         ValoraContextIsland {
             densityMode: root.densityMode
             chromaticBackground: root.chromaticBackground
-            integratedBackground: !root.showBackground || root.zoneBackgroundVisible
+            integratedBackground: !root.showBackground || root.zoneBackgroundVisible || root.mosaic
                 || ValoraConfig.barSurfaceStyle === "panel"
                 || ValoraConfig.barStylePreset === "orbit"
             MouseArea {
@@ -306,6 +308,9 @@ Item {
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                 cursorShape: Qt.PointingHandCursor
+                Accessible.role: Accessible.Button
+                Accessible.name: ValoraContext.mode === "idle" ? qsTr("Control Center") : ValoraContext.title
+                Accessible.onPressAction: root.activateContextPrimary()
 
                 onClicked: mouse => {
                     if (mouse.button === Qt.LeftButton) {
@@ -396,10 +401,12 @@ Item {
             implicitWidth: 34
             implicitHeight: 32
             buttonSize: 32
-            iconSize: 20
+            iconSize: 21
             icon: "tune"
+            Accessible.name: qsTr("Control Center")
             transparentIdle: false
-            idleColor: Qt.tint(ValoraTheme.surfaceRaised, Qt.alpha(ValoraTheme.accent, 0.15))
+            idleColor: Qt.tint(ValoraTheme.surfaceRaised, Qt.alpha(ValoraTheme.accent, 0.19))
+            idleBorderColor: ValoraTheme.accentBorder
             emphasized: ValoraState.controlCenterOpen
             onClicked: root.requestControlCenter()
         }
@@ -623,6 +630,8 @@ Item {
         property string readout: ""
         signal triggered()
 
+        Accessible.name: ValoraBarModuleRegistry.label(root.moduleId)
+        Accessible.description: readout
         iconOffset: -caption.width / 2
         implicitWidth: 36 + caption.width
         Text {
@@ -641,7 +650,7 @@ Item {
         }
         implicitHeight: 36
         buttonSize: 36
-        iconSize: 16
+        iconSize: 18
         transparentIdle: true
         onClicked: button.triggered()
 

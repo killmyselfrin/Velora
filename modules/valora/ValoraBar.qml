@@ -33,10 +33,6 @@ Scope {
     }
 
     function togglePrimarySurface(surfaceId: string): void {
-        if (surfaceId === "controlCenter") {
-            ValoraState.togglePrimary("controlCenter")
-            return
-        }
         ValoraState.togglePrimary(surfaceId)
     }
 
@@ -361,39 +357,42 @@ Scope {
                         opacity: 0.36
                     }
 
-                    RowLayout {
-                        id: leftRow
-                        anchors {
-                            fill: parent
-                            leftMargin: barWindow.effectivePadding
-                            rightMargin: barWindow.effectivePadding
-                        }
-                        spacing: barWindow.effectiveModuleSpacing
+                    ValoraBarViewport {
+                        anchors.fill: parent
+                        anchors.leftMargin: barWindow.effectivePadding
+                        anchors.rightMargin: barWindow.effectivePadding
+                        naturalWidth: leftRow.implicitWidth
 
-                        Repeater {
-                            model: root.activeLayout.left
+                        RowLayout {
+                            id: leftRow
+                            anchors.fill: parent
+                            spacing: barWindow.effectiveModuleSpacing
 
-                            delegate: ValoraBarModule {
-                                required property var modelData
+                            Repeater {
+                                model: root.activeLayout.left
 
-                                moduleId: String(modelData)
-                                screen: barWindow.screen
-                                parentWindow: barWindow
-                                hostActive: barWindow.visible && !barWindow.fullscreenSuppressed
-                                showDate: root.showDateConfigured
-                                densityMode: barWindow.moduleDensity
-                                compactClock: barWindow.clockCompact
-                                compactWorkspaces: barWindow.compactWidth
-                                minimalWorkspaces: barWindow.ultraNarrow
-                                canShow: !(barWindow.narrowWidth && moduleId === "tray")
-                                    && !(barWindow.ultraNarrow
-                                        && (moduleId === "launcher" || moduleId === "system"))
-                                groupStyle: barWindow.groupStyle
-                                showBackground: ValoraConfig.barShowBackground
-                                zoneBackgroundVisible: barWindow.zoneBackgroundVisible
-                                primaryAction: root.togglePrimarySurface
-                                transientAction: root.toggleTransientSurface
-                                Layout.alignment: Qt.AlignVCenter
+                                delegate: ValoraBarModule {
+                                    required property var modelData
+
+                                    moduleId: String(modelData)
+                                    screen: barWindow.screen
+                                    parentWindow: barWindow
+                                    hostActive: barWindow.visible && !barWindow.fullscreenSuppressed
+                                    showDate: root.showDateConfigured
+                                    densityMode: barWindow.moduleDensity
+                                    compactClock: barWindow.clockCompact
+                                    compactWorkspaces: barWindow.compactWidth
+                                    minimalWorkspaces: barWindow.ultraNarrow
+                                    canShow: !(barWindow.narrowWidth && moduleId === "tray")
+                                        && !(barWindow.ultraNarrow
+                                            && (moduleId === "launcher" || moduleId === "system"))
+                                    groupStyle: barWindow.groupStyle
+                                    showBackground: ValoraConfig.barShowBackground
+                                    zoneBackgroundVisible: barWindow.zoneBackgroundVisible
+                                    primaryAction: root.togglePrimarySurface
+                                    transientAction: root.toggleTransientSurface
+                                    Layout.alignment: Qt.AlignVCenter
+                                }
                             }
                         }
                     }
@@ -535,43 +534,43 @@ Scope {
                         opacity: 0.36
                     }
 
-                    RowLayout {
-                        id: rightRow
-                        // Keep the outer controls inside the clip even with a
-                        // long SSID, large fonts or a crowded custom tray.
-                        anchors.right: parent.right
+                    ValoraBarViewport {
+                        anchors.fill: parent
+                        anchors.leftMargin: barWindow.effectivePadding
                         anchors.rightMargin: barWindow.effectivePadding
-                        anchors.verticalCenter: parent.verticalCenter
-                        height: parent.height
-                        width: implicitWidth
-                        transformOrigin: Item.Right
-                        scale: Math.min(1, Math.max(0.76, (parent.width - 2 * barWindow.effectivePadding) / Math.max(1, implicitWidth)))
-                        spacing: barWindow.effectiveModuleSpacing
+                        naturalWidth: rightRow.implicitWidth
+                        alignRight: true
 
-                        Repeater {
-                            model: root.activeLayout.right
+                        RowLayout {
+                            id: rightRow
+                            anchors.fill: parent
+                            spacing: barWindow.effectiveModuleSpacing
 
-                            delegate: ValoraBarModule {
-                                required property var modelData
+                            Repeater {
+                                model: root.activeLayout.right
 
-                                moduleId: String(modelData)
-                                screen: barWindow.screen
-                                parentWindow: barWindow
-                                hostActive: barWindow.visible && !barWindow.fullscreenSuppressed
-                                showDate: root.showDateConfigured
-                                densityMode: barWindow.moduleDensity
-                                compactClock: barWindow.clockCompact
-                                compactWorkspaces: barWindow.compactWidth
-                                minimalWorkspaces: barWindow.ultraNarrow
-                                canShow: !(barWindow.narrowWidth && moduleId === "tray")
-                                    && !(barWindow.ultraNarrow
-                                        && (moduleId === "launcher" || moduleId === "system"))
-                                groupStyle: barWindow.groupStyle
-                                showBackground: ValoraConfig.barShowBackground
-                                zoneBackgroundVisible: barWindow.zoneBackgroundVisible
-                                primaryAction: root.togglePrimarySurface
-                                transientAction: root.toggleTransientSurface
-                                Layout.alignment: Qt.AlignVCenter
+                                delegate: ValoraBarModule {
+                                    required property var modelData
+
+                                    moduleId: String(modelData)
+                                    screen: barWindow.screen
+                                    parentWindow: barWindow
+                                    hostActive: barWindow.visible && !barWindow.fullscreenSuppressed
+                                    showDate: root.showDateConfigured
+                                    densityMode: barWindow.moduleDensity
+                                    compactClock: barWindow.clockCompact
+                                    compactWorkspaces: barWindow.compactWidth
+                                    minimalWorkspaces: barWindow.ultraNarrow
+                                    canShow: !(barWindow.narrowWidth && moduleId === "tray")
+                                        && !(barWindow.ultraNarrow
+                                            && (moduleId === "launcher" || moduleId === "system"))
+                                    groupStyle: barWindow.groupStyle
+                                    showBackground: ValoraConfig.barShowBackground
+                                    zoneBackgroundVisible: barWindow.zoneBackgroundVisible
+                                    primaryAction: root.togglePrimarySurface
+                                    transientAction: root.toggleTransientSurface
+                                    Layout.alignment: Qt.AlignVCenter
+                                }
                             }
                         }
                     }

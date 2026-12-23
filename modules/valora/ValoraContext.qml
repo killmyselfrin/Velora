@@ -91,7 +91,7 @@ Item {
             return root.sceneActivityDetail()
         if (windowTitle.length > 0)
             return qsTr("Active window")
-        return qsTr("Hyprland shell")
+        return ""
     }
 
     function showEvent(title, detail, icon, tone, progress, duration): void {
