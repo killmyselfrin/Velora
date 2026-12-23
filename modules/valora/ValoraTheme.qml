@@ -202,19 +202,33 @@ QtObject {
     readonly property color textFaint: ColorUtils.accessibleForeground(
         background, root.materialColor("outline", activePreset.textFaint))
 
+    // Qt can interpret an expression named onAccent as a handler when
+    // accent exists on the same object. Compute each color on a neutral
+    // property and expose the existing on* API through read-only aliases.
+    function foregroundColor(fill: color, role: string, preferred: color): color {
+        const base = fill.a < 1 ? Qt.tint(root.background, fill) : fill
+        return ColorUtils.accessibleForeground(base, root.materialColor(role, preferred))
+    }
+
     // Complete Material You semantic roles. Components can opt into
     // container/fixed/inverse roles without bypassing the theme abstraction.
-    readonly property color onBackground: root.materialColor("on_background", activePreset.text)
+    readonly property color backgroundInk: root.foregroundColor(background, "on_background", activePreset.text)
+    readonly property alias onBackground: root.backgroundInk
     readonly property color primaryContainer: root.materialColor("primary_container", accentSoft)
-    readonly property color onPrimaryContainer: ColorUtils.accessibleForeground(primaryContainer, root.materialColor("on_primary_container", onAccent))
+    readonly property color primaryContainerInk: root.foregroundColor(primaryContainer, "on_primary_container", onAccent)
+    readonly property alias onPrimaryContainer: root.primaryContainerInk
     readonly property color secondaryContainer: root.materialColor("secondary_container", accentSoft)
-    readonly property color onSecondaryContainer: ColorUtils.accessibleForeground(secondaryContainer, root.materialColor("on_secondary_container", onAccentSecondary))
+    readonly property color secondaryContainerInk: root.foregroundColor(secondaryContainer, "on_secondary_container", onAccentSecondary)
+    readonly property alias onSecondaryContainer: root.secondaryContainerInk
     readonly property color tertiaryContainer: root.materialColor("tertiary_container", accentSoft)
-    readonly property color onTertiaryContainer: ColorUtils.accessibleForeground(tertiaryContainer, root.materialColor("on_tertiary_container", onAccentBlue))
+    readonly property color tertiaryContainerInk: root.foregroundColor(tertiaryContainer, "on_tertiary_container", onAccentBlue)
+    readonly property alias onTertiaryContainer: root.tertiaryContainerInk
     readonly property color error: root.materialColor("error", activePreset.critical)
-    readonly property color onError: ColorUtils.accessibleForeground(error, root.materialColor("on_error", "#ffffff"))
+    readonly property color errorInk: root.foregroundColor(error, "on_error", "#ffffff")
+    readonly property alias onError: root.errorInk
     readonly property color errorContainer: root.materialColor("error_container", accentSoft)
-    readonly property color onErrorContainer: ColorUtils.accessibleForeground(errorContainer, root.materialColor("on_error_container", text))
+    readonly property color errorContainerInk: root.foregroundColor(errorContainer, "on_error_container", text)
+    readonly property alias onErrorContainer: root.errorContainerInk
     readonly property color surfaceDim: root.materialColor("surface_dim", surfaceDeep)
     readonly property color surfaceBright: root.materialColor("surface_bright", surfaceRaised)
     readonly property color surfaceContainerLowest: root.materialColor("surface_container_lowest", surfaceDeep)
@@ -227,16 +241,22 @@ QtObject {
     readonly property color inversePrimary: root.materialColor("inverse_primary", accentSecondary)
     readonly property color primaryFixed: root.materialColor("primary_fixed", primaryContainer)
     readonly property color primaryFixedDim: root.materialColor("primary_fixed_dim", accent)
-    readonly property color onPrimaryFixed: root.materialColor("on_primary_fixed", onPrimaryContainer)
-    readonly property color onPrimaryFixedVariant: root.materialColor("on_primary_fixed_variant", onPrimaryContainer)
+    readonly property color primaryFixedInk: root.foregroundColor(primaryFixed, "on_primary_fixed", onPrimaryContainer)
+    readonly property alias onPrimaryFixed: root.primaryFixedInk
+    readonly property color primaryFixedVariantInk: root.foregroundColor(primaryFixed, "on_primary_fixed_variant", onPrimaryContainer)
+    readonly property alias onPrimaryFixedVariant: root.primaryFixedVariantInk
     readonly property color secondaryFixed: root.materialColor("secondary_fixed", secondaryContainer)
     readonly property color secondaryFixedDim: root.materialColor("secondary_fixed_dim", accentSecondary)
-    readonly property color onSecondaryFixed: root.materialColor("on_secondary_fixed", onSecondaryContainer)
-    readonly property color onSecondaryFixedVariant: root.materialColor("on_secondary_fixed_variant", onSecondaryContainer)
+    readonly property color secondaryFixedInk: root.foregroundColor(secondaryFixed, "on_secondary_fixed", onSecondaryContainer)
+    readonly property alias onSecondaryFixed: root.secondaryFixedInk
+    readonly property color secondaryFixedVariantInk: root.foregroundColor(secondaryFixed, "on_secondary_fixed_variant", onSecondaryContainer)
+    readonly property alias onSecondaryFixedVariant: root.secondaryFixedVariantInk
     readonly property color tertiaryFixed: root.materialColor("tertiary_fixed", tertiaryContainer)
     readonly property color tertiaryFixedDim: root.materialColor("tertiary_fixed_dim", accentBlue)
-    readonly property color onTertiaryFixed: root.materialColor("on_tertiary_fixed", onTertiaryContainer)
-    readonly property color onTertiaryFixedVariant: root.materialColor("on_tertiary_fixed_variant", onTertiaryContainer)
+    readonly property color tertiaryFixedInk: root.foregroundColor(tertiaryFixed, "on_tertiary_fixed", onTertiaryContainer)
+    readonly property alias onTertiaryFixed: root.tertiaryFixedInk
+    readonly property color tertiaryFixedVariantInk: root.foregroundColor(tertiaryFixed, "on_tertiary_fixed_variant", onTertiaryContainer)
+    readonly property alias onTertiaryFixedVariant: root.tertiaryFixedVariantInk
 
     readonly property color presetAccent: activePreset.accent
     readonly property color accent: (root.wallpaperAdaptiveThemeActive || root.hasMaterialOverride("primary"))
@@ -245,9 +265,12 @@ QtObject {
         ? root.materialColor("secondary", activePreset.accentSecondary) : activePreset.accentSecondary
     readonly property color accentBlue: (root.wallpaperAdaptiveThemeActive || root.hasMaterialOverride("tertiary"))
         ? root.materialColor("tertiary", activePreset.accentBlue) : activePreset.accentBlue
-    readonly property color onAccent: ColorUtils.accessibleForeground(accent, root.materialColor("on_primary", accent.hslLightness > 0.58 ? "#171717" : "#ffffff"))
-    readonly property color onAccentSecondary: ColorUtils.accessibleForeground(accentSecondary, root.materialColor("on_secondary", accentSecondary.hslLightness > 0.58 ? "#171717" : "#ffffff"))
-    readonly property color onAccentBlue: ColorUtils.accessibleForeground(accentBlue, root.materialColor("on_tertiary", accentBlue.hslLightness > 0.58 ? "#171717" : "#ffffff"))
+    readonly property color accentInk: root.foregroundColor(accent, "on_primary", accent.hslLightness > 0.58 ? "#171717" : "#ffffff")
+    readonly property alias onAccent: root.accentInk
+    readonly property color accentSecondaryInk: root.foregroundColor(accentSecondary, "on_secondary", accentSecondary.hslLightness > 0.58 ? "#171717" : "#ffffff")
+    readonly property alias onAccentSecondary: root.accentSecondaryInk
+    readonly property color accentBlueInk: root.foregroundColor(accentBlue, "on_tertiary", accentBlue.hslLightness > 0.58 ? "#171717" : "#ffffff")
+    readonly property alias onAccentBlue: root.accentBlueInk
     readonly property color accentSoft: Qt.rgba(accent.r, accent.g, accent.b, Math.min(0.46, (dark ? 0.15 : 0.10) * accentStrength))
     readonly property color accentHover: Qt.rgba(accent.r, accent.g, accent.b, Math.min(0.56, (dark ? 0.22 : 0.15) * accentStrength))
     readonly property color accentPressed: Qt.rgba(accent.r, accent.g, accent.b, Math.min(0.66, (dark ? 0.30 : 0.21) * accentStrength))

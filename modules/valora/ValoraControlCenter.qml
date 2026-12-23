@@ -88,7 +88,7 @@ Scope {
 
         property bool heldVisible: false
 
-        visible: heldVisible
+        visible: heldVisible && !!root.focusedScreen
         screen: root.focusedScreen
         exclusiveZone: 0
         implicitWidth: root.panelWidth

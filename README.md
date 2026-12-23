@@ -79,6 +79,8 @@ Select **Mosaic** to restore the player, stacked clock with seconds and weather 
 
 In **Wallpapers → Library**, choose a folder, a picker layout and up to eight grid columns. Smaller windows fit as many columns as space allows. **Super + W** opens the gallery. Select **Videos** beside search to browse local clips. Two bundled loops appear when the folder contains no videos. The sliders button opens favorites and collections.
 
+With multiple displays, choose a monitor beside **Apply**. Previews and the dice button follow that choice. **All monitors** replaces individual wallpapers with a shared one. If a display disconnects, choose another or reconnect it to continue. **Esc** cancels the preview.
+
 **Transitions** offers 22 previews, random selection, duration and strength controls. With Qt software rendering, advanced shaders fall back to a gentle zoom.
 
 ## Fonts and colors

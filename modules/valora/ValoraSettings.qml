@@ -19,7 +19,7 @@ Scope {
 
         property bool presented: false
 
-        visible: presented
+        visible: presented && !!root.focusedScreen
         screen: root.focusedScreen
         exclusiveZone: 0
         color: "transparent"

@@ -8,7 +8,12 @@ on:
       - 'modules/valora/ValoraDesktopVelaWidget.qml'
       - 'modules/valora/ValoraPanelPlacement.js'
       - 'modules/valora/ValoraWallpaperStudio.qml'
+      - 'modules/valora/ValoraWallpaperSelector.qml'
+      - 'modules/valora/ValoraFocusGrab.qml'
+      - 'tests/test-wallpaper-target.py'
       - 'modules/valora/ValoraMaterialYouEditor.qml'
+      - 'modules/valora/ValoraTheme.qml'
+      - 'modules/valora/ValoraColor.js'
       - 'modules/valora/ValoraBarStudio*.qml'
       - 'modules/valora/ValoraClock.qml'
       - 'modules/valora/ValoraDayPanel.qml'
@@ -32,7 +37,12 @@ on:
       - 'modules/valora/ValoraDesktopVelaWidget.qml'
       - 'modules/valora/ValoraPanelPlacement.js'
       - 'modules/valora/ValoraWallpaperStudio.qml'
+      - 'modules/valora/ValoraWallpaperSelector.qml'
+      - 'modules/valora/ValoraFocusGrab.qml'
+      - 'tests/test-wallpaper-target.py'
       - 'modules/valora/ValoraMaterialYouEditor.qml'
+      - 'modules/valora/ValoraTheme.qml'
+      - 'modules/valora/ValoraColor.js'
       - 'modules/valora/ValoraBarStudio*.qml'
       - 'modules/valora/ValoraClock.qml'
       - 'modules/valora/ValoraDayPanel.qml'
@@ -80,6 +90,7 @@ jobs:
           python tests/test-settings-routes.py
           python tests/test-time-source.py
           python tests/test-settings-policies.py
+          python tests/test-wallpaper-target.py
           python tests/test-vela.py
           python tests/test-system-panel.py
           python tests/test-control-radios.py

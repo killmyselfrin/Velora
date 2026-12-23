@@ -408,8 +408,7 @@ Item {
                     required property bool fileIsDir
                     required property int index
 
-                    readonly property string title: fileName.length > 0
-                        ? fileName : filePath.split("/").pop()
+                    readonly property string title: ValoraWallpapers.displayName(filePath, fileName)
                     readonly property bool isDirectory: fileIsDir
                     readonly property bool video: ValoraWallpapers.isVideo(filePath)
                     readonly property bool focused: ListView.isCurrentItem

@@ -56,7 +56,7 @@ Scope {
     PanelWindow {
         id: overlayWindow
 
-        visible: ValoraState.overlayOpen
+        visible: ValoraState.overlayOpen && !!root.focusedScreen
         screen: root.focusedScreen
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
