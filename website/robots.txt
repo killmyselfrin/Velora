@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://killmyselfrin.github.io/Velora/sitemap.xml
