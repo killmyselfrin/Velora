@@ -19,13 +19,13 @@ RowLayout {
         searchInput.forceActiveFocus()
     }
 
-    implicitHeight: 52
+    implicitHeight: 48
     spacing: ValoraTheme.spacing
 
     ValoraSurface {
         Layout.fillWidth: true
-        Layout.preferredHeight: 50
-        surfaceRadius: ValoraTheme.radiusHero
+        Layout.preferredHeight: 48
+        surfaceRadius: ValoraTheme.radiusLarge
         raised: false
         active: searchInput.activeFocus
         showSheen: false
@@ -54,10 +54,16 @@ RowLayout {
                 font.family: ValoraTheme.interfaceFont
 
                 Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumWidth: 0
+                verticalAlignment: TextInput.AlignVCenter
+                selectByMouse: true
+                activeFocusOnTab: true
+                Accessible.name: qsTr("Search Valora")
                 color: ValoraTheme.text
                 selectionColor: ValoraTheme.accentSoft
                 selectedTextColor: ValoraTheme.text
-                font.pixelSize: 12
+                font.pixelSize: ValoraTheme.typeBody + 1
                 clip: true
                 text: root.queryText
 
@@ -65,17 +71,21 @@ RowLayout {
                     font.family: ValoraTheme.interfaceFont
                     anchors.verticalCenter: parent.verticalCenter
                     visible: searchInput.text.length === 0
-                    text: qsTr("Search Valora")
-                    color: ValoraTheme.textFaint
-                    font.pixelSize: 10
+                    width: parent.width
+                    elide: Text.ElideRight
+                    text: qsTr("Search apps and Valora")
+                    color: ValoraTheme.textMuted
+                    font.pixelSize: ValoraTheme.typeBody
                 }
 
-                onTextChanged: {
+                onTextEdited: {
                     if (root.queryText !== text)
                         root.queryEdited(text)
                 }
 
                 Keys.onPressed: event => {
+                    if (searchInput.inputMethodComposing)
+                        return
                     if (event.key === Qt.Key_Escape) {
                         root.escapeRequested()
                         event.accepted = true
@@ -86,34 +96,49 @@ RowLayout {
                         root.selectionMoveRequested(-1)
                         event.accepted = true
                     } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                        root.submitRequested()
+                        if (!event.isAutoRepeat) root.submitRequested()
                         event.accepted = true
                     }
                 }
             }
 
             ValoraIconButton {
+                id: clear
                 visible: searchInput.text.length > 0
                 buttonSize: 30
-                iconSize: 14
-                icon: "backspace"
+                iconSize: 16
+                icon: "close"
                 transparentIdle: true
                 showSheen: false
-                hoverScale: 1
-                pressedScale: 1
-                onClicked: root.clearRequested()
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Clear search")
+                Accessible.onPressAction: clicked()
+                onClicked: {
+                    root.clearRequested()
+                    root.focusSearch()
+                }
+                ValoraHint { visible: clear.visible && clear.hovered; text: clear.Accessible.name }
+            }
+
+            Rectangle {
+                Layout.preferredHeight: 20
+                Layout.preferredWidth: 1
+                color: ValoraTheme.border
+            }
+
+            ValoraIconButton {
+                id: settings
+                buttonSize: 32
+                iconSize: 18
+                icon: "settings"
+                transparentIdle: true
+                showSheen: false
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Open Settings")
+                Accessible.onPressAction: clicked()
+                onClicked: root.settingsRequested()
+                ValoraHint { visible: settings.visible && settings.hovered; text: settings.Accessible.name }
             }
         }
-    }
-
-    ValoraIconButton {
-        buttonSize: 48
-        iconSize: 19
-        icon: "settings"
-        transparentIdle: false
-        showSheen: false
-        hoverScale: 1
-        pressedScale: 1
-        onClicked: root.settingsRequested()
     }
 }

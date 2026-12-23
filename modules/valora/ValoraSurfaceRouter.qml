@@ -44,10 +44,7 @@ Scope {
         function workspacesToggle(): void { ValoraState.togglePrimary("overview") }
         function close(): void { ValoraState.setPrimaryOpen("overview", false) }
         function open(): void { ValoraState.setPrimaryOpen("overview", true) }
-        function clipboardToggle(): void {
-            ValoraSearch.query = ":"
-            ValoraState.setPrimaryOpen("launcher", true)
-        }
+        function clipboardToggle(): void { ValoraState.openClipboardSearch() }
     }
 
     IpcHandler {
@@ -120,10 +117,7 @@ Scope {
     CompositorGlobalShortcut {
         name: "overviewClipboardToggle"
         description: "Open clipboard search in Valora launcher"
-        onPressed: {
-            ValoraSearch.query = ":"
-            ValoraState.setPrimaryOpen("launcher", true)
-        }
+        onPressed: ValoraState.openClipboardSearch()
     }
 
     CompositorGlobalShortcut {

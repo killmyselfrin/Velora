@@ -94,7 +94,15 @@ Window {
         win.check(ValoraState.radioPanelOpen && ValoraState.radioPanelMode === "bluetooth", "switch bar mode")
         ValoraState.showRadioPicker("bluetooth", "DP-2", 48)
         win.check(!ValoraState.radioPanelOpen, "same bar button must toggle the panel")
+        ValoraState.openClipboardSearch()
+        win.check(ValoraState.launcherOpen && ValoraState.launcherClipboardRequested,
+                  "cold launcher must remember clipboard intent until loaded")
+        ValoraState.setPrimaryOpen("launcher", false)
+        win.check(!ValoraState.launcherClipboardRequested, "cancel left a stale clipboard request")
         ValoraState.screenLocked = true
+        ValoraState.openClipboardSearch()
+        win.check(!ValoraState.launcherOpen && !ValoraState.launcherClipboardRequested,
+                  "locked session must not open or queue clipboard search")
         ValoraState.showRadioPicker("wifi", "DP-2", 48)
         win.check(!ValoraState.radioPanelOpen, "radio panel must not open over lock")
         ValoraState.screenLocked = false

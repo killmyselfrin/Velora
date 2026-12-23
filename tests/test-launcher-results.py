@@ -42,6 +42,18 @@ Window {
         interval: 60
         property int step: 0
         property int narrowIdleHeight: 0
+        property Item firstRow
+
+        function apps(size, prefix) {
+            return Array.from({ length: size }, (_, i) => ({
+                name: prefix + i, iconType: "material",
+                iconName: "apps", comment: "Description", verb: "Open"
+            }))
+        }
+
+        function rowAtStart() {
+            return viewport.contentItem.children[0].children.find(child => child.rowIndex === 0)
+        }
 
         function check(ok, label) {
             if (!ok) {
@@ -76,6 +88,29 @@ Window {
                 break
             case 2:
                 check(viewport.contentY === 0 && viewport.contentHeight === 100, "empty state did not replace results")
+                ValoraTheme.spacingTiny = 3
+                viewport.viewportBudget = 294
+                viewport.height = Qt.binding(() => viewport.fittedHeight)
+                viewport.results = apps(6, "App ")
+                break
+            case 3:
+                check(viewport.visibleRows === 6 && viewport.contentHeight === viewport.height
+                      && viewport.height <= viewport.viewportBudget, "compact screen cut off a result")
+                check(viewport.rowHeight >= 44 && viewport.rowHeight <= 52, "invalid target size")
+                firstRow = rowAtStart()
+                check(firstRow.resultData.name === "App 0", "wrong row")
+                viewport.results = apps(6, "Updated ")
+                break
+            case 4:
+                check(rowAtStart() === firstRow && firstRow.resultData.name === "Updated 0",
+                      "typing replayed row animations or left a stale result")
+                viewport.results = apps(8, "More ")
+                viewport.selectedIndex = 7
+                break
+            case 5:
+                check(viewport.contentHeight > viewport.height, "long list no longer scrolls")
+                viewport.reveal(7)
+                check(viewport.contentY + viewport.height >= viewport.contentHeight - 1, "last result hidden")
                 console.log("launcher results viewport passed")
                 Qt.quit()
             }

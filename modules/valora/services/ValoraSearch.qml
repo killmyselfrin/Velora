@@ -40,11 +40,28 @@ Singleton {
         haystack: root.applicationText(entry)
     }))
 
+    readonly property var destinations: [
+        { surface: "wallpaper", name: qsTr("Choose Wallpaper"), iconName: "wallpaper",
+            comment: qsTr("Photos, videos and saved collections"), keywords: "background wallpaper image" },
+        { surface: "controlCenter", name: qsTr("Control Center"), iconName: "tune",
+            comment: qsTr("Sound, brightness and wireless connections"), keywords: "quick settings volume wifi audio bluetooth" },
+        { surface: "calendar", name: qsTr("Calendar"), iconName: "calendar_today",
+            comment: qsTr("Today and the month ahead"), keywords: "date time calendar" },
+        { surface: "mediaOverlay", name: qsTr("Media player"), iconName: "graphic_eq",
+            comment: qsTr("Playback and synced lyrics"), keywords: "audio music player lyrics" },
+        { surface: "taskManager", name: qsTr("Open Task Manager"), iconName: "browse_activity",
+            comment: qsTr("Running processes and memory use"), keywords: "processes cpu ram memory system monitor tasks" },
+        { surface: "settings", name: qsTr("Open Settings"), iconName: "settings",
+            comment: qsTr("Appearance, desktop and shortcuts"), keywords: "preferences config settings" }
+    ]
+
+    function navigationResults(needle: string): var {
+        return root.destinations.filter(item => !needle
+            || root.normalized(item.name + " " + item.comment + " " + item.keywords).includes(needle))
+            .map(item => Object.assign({ iconType: "material", type: qsTr("Valora action") }, item))
+    }
+
     readonly property var builtInActions: [
-        { name: qsTr("Open Settings"), icon: "settings", command: ["valora", "settings"], keywords: "preferences config settings" },
-        { name: qsTr("Open Control Center"), icon: "tune", command: ["valora", "control"], keywords: "quick settings wifi audio bluetooth" },
-        { name: qsTr("Open Task Manager"), icon: "browse_activity", command: ["qs", "-c", "valora", "ipc", "call", "taskManager", "open"], keywords: "processes cpu ram memory system monitor tasks" },
-        { name: qsTr("Choose Wallpaper"), icon: "wallpaper", command: ["valora", "wallpaper"], keywords: "background wallpaper image" },
         { name: qsTr("Random Wallpaper"), icon: "casino", command: ["valora", "wallpaper", "random"], keywords: "background random wallpaper" },
         { name: qsTr("Session / Power"), icon: "power_settings_new", command: ["valora", "session"], keywords: "logout reboot shutdown power" },
         { name: qsTr("Lock Session"), icon: "lock", command: ["qs", "-c", "valora", "ipc", "call", "lock", "activate"], keywords: "lock screen security" },
@@ -80,15 +97,22 @@ Singleton {
     ]
 
     readonly property var results: root.buildResults()
+    readonly property bool clipboardMode: root.query.trim().startsWith(":")
 
     onQueryChanged: {
         const trimmed = root.query.trim()
-        if (trimmed.startsWith("="))
+        calculatorDelay.stop()
+        root.mathResult = ""
+        if (trimmed.startsWith("=") && trimmed.slice(1).trim().length)
             calculatorDelay.restart()
         else
-            root.mathResult = ""
+            calculator.running = false
+    }
 
-        if (trimmed.startsWith(":"))
+    // Load once per visit. Filtering a local snapshot should never spawn
+    // one cliphist process per keystroke.
+    onClipboardModeChanged: {
+        if (clipboardMode)
             clipboardDelay.restart()
         else {
             clipboardDelay.stop()
@@ -340,7 +364,7 @@ Singleton {
         }
 
         const contextualManagement = root.sceneManagementResults(needle)
-        const builtIns = root.builtInActions
+        const commands = root.builtInActions
             .filter(action => {
                 const haystack = root.normalized(`${action.name} ${action.keywords}`)
                 return needle.length === 0 || haystack.includes(needle)
@@ -351,9 +375,10 @@ Singleton {
                 iconType: "material",
                 verb: action.active ? qsTr("ACTIVE") : (action.execute ? qsTr("APPLY") : qsTr("RUN")),
                 type: action.execute ? qsTr("Valora scene") : qsTr("Valora action"),
-                comment: action.active ? qsTr("Current scene") : action.keywords,
+                comment: action.active ? qsTr("Current scene") : action.execute ? qsTr("Valora scene") : qsTr("Valora action"),
                 execute: action.execute ? action.execute : () => Quickshell.execDetached(action.command)
             }))
+        const builtIns = root.navigationResults(needle).concat(commands)
         return contextualManagement.concat(builtIns)
     }
 
@@ -374,6 +399,7 @@ Singleton {
     function calculatorResults(expression: string): var {
         if (expression.length === 0)
             return []
+        const answer = root.mathResult
         return [{
             name: root.mathResult.length > 0 ? root.mathResult : qsTr("Calculating…"),
             iconName: "calculate",
@@ -381,10 +407,7 @@ Singleton {
             verb: root.mathResult.length > 0 ? qsTr("COPY") : "",
             type: qsTr("Calculator"),
             comment: expression,
-            execute: () => {
-                if (root.mathResult.length > 0)
-                    Quickshell.clipboardText = root.mathResult
-            }
+            execute: answer.length > 0 ? () => { Quickshell.clipboardText = answer } : null
         }]
     }
 
@@ -398,7 +421,7 @@ Singleton {
                 iconType: "material",
                 verb: qsTr("COPY"),
                 type: qsTr("Clipboard"),
-                comment: entry.slice(0, 220),
+                comment: "",
                 execute: () => {
                     const historyId = ClipboardPrivacy.historyId(entry)
                     if (historyId.length > 0) {
@@ -424,7 +447,8 @@ Singleton {
         if (raw.startsWith(":"))
             return root.clipboardResults(root.normalized(raw.slice(1)))
 
-        return root.appResults(root.normalized(raw))
+        const needle = root.normalized(raw)
+        return root.appResults(needle).concat(root.navigationResults(needle))
     }
 
     Timer {
@@ -432,12 +456,17 @@ Singleton {
         interval: 120
         repeat: false
         onTriggered: {
-            const expression = root.query.trim().slice(1).trim()
-            if (expression.length === 0) {
-                root.mathResult = ""
+            const query = root.query.trim()
+            const expression = query.slice(1).trim()
+            if (!query.startsWith("=") || !expression)
+                return
+            if (calculator.running) {
+                calculator.running = false
+                calculatorDelay.restart()
                 return
             }
-            calculator.running = false
+            calculator.request = query
+            calculator.answer = ""
             calculator.command = ["qalc", "-t", expression]
             calculator.running = true
         }
@@ -445,12 +474,14 @@ Singleton {
 
     Process {
         id: calculator
+        property string request
+        property string answer
         stdout: StdioCollector {
-            onStreamFinished: root.mathResult = text.trim()
+            onStreamFinished: calculator.answer = text.trim()
         }
         onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0)
-                root.mathResult = ""
+            if (calculator.request === root.query.trim())
+                root.mathResult = exitCode === 0 ? calculator.answer : ""
         }
     }
 
@@ -460,7 +491,7 @@ Singleton {
         repeat: false
         onTriggered: {
             clipboardReader.running = false
-            clipboardReader.command = ["bash", "-lc", "command -v cliphist >/dev/null 2>&1 && cliphist list | head -80 || true"]
+            clipboardReader.command = ["bash", "-c", "command -v cliphist >/dev/null 2>&1 && cliphist list | head -80 || true"]
             clipboardReader.running = true
         }
     }

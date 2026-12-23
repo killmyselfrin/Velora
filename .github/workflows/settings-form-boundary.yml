@@ -35,6 +35,13 @@ on:
       - 'modules/valora/ValoraNotification*.qml'
       - 'modules/valora/ValoraProfileAvatar.qml'
       - 'modules/valora/ValoraHint.qml'
+      - 'modules/valora/ValoraLauncher*.qml'
+      - 'modules/valora/ValoraSurfaceRouter.qml'
+      - 'modules/valora/ValoraState.qml'
+      - 'modules/valora/ValoraMediaOverlay.qml'
+      - 'modules/valora/services/ValoraSearch.qml'
+      - 'tests/test-launcher-results.py'
+      - 'tests/test-connection-orbit.py'
       - 'modules/valora/services/ValoraPerformance.qml'
       - 'tests/test-inline-power.py'
       - 'tests/test-drawer.py'
@@ -77,6 +84,13 @@ on:
       - 'modules/valora/ValoraNotification*.qml'
       - 'modules/valora/ValoraProfileAvatar.qml'
       - 'modules/valora/ValoraHint.qml'
+      - 'modules/valora/ValoraLauncher*.qml'
+      - 'modules/valora/ValoraSurfaceRouter.qml'
+      - 'modules/valora/ValoraState.qml'
+      - 'modules/valora/ValoraMediaOverlay.qml'
+      - 'modules/valora/services/ValoraSearch.qml'
+      - 'tests/test-launcher-results.py'
+      - 'tests/test-connection-orbit.py'
       - 'modules/valora/services/ValoraPerformance.qml'
       - 'tests/test-inline-power.py'
       - 'tests/test-drawer.py'
@@ -121,6 +135,8 @@ jobs:
           python tests/test-system-panel.py
           python tests/test-control-radios.py
           python tests/test-drawer.py
+          python tests/test-launcher-results.py
+          python tests/test-connection-orbit.py
           python tests/test-inline-power.py
           python tests/test-performance-probe.py
           bash tests/test-shell-colors.sh

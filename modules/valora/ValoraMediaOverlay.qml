@@ -129,7 +129,10 @@ Scope {
     PanelWindow {
         id: panelWindow
 
-        visible: ValoraState.mediaOverlayOpen && !ValoraState.screenLocked && !!root.focusedScreen
+        // Keep playback, lyrics position and the open state while the launcher
+        // owns the foreground, including when both panels share a small output.
+        visible: ValoraState.mediaOverlayOpen && !ValoraState.screenLocked
+            && !ValoraState.launcherOpen && !!root.focusedScreen
         screen: root.focusedScreen
         exclusiveZone: 0
         exclusionMode: root.lyricsFocus ? ExclusionMode.Ignore : ExclusionMode.Normal
