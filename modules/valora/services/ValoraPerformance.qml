@@ -15,14 +15,69 @@ Singleton {
     property string lastError: ""
     property string probeError: ""
     property string commandError: ""
+    property string legacyRestore: ""
     property double lastRefreshMs: 0
 
     readonly property int minimumRefreshInterval: 6000
 
     signal gameModeApplied(bool enabled)
 
-    readonly property string modernGameModeExpression:
-        "hl.config({ animations = { enabled = false }, decoration = { shadow = { enabled = false }, blur = { enabled = false }, rounding = 0 }, general = { gaps_in = 0, gaps_out = 0, border_size = 1 } })"
+    // Keep the snapshot in the compositor's Lua state. Reloading its full
+    // config to exit Game Mode would replace live output modes and layouts.
+    readonly property string modernGameModeExpression: `
+local function option(name)
+    local value = hl.get_config(name)
+    assert(value ~= nil, name)
+    return value
+end
+if not __valora_game_restore then
+    __valora_game_restore = {
+        animations = { enabled = option("animations.enabled") },
+        decoration = { shadow = { enabled = option("decoration.shadow.enabled") },
+            blur = { enabled = option("decoration.blur.enabled") }, rounding = option("decoration.rounding") },
+        general = { gaps_in = option("general.gaps_in"), gaps_out = option("general.gaps_out"),
+            border_size = option("general.border_size") }
+    }
+end
+hl.config({ animations = { enabled = false }, decoration = { shadow = { enabled = false }, blur = { enabled = false }, rounding = 0 }, general = { gaps_in = 0, gaps_out = 0, border_size = 1 } })
+`.trim()
+    readonly property string restoreGameModeExpression: `
+if __valora_game_restore then
+    hl.config(__valora_game_restore)
+    __valora_game_restore = nil
+else
+    hl.config({ animations = { enabled = true } })
+end
+`.trim()
+
+    // On Hyprlang, read only the settings we change. In particular, do not
+    // reload the entire compositor when the user leaves Game Mode.
+    readonly property var legacyOptions: ({
+        "animations:enabled": 0, "decoration:shadow:enabled": 0,
+        "decoration:blur:enabled": 0, "decoration:rounding": 0,
+        "general:gaps_in": 0, "general:gaps_out": 0, "general:border_size": 1
+    })
+
+    function legacyBatches(output: string): var {
+        const apply = [], restore = []
+        const lines = output.trim().split(/\n\s*\n/)
+        const keys = Object.keys(root.legacyOptions)
+        if (lines.length !== keys.length) return null
+        for (let i = 0; i < keys.length; ++i) {
+            const key = keys[i]
+            let data
+            try { data = JSON.parse(lines[i]) } catch (_) { continue }
+            if (data?.option !== key) continue
+            const raw = data.int ?? data.bool ?? data.custom
+            const value = typeof raw === "boolean" ? String(Number(raw)) : String(raw ?? "").trim()
+            const valid = key.startsWith("general:gaps_") ? /^-?\d+( +-?\d+){0,3}$/ : /^\d+$/
+            if (!valid.test(value)) continue
+            apply.push("keyword " + key + " " + root.legacyOptions[key])
+            restore.push("keyword " + key + " " + value)
+        }
+        return apply[0] === "keyword animations:enabled 0"
+            ? { apply: apply.join("; "), restore: restore.join("; ") } : null
+    }
 
     function refreshGameMode(force): void {
         if (gameModeProbe.running || gameModeCommand.running || legacyGameModeCommand.running)
@@ -52,7 +107,7 @@ Singleton {
         if (enabled) {
             gameModeCommand.command = ["hyprctl", "eval", root.modernGameModeExpression]
         } else {
-            gameModeCommand.command = ["hyprctl", "reload"]
+            gameModeCommand.command = ["hyprctl", "eval", root.restoreGameModeExpression]
         }
         gameModeCommand.running = true
     }
@@ -113,6 +168,7 @@ Singleton {
 
     Process {
         id: gameModeCommand
+        stdout: StdioCollector { id: gameModeOutput }
 
         stderr: StdioCollector {
             onStreamFinished: {
@@ -122,30 +178,34 @@ Singleton {
         }
 
         onExited: (exitCode, exitStatus) => {
-            if (exitCode === 0) {
+            const reply = gameModeOutput.text.trim()
+            if (exitCode === 0 && (!reply || reply === "ok")) {
                 root.commandSucceeded()
                 return
             }
 
-            // Hyprland <= 0.54 does not expose `hyprctl eval`. Keep the old
-            // keyword path only as a compatibility fallback instead of making
-            // the current 0.55+ runtime depend on deprecated hyprlang IPC.
-            if (root.requestedGameMode && !legacyGameModeCommand.running) {
+            // Older versions and 0.55–0.56 with a .conf file can reject eval
+            // on stdout while still returning exit status zero.
+            if (!legacyGameModeCommand.running && /unknown (request|command)|eval is only supported|unrecognized|invalid command/i.test(reply + " " + root.commandError)) {
                 root.commandError = ""
-                legacyGameModeCommand.running = true
+                legacyGameModeCommand.capture = root.requestedGameMode
+                if (root.requestedGameMode) {
+                    const query = Object.keys(root.legacyOptions).map(key => "getoption " + key).join("; ")
+                    legacyGameModeCommand.exec(["hyprctl", "-j", "--batch", query])
+                } else {
+                    legacyGameModeCommand.exec(["hyprctl", "--batch", root.legacyRestore || "keyword animations:enabled 1"])
+                }
                 return
             }
 
-            root.commandFailed(root.commandError)
+            root.commandFailed(root.commandError || reply.split("\n")[0])
         }
     }
 
     Process {
         id: legacyGameModeCommand
-        command: [
-            "hyprctl", "--batch",
-            "keyword animations:enabled 0; keyword decoration:shadow:enabled 0; keyword decoration:blur:enabled 0; keyword general:gaps_in 0; keyword general:gaps_out 0; keyword general:border_size 1; keyword decoration:rounding 0"
-        ]
+        property bool capture: false
+        stdout: StdioCollector { id: legacyOutput }
 
         stderr: StdioCollector {
             onStreamFinished: {
@@ -155,10 +215,24 @@ Singleton {
         }
 
         onExited: (exitCode, exitStatus) => {
-            if (exitCode === 0)
-                root.commandSucceeded()
-            else
+            const reply = legacyOutput.text.trim()
+            if (legacyGameModeCommand.capture) {
+                legacyGameModeCommand.capture = false
+                const batches = exitCode === 0 ? root.legacyBatches(reply) : null
+                if (!batches) {
+                    root.commandFailed(root.commandError)
+                    return
+                }
+                root.legacyRestore = batches.restore
+                Qt.callLater(() => legacyGameModeCommand.exec(["hyprctl", "--batch", batches.apply]))
+                return
+            }
+            if (exitCode !== 0 || !/^(ok\s*)*$/i.test(reply)) {
                 root.commandFailed(root.commandError)
+                return
+            }
+            if (!root.requestedGameMode) root.legacyRestore = ""
+            root.commandSucceeded()
         }
     }
 
@@ -171,7 +245,7 @@ Singleton {
         // cached Control Center refresh.
         command: [
             "bash", "-c",
-            "hyprctl -j getoption animations.enabled 2>/dev/null || hyprctl -j getoption animations:enabled 2>/dev/null"
+            "if state=$(hyprctl -j getoption animations.enabled 2>/dev/null) && [[ $state == *'{'* ]]; then printf '%s\\n' \"$state\"; else hyprctl -j getoption animations:enabled 2>/dev/null; fi"
         ]
 
         onRunningChanged: {

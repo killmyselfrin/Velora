@@ -30,6 +30,7 @@ Singleton {
     property bool baselineGameMode: false
     property bool restoringBaseline: false
     property bool desiredGameMode: false
+    property bool policyQueued: false
 
     readonly property var sceneIds: ["balanced", "gaming", "focus", "work"]
     readonly property var editableSceneIds: ["gaming", "focus", "work"]
@@ -280,10 +281,6 @@ Singleton {
 
     function requestGameMode(enabled: bool): void {
         root.desiredGameMode = Boolean(enabled)
-        if (ValoraPerformance.busy) {
-            gameModeRetry.restart()
-            return
-        }
         if (ValoraPerformance.gameModeActive !== root.desiredGameMode)
             ValoraPerformance.setGameMode(root.desiredGameMode)
         else
@@ -301,6 +298,11 @@ Singleton {
 
     function applyActivePolicy(): void {
         if (!root.ready)
+            return
+        // Wait for the real baseline or a previous scene's transaction.
+        // Only the most recently selected scene should take effect.
+        root.policyQueued = ValoraPerformance.busy
+        if (root.policyQueued)
             return
 
         if (root.activeSceneId === "balanced") {
@@ -512,10 +514,14 @@ Singleton {
     Connections {
         target: ValoraPerformance
 
+        function onBusyChanged(): void {
+            if (root.policyQueued && !ValoraPerformance.busy)
+                sceneApplyTimer.restart()
+        }
+
         function onGameModeApplied(enabled: bool): void {
-            if (enabled !== root.desiredGameMode)
-                gameModeRetry.restart()
-            else
+            // A manual Quick Controls change is not a request from Scenes.
+            if (enabled === root.desiredGameMode)
                 root.finishBaselineRestoreIfReady()
         }
     }
@@ -549,13 +555,6 @@ Singleton {
         interval: 90
         repeat: false
         onTriggered: root.evaluateAutoScene()
-    }
-
-    Timer {
-        id: gameModeRetry
-        interval: 220
-        repeat: false
-        onTriggered: root.requestGameMode(root.desiredGameMode)
     }
 
     Process {
