@@ -100,6 +100,7 @@ ValoraSettingsPageHeader 1.0 ValoraSettingsPageHeader.qml
 ValoraSettingsPreview 1.0 ValoraSettingsPreview.qml
 ValoraSettingsSectionPage 1.0 ValoraSettingsSectionPage.qml
 ValoraDesktopPreview 1.0 ValoraDesktopPreview.qml
+ValoraSettingsChoice 1.0 ValoraSettingsChoice.qml
 ValoraSettingsControlRow 1.0 ValoraSettingsControlRow.qml
 ValoraSettingsPreferences 1.0 ValoraSettingsPreferences.qml
 ValoraSettingsScenes 1.0 ValoraSettingsScenes.qml

@@ -101,15 +101,6 @@ QtObject {
             loadPolicy: "on-demand",
             deferredUnload: true
         },
-        "displaySettings": {
-            stateProperty: "displaySettingsOpen",
-            kind: "primary",
-            component: "ValoraDisplaySettings",
-            role: "settings",
-            layer: "overlay",
-            placement: "center",
-            loadPolicy: "on-demand"
-        },
         "session": {
             stateProperty: "sessionOpen",
             kind: "primary",
@@ -192,7 +183,6 @@ QtObject {
         "overlay",
         "screenTranslator",
         "settings",
-        "displaySettings",
         "session",
         "taskManager",
         "desktopMenu"

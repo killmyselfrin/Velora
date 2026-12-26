@@ -29,6 +29,9 @@ on:
       - 'modules/valora/ValoraDayPanel.qml'
       - 'modules/valora/ValoraTimeSource.qml'
       - 'modules/valora/services/ValoraMonitorManager.qml'
+      - 'modules/valora/services/MonitorModes.js'
+      - 'modules/valora/ValoraDisplaySettings.qml'
+      - 'tests/test-display-settings.py'
       - 'translations/valora/ru_RU*.json'
       - 'tests/test-time-source.py'
       - 'modules/valora/ValoraAppTransparency.qml'
@@ -63,6 +66,7 @@ on:
       - 'tests/test-launcher-results.py'
       - 'tests/test-connection-orbit.py'
       - 'modules/valora/services/ValoraPerformance.qml'
+      - 'modules/valora/services/ValoraScenes.qml'
       - 'tests/test-inline-power.py'
       - 'tests/test-drawer.py'
       - 'tests/test-performance-probe.py'
@@ -98,6 +102,9 @@ on:
       - 'modules/valora/ValoraDayPanel.qml'
       - 'modules/valora/ValoraTimeSource.qml'
       - 'modules/valora/services/ValoraMonitorManager.qml'
+      - 'modules/valora/services/MonitorModes.js'
+      - 'modules/valora/ValoraDisplaySettings.qml'
+      - 'tests/test-display-settings.py'
       - 'translations/valora/ru_RU*.json'
       - 'tests/test-time-source.py'
       - 'modules/valora/ValoraAppTransparency.qml'
@@ -132,6 +139,7 @@ on:
       - 'tests/test-launcher-results.py'
       - 'tests/test-connection-orbit.py'
       - 'modules/valora/services/ValoraPerformance.qml'
+      - 'modules/valora/services/ValoraScenes.qml'
       - 'tests/test-inline-power.py'
       - 'tests/test-drawer.py'
       - 'tests/test-performance-probe.py'
@@ -170,6 +178,7 @@ jobs:
           python tests/test-settings-routes.py
           python tests/test-time-source.py
           python tests/test-settings-policies.py
+          python tests/test-display-settings.py
           python tests/test-app-transparency.py
           python tests/test-window-rules-ui.py
           python tests/test-polkit-ui.py

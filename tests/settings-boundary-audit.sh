@@ -91,7 +91,7 @@ done
 if rg -q 'key:[[:space:]]*"preferences".*hideHeader:[[:space:]]*true' "$registry"; then
   fail 'Keyboard & Motion regressed to a duplicate page-local header'
 fi
-rg -q 'externalSurface:[[:space:]]*"displaySettings"' "$registry" || fail 'Display Settings route lost external surface ownership'
+rg -q 'key:[[:space:]]*"displays".*source:[[:space:]]*"ValoraDisplaySettings\.qml"' "$registry" || fail 'Displays must load inside the shared Settings page'
 for alias in keybinds shortcuts keyboard motion animations animation; do
   rg -q "\"${alias}\"[[:space:]]*:" "$registry" || fail "Settings deep alias is missing: $alias"
 done
@@ -116,7 +116,7 @@ for contract in \
   'ValoraSettingsPageRegistry\.resolveRoute' \
   'ValoraSettingsPageRegistry\.resolvePageIndex' \
   'ValoraState\.setPrimaryOpen\("settings", true\)' \
-  'ValoraState\.setPrimaryOpen\(page\.externalSurface, true\)'; do
+  'root\.pageRequested\(page\.key, controlKey\)'; do
   rg -q "$contract" "$router" || fail "Settings router lost unified route contract: $contract"
 done
 if rg -n 'specialAliases|preferencesRequested|backupRequested|languageRequested|legacyStateBridge|onSettingsPageChanged' "$router"; then
@@ -181,7 +181,7 @@ if rg -n 'ValoraConfig\[|ValoraSwitch[[:space:]]*\{|ValoraIconButton[[:space:]]*
 fi
 for symbol in \
   'ValoraConfig\[' 'ValoraSwitch[[:space:]]*\{' 'ValoraSlider[[:space:]]*\{' \
-  'Controls\.ComboBox[[:space:]]*\{' 'TextInput[[:space:]]*\{' 'function changeNumber\(delta: real\): void' 'Keys\.onPressed'; do
+  'ValoraSettingsChoice[[:space:]]*\{' 'TextInput[[:space:]]*\{' 'function changeNumber\(delta: real\): void' 'Keys\.onPressed'; do
   rg -q "$symbol" "$control_row" || fail "Settings control row lost config-bound contract: $symbol"
 done
 

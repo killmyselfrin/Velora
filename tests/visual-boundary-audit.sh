@@ -146,7 +146,7 @@ rg -q 'ValoraSlider[[:space:]]*\{' "$catalog" || fail 'Style Studio regressed fr
 rg -q 'ValoraSwitch[[:space:]]*\{' "$catalog" || fail 'Style Studio regressed from the shared switch'
 rg -q 'ValoraSwitch[[:space:]]*\{' "$settings_control" || fail 'Settings control rows regressed from the shared switch'
 rg -q 'ValoraSlider[[:space:]]*\{' "$settings_control" || fail 'Settings numeric controls regressed from the shared slider'
-rg -q 'Controls\.ComboBox[[:space:]]*\{' "$settings_control" || fail 'Settings choice controls lost the styled dropdown'
+rg -q 'ValoraSettingsChoice[[:space:]]*\{' "$settings_control" || fail 'Settings choice controls lost the styled dropdown'
 rg -q 'ValoraIconButton[[:space:]]*\{' "$media_hud" || fail 'Media Player HUD regressed from shared tactile icon buttons'
 rg -q 'ValoraControlCenterHeader[[:space:]]*\{' "$control" || fail 'Control Center lost the extracted tactile header'
 rg -q 'ValoraControlCenterFooter[[:space:]]*\{' "$control" || fail 'Control Center lost the extracted tactile footer'

@@ -286,6 +286,8 @@ Scope {
                     if (settingsSearch.visible && settingsSearch.query.length > 0) {
                         settingsSearch.clear()
                         workspace.forceActiveFocus()
+                    } else if (ValoraMonitorManager.pending) {
+                        ValoraMonitorManager.revertTemporary()
                     } else {
                         panelWindow.hide()
                     }

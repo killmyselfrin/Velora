@@ -36,7 +36,7 @@ fi
 for contract in \
   'height:[[:space:]]*root\.numberRow && root\.compactRow \? 80 : root\.textRow \? 64 : 56' \
   'ValoraSlider[[:space:]]*\{' \
-  'Controls\.ComboBox[[:space:]]*\{' \
+  'ValoraSettingsChoice[[:space:]]*\{' \
   'activeFocusOnTab:[[:space:]]*root\.toggleRow \|\| root\.numberRow \|\| root\.choiceRow' \
   'readonly property bool compactRow:' \
   'maximumLineCount:[[:space:]]*2' \
@@ -48,5 +48,11 @@ for contract in \
   'root\.choiceRow && event\.key === Qt\.Key_Right'; do
   grep -Eq "$contract" "$row" || fail "Settings control row lost interaction contract: $contract"
 done
+
+choice='modules/valora/ValoraSettingsChoice.qml'
+for contract in 'Controls\.ComboBox' 'Controls\.ItemDelegate' 'Controls\.Popup' 'currentIndex' 'highlightedIndex' 'wheelEnabled: false'; do
+  grep -Eq "$contract" "$choice" || fail "Shared Settings dropdown lost interaction contract: $contract"
+done
+grep -q 'ValoraSettingsChoice' modules/valora/ValoraDisplaySettings.qml || fail 'Displays must share the Settings dropdown'
 
 printf 'settings-form-boundary-audit: responsive form geometry, accurate deep-link scrolling, shared dividers and keyboard-operable numeric/choice controls are valid\n'

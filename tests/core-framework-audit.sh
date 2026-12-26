@@ -204,7 +204,7 @@ for symbol in \
   'function resolvePageIndex\(' 'function resolveRoute\(' 'function sectionEntries\(' 'function searchEntries\(' \
   'source:[[:space:]]*"ValoraSettingsPreferences\.qml"' 'source:[[:space:]]*"ValoraBackupSettings\.qml"' \
   'source:[[:space:]]*"ValoraSettingsLanguage\.qml"' \
-  'externalSurface:[[:space:]]*"displaySettings"'; do
+  'key:[[:space:]]*"displays".*source:[[:space:]]*"ValoraDisplaySettings\.qml"'; do
   rg -q "$symbol" "$settings_registry" || fail "ValoraSettingsPageRegistry lost unified route contract: $symbol"
 done
 if rg -q 'key:[[:space:]]*"preferences".*hideHeader:[[:space:]]*true' "$settings_registry"; then
@@ -228,7 +228,7 @@ for symbol in \
   'function request\(route: string, control: string\): bool' \
   'function requestSearch\(section: string, key: string\): bool' \
   'ValoraSettingsPageRegistry\.resolveRoute' 'ValoraSettingsPageRegistry\.resolvePageIndex' \
-  'ValoraState\.setPrimaryOpen\(page\.externalSurface, true\)'; do
+  'root\.pageRequested\(page\.key, controlKey\)' 'ValoraState\.setPrimaryOpen\("settings", true\)'; do
   rg -q "$symbol" "$settings_router" || fail "ValoraSettingsRouter lost unified routing contract: $symbol"
 done
 if rg -n 'specialAliases|preferencesRequested|backupRequested|languageRequested|legacyStateBridge|onSettingsPageChanged' "$settings_router"; then
@@ -241,7 +241,7 @@ for symbol in \
   'Loader[[:space:]]*\{' 'source:[[:space:]]*root\.extensionSource'; do
   rg -q "$symbol" "$settings_section" || fail "ValoraSettingsSectionPage lost generic section composition contract: $symbol"
 done
-for symbol in 'ValoraConfig\[' 'ValoraSwitch[[:space:]]*\{' 'ValoraSlider[[:space:]]*\{' 'Controls\.ComboBox[[:space:]]*\{' 'TextInput[[:space:]]*\{' 'function changeNumber\(delta: real\): void'; do
+for symbol in 'ValoraConfig\[' 'ValoraSwitch[[:space:]]*\{' 'ValoraSlider[[:space:]]*\{' 'ValoraSettingsChoice[[:space:]]*\{' 'TextInput[[:space:]]*\{' 'function changeNumber\(delta: real\): void'; do
   rg -q "$symbol" "$settings_control" || fail "ValoraSettingsControlRow lost config-bound control contract: $symbol"
 done
 if rg -q 'ValoraConfig\[|ValoraBarStudio[[:space:]]*\{|sectionKey[[:space:]]*===?[[:space:]]*"bar"' "$settings_section"; then

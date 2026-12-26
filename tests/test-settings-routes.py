@@ -76,6 +76,8 @@ Window {
                 ["appearance:notificationBodyLines", "notifications", "notificationBodyLines"],
                 ["interface:motionScale", "preferences", "motion"],
                 ["desktop:wallpaperColumns", "wallpapers", "wallpaperColumns"],
+                ["monitors", "displays", ""], ["displays:refreshRate", "displays", "refreshRate"],
+                ["display:resolution", "displays", "resolution"],
                 ["appearance:cursor", "interface", "cursor"],
                 ["desktop widgets", "widgets", ""], ["shortcuts", "preferences", "keybinds"]
             ]

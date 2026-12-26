@@ -58,7 +58,6 @@ QtObject {
     property bool screenTranslatorOpen: false
     property bool oskOpen: false
     property bool settingsOpen: false
-    property bool displaySettingsOpen: false
     property bool sessionOpen: false
     property bool taskManagerOpen: false
     property bool osdOpen: false

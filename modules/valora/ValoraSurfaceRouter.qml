@@ -74,6 +74,25 @@ Scope {
         function page(page: string): void { ValoraSettingsRouter.request(page, "") }
     }
 
+    // Keep the existing CLI working on a cold start. Displays shares the
+    // Settings loader, focus grab, monitor placement and dismissal policy.
+    readonly property bool displaysVisible: ValoraState.settingsOpen
+        && ValoraSettingsRouter.requestedPageKey === "displays"
+    onDisplaysVisibleChanged: {
+        if (!root.displaysVisible && ValoraMonitorManager.pending)
+            ValoraMonitorManager.revertTemporary()
+    }
+
+    IpcHandler {
+        target: "displays"
+        function open(): void { ValoraSettingsRouter.request("displays", "") }
+        function close(): void {
+            if (root.displaysVisible) ValoraState.setPrimaryOpen("settings", false)
+        }
+        function refresh(): void { ValoraMonitorManager.refresh() }
+        function status(): string { return root.displaysVisible ? "open" : "closed" }
+    }
+
     IpcHandler {
         target: "screenTranslator"
 

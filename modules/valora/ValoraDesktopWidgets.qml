@@ -40,7 +40,7 @@ Item {
             id: sky
             // Keep the landing point while large panels cover the desktop.
             readonly property bool inFlight: visible && !perch.running && !ValoraStartupState.introVisible
-                && !ValoraState.settingsOpen && !ValoraState.displaySettingsOpen
+                && !ValoraState.settingsOpen
                 && !ValoraState.overviewOpen && !ValoraState.regionSelectorOpen
             readonly property var home: ValoraConfig.desktopWidgetPlacement(root.monitorName, "vela", root.initial)
             readonly property real margin: Math.min(width / 2, height / 2, 60 + 96 * insect.scale)

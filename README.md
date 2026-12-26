@@ -71,6 +71,10 @@ Replay the butterfly intro from **Settings → About → Introduction → Show a
 
 Drag the title to the left of the search box to move Settings. Double-click the title to recenter it. Press **Ctrl + F** to find a control. Home and Profile stay at the top and bottom of the sidebar. Find interface sounds under **Notifications** and hot corners under **Hyprland**.
 
+Open **Settings → Displays** and select a monitor. Choose **Resolution** and **Refresh rate** separately. If a resolution lacks your chosen rate, Valora shows the nearest option. Switching back before applying restores your selection.
+
+Choose **Test changes** and **Keep** within 15 seconds. **Esc**, closing Settings or leaving Displays restores the previous mode. **Save profile** remembers the current mode without switching. **Forget profile** stops restoring it at login, reconnect and Hyprland reload. The profile stores the connector, make, model and settings locally in `~/.config/valora/monitors.json`.
+
 Open **Settings → Appearance → App transparency**. Type an app name, select a running window or enter its exact Hyprland class. Use the slider to preview 0–70% transparency over your wallpaper. Releasing it saves the value for every window of that class. The trash button removes Valora’s rule. If a launcher uses a different name, pick the running window.
 
 At the bottom of **Appearance → Shell style → Window material**, choose Solid, Blur, Liquid glass, Satin or Prism. Adjust blur and tint, then tune refraction and highlights for glass. The effect samples the current monitor’s wallpaper only. Game Mode turns it off. Software rendering and power saving use a softened background without refraction.

@@ -1,1094 +1,627 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls as Controls
 import QtQuick.Layouts
-import Quickshell
-import Quickshell.Hyprland
-import Quickshell.Io
-import Quickshell.Wayland
 
-import qs.modules.valora.config
 import qs.modules.valora.services
+import "services/MonitorModes.js" as Modes
 
-Scope {
+Item {
     id: root
 
-    property int selectedIndex: 0
-    property string draftMode: "preferred"
-    property real draftScale: 1
-    property int draftTransform: 0
-    property int draftVrr: 0
-    property int draftBitdepth: 8
-    property bool draftAutoPosition: true
-    property int draftX: 0
-    property int draftY: 0
+    readonly property var manager: ValoraMonitorManager
+    readonly property var outputs: manager.monitors.filter(Modes.editable)
+    property string selectedName: ""
+    property var drafts: ({})
+    readonly property var screenInfo: outputs.find(item => item.name === selectedName) ?? null
+    readonly property var saved: manager.profiles[selectedName] ?? null
+    readonly property var original: Modes.draft(screenInfo, manager.currentConfiguration(selectedName), saved)
+    readonly property var draft: manager.pendingVerified && manager.pendingMonitorName === selectedName
+        ? Modes.draft(screenInfo, Object.assign({}, original, { vrr: manager.pendingConfig?.vrr }), manager.pendingConfig)
+        : (drafts[selectedName] ?? original)
+    readonly property var resolutions: Modes.options(screenInfo)
+    readonly property var group: resolutions.find(item => item.resolution === draft?.resolution) ?? null
+    readonly property var timing: Modes.nearest(group, draft?.targetRate)
+    readonly property var requested: Modes.request(draft, timing)
+    readonly property bool substituted: !!draft && !!timing && !Modes.sameRate(timing.rate, draft.targetRate)
+    readonly property bool changed: !!requested && !Modes.equivalent(requested, Modes.request(original, Modes.current(screenInfo)))
+    readonly property bool stored: Modes.sameDisplay(screenInfo, saved) && Modes.equivalent(requested, saved)
+    readonly property bool busy: manager.busy
+    readonly property bool canApply: !busy && !manager.pending && !!requested && !manager.errorMessage && manager.profilesReady
+    readonly property string problem: manager.errorMessage || manager.profileError || manager.actionError
+    readonly property bool shortPage: height < 360
+    readonly property int gap: shortPage ? 7 : ValoraTheme.spacing
+    property string focusTarget: ""
 
-    readonly property var focusedScreen: Quickshell.screens.find(screen => screen.name === Hyprland.focusedMonitor?.name)
-        ?? Quickshell.screens[0]
-    readonly property var selectedMonitor: ValoraMonitorManager.monitors.length > 0
-        ? ValoraMonitorManager.monitors[Math.max(0, Math.min(root.selectedIndex, ValoraMonitorManager.monitors.length - 1))]
-        : null
-
-    function modeOptions(): var {
-        const options = ["preferred"]
-        const seen = ({ preferred: true })
-        const available = root.selectedMonitor?.availableModes ?? []
-        for (const mode of available) {
-            const clean = ValoraMonitorManager.normalizeMode(mode)
-            if (clean.length > 0 && !seen[clean]) {
-                seen[clean] = true
-                options.push(clean)
-            }
+    function refreshSelection(): void {
+        const keep = ({})
+        for (const monitor of root.outputs) {
+            const edit = root.drafts[monitor.name]
+            if (Modes.sameDisplay(monitor, edit)
+                    && Modes.options(monitor).some(g => g.resolution === edit.resolution))
+                keep[monitor.name] = edit
         }
-        const current = ValoraMonitorManager.currentMode(root.selectedMonitor)
-        if (current !== "preferred" && !seen[current])
-            options.splice(1, 0, current)
-        return options
+        root.drafts = keep
+        if (!root.outputs.some(item => item.name === root.selectedName))
+            root.selectedName = (root.outputs.find(item => item.focused) ?? root.outputs[0])?.name ?? ""
+        Qt.callLater(root.focusRequestedControl)
     }
 
-    function scaleOptions(): var {
-        const base = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3]
-        if (!base.some(value => Math.abs(value - root.draftScale) < 0.001))
-            base.push(root.draftScale)
-        return base.sort((a, b) => a - b)
+    function choose(index: int): void {
+        if (root.manager.pending || !root.outputs[index]) return
+        root.selectedName = root.outputs[index].name
+        form.contentY = 0
+        monitorList.positionViewAtIndex(index, ListView.Contain)
     }
 
-    function transformLabel(value: int): string {
-        const labels = [
-            qsTr("Normal"), qsTr("90°"), qsTr("180°"), qsTr("270°"),
-            qsTr("Flipped"), qsTr("Flipped 90°"), qsTr("Flipped 180°"), qsTr("Flipped 270°")
-        ]
-        return labels[Math.max(0, Math.min(7, value))]
+    function edit(changes): void {
+        if (root.manager.pending || !root.draft) return
+        const next = Object.assign({}, root.drafts)
+        next[root.selectedName] = Object.assign({}, root.draft, changes)
+        root.drafts = next
+        root.manager.actionError = ""
     }
 
-    function vrrLabel(value: int): string {
-        switch (value) {
-        case -1: return qsTr("Follow global")
-        case 1: return qsTr("Always on")
-        case 2: return qsTr("Fullscreen")
-        case 3: return qsTr("Video / game fullscreen")
-        default: return qsTr("Off")
-        }
+    function reset(name: string): void {
+        const next = Object.assign({}, root.drafts)
+        delete next[name]
+        root.drafts = next
     }
 
-    function loadDraft(): void {
-        if (!root.selectedMonitor)
-            return
-        const config = ValoraMonitorManager.currentConfiguration(root.selectedMonitor.name)
-        if (!config)
-            return
-        root.draftMode = config.mode
-        root.draftScale = config.scale
-        root.draftTransform = config.transform
-        root.draftVrr = config.vrr
-        root.draftBitdepth = config.bitdepth
-        root.draftAutoPosition = String(config.position) === "auto"
-        const match = String(config.position).match(/^(-?\d+)x(-?\d+)$/)
-        root.draftX = match ? Number(match[1]) : Math.round(Number(root.selectedMonitor.x ?? 0))
-        root.draftY = match ? Number(match[2]) : Math.round(Number(root.selectedMonitor.y ?? 0))
+    function goTo(key: string): void {
+        root.focusTarget = key
+        Qt.callLater(root.focusRequestedControl)
     }
 
-    function cycleMode(delta: int): void {
-        const options = root.modeOptions()
-        let index = options.indexOf(root.draftMode)
-        if (index < 0)
-            index = 0
-        root.draftMode = options[(index + delta + options.length) % options.length]
+    function focusRequestedControl(): void {
+        if (!root.focusTarget || !root.screenInfo || !root.enabled) return
+        form.contentY = 0
+        if (root.focusTarget === "refreshRate") rateField.focusEditor()
+        if (root.focusTarget === "resolution") sizeField.focusEditor()
+        root.focusTarget = ""
     }
 
-    function cycleScale(delta: int): void {
-        const options = root.scaleOptions()
-        let index = options.findIndex(value => Math.abs(value - root.draftScale) < 0.001)
-        if (index < 0)
-            index = 0
-        root.draftScale = options[(index + delta + options.length) % options.length]
+    function frequency(rate: real): string {
+        return qsTr("%1 Hz").arg(Modes.formatRate(rate))
     }
 
-    function cycleVrr(delta: int): void {
-        const options = [-1, 0, 1, 2, 3]
-        let index = options.indexOf(root.draftVrr)
-        if (index < 0)
-            index = 1
-        root.draftVrr = options[(index + delta + options.length) % options.length]
+    function modeLabel(mode): string {
+        return mode ? mode.width + " × " + mode.height + "  ·  " + root.frequency(mode.rate) : ""
     }
 
-    function draftConfiguration(): var {
-        if (!root.selectedMonitor)
-            return null
-        return {
-            name: root.selectedMonitor.name,
-            mode: root.draftMode,
-            position: root.draftAutoPosition ? "auto" : `${root.draftX}x${root.draftY}`,
-            scale: root.draftScale,
-            transform: root.draftTransform,
-            vrr: root.draftVrr,
-            bitdepth: root.draftBitdepth
-        }
+    function choices(values, labels): var {
+        return values.map((value, i) => ({ value, label: labels[i] }))
     }
 
-    onSelectedIndexChanged: Qt.callLater(root.loadDraft)
-    onSelectedMonitorChanged: Qt.callLater(root.loadDraft)
+    function scales(): var {
+        const list = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3]
+        if (root.draft && !list.includes(root.draft.scale)) list.push(root.draft.scale)
+        return list.sort((a, b) => a - b).map(value =>
+            ({ value, label: Number((value * 100).toFixed(2)) + " %" }))
+    }
+
+    Component.onCompleted: {
+        root.refreshSelection()
+        root.manager.refresh()
+    }
 
     Connections {
         target: ValoraMonitorManager
-        function onMonitorsChanged(): void {
-            if (root.selectedIndex >= ValoraMonitorManager.monitors.length)
-                root.selectedIndex = Math.max(0, ValoraMonitorManager.monitors.length - 1)
-            Qt.callLater(root.loadDraft)
+        function onMonitorsChanged(): void { root.refreshSelection() }
+        function onConfigurationConfirmed(name): void { root.reset(name) }
+        function onConfigurationReverted(name): void { root.reset(name) }
+    }
+
+    ColumnLayout {
+        anchors.centerIn: parent
+        width: Math.max(0, root.width - 2 * ValoraTheme.panelPadding)
+        visible: !root.screenInfo
+        spacing: ValoraTheme.spacing
+        ValoraIcon {
+            Layout.alignment: Qt.AlignHCenter
+            text: "monitor"
+            iconSize: 32
+            color: ValoraTheme.textMuted
+        }
+        LabelText {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            text: root.problem || (root.busy ? qsTr("Detecting displays…") : qsTr("No active displays found."))
+        }
+        Action {
+            Layout.alignment: Qt.AlignHCenter
+            text: qsTr("Refresh")
+            enabled: !root.busy
+            onClicked: root.manager.refresh()
         }
     }
 
-    PanelWindow {
-        id: panelWindow
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.leftMargin: ValoraTheme.panelPadding
+        anchors.rightMargin: ValoraTheme.panelPadding
+        anchors.topMargin: root.gap
+        anchors.bottomMargin: root.gap
+        spacing: root.gap
+        visible: !!root.screenInfo
 
-        visible: ValoraState.displaySettingsOpen && !!root.focusedScreen
-        screen: root.focusedScreen
-        color: "transparent"
-        exclusiveZone: 0
-        WlrLayershell.namespace: "quickshell:valora-display-settings"
-        WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-
-        anchors {
-            top: true
-            bottom: true
-            left: true
-            right: true
-        }
-
-        onVisibleChanged: {
-            if (!visible)
-                return
-            frame.entered = false
-            ValoraMonitorManager.refresh()
-            Qt.callLater(() => {
-                root.loadDraft()
-                frame.entered = true
-            })
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            color: ValoraTheme.dark
-                ? Qt.rgba(0.005, 0.008, 0.018, 0.70)
-                : Qt.rgba(0.14, 0.13, 0.12, 0.26)
-            opacity: frame.entered ? 1 : 0
-
-            Behavior on opacity {
-                NumberAnimation { duration: ValoraMotion.standard; easing.type: ValoraMotion.easeStandard }
-            }
-        }
-
-        ValoraSurface {
-            id: frame
-            property bool entered: false
-
-            anchors.centerIn: parent
-            width: Math.min(panelWindow.width - 64, 1100)
-            height: Math.min(panelWindow.height - 64, 720)
-            surfaceRadius: 19
-            raised: true
-            showSheen: false
-            border.color: ValoraTheme.borderStrong
-            clip: true
-            opacity: entered ? 1 : 0
-
-            Behavior on opacity {
-                NumberAnimation { duration: ValoraMotion.standard; easing.type: ValoraMotion.easeStandard }
-            }
-
-            Rectangle {
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                    top: parent.top
-                    leftMargin: 20
-                    rightMargin: 20
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.preferredHeight: root.shortPage ? 52 : 68
+            Layout.maximumHeight: Layout.preferredHeight
+            Layout.fillHeight: false
+            spacing: root.gap
+            ListView {
+                id: monitorList
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                orientation: ListView.Horizontal
+                model: root.outputs
+                currentIndex: root.outputs.findIndex(item => item.name === root.selectedName)
+                boundsBehavior: Flickable.StopAtBounds
+                spacing: root.gap
+                enabled: !root.manager.pending
+                activeFocusOnTab: enabled && count > 1
+                keyNavigationEnabled: false
+                Accessible.role: Accessible.PageTabList
+                Accessible.name: qsTr("Displays")
+                Keys.onLeftPressed: root.choose(currentIndex - 1)
+                Keys.onRightPressed: root.choose(currentIndex + 1)
+                Keys.onPressed: event => {
+                    if (event.key !== Qt.Key_Home && event.key !== Qt.Key_End) return
+                    root.choose(event.key === Qt.Key_Home ? 0 : monitorList.count - 1)
+                    event.accepted = true
                 }
-                height: 2
-                radius: 1
-                color: ValoraTheme.accent
-                opacity: 0.42
-            }
+                readonly property int slotsVisible: Math.max(1, Math.min(count, Math.floor((width + spacing) / 235)))
+                readonly property bool overflow: count > slotsVisible
 
-            ColumnLayout {
-                anchors.fill: parent
-                spacing: 0
-
-                Item {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 70
+                delegate: ValoraSurface {
+                    id: outputCard
+                    required property var modelData
+                    required property int index
+                    readonly property string modelName: String(modelData.model || "")
+                    readonly property string title: modelData.name + (modelName ? "   " + modelName : "")
+                    readonly property string status: root.modeLabel(Modes.current(modelData))
+                    width: Math.floor((monitorList.width + monitorList.spacing) / monitorList.slotsVisible) - monitorList.spacing
+                    height: monitorList.height
+                    active: root.selectedName === modelData.name
+                    hovered: selectMouse.containsMouse
+                    pressed: selectMouse.pressed
+                    interactive: true
+                    showInnerRim: false
+                    border.width: active && monitorList.activeFocus ? 2 : 1
+                    activeBorderColor: monitorList.activeFocus ? ValoraTheme.accent : ValoraTheme.accentBorder
+                    Accessible.role: Accessible.PageTab
+                    Accessible.name: title + " " + status
+                    Accessible.selected: active
+                    Accessible.onPressAction: root.choose(index)
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 18
-                        anchors.rightMargin: 14
-                        spacing: 11
-
-                        Rectangle {
-                            Layout.preferredWidth: 3
-                            Layout.preferredHeight: 36
-                            radius: 2
-                            color: ValoraTheme.accent
-                        }
-
-                        ValoraSurface {
-                            Layout.preferredWidth: 38
-                            Layout.preferredHeight: 38
-                            surfaceRadius: 12
-                            active: true
-                            raised: false
-                            showSheen: false
-
-                            ValoraIcon {
+                        anchors.leftMargin: ValoraTheme.panelPadding
+                        anchors.rightMargin: ValoraTheme.panelPadding
+                        spacing: ValoraTheme.spacing
+                        Item {
+                            Layout.preferredWidth: 42
+                            Layout.preferredHeight: 34
+                            readonly property bool portrait: outputCard.modelData.transform % 2 !== 0
+                            Rectangle {
                                 anchors.centerIn: parent
-                                text: "monitor"
-                                iconSize: 20
-                                fill: 1
-                                symbolWeight: 550
-                                color: ValoraTheme.accent
+                                anchors.verticalCenterOffset: -2
+                                width: parent.portrait ? 18 : 40
+                                height: parent.portrait ? 30 : 24
+                                radius: 4
+                                color: outputCard.active ? ValoraTheme.accent : ValoraTheme.surfaceDeep
+                                border.color: outputCard.active ? ValoraTheme.accent : ValoraTheme.borderStrong
+                                LabelText {
+                                    anchors.centerIn: parent
+                                    text: outputCard.index + 1
+                                    font.weight: Font.DemiBold
+                                    color: outputCard.active ? ValoraTheme.onAccent : ValoraTheme.text
+                                }
+                            }
+                            Rectangle {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.bottom: parent.bottom
+                                width: 18
+                                height: 2
+                                radius: 1
+                                color: outputCard.active ? ValoraTheme.accent : ValoraTheme.textMuted
                             }
                         }
-
                         ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 1
-
-                            Text {
-                                text: qsTr("Displays")
-                                color: ValoraTheme.text
-                                font.pixelSize: 16
+                            spacing: 2
+                            LabelText {
+                                Layout.fillWidth: true
+                                text: outputCard.title
                                 font.weight: Font.DemiBold
-                                font.letterSpacing: -0.15
                             }
-
-                            Text {
+                            LabelText {
                                 Layout.fillWidth: true
-                                text: qsTr("Resolution, refresh rate, scale, layout, rotation and adaptive sync")
+                                text: outputCard.status
                                 color: ValoraTheme.textMuted
-                                font.pixelSize: 9
-                                elide: Text.ElideRight
-                            }
-                        }
-
-                        HeaderAction {
-                            icon: "refresh"
-                            label: ValoraMonitorManager.refreshing ? qsTr("Reading…") : qsTr("Refresh")
-                            enabled: !ValoraMonitorManager.refreshing
-                            onTriggered: ValoraMonitorManager.refresh()
-                        }
-
-                        ValoraIconButton {
-                            buttonSize: 32
-                            iconSize: 15
-                            icon: "close"
-                            transparentIdle: true
-                            showSheen: false
-                            hoverScale: 1
-                            pressedScale: 1
-                            onClicked: {
-                                if (ValoraMonitorManager.pending)
-                                    ValoraMonitorManager.revertTemporary()
-                                ValoraState.setPrimaryOpen("displaySettings", false)
+                                font.pixelSize: 12
                             }
                         }
                     }
-
-                    Rectangle {
-                        anchors {
-                            left: parent.left
-                            right: parent.right
-                            bottom: parent.bottom
+                    MouseArea {
+                        id: selectMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            monitorList.forceActiveFocus()
+                            root.choose(outputCard.index)
                         }
-                        height: 1
-                        color: ValoraTheme.borderFaint
                     }
                 }
+            }
+            Tool {
+                visible: monitorList.overflow
+                enabled: !root.manager.pending && monitorList.currentIndex > 0
+                icon: "chevron_left"
+                hint: qsTr("Previous display")
+                onClicked: root.choose(monitorList.currentIndex - 1)
+            }
+            Tool {
+                visible: monitorList.overflow
+                enabled: !root.manager.pending && monitorList.currentIndex < monitorList.count - 1
+                icon: "chevron_right"
+                hint: qsTr("Next display")
+                onClicked: root.choose(monitorList.currentIndex + 1)
+            }
+            Tool {
+                icon: root.screenInfo?.dpmsStatus ? "bedtime" : "light_mode"
+                hint: root.screenInfo?.dpmsStatus ? qsTr("Turn off display") : qsTr("Wake")
+                enabled: !root.manager.pending && !root.busy
+                onClicked: root.manager.dpms(root.selectedName, !root.screenInfo.dpmsStatus)
+            }
+            Tool {
+                icon: "refresh"
+                hint: qsTr("Refresh")
+                enabled: !root.busy
+                onClicked: root.manager.refresh()
+            }
+        }
 
-                RowLayout {
+        Flickable {
+            id: form
+            objectName: "displayForm"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredHeight: fields.implicitHeight
+            Layout.minimumHeight: 0
+            contentHeight: fields.implicitHeight
+            contentWidth: width
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            enabled: !root.manager.pending
+            Controls.ScrollIndicator.vertical: Controls.ScrollIndicator {}
+            opacity: enabled ? 1 : 0.62
+            Behavior on opacity { NumberAnimation { duration: ValoraMotion.micro } }
+
+            GridLayout {
+                id: fields
+                width: form.width - (form.contentHeight > form.height ? 8 : 0)
+                columnSpacing: ValoraTheme.spacingLarge
+                rowSpacing: root.shortPage ? 7 : ValoraTheme.spacingLarge
+                columns: width < 414 ? 1 : (root.shortPage && width >= 565 ? 3 : 2)
+                uniformCellWidths: true
+
+                Setting {
+                    id: sizeField
+                    editorId: "displayResolution"
+                    title: qsTr("Resolution")
+                    labelIcon: "aspect_ratio"
+                    options: root.resolutions.map(g => ({ value: g.resolution, label: g.width + " × " + g.height }))
+                    selected: root.group?.resolution
+                    onPicked: value => root.edit({ resolution: value })
+                }
+                Setting {
+                    id: rateField
+                    editorId: "displayRate"
+                    title: qsTr("Refresh rate")
+                    labelIcon: "speed"
+                    options: (root.group?.rates ?? []).map(item => ({ value: item.rate, label: root.frequency(item.rate) }))
+                    selected: root.timing?.rate
+                    onPicked: value => root.edit({ targetRate: value })
+                }
+                Setting {
+                    title: qsTr("Scale")
+                    labelIcon: "zoom_in"
+                    options: root.scales()
+                    selected: root.draft?.scale
+                    onPicked: value => root.edit({ scale: value })
+                }
+                Setting {
+                    title: qsTr("Rotation")
+                    labelIcon: "screen_rotation"
+                    options: root.choices([0, 1, 2, 3, 4, 5, 6, 7], [
+                        qsTr("Normal"), "90°", "180°", "270°", qsTr("Flipped"),
+                        qsTr("Flipped 90°"), qsTr("Flipped 180°"), qsTr("Flipped 270°")])
+                    selected: root.draft?.transform
+                    onPicked: value => root.edit({ transform: value })
+                }
+                Setting {
+                    title: qsTr("Adaptive sync (VRR)")
+                    labelIcon: "sync"
+                    options: root.choices([-1, 0, 1, 2, 3], [qsTr("Global setting"), qsTr("Off"), qsTr("Always on"),
+                        qsTr("Fullscreen"), qsTr("Video / game fullscreen")])
+                    selected: root.draft?.vrr
+                    onPicked: value => root.edit({ vrr: value })
+                }
+                Setting {
+                    title: qsTr("Color depth")
+                    labelIcon: "palette"
+                    options: root.choices([8, 10], [qsTr("8 bit"), qsTr("10 bit")])
+                    selected: root.draft?.bitdepth
+                    onPicked: value => root.edit({ bitdepth: value })
+                }
+
+                GridLayout {
+                    Layout.columnSpan: fields.columns
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    spacing: 0
-
-                    ValoraSurface {
-                        Layout.preferredWidth: 252
-                        Layout.fillHeight: true
-                        surfaceRadius: 0
-                        raised: false
-                        showSheen: false
-                        showInnerRim: false
-                        color: ValoraTheme.surfaceDeep
-                        border.width: 0
-
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 12
-                            spacing: 9
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Layout.leftMargin: 6
-                                Layout.rightMargin: 4
-                                spacing: 8
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: qsTr("CONNECTED DISPLAYS")
-                                    color: ValoraTheme.textFaint
-                                    font.pixelSize: 8
-                                    font.weight: Font.DemiBold
-                                    font.letterSpacing: 0.9
-                                }
-
-                                ValoraSurface {
-                                    Layout.preferredWidth: monitorCount.implicitWidth + 16
-                                    Layout.preferredHeight: 24
-                                    surfaceRadius: 8
-                                    raised: false
-                                    showSheen: false
-                                    border.color: ValoraTheme.borderFaint
-
-                                    Text {
-                                        id: monitorCount
-                                        anchors.centerIn: parent
-                                        text: String(ValoraMonitorManager.monitors.length)
-                                        color: ValoraTheme.textMuted
-                                        font.pixelSize: 8
-                                        font.weight: Font.DemiBold
-                                    }
-                                }
-                            }
-
-                            Flickable {
-                                id: monitorFlick
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                contentWidth: width
-                                contentHeight: monitorColumn.implicitHeight
-                                clip: true
-                                boundsBehavior: Flickable.StopAtBounds
-
-                                ScrollBar.vertical: ScrollBar {
-                                    policy: ScrollBar.AsNeeded
-                                    width: 4
-                                    contentItem: Rectangle {
-                                        implicitWidth: 4
-                                        radius: 2
-                                        color: ValoraTheme.accent
-                                        opacity: 0.38
-                                    }
-                                }
-
-                                Column {
-                                    id: monitorColumn
-                                    width: parent.width - 6
-                                    spacing: 6
-
-                                    Repeater {
-                                        model: ValoraMonitorManager.monitors
-
-                                        delegate: ValoraSurface {
-                                            id: monitorCard
-                                            required property var modelData
-                                            required property int index
-
-                                            width: monitorColumn.width
-                                            height: 78
-                                            surfaceRadius: 12
-                                            active: root.selectedIndex === index
-                                            transparentIdle: !active && !hovered
-                                            interactive: true
-                                            hovered: monitorMouse.containsMouse || activeFocus
-                                            pressed: monitorMouse.pressed
-                                            showSheen: false
-                                            hoverScale: 1
-                                            pressedScale: 1
-                                            activeFocusOnTab: true
-                                            border.color: active ? ValoraTheme.accentBorder
-                                                : hovered ? ValoraTheme.borderStrong : ValoraTheme.borderFaint
-                                            color: active ? ValoraTheme.surfaceRaised
-                                                : hovered ? ValoraTheme.surfaceSubtle : ValoraTheme.surfaceDeep
-
-                                            Rectangle {
-                                                anchors {
-                                                    left: parent.left
-                                                    top: parent.top
-                                                    bottom: parent.bottom
-                                                    leftMargin: 2
-                                                    topMargin: 11
-                                                    bottomMargin: 11
-                                                }
-                                                width: 3
-                                                radius: 2
-                                                color: ValoraTheme.accent
-                                                opacity: monitorCard.active ? 1 : monitorCard.hovered ? 0.42 : 0
-                                            }
-
-                                            ColumnLayout {
-                                                anchors.fill: parent
-                                                anchors.leftMargin: 13
-                                                anchors.rightMargin: 10
-                                                anchors.topMargin: 9
-                                                anchors.bottomMargin: 9
-                                                spacing: 2
-
-                                                RowLayout {
-                                                    Layout.fillWidth: true
-                                                    spacing: 7
-
-                                                    ValoraIcon {
-                                                        text: "monitor"
-                                                        iconSize: 15
-                                                        fill: monitorCard.active ? 1 : 0
-                                                        color: monitorCard.active ? ValoraTheme.accent : ValoraTheme.textMuted
-                                                    }
-
-                                                    Text {
-                                                        Layout.fillWidth: true
-                                                        text: monitorCard.modelData.name
-                                                        color: ValoraTheme.text
-                                                        font.pixelSize: 10
-                                                        font.weight: Font.DemiBold
-                                                        elide: Text.ElideRight
-                                                    }
-
-                                                    Rectangle {
-                                                        width: 7
-                                                        height: 7
-                                                        radius: 4
-                                                        color: monitorCard.modelData.dpmsStatus ? ValoraTheme.positive : ValoraTheme.textFaint
-                                                    }
-                                                }
-
-                                                Text {
-                                                    Layout.fillWidth: true
-                                                    text: monitorCard.modelData.model || monitorCard.modelData.description || qsTr("Display")
-                                                    color: ValoraTheme.textMuted
-                                                    font.pixelSize: 8
-                                                    elide: Text.ElideRight
-                                                }
-
-                                                Text {
-                                                    Layout.fillWidth: true
-                                                    text: qsTr("%1×%2 · %3 Hz · %4×").arg(monitorCard.modelData.width).arg(monitorCard.modelData.height).arg(Number(monitorCard.modelData.refreshRate).toFixed(1)).arg(Number(monitorCard.modelData.scale).toFixed(2))
-                                                    color: ValoraTheme.textFaint
-                                                    font.pixelSize: 8
-                                                    elide: Text.ElideRight
-                                                }
-                                            }
-
-                                            MouseArea {
-                                                id: monitorMouse
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                onPressed: monitorCard.forceActiveFocus()
-                                                onClicked: root.selectedIndex = monitorCard.index
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            Text {
-                                visible: ValoraMonitorManager.monitors.length === 0
-                                Layout.fillWidth: true
-                                text: ValoraMonitorManager.errorMessage || qsTr("No outputs reported by Hyprland.")
-                                color: ValoraTheme.textMuted
-                                font.pixelSize: 9
-                                lineHeight: 1.15
-                                wrapMode: Text.WordWrap
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.fillHeight: true
-                        Layout.preferredWidth: 1
-                        color: ValoraTheme.borderFaint
-                    }
-
-                    Flickable {
-                        id: settingsFlick
+                    columns: width >= 445 ? 2 : 1
+                    columnSpacing: ValoraTheme.spacingLarge
+                    rowSpacing: root.gap
+                    RowLayout {
                         Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        contentWidth: width
-                        contentHeight: settingsColumn.implicitHeight + 36
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        flickDeceleration: 2600
-
-                        ScrollBar.vertical: ScrollBar {
-                            policy: ScrollBar.AsNeeded
-                            width: 4
-                            contentItem: Rectangle {
-                                implicitWidth: 4
-                                radius: 2
-                                color: ValoraTheme.accent
-                                opacity: 0.42
-                            }
+                        spacing: ValoraTheme.spacingSmall
+                        ValoraIcon {
+                            text: "open_with"
+                            iconSize: 16
+                            color: ValoraTheme.textMuted
                         }
-
-                        Column {
-                            id: settingsColumn
-                            width: Math.min(parent.width - 44, 740)
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: 16
-                            spacing: 10
-
-                            RowLayout {
-                                width: parent.width
-                                height: 52
-                                spacing: 10
-
-                                Rectangle {
-                                    Layout.preferredWidth: 3
-                                    Layout.preferredHeight: 34
-                                    radius: 2
-                                    color: ValoraTheme.accent
-                                    opacity: root.selectedMonitor ? 0.82 : 0.20
-                                }
-
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: root.selectedMonitor
-                                            ? (root.selectedMonitor.description || root.selectedMonitor.name)
-                                            : qsTr("Select a display")
-                                        color: ValoraTheme.text
-                                        font.pixelSize: 12
-                                        font.weight: Font.DemiBold
-                                        elide: Text.ElideRight
-                                    }
-
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: root.selectedMonitor
-                                            ? qsTr("Changes are tested for 15 seconds before being saved by Valora.")
-                                            : qsTr("Connect a display or refresh the monitor list.")
-                                        color: ValoraTheme.textMuted
-                                        font.pixelSize: 9
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                            }
-
-                            ChoiceStepper {
-                                width: parent.width
-                                label: qsTr("Resolution & refresh rate")
-                                detail: qsTr("Modes reported directly by Hyprland for this output")
-                                value: root.draftMode === "preferred" ? qsTr("Preferred") : root.draftMode
-                                enabled: !!root.selectedMonitor
-                                onPrevious: root.cycleMode(-1)
-                                onNext: root.cycleMode(1)
-                            }
-
-                            ChoiceStepper {
-                                width: parent.width
-                                label: qsTr("Scale")
-                                detail: qsTr("Logical desktop scale for this monitor")
-                                value: `${Number(root.draftScale).toFixed(2)}×`
-                                enabled: !!root.selectedMonitor
-                                onPrevious: root.cycleScale(-1)
-                                onNext: root.cycleScale(1)
-                            }
-
-                            ChoiceStepper {
-                                width: parent.width
-                                label: qsTr("Rotation")
-                                detail: qsTr("Normal, rotated or flipped output transform")
-                                value: root.transformLabel(root.draftTransform)
-                                enabled: !!root.selectedMonitor
-                                onPrevious: root.draftTransform = (root.draftTransform + 7) % 8
-                                onNext: root.draftTransform = (root.draftTransform + 1) % 8
-                            }
-
-                            ChoiceStepper {
-                                width: parent.width
-                                label: qsTr("Adaptive sync / VRR")
-                                detail: qsTr("Per-display variable refresh rate policy")
-                                value: root.vrrLabel(root.draftVrr)
-                                enabled: !!root.selectedMonitor
-                                onPrevious: root.cycleVrr(-1)
-                                onNext: root.cycleVrr(1)
-                            }
-
-                            ChoiceStepper {
-                                width: parent.width
-                                label: qsTr("Color depth")
-                                detail: qsTr("10-bit can improve gradients but may affect capture compatibility")
-                                value: qsTr("%1-bit").arg(root.draftBitdepth)
-                                enabled: !!root.selectedMonitor
-                                onPrevious: root.draftBitdepth = root.draftBitdepth === 10 ? 8 : 10
-                                onNext: root.draftBitdepth = root.draftBitdepth === 10 ? 8 : 10
-                            }
-
-                            ValoraSurface {
-                                width: parent.width
-                                height: root.draftAutoPosition ? 66 : 106
-                                surfaceRadius: 12
-                                raised: false
-                                showSheen: false
-                                color: ValoraTheme.surfaceDeep
-                                border.color: ValoraTheme.borderFaint
-
-                                ColumnLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 14
-                                    anchors.rightMargin: 11
-                                    anchors.topMargin: 9
-                                    anchors.bottomMargin: 9
-                                    spacing: 7
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 10
-
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 1
-
-                                            Text {
-                                                text: qsTr("Automatic position")
-                                                color: ValoraTheme.text
-                                                font.pixelSize: 10
-                                                font.weight: Font.DemiBold
-                                            }
-
-                                            Text {
-                                                Layout.fillWidth: true
-                                                text: qsTr("Let Hyprland place this output automatically")
-                                                color: ValoraTheme.textFaint
-                                                font.pixelSize: 8
-                                                elide: Text.ElideRight
-                                            }
-                                        }
-
-                                        ValoraSwitch {
-                                            Layout.preferredWidth: 42
-                                            Layout.preferredHeight: 24
-                                            checked: root.draftAutoPosition
-                                            enabled: false
-                                        }
-
-                                        MouseArea {
-                                            Layout.preferredWidth: 42
-                                            Layout.fillHeight: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: root.draftAutoPosition = !root.draftAutoPosition
-                                        }
-                                    }
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        visible: !root.draftAutoPosition
-                                        spacing: 8
-
-                                        PositionControl { Layout.fillWidth: true; axis: "X"; value: root.draftX; onDecrease: root.draftX -= 100; onIncrease: root.draftX += 100 }
-                                        PositionControl { Layout.fillWidth: true; axis: "Y"; value: root.draftY; onDecrease: root.draftY -= 100; onIncrease: root.draftY += 100 }
-                                    }
-                                }
-                            }
-
-                            RowLayout {
-                                width: parent.width
-                                height: 38
-                                spacing: 8
-
-                                ActionButton {
-                                    Layout.preferredWidth: 144
-                                    title: qsTr("Test changes")
-                                    icon: "check"
-                                    primary: true
-                                    enabled: !!root.selectedMonitor && !ValoraMonitorManager.pending
-                                    onTriggered: ValoraMonitorManager.applyTemporary(root.draftConfiguration())
-                                }
-
-                                ActionButton {
-                                    Layout.preferredWidth: 126
-                                    title: qsTr("Preferred")
-                                    icon: "restart_alt"
-                                    enabled: !!root.selectedMonitor && !ValoraMonitorManager.pending
-                                    onTriggered: ValoraMonitorManager.resetToPreferred(root.selectedMonitor.name)
-                                }
-
-                                Item { Layout.fillWidth: true }
-
-                                ActionButton {
-                                    visible: ValoraMonitorManager.monitors.length > 1
-                                    Layout.preferredWidth: 116
-                                    title: root.selectedMonitor?.dpmsStatus ? qsTr("Sleep") : qsTr("Wake")
-                                    icon: root.selectedMonitor?.dpmsStatus ? "bedtime" : "light_mode"
-                                    enabled: !!root.selectedMonitor
-                                    onTriggered: ValoraMonitorManager.dpms(root.selectedMonitor.name, !root.selectedMonitor.dpmsStatus)
-                                }
-                            }
-
-                            ValoraSurface {
-                                visible: ValoraMonitorManager.pending
-                                width: parent.width
-                                height: 68
-                                surfaceRadius: 12
-                                active: true
-                                showSheen: false
-                                border.color: ValoraTheme.accentBorder
-
-                                Rectangle {
-                                    anchors {
-                                        left: parent.left
-                                        top: parent.top
-                                        bottom: parent.bottom
-                                        leftMargin: 2
-                                        topMargin: 11
-                                        bottomMargin: 11
-                                    }
-                                    width: 3
-                                    radius: 2
-                                    color: ValoraTheme.accent
-                                }
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 14
-                                    anchors.rightMargin: 10
-                                    spacing: 10
-
-                                    ValoraIcon {
-                                        text: "timer"
-                                        iconSize: 18
-                                        fill: 1
-                                        color: ValoraTheme.accent
-                                    }
-
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 2
-
-                                        Text {
-                                            text: qsTr("Keep these display settings?")
-                                            color: ValoraTheme.text
-                                            font.pixelSize: 10
-                                            font.weight: Font.DemiBold
-                                        }
-
-                                        Text {
-                                            text: qsTr("Reverting automatically in %1 seconds").arg(ValoraMonitorManager.revertSeconds)
-                                            color: ValoraTheme.textFaint
-                                            font.pixelSize: 8
-                                        }
-                                    }
-
-                                    ActionButton {
-                                        Layout.preferredWidth: 86
-                                        title: qsTr("Keep")
-                                        icon: "check"
-                                        primary: true
-                                        onTriggered: ValoraMonitorManager.confirmTemporary()
-                                    }
-
-                                    ActionButton {
-                                        Layout.preferredWidth: 90
-                                        title: qsTr("Revert")
-                                        icon: "undo"
-                                        onTriggered: ValoraMonitorManager.revertTemporary()
-                                    }
-                                }
-                            }
-
-                            Text {
-                                visible: ValoraMonitorManager.errorMessage.length > 0
-                                width: parent.width
-                                text: ValoraMonitorManager.errorMessage
-                                color: ValoraTheme.critical
-                                font.pixelSize: 9
-                                lineHeight: 1.15
-                                wrapMode: Text.WordWrap
-                            }
+                        LabelText {
+                            Layout.fillWidth: true
+                            text: qsTr("Automatic position")
+                            wrapMode: Text.Wrap
+                            font.pixelSize: 12
+                        }
+                        ValoraSwitch {
+                            checked: !!root.draft?.automatic
+                            Accessible.name: qsTr("Automatic position")
+                            onToggled: checked => root.edit({ automatic: checked })
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: parent.columns === 2 ? (fields.width - parent.columnSpacing) / 2 : fields.width
+                        spacing: root.gap
+                        enabled: !root.draft?.automatic
+                        opacity: enabled ? 1 : ValoraMotion.disabledOpacity
+                        PositionField {
+                            axis: "X"
+                            value: root.draft?.x ?? 0
+                            onEdited: value => root.edit({ x: value })
+                        }
+                        PositionField {
+                            axis: "Y"
+                            value: root.draft?.y ?? 0
+                            onEdited: value => root.edit({ y: value })
                         }
                     }
                 }
             }
         }
 
-        Shortcut {
-            sequence: "Escape"
-            onActivated: {
-                if (ValoraMonitorManager.pending)
-                    ValoraMonitorManager.revertTemporary()
-                ValoraState.setPrimaryOpen("displaySettings", false)
+        // Always reachable, including after a resolution or scale change.
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: ValoraTheme.borderFaint
+            Rectangle {
+                height: 2
+                width: parent.width * Math.max(0, root.manager.revertSeconds) / 15
+                color: root.manager.revertSeconds <= 5 ? ValoraTheme.warning : ValoraTheme.accent
+                visible: root.manager.pending
+                Behavior on width {
+                    enabled: ValoraMotion.panelTransformEnabled && root.manager.pending
+                    NumberAnimation { duration: ValoraMotion.standard; easing.type: ValoraMotion.easeStandard }
+                }
+            }
+        }
+        GridLayout {
+            id: footer
+            Layout.fillWidth: true
+            columns: width < 480 ? 1 : 2
+            columnSpacing: root.gap
+            rowSpacing: root.gap
+            LabelText {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                font.pixelSize: 12
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                color: root.manager.pending ? ValoraTheme.accent : root.problem ? ValoraTheme.error
+                    : root.substituted ? ValoraTheme.warning : ValoraTheme.textMuted
+                text: {
+                    if (root.manager.pending)
+                        return qsTr("Reverting in %1 s").arg(root.manager.revertSeconds)
+                            + (root.problem ? " · " + root.problem : "")
+                    if (root.problem) return root.problem
+                    if (root.substituted && root.draft && root.timing)
+                        return qsTr("%1 is unavailable here. Closest rate: %2.")
+                            .arg(root.frequency(root.draft.targetRate)).arg(root.frequency(root.timing.rate))
+                    if (root.changed) return qsTr("Changes revert in 15 s unless you confirm.")
+                    if (root.stored) return qsTr("This mode will be restored at login.")
+                    return qsTr("Save this mode for the next login.")
+                }
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                spacing: root.gap
+                Action {
+                    text: root.manager.pending ? qsTr("Revert") : qsTr("Preferred mode")
+                    enabled: root.manager.pending || root.canApply
+                    onClicked: {
+                        if (root.manager.pending) root.manager.revertTemporary()
+                        else root.manager.resetToPreferred(root.selectedName)
+                    }
+                }
+                Action {
+                    id: applyButton
+                    objectName: "displayApply"
+                    primary: !root.stored || root.manager.pending || root.changed
+                    text: root.manager.pending ? (root.manager.pendingVerified ? qsTr("Keep") : qsTr("Checking…"))
+                        : root.changed ? qsTr("Test changes") : root.stored ? qsTr("Forget profile") : qsTr("Save profile")
+                    enabled: root.manager.pending ? root.manager.pendingVerified : root.canApply
+                    onClicked: {
+                        if (root.manager.pending) root.manager.confirmTemporary()
+                        else if (root.changed) root.manager.applyTemporary(root.requested)
+                        else if (root.stored) root.manager.removeProfile(root.selectedName)
+                        else root.manager.saveCurrent(root.selectedName)
+                    }
+                }
             }
         }
     }
 
-    IpcHandler {
-        target: "displays"
-        function open(): void { ValoraState.setPrimaryOpen("displaySettings", true) }
-        function close(): void { ValoraState.setPrimaryOpen("displaySettings", false) }
-        function refresh(): void { ValoraMonitorManager.refresh() }
-        function status(): string { return ValoraState.displaySettingsOpen ? "open" : "closed" }
+    component LabelText: Text {
+        font.family: ValoraTheme.interfaceFont
+        font.pixelSize: 13
+        color: ValoraTheme.text
+        elide: Text.ElideRight
+        textFormat: Text.PlainText
     }
 
-    component HeaderAction: ValoraSurface {
-        id: headerAction
-        required property string icon
-        required property string label
-        signal triggered()
+    component Tool: ValoraIconButton {
+        id: tool
+        required property string hint
+        buttonSize: 32
+        Accessible.role: Accessible.Button
+        Accessible.name: hint
+        Accessible.onPressAction: clicked()
+        HoverHandler { id: over }
+        ValoraHint {
+            visible: (over.hovered || tool.activeFocus) && tool.enabled
+            text: tool.hint
+        }
+    }
 
-        implicitWidth: headerRow.implicitWidth + 20
-        implicitHeight: 34
-        surfaceRadius: 10
-        transparentIdle: !hovered
-        showSheen: false
-        interactive: true
-        hovered: headerMouse.containsMouse || activeFocus
-        pressed: headerMouse.pressed
-        hoverScale: 1
-        pressedScale: 1
-        activeFocusOnTab: enabled
-        opacity: enabled ? 1 : ValoraMotion.disabledOpacity
-        border.color: hovered ? ValoraTheme.borderStrong : ValoraTheme.borderFaint
+    component Setting: ColumnLayout {
+        id: field
+        required property string title
+        required property string labelIcon
+        property string editorId: ""
+        required property var options
+        required property var selected
+        signal picked(var value)
+        function focusEditor(): void { combo.forceActiveFocus() }
 
-        Row {
-            id: headerRow
-            anchors.centerIn: parent
-            spacing: 6
-
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        spacing: 4
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: ValoraTheme.spacingSmall
             ValoraIcon {
-                text: headerAction.icon
-                iconSize: 14
-                color: headerAction.hovered ? ValoraTheme.accent : ValoraTheme.textMuted
+                text: field.labelIcon
+                iconSize: 16
+                color: combo.activeFocus ? ValoraTheme.accent : ValoraTheme.textMuted
             }
-
-            Text {
-                text: headerAction.label
-                color: ValoraTheme.textMuted
-                font.pixelSize: 9
+            LabelText {
+                Layout.fillWidth: true
+                text: field.title
+                color: combo.activeFocus ? ValoraTheme.accent : ValoraTheme.text
+                font.pixelSize: 12
                 font.weight: Font.Medium
             }
         }
-
-        MouseArea {
-            id: headerMouse
-            anchors.fill: parent
-            enabled: headerAction.enabled
-            hoverEnabled: true
-            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onPressed: headerAction.forceActiveFocus()
-            onClicked: headerAction.triggered()
-        }
-    }
-
-    component ChoiceStepper: ValoraSurface {
-        id: choice
-
-        required property string label
-        required property string detail
-        required property string value
-        signal previous()
-        signal next()
-
-        height: 62
-        surfaceRadius: 12
-        raised: false
-        showSheen: false
-        color: ValoraTheme.surfaceDeep
-        border.color: ValoraTheme.borderFaint
-        opacity: enabled ? 1 : ValoraMotion.disabledOpacity
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 14
-            anchors.rightMargin: 9
-            spacing: 12
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 1
-
-                Text {
-                    Layout.fillWidth: true
-                    text: choice.label
-                    color: ValoraTheme.text
-                    font.pixelSize: 10
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: choice.detail
-                    color: ValoraTheme.textFaint
-                    font.pixelSize: 8
-                    elide: Text.ElideRight
-                }
-            }
-
-            ValoraSurface {
-                Layout.preferredWidth: 226
-                Layout.preferredHeight: 36
-                surfaceRadius: 10
-                raised: false
-                showSheen: false
-                color: ValoraTheme.surfaceSubtle
-                border.color: ValoraTheme.borderFaint
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 3
-                    anchors.rightMargin: 3
-                    spacing: 2
-
-                    ValoraIconButton {
-                        buttonSize: 29
-                        iconSize: 13
-                        icon: "chevron_left"
-                        transparentIdle: true
-                        showSheen: false
-                        hoverScale: 1
-                        pressedScale: 1
-                        onClicked: choice.previous()
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                        text: choice.value
-                        color: ValoraTheme.text
-                        font.pixelSize: 9
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                    }
-
-                    ValoraIconButton {
-                        buttonSize: 29
-                        iconSize: 13
-                        icon: "chevron_right"
-                        transparentIdle: true
-                        showSheen: false
-                        hoverScale: 1
-                        pressedScale: 1
-                        onClicked: choice.next()
-                    }
-                }
+        ValoraSettingsChoice {
+            id: combo
+            objectName: field.editorId
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredHeight: root.shortPage ? 33 : 37
+            Accessible.name: field.title
+            model: field.options
+            currentIndex: field.options.findIndex(item => item.value === field.selected)
+            onActivated: index => {
+                if (field.options[index]) field.picked(field.options[index].value)
             }
         }
     }
 
-    component PositionControl: ValoraSurface {
-        id: positionControl
+    component PositionField: Rectangle {
+        id: position
         required property string axis
         required property int value
-        signal decrease()
-        signal increase()
+        signal edited(int value)
 
-        height: 36
-        surfaceRadius: 10
-        raised: false
-        showSheen: false
-        color: ValoraTheme.surfaceSubtle
-        border.color: ValoraTheme.borderFaint
-
-        RowLayout {
+        implicitHeight: 34
+        radius: ValoraTheme.radiusSmall
+        color: ValoraTheme.surfaceDeep
+        border.color: input.activeFocus ? ValoraTheme.accentBorder : ValoraTheme.borderFaint
+        Layout.fillWidth: true
+        Layout.minimumWidth: 84
+        LabelText {
+            id: axisLabel
+            anchors.left: parent.left
+            anchors.leftMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            text: position.axis
+            color: ValoraTheme.textMuted
+            font.pixelSize: 12
+        }
+        TextInput {
+            id: input
             anchors.fill: parent
-            anchors.leftMargin: 8
-            anchors.rightMargin: 3
-            spacing: 3
-
-            Text {
-                text: positionControl.axis
-                color: ValoraTheme.textFaint
-                font.pixelSize: 8
-                font.weight: Font.DemiBold
+            anchors.leftMargin: 30
+            anchors.rightMargin: 10
+            activeFocusOnTab: true
+            clip: true
+            font.family: ValoraTheme.interfaceFont
+            font.pixelSize: 13
+            color: ValoraTheme.text
+            selectionColor: ValoraTheme.accent
+            selectedTextColor: ValoraTheme.onAccent
+            verticalAlignment: TextInput.AlignVCenter
+            horizontalAlignment: TextInput.AlignRight
+            selectByMouse: true
+            Accessible.name: qsTr("Position %1").arg(position.axis)
+            validator: RegularExpressionValidator { regularExpression: /-?\d{1,6}/ }
+            text: String(position.value)
+            onTextEdited: {
+                if (acceptableInput) position.edited(Number(text))
             }
-
-            ValoraIconButton {
-                buttonSize: 28
-                iconSize: 12
-                icon: "remove"
-                transparentIdle: true
-                showSheen: false
-                hoverScale: 1
-                pressedScale: 1
-                onClicked: positionControl.decrease()
+            onActiveFocusChanged: {
+                if (!activeFocus) text = Qt.binding(() => String(position.value))
             }
-
-            Text {
-                Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
-                text: String(positionControl.value)
-                color: ValoraTheme.text
-                font.pixelSize: 9
-                font.weight: Font.DemiBold
-            }
-
-            ValoraIconButton {
-                buttonSize: 28
-                iconSize: 12
-                icon: "add"
-                transparentIdle: true
-                showSheen: false
-                hoverScale: 1
-                pressedScale: 1
-                onClicked: positionControl.increase()
-            }
+            Keys.onUpPressed: position.edited(Math.min(999999, position.value + 1))
+            Keys.onDownPressed: position.edited(Math.max(-999999, position.value - 1))
         }
     }
 
-    component ActionButton: ValoraSurface {
+    component Action: Controls.Button {
         id: action
-        required property string title
-        required property string icon
         property bool primary: false
-        signal triggered()
-
-        Layout.preferredHeight: 36
-        surfaceRadius: 10
-        active: primary
-        transparentIdle: !primary && !hovered
-        showSheen: false
-        interactive: true
-        hovered: actionMouse.containsMouse || activeFocus
-        pressed: actionMouse.pressed
-        hoverScale: 1
-        pressedScale: 1
-        activeFocusOnTab: enabled
+        implicitWidth: Math.max(84, contentItem.implicitWidth + 26)
+        implicitHeight: 36
+        hoverEnabled: true
         opacity: enabled ? 1 : ValoraMotion.disabledOpacity
-        border.color: primary ? ValoraTheme.accentBorder
-            : hovered ? ValoraTheme.borderStrong : ValoraTheme.borderFaint
-
-        Row {
-            anchors.centerIn: parent
-            spacing: 6
-
-            ValoraIcon {
-                text: action.icon
-                iconSize: 14
-                fill: action.primary || action.hovered ? 1 : 0
-                symbolWeight: action.primary ? 550 : action.hovered ? 500 : 420
-                color: action.primary ? ValoraTheme.accent
-                    : action.hovered ? ValoraTheme.text : ValoraTheme.textMuted
-            }
-
-            Text {
-                text: action.title
-                color: action.primary ? ValoraTheme.accent : ValoraTheme.text
-                font.pixelSize: 9
-                font.weight: Font.DemiBold
-            }
+        background: ValoraSurface {
+            surfaceRadius: ValoraTheme.radiusSmall
+            hovered: action.hovered
+            pressed: action.down
+            active: action.primary && action.enabled
+            activeColor: ValoraTheme.accent
+            border.color: action.activeFocus ? ValoraTheme.text : action.hovered ? ValoraTheme.accentBorder : ValoraTheme.border
+            border.width: action.activeFocus ? 2 : 1
         }
-
-        MouseArea {
-            id: actionMouse
-            anchors.fill: parent
-            enabled: action.enabled
-            hoverEnabled: true
-            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onPressed: action.forceActiveFocus()
-            onClicked: action.triggered()
+        contentItem: LabelText {
+            text: action.text
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            color: action.primary && action.enabled ? ValoraTheme.onAccent : ValoraTheme.text
+            font.pixelSize: 12
+            font.weight: Font.DemiBold
         }
     }
 }

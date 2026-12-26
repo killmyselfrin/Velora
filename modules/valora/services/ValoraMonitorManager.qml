@@ -4,8 +4,10 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 
 import qs.modules.valora.config
+import "MonitorModes.js" as Modes
 
 Singleton {
     id: root
@@ -14,15 +16,31 @@ Singleton {
     property var profiles: ({})
     property bool ready: false
     property bool profilesReady: false
-    property bool bootProfilesApplied: false
     property bool refreshing: false
     property string errorMessage: ""
+    property string actionError: ""
+    property string profileError: ""
+    property var knownOutputs: []
+    property bool restoreRequested: true
 
-    property bool pending: false
-    property string pendingMonitorName: ""
+    property var writes: []
+    property var activeWrite: null
+    property var restoreChecks: []
+    readonly property bool writing: activeWrite !== null || writes.length > 0
+    readonly property bool busy: refreshing || writing || restoreChecks.length > 0
+    onRefreshingChanged: {
+        if (!refreshing && writes.length) Qt.callLater(root.writeNext)
+    }
     property var pendingPrevious: null
     property var pendingConfig: null
+    readonly property bool pending: pendingConfig !== null
+    readonly property string pendingMonitorName: pendingConfig?.name ?? ""
     property int revertSeconds: 0
+    property double revertAt: 0
+    property int readbackAttempts: 0
+    readonly property bool pendingVerified: pending && readbackAttempts > 0
+        && !writing && !refreshing && !errorMessage && profilesReady
+        && Modes.matches(monitorByName(pendingMonitorName), pendingConfig)
 
     signal configurationApplied(string monitorName)
     signal configurationConfirmed(string monitorName)
@@ -36,215 +54,254 @@ Singleton {
         return String(value ?? "").replace(/Hz$/i, "")
     }
 
-    function currentMode(monitor): string {
-        if (!monitor)
-            return "preferred"
-        const width = Number(monitor.width ?? 0)
-        const height = Number(monitor.height ?? 0)
-        const rate = Number(monitor.refreshRate ?? 0)
-        if (width <= 0 || height <= 0 || rate <= 0)
-            return "preferred"
-        return `${width}x${height}@${rate.toFixed(2)}`
-    }
-
-    function sanitizeConfig(value): var {
-        const input = value && typeof value === "object" ? value : {}
-        const name = String(input.name ?? "")
-        const mode = root.normalizeMode(String(input.mode ?? "preferred")) || "preferred"
-        const position = String(input.position ?? "auto") || "auto"
-        const scaleNumber = Number(input.scale ?? 1)
-        const transform = Math.max(0, Math.min(7, Math.round(Number(input.transform ?? 0))))
-        const vrr = Math.max(-1, Math.min(3, Math.round(Number(input.vrr ?? 0))))
-        const bitdepth = Number(input.bitdepth) === 10 ? 10 : 8
-        return {
-            name: name,
-            mode: mode,
-            position: position,
-            scale: isNaN(scaleNumber) || scaleNumber <= 0 ? 1 : Math.max(0.5, Math.min(4, scaleNumber)),
-            transform: transform,
-            vrr: vrr,
-            bitdepth: bitdepth
-        }
-    }
-
     function currentConfiguration(name: string): var {
         const monitor = root.monitorByName(name)
-        if (!monitor)
-            return null
-
-        const saved = root.profiles?.[name] ?? null
+        if (!Modes.editable(monitor)) return null
+        const saved = Modes.sameDisplay(monitor, root.profiles[name]) ? Modes.config(root.profiles[name]) : null
         const format = String(monitor.currentFormat ?? "")
-        return root.sanitizeConfig({
+        return Modes.config({
             name: name,
-            mode: root.currentMode(monitor),
-            position: `${Math.round(Number(monitor.x ?? 0))}x${Math.round(Number(monitor.y ?? 0))}`,
-            scale: Number(monitor.scale ?? 1),
-            transform: Number(monitor.transform ?? 0),
-            vrr: saved ? Number(saved.vrr ?? 0) : (monitor.vrr ? 1 : 0),
-            bitdepth: saved ? Number(saved.bitdepth ?? 8) : (format.includes("2101010") || format.includes("101010") ? 10 : 8)
+            mode: Modes.current(monitor).mode,
+            position: Modes.position(monitor),
+            scale: monitor.scale,
+            transform: monitor.transform,
+            vrr: saved?.vrr ?? (monitor.vrr ? 1 : -1),
+            bitdepth: /101010|2101010/.test(format) ? 10 : /8888/.test(format) ? 8 : saved?.bitdepth ?? 8
         })
     }
 
-    function buildRule(value): string {
-        const config = root.sanitizeConfig(value)
-        if (config.name.length === 0)
-            return ""
-        return `${config.name},${config.mode},${config.position},${config.scale},transform,${config.transform},vrr,${config.vrr},bitdepth,${config.bitdepth}`
+    // Only validated output names, positions and numeric modes reach either IPC syntax.
+    function buildCommand(c, legacy: bool): var {
+        if (legacy)
+            return ["keyword", "monitor", `${c.name},${c.mode},${c.position},${c.scale},transform,${c.transform},vrr,${c.vrr},bitdepth,${c.bitdepth}`]
+        return ["eval", `hl.monitor({ output = "${c.name}", mode = "${c.mode}", position = "${c.position}", scale = ${c.scale}, transform = ${c.transform}, vrr = ${c.vrr}, bitdepth = ${c.bitdepth} })`]
     }
 
-    function luaString(value): string {
-        return `"${String(value ?? "")
-            .replace(/\\/g, "\\\\")
-            .replace(/"/g, "\\\"")
-            .replace(/\r/g, "\\r")
-            .replace(/\n/g, "\\n")}"`
+    // Serialize writes. Closing Settings while a mode change is in flight must
+    // leave the rollback last, even if the first hyprctl is slow to return.
+    function enqueue(config, purpose: string): void {
+        root.writes = root.writes.concat([{ config, purpose, legacy: false }])
+        Qt.callLater(root.writeNext)
     }
 
-    function buildLuaRule(value): string {
-        const config = root.sanitizeConfig(value)
-        if (config.name.length === 0)
-            return ""
-        return `hl.monitor({ output = ${root.luaString(config.name)}, mode = ${root.luaString(config.mode)}, position = ${root.luaString(config.position)}, scale = ${config.scale}, transform = ${config.transform}, vrr = ${config.vrr}, bitdepth = ${config.bitdepth} })`
-    }
-
-    function applyRule(value): void {
-        const code = root.buildLuaRule(value)
-        if (code.length === 0)
+    function writeNext(): void {
+        if (root.refreshing || root.activeWrite || !root.writes.length) return
+        root.activeWrite = root.writes[0]
+        root.writes = root.writes.slice(1)
+        const job = root.activeWrite
+        if (!Modes.sameDisplay(root.monitorByName(job.config.name), job.config)) {
+            root.activeWrite = null
+            Qt.callLater(root.writeNext)
+            refreshDelay.restart()
             return
-        root.errorMessage = ""
-        Quickshell.execDetached(["hyprctl", "eval", code])
-        refreshDelay.restart()
+        }
+        writer.exec(["timeout", "4", "hyprctl"].concat(root.buildCommand(job.config, job.legacy)))
+    }
+
+    function finishWrite(exitCode: int, output: string, error: string): void {
+        const job = root.activeWrite
+        root.activeWrite = null
+        const reply = output.trim()
+        if (!job.legacy && /unknown (request|command)|eval is only supported|unrecognized|invalid command/i.test(reply + " " + error)) {
+            root.writes = [Object.assign({}, job, { legacy: true })].concat(root.writes)
+        } else if (exitCode !== 0 || (reply !== "" && !/^(ok|nil)$/i.test(reply))) {
+            if (job.purpose === "preview" && root.pending)
+                root.revertTemporary()
+            root.actionError = job.purpose === "rollback" ? qsTr("Could not restore the previous display mode.")
+                : qsTr("Hyprland rejected the display settings.")
+        } else if (job.purpose === "rollback" || job.purpose === "restore") {
+            root.restoreChecks = root.restoreChecks.concat([{ config: job.config, attempts: 0 }])
+        }
+        if (root.writes.length)
+            Qt.callLater(root.writeNext)
+        else
+            refreshDelay.restart()
     }
 
     function applyTemporary(value): void {
-        const config = root.sanitizeConfig(value)
-        if (config.name.length === 0)
-            return
-
-        if (root.pending)
-            root.revertTemporary()
-
-        root.pendingPrevious = root.currentConfiguration(config.name)
-        if (!root.pendingPrevious) {
-            root.errorMessage = qsTr("Could not capture the current monitor state.")
+        if (root.pending || root.busy || !root.profilesReady || root.errorMessage) return
+        const config = Modes.config(value)
+        const monitor = config && root.monitorByName(config.name)
+        if (!Modes.editable(monitor) || !Modes.supported(monitor, config.mode)) {
+            root.actionError = qsTr("This display mode is no longer available.")
             return
         }
-
+        const previous = root.currentConfiguration(config.name)
+        if (!previous) {
+            root.actionError = qsTr("Could not capture the current monitor state.")
+            return
+        }
+        root.actionError = ""
+        root.pendingPrevious = Object.assign(previous, { make: monitor.make, model: monitor.model })
+        root.readbackAttempts = 0
         root.pendingConfig = config
-        root.pendingMonitorName = config.name
-        root.pending = true
         root.revertSeconds = 15
-        root.applyRule(config)
+        root.revertAt = Date.now() + 15000
         revertTick.restart()
-        root.configurationApplied(config.name)
+        root.enqueue(config, "preview")
+    }
+
+    function finishPreview(): void {
+        revertTick.stop()
+        root.pendingConfig = null
+        root.pendingPrevious = null
+        root.readbackAttempts = 0
+        root.revertSeconds = 0
+    }
+
+    function saveProfile(value): void {
+        const name = value.name
+        const monitor = root.monitorByName(name)
+        // Freeze the actual timings, including the result of an explicit
+        // "Preferred" reset. A later reload must not guess another rate.
+        const config = Object.assign({}, value, { make: monitor.make, model: monitor.model,
+            mode: Modes.current(monitor).mode })
+        const next = Object.assign({}, root.profiles)
+        next[name] = config
+        root.persist(next)
+    }
+
+    function removeProfile(name: string): void {
+        if (root.pending || root.busy || !root.profilesReady || !Modes.isOutput(name)) return
+        const next = Object.assign({}, root.profiles)
+        delete next[name]
+        root.persist(next)
+        root.configurationConfirmed(name)
+    }
+
+    function persist(next): void {
+        root.actionError = ""
+        root.profiles = next
+        profileFile.setText(JSON.stringify({ schemaVersion: 1, monitors: next }, null, 2) + "\n")
+    }
+
+    function saveCurrent(name: string): void {
+        if (root.pending || root.busy || root.errorMessage || !root.profilesReady) return
+        const current = root.currentConfiguration(name)
+        if (!current) return
+        root.actionError = ""
+        root.saveProfile(current)
+        root.configurationConfirmed(name)
     }
 
     function confirmTemporary(): void {
-        if (!root.pending || !root.pendingConfig)
-            return
+        if (!root.pendingVerified) return
         const name = root.pendingMonitorName
-        revertTick.stop()
         root.saveProfile(root.pendingConfig)
-        root.pending = false
-        root.pendingMonitorName = ""
-        root.pendingPrevious = null
-        root.pendingConfig = null
-        root.revertSeconds = 0
+        root.finishPreview()
         root.configurationConfirmed(name)
     }
 
     function revertTemporary(): void {
-        if (!root.pending)
-            return
+        if (!root.pending) return
         const name = root.pendingMonitorName
         const previous = root.pendingPrevious
-        revertTick.stop()
-        root.pending = false
-        root.pendingMonitorName = ""
-        root.pendingPrevious = null
-        root.pendingConfig = null
-        root.revertSeconds = 0
-        if (previous)
-            root.applyRule(previous)
+        const monitor = root.monitorByName(name)
+        root.finishPreview()
+        if (Modes.sameDisplay(monitor, previous) && !monitor.disabled)
+            root.enqueue(previous, "rollback")
         root.configurationReverted(name)
     }
 
     function resetToPreferred(name: string): void {
-        if (!root.monitorByName(name))
-            return
-        root.applyTemporary({
-            name: name,
-            mode: "preferred",
-            position: "auto",
-            scale: 1,
-            transform: 0,
-            vrr: 0,
-            bitdepth: 8
-        })
-    }
-
-    function saveProfile(value): void {
-        const config = root.sanitizeConfig(value)
-        if (config.name.length === 0)
-            return
-        const next = ({})
-        for (const key of Object.keys(root.profiles ?? {}))
-            next[key] = root.profiles[key]
-        next[config.name] = config
-        root.profiles = next
-        if (root.profilesReady)
-            profileFile.setText(JSON.stringify({ schemaVersion: 1, monitors: next }, null, 2) + "\n")
-    }
-
-    function removeProfile(name: string): void {
-        const next = ({})
-        for (const key of Object.keys(root.profiles ?? {})) {
-            if (key !== name)
-                next[key] = root.profiles[key]
-        }
-        root.profiles = next
-        if (root.profilesReady)
-            profileFile.setText(JSON.stringify({ schemaVersion: 1, monitors: next }, null, 2) + "\n")
+        root.applyTemporary({ name, mode: "preferred", position: "auto", scale: 1, transform: 0, vrr: -1, bitdepth: 8 })
     }
 
     function applySavedProfiles(): void {
-        if (!root.profilesReady || root.bootProfilesApplied || root.monitors.length === 0)
-            return
-        root.bootProfilesApplied = true
-        for (const name of Object.keys(root.profiles ?? {})) {
-            const config = root.sanitizeConfig(root.profiles[name])
-            const code = root.buildLuaRule(config)
-            if (code.length > 0)
-                Quickshell.execDetached(["hyprctl", "eval", code])
+        if (!root.ready || !root.profilesReady) return
+        if (root.restoreChecks.length && !root.writing) {
+            root.restoreChecks = root.restoreChecks.filter(check => {
+                const monitor = root.monitorByName(check.config.name)
+                if (!Modes.sameDisplay(monitor, check.config) || Modes.matches(monitor, check.config)) return false
+                if (++check.attempts < 6) return true
+                root.actionError = qsTr("Could not restore the previous display mode.")
+                return false
+            })
+            if (root.restoreChecks.length) refreshDelay.restart()
         }
-        refreshDelay.restart()
+        if (root.pending) {
+            const monitor = root.monitorByName(root.pendingMonitorName)
+            if (!Modes.sameDisplay(monitor, root.pendingPrevious) || monitor.disabled) {
+                root.revertTemporary()
+                root.actionError = qsTr("The display was disconnected.")
+            } else if (!root.writing) {
+                ++root.readbackAttempts
+                if (root.pendingVerified) {
+                    if (root.readbackAttempts === 1) root.configurationApplied(monitor.name)
+                } else if (root.readbackAttempts < 8) {
+                    refreshDelay.restart()
+                } else {
+                    root.revertTemporary()
+                    root.actionError = qsTr("The display did not switch to the requested mode.")
+                }
+            }
+        }
+
+        // Reconcile on boot, hotplug and compositor config reload only. A
+        // manual refresh must never overwrite an external mode change.
+        const previous = root.knownOutputs
+        const reload = root.restoreRequested
+        root.restoreRequested = false
+        root.knownOutputs = root.monitors.filter(Modes.editable)
+            .map(m => ({ name: m.name, make: m.make, model: m.model }))
+        for (const monitor of root.monitors) {
+            if (!Modes.editable(monitor) || monitor.name === root.pendingMonitorName
+                    || (!reload && previous.some(p => Modes.sameDisplay(monitor, p)))) continue
+            const profile = root.profiles[monitor.name]
+            const config = Modes.config(profile)
+            if (!config || !Modes.sameDisplay(monitor, profile) || !Modes.supported(monitor, config.mode)) continue
+            // Fullscreen VRR is a policy, while hyprctl only reports its instantaneous state.
+            if (Modes.matches(monitor, config) && config.vrr <= 1
+                    && (config.vrr < 0 || monitor.vrr === Boolean(config.vrr))) continue
+            root.enqueue(Object.assign(config, { make: monitor.make, model: monitor.model }), "restore")
+        }
     }
 
     function refresh(): void {
-        if (root.refreshing)
+        if (root.refreshing || root.writing) {
+            refreshDelay.restart()
             return
+        }
         root.refreshing = true
-        monitorProbe.exec(["hyprctl", "-j", "monitors", "all"])
+        monitorProbe.exec(["timeout", "4", "hyprctl", "-j", "monitors", "all"])
     }
 
     function dpms(name: string, enabled: bool): void {
-        if (name.length === 0)
-            return
+        if (root.pending || !Modes.isOutput(name) || !root.monitorByName(name)) return
         const action = enabled ? "enable" : "disable"
-        const code = `hl.dispatch(hl.dsp.dpms({ action = ${root.luaString(action)}, monitor = ${root.luaString(name)} }))`
+        const code = `hl.dispatch(hl.dsp.dpms({ action = "${action}", monitor = "${name}" }))`
         Quickshell.execDetached(["hyprctl", "eval", code])
         refreshDelay.restart()
+    }
+
+    Connections {
+        target: Hyprland
+        function onRawEvent(event): void {
+            if (event.name === "configreloaded")
+                root.restoreRequested = true
+            else if (!["monitoradded", "monitoraddedv2", "monitorremoved", "monitorremovedv2"].includes(event.name))
+                return
+            refreshDelay.restart()
+        }
+    }
+
+    Process {
+        id: writer
+        environment: ({ LANG: "C", LC_ALL: "C" })
+        stdout: StdioCollector { id: writeOutput }
+        stderr: StdioCollector { id: writeErrors }
+        onExited: exitCode => root.finishWrite(exitCode, writeOutput.text, writeErrors.text)
     }
 
     Process {
         id: ensureDirectory
         command: ["mkdir", "-p", ValoraPaths.configDirectory]
-        onExited: (exitCode, exitStatus) => {
+        onExited: exitCode => {
             if (exitCode === 0)
                 profileFile.reload()
             else {
-                root.profilesReady = true
-                root.errorMessage = qsTr("Could not prepare the Valora config directory.")
+                root.profilesReady = false
+                root.profileError = qsTr("Could not prepare the Valora config directory.")
             }
         }
     }
@@ -253,27 +310,33 @@ Singleton {
         id: profileFile
         path: ValoraPaths.monitorConfigFile
         watchChanges: true
+        atomicWrites: true
 
         onLoaded: {
             try {
                 const parsed = JSON.parse(profileFile.text())
-                root.profiles = parsed?.monitors && typeof parsed.monitors === "object" ? parsed.monitors : ({})
+                if (!parsed?.monitors || typeof parsed.monitors !== "object" || Array.isArray(parsed.monitors))
+                    throw new Error("Missing monitor profiles")
+                root.profiles = parsed.monitors
+                root.profilesReady = true
+                root.profileError = ""
+                if (!root.pending && !root.busy) root.applySavedProfiles()
             } catch (error) {
-                console.warn("[ValoraMonitorManager] Invalid monitor profile file:", error)
-                root.profiles = ({})
+                root.profilesReady = false
+                root.profileError = qsTr("Could not read the display profiles.")
             }
-            root.profilesReady = true
-            root.applySavedProfiles()
         }
 
         onFileChanged: profileReload.restart()
-
+        onSaveFailed: {
+            root.actionError = qsTr("Could not save the display profile.")
+            profileReload.restart()
+        }
         onLoadFailed: error => {
-            if (error !== FileViewError.FileNotFound)
-                console.warn("[ValoraMonitorManager] Could not load monitor profiles:", error)
+            root.profilesReady = error === FileViewError.FileNotFound
+            root.profileError = root.profilesReady ? "" : qsTr("Could not read the display profiles.")
             root.profiles = ({})
-            root.profilesReady = true
-            root.applySavedProfiles()
+            if (!root.pending && !root.busy) root.applySavedProfiles()
         }
     }
 
@@ -295,7 +358,6 @@ Singleton {
                 description: String(item?.description ?? ""),
                 make: String(item?.make ?? ""),
                 model: String(item?.model ?? ""),
-                serial: String(item?.serial ?? ""),
                 width: Number(item?.width ?? 0),
                 height: Number(item?.height ?? 0),
                 refreshRate: Number(item?.refreshRate ?? 0),
@@ -333,7 +395,7 @@ Singleton {
 
     Timer {
         id: refreshDelay
-        interval: 550
+        interval: 350
         repeat: false
         onTriggered: root.refresh()
     }
@@ -350,7 +412,7 @@ Singleton {
         interval: 1000
         repeat: true
         onTriggered: {
-            root.revertSeconds -= 1
+            root.revertSeconds = Math.max(0, Math.min(root.revertSeconds - 1, Math.ceil((root.revertAt - Date.now()) / 1000)))
             if (root.revertSeconds <= 0)
                 root.revertTemporary()
         }

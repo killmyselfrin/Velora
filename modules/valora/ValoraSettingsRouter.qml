@@ -54,11 +54,6 @@ QtObject {
             return false
 
         const page = ValoraSettingsPageRegistry.pages[index]
-        if (page?.externalSurface) {
-            ValoraState.setPrimaryOpen(page.externalSurface, true)
-            return true
-        }
-
         const controlKey = String(resolved.control ?? "")
         root.rememberRoute(page.key, controlKey)
 
