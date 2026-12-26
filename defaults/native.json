@@ -292,6 +292,7 @@
     "radiusScale": 1,
     "densityScale": 1,
     "motionScale": 0.92,
+    "settingsTransition": "desktop",
     "accentStrength": 1,
     "sheenEnabled": true,
     "dockHoverScale": 1.04,

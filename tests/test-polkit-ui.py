@@ -69,7 +69,7 @@ QtObject {
 def prepare(folder):
     fixture = runpy.run_path(str(Path(__file__).with_name("test-control-radios.py")))
     fixture["prepare"](folder)
-    fixture["singleton"](folder, "ValoraState", "property bool screenLocked: false")
+    fixture["singleton"](folder, "ValoraState", "property bool screenLocked: false; property bool authenticating: false")
     theme = folder / "ValoraTheme.qml"
     theme.write_text(theme.read_text().rstrip()[:-1] + """
         property int radiusHero: 16
@@ -88,6 +88,7 @@ Item {
     property QtObject mock: agent
     property alias dialogHeight: dialog.height
     property alias dialogVisible: authWindow.visible
+    property bool preventsCapture: ValoraState.authenticating
     property bool fieldEmpty: inputField.length === 0
     property bool masked: inputField.echoMode === TextInput.Password
     property bool busy: root.submitting
@@ -126,6 +127,7 @@ def run():
         message = page.findChild(QQuickItem, "authMessage")
 
         mock.begin()
+        assert page.property("preventsCapture")
         QTest.qWait(70)
         assert page.property("dialogVisible") and page.property("masked") and field.hasActiveFocus()
         assert page.property("fieldEmpty") and submit.isEnabled()
@@ -149,8 +151,10 @@ def run():
         assert page.property("fieldEmpty")
         QTest.keyClick(view, Qt.Key_Escape)
         assert mock.property("cancellations") == 1 and not page.property("dialogVisible")
+        assert not page.property("preventsCapture")
 
         mock.begin()
+        assert page.property("preventsCapture")
         flow.setProperty("message", "<b>literal</b> " + "Long message " * 150)
         flow.setProperty("supplementaryMessage", "Temporary warning")
         flow.setProperty("supplementaryIsError", True)
@@ -165,10 +169,13 @@ def run():
         assert mock.property("cancellations") == 2
 
         mock.begin()
+        # A request issued while already locked is cancelled synchronously.
+        assert not page.property("preventsCapture")
         QTest.qWait(40)
         assert not page.property("dialogVisible") and mock.property("cancellations") == 3
         page.unlock()
         mock.begin()
+        assert page.property("preventsCapture")
         QTest.qWait(50)
         assert field.hasActiveFocus() and page.property("masked") and page.property("fieldEmpty")
         QTest.keyClick(view, Qt.Key_X)

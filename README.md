@@ -71,6 +71,8 @@ Replay the butterfly intro from **Settings → About → Introduction → Show a
 
 Drag the title to the left of the search box to move Settings. Double-click the title to recenter it. Press **Ctrl + F** to find a control. Home and Profile stay at the top and bottom of the sidebar. Find interface sounds under **Notifications** and hot corners under **Hyprland**.
 
+The desktop zooms out and blurs as Vela opens Settings. **Keyboard & Motion → Motion → Opening settings** controls the background. **Desktop view** uses one temporary frame of the selected display when available. Choose **Wallpaper only** to keep the effect without capturing windows or **No backdrop** for an instant opening. [Privacy details](docs/PRIVACY.md)
+
 Open **Settings → Displays** and select a monitor. Choose **Resolution** and **Refresh rate** separately. If a resolution lacks your chosen rate, Valora shows the nearest option. Switching back before applying restores your selection.
 
 Choose **Test changes** and **Keep** within 15 seconds. **Esc**, closing Settings or leaving Displays restores the previous mode. **Save profile** remembers the current mode without switching. **Forget profile** stops restoring it at login, reconnect and Hyprland reload. The profile stores the connector, make, model and settings locally in `~/.config/valora/monitors.json`.

@@ -62,6 +62,7 @@ QtObject {
     property bool taskManagerOpen: false
     property bool osdOpen: false
     property bool screenLocked: false
+    property bool authenticating: false
     property bool superDown: false
 
     property bool desktopMenuOpen: false

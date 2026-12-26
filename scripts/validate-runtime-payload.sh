@@ -63,6 +63,8 @@ required=(
   modules/valora/ValoraCursorPicker.qml
   modules/valora/ValoraDesktopStyle.qml
   modules/valora/shaders/liquid.frag.qsb
+  modules/valora/ValoraSettingsDepth.qml
+  modules/valora/shaders/settings-depth.frag.qsb
   modules/valora/ValoraDesktopClockStyles.qml
   modules/valora/ValoraDesktopMediaStyles.qml
   modules/valora/ValoraDesktopSystemStyles.qml

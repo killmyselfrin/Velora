@@ -89,6 +89,7 @@ ValoraNotificationCard 1.0 ValoraNotificationCard.qml
 ValoraNotificationCenter 1.0 ValoraNotificationCenter.qml
 ValoraGlassBackdrop 1.0 ValoraGlassBackdrop.qml
 ValoraSettings 1.0 ValoraSettings.qml
+ValoraSettingsDepth 1.0 ValoraSettingsDepth.qml
 ValoraDisplaySettings 1.0 ValoraDisplaySettings.qml
 ValoraIntro 1.0 ValoraIntro.qml
 ValoraNewYearCelebration 1.0 ValoraNewYearCelebration.qml

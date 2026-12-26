@@ -7,7 +7,9 @@ Item {
 
     function goTo(control: string): void {
         const requested = String(control ?? "").trim().toLowerCase()
-        if (requested === "motion" || requested === "keybinds")
+        if (requested === "settingstransition")
+            preferences.focusOpening()
+        else if (requested === "motion" || requested === "keybinds")
             preferences.section = requested
     }
 

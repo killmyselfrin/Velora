@@ -94,6 +94,7 @@ Window {
             win.check(registry.rankedSearch(index, "vela")[0].key === "desktopWidgetVela", "Vela not found")
             win.check(registry.rankedSearch(index, "matugen")[0].key === "wallpaperAdaptiveTheme", "Matugen missing")
             win.check(registry.rankedSearch(index, "barStylePreset")[0].section === "bar", "Bar presets missing")
+            win.check(registry.rankedSearch(index, "settingsTransition")[0].key === "settingsTransition", "Settings opening missing")
             win.check(registry.rankedSearch(index, "shortcuts")[0].key === "keybinds", "Keyboard alias lost")
             win.check(registry.rankedSearch(index, "LOCAL_QUERY")[0].key === "hotCornersEnabled", "corner search")
             console.log("Settings routes passed", index.length)

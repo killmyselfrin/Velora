@@ -11,6 +11,7 @@ the compositor, installed packages, external programs or user commands.
 | Displays | Confirmed modes and connector, make and model are saved in the local Valora profile. Monitor serial numbers are omitted. |
 | App transparency | The picker reads installed applications and window classes locally. Saved rules contain the selected classes and transparency percentages. The same classes appear in the generated Hyprland configuration. |
 | Authentication | Valora passes each answer to the local Polkit agent. It clears the input on submission, cancellation and lock. |
+| Opening settings | The default transition requests one still frame of the selected display from the compositor. Open windows can appear in the frame. Valora releases it during the transition and never saves it to disk, copies it to the clipboard or sends it over the network. Locking, an active Polkit prompt, detected screen recording, game mode and reduced motion skip this request. Choose **Keyboard & Motion → Motion → Opening settings → Wallpaper only** or **No backdrop** to disable the capture independently. |
 | Screen translation | Tesseract performs OCR locally. The translation provider used by translate-shell receives the recognized text. Avoid selecting secrets. |
 | Region search | Valora copies the selected image to the clipboard and opens Google Lens. Uploading or pasting the image is a separate browser action. Clipboard managers can retain it. |
 | Installation and updates | GitHub serves the source and version information. Package managers contact their configured repositories. |

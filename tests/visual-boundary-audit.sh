@@ -186,7 +186,8 @@ if rg -n '#76171420|#8b2b203b|#841c1826|#1fc56cff' "$quick" "$quick_tile" "$cont
 fi
 rg -q 'ValoraTheme\.surfaceSubtle' "$quick_tile" || fail 'Quick Control tiles do not consume quiet surface tokens'
 rg -q 'ValoraTheme\.accentSoft' "$quick_tile" || fail 'Quick Control tiles lost soft active-state fill'
-rg -q 'ValoraTheme\.presetSurfaceDeep' "$settings_content" || fail 'Settings coordinator lost the solid navigation pane'
+rg -Uq 'id: railPanel[^}]*idleColor: Qt.alpha\(ValoraTheme\.surfaceDeep, 1\)' "$settings" || fail 'Settings lost the solid, themed navigation pane'
+rg -Uq 'id: mainPanel[^}]*x: workspace.mainOffset \+ workspace.split' "$settings" || fail 'Settings lost the independent content pane'
 rg -q 'ValoraSettingsNavigation[[:space:]]*\{' "$settings_content" || fail 'Settings coordinator no longer composes extracted navigation'
 rg -q 'ValoraSettingsPageHeader[[:space:]]*\{' "$settings_content" || fail 'Settings coordinator no longer composes extracted page header'
 

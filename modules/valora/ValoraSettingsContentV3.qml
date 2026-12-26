@@ -8,7 +8,13 @@ import qs.modules.valora.services
 Item {
     id: root
 
-    property bool wallpaperVisible: false
+    property int gap: ValoraTheme.spacing
+    property real split: 0
+    property string outputName: ""
+    property string wallpaperPreviewUrl: ""
+    property bool opening: false
+    readonly property int railWidth: navigation.implicitWidth
+    readonly property bool pageReady: pageLoader.status === Loader.Ready || pageLoader.status === Loader.Error
     property int currentPage: 0
     property int transitionDirection: 1
     property string pendingControl: ""
@@ -80,6 +86,10 @@ Item {
         const page = root.currentPageInfo
         if (!page || pageExit.running || !root.isLoaded(page.source))
             return
+        if (pageLoader.item.hasOwnProperty("outputName"))
+            pageLoader.item.outputName = Qt.binding(() => root.outputName)
+        if (pageLoader.item.hasOwnProperty("wallpaperPreviewUrl"))
+            pageLoader.item.wallpaperPreviewUrl = Qt.binding(() => root.wallpaperPreviewUrl)
         if (pageLoader.item.hasOwnProperty("sectionKey"))
             pageLoader.item.openSection(page.key, root.pendingControl)
         else if (root.pendingControl !== "" && typeof pageLoader.item.goTo === "function")
@@ -151,56 +161,26 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        spacing: 0
+        spacing: root.gap
 
-        Rectangle {
+        ValoraSettingsNavigation {
+            id: navigation
             Layout.fillHeight: true
-            Layout.preferredWidth: navigation.implicitWidth + 1
-            readonly property color sideTone: ValoraTheme.wallpaperAdaptiveThemeActive
-                || ValoraTheme.hasMaterialOverride("surface_container_lowest")
-                ? ValoraTheme.surfaceDeep : ValoraTheme.presetSurfaceDeep
-            color: Qt.rgba(
-                sideTone.r,
-                sideTone.g,
-                sideTone.b,
-                root.wallpaperVisible ? 0.34 : 1
-            )
-
-            ValoraSettingsNavigation {
-                id: navigation
-                anchors {
-                    fill: parent
-                    rightMargin: 1
-                }
-                pages: root.pages
-                currentPage: root.currentPage
-                compact: root.compactNav
-                onPageRequested: index => {
-                    if (index >= 0 && index < root.pages.length)
-                        ValoraSettingsRouter.request(root.pages[index].key, "")
-                }
-            }
-
-            Rectangle {
-                anchors {
-                    top: parent.top
-                    right: parent.right
-                    bottom: parent.bottom
-                }
-                width: 1
-                color: ValoraTheme.borderFaint
+            Layout.preferredWidth: root.railWidth
+            transform: Translate { x: -root.split }
+            pages: root.pages
+            currentPage: root.currentPage
+            compact: root.compactNav
+            onPageRequested: index => {
+                if (index >= 0 && index < root.pages.length)
+                    ValoraSettingsRouter.request(root.pages[index].key, "")
             }
         }
 
-        Rectangle {
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            color: Qt.rgba(
-                ValoraTheme.background.r,
-                ValoraTheme.background.g,
-                ValoraTheme.background.b,
-                root.wallpaperVisible ? 0.22 : 1
-            )
+            transform: Translate { x: root.split }
 
             ColumnLayout {
                 anchors.fill: parent
@@ -230,16 +210,29 @@ Item {
                             id: pageTranslate
                         }
 
+                        Text {
+                            visible: pageLoader.status === Loader.Error
+                            anchors.centerIn: parent
+                            text: qsTr("This settings page could not be loaded.")
+                            color: ValoraTheme.error
+                            font.family: ValoraTheme.interfaceFont
+                            font.pixelSize: 13
+                        }
+
                         Loader {
                             id: pageLoader
+                            asynchronous: root.opening
                             anchors.fill: parent
                             anchors.leftMargin: 0
                             anchors.rightMargin: 0
                             anchors.bottomMargin: 0
 
+                            onStatusChanged: {
+                                if (status === Loader.Error) pageFrame.opacity = 1
+                            }
                             onLoaded: {
                                 Qt.callLater(root.configureLoadedPage)
-                                if (!root.initialPageLoaded || !ValoraMotion.enabled) {
+                                if (root.opening || !root.initialPageLoaded || !ValoraMotion.enabled) {
                                     pageFrame.opacity = 1
                                     pageTranslate.x = 0
                                     return

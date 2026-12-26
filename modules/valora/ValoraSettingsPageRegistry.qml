@@ -8,7 +8,7 @@ QtObject {
     id: root
 
     readonly property var pages: [
-        { key: "home", name: qsTr("Home"), icon: "home", group: qsTr("GENERAL"), subtitle: qsTr("Appearance, scenes and system"), source: "ValoraSettingsHome.qml" },
+        { key: "home", name: qsTr("Home"), icon: "home", group: qsTr("GENERAL"), subtitle: qsTr("Appearance, scenes and system"), source: "ValoraSettingsHome.qml", hideHeader: true },
         { key: "profile", name: qsTr("Profile"), icon: "account_circle", group: qsTr("GENERAL"), subtitle: qsTr("Local identity used by Valora surfaces"), source: "ValoraSettingsSectionPage.qml" },
         { key: "interface", name: qsTr("Appearance"), icon: "wand_stars", group: qsTr("PERSONALIZE"), subtitle: qsTr("Surfaces, fonts, cursors and effects"), source: "ValoraAppearanceStudio.qml" },
         { key: "themes", name: qsTr("Material You"), icon: "palette", group: qsTr("PERSONALIZE"), subtitle: qsTr("Dynamic palettes, semantic color roles and live theme editing"), source: "ValoraThemeStudio.qml" },
@@ -296,7 +296,9 @@ QtObject {
         { section: "widgets", key: "desktopWidgetsLayout", label: qsTr("Composition preset"), detail: qsTr("Desktop Widgets") },
         { section: "widgets", key: "desktopWidgetComposition", label: qsTr("Widget positions"), detail: qsTr("Desktop Widgets") },
         { section: "preferences", key: "keybinds", label: qsTr("Keyboard shortcuts"), detail: qsTr("Keyboard & Motion") },
-        { section: "preferences", key: "motion", label: qsTr("Motion & animations"), detail: qsTr("Keyboard & Motion") }
+        { section: "preferences", key: "motion", label: qsTr("Motion & animations"), detail: qsTr("Keyboard & Motion") },
+        { section: "preferences", key: "settingsTransition", label: qsTr("Opening settings"), detail: qsTr("Keyboard & Motion"),
+            keywords: qsTr("Desktop preview, wallpaper and blur") }
     ]
 
     function isFirstInGroup(index: int): bool {

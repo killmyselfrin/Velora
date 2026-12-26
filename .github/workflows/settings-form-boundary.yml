@@ -4,6 +4,9 @@ on:
   push:
     paths:
       - 'modules/valora/ValoraSettings*.qml'
+      - 'modules/valora/ValoraPreferencesHub.qml'
+      - 'modules/valora/shaders/settings-depth.frag*'
+      - 'tests/test-settings-depth.py'
       - 'modules/valora/ValoraDesktop*.qml'
       - 'modules/valora/ValoraFreeWidgetStudio.qml'
       - 'modules/valora/ValoraLyricTiming.js'
@@ -77,6 +80,9 @@ on:
   pull_request:
     paths:
       - 'modules/valora/ValoraSettings*.qml'
+      - 'modules/valora/ValoraPreferencesHub.qml'
+      - 'modules/valora/shaders/settings-depth.frag*'
+      - 'tests/test-settings-depth.py'
       - 'modules/valora/ValoraDesktop*.qml'
       - 'modules/valora/ValoraFreeWidgetStudio.qml'
       - 'modules/valora/ValoraLyricTiming.js'
@@ -176,6 +182,7 @@ jobs:
           pip install PySide6-Essentials==6.11.2
           export QML=pyside6-qml
           python tests/test-settings-routes.py
+          python tests/test-settings-depth.py
           python tests/test-time-source.py
           python tests/test-settings-policies.py
           python tests/test-display-settings.py

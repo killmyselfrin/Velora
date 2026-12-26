@@ -70,6 +70,13 @@ Scope {
         if (ValoraState.screenLocked) root.cancel()
     }
 
+    // Other surfaces only need the privacy boundary, never the challenge.
+    Binding {
+        target: ValoraState
+        property: "authenticating"
+        value: agent.isActive
+    }
+
     PolkitAgent {
         id: agent
         onAuthenticationRequestStarted: root.startRequest()

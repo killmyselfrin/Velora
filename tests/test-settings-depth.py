@@ -1,0 +1,191 @@
+"""Exercise the Settings reveal and its one-frame permission boundary in Qt Quick."""
+import os
+from pathlib import Path
+import runpy
+import shutil
+import tempfile
+import time
+
+os.environ.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQuick import QQuickView
+from PySide6.QtTest import QTest
+
+app = QGuiApplication([])
+fixture = runpy.run_path(str(Path(__file__).with_name("test-control-radios.py")))
+source = fixture["SOURCE"]
+single = fixture["singleton"]
+
+
+def extend(file, properties):
+    file.write_text(file.read_text().rstrip()[:-1] + properties + "\n}")
+
+
+def wait_for(predicate):
+    until = time.monotonic() + 3
+    while not predicate():
+        assert time.monotonic() < until, (warnings, page.property("stateSummary"))
+        QTest.qWait(8)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    folder = Path(tmp)
+    fixture["prepare"](folder)
+    module = folder / "qs/modules/valora"
+    extend(folder / "ValoraTheme.qml", "property int radiusHero: 12")
+    extend(folder / "ValoraMotion.qml", """
+        property int relaxed: 90
+        property int panelExitDuration: 55
+        property int easeExit: Easing.InCubic
+        property bool conserving: false
+    """)
+    extend(module / "config/ValoraConfig.qml", """
+        property bool ready: true
+        function wallpaperPathForScreen(name) { return name + ".jpg" }
+    """)
+    single(module / "config", "ValoraPaths", """
+        property string defaultWallpaperPath: ""
+        function fileUrl(path) { return "" }
+    """)
+    single(module / "services", "ValoraWallpapers", "function isVideo(path) { return false }")
+    single(folder, "ValoraState", "property bool screenLocked: false; property bool authenticating: false")
+    single(folder, "ValoraContext", "property bool recording: false")
+    single(folder, "Probe", """
+        property bool accelerated: true
+        property int captures: 0
+        property bool deliver: false
+        property string outputName: ""
+    """)
+    # Drive the actual production state machine. Only the compositor and
+    # graphics backend are simulated. No capture is attempted by this test.
+    depth = (source / "ValoraSettingsDepth.qml").read_text()
+    (folder / "ValoraSettingsDepth.qml").write_text(
+        depth.replace("import Quickshell.Wayland\n", "")
+        .replace("GraphicsInfo.api !== GraphicsInfo.Software", "Probe.accelerated"))
+    (folder / "shaders").mkdir()
+    shutil.copy(source / "shaders/settings-depth.frag.qsb", folder / "shaders")
+    (folder / "ScreencopyView.qml").write_text("""
+import QtQuick
+Item {
+    property var captureSource
+    property bool live: true
+    property bool paintCursor: true
+    property bool hasContent: false
+    Component.onCompleted: {
+        if (live || paintCursor) throw Error("not a cursor-free still")
+        Probe.captures++
+        Probe.outputName = captureSource.name
+        if (Probe.deliver) Qt.callLater(() => hasContent = true)
+    }
+}
+""")
+    (folder / "Check.qml").write_text("""
+import QtQuick
+import qs.modules.valora.config
+import qs.modules.valora.services
+
+ValoraSettingsDepth {
+    width: 580; height: 340
+    output: ({name: display})
+    opened: requested && !ValoraState.screenLocked
+    contentReady: false
+    property bool requested: false
+    property string display: "DP-1"
+    property string preference: "desktop"
+    property bool animate: true
+    property bool held: !!requestedOutput
+    property int captures: Probe.captures
+    property string lastDisplay: Probe.outputName
+    property string stateSummary: [opened, started, waiting, held, distance, reveal, captures].join(",")
+    property bool recorded: false
+    property bool locked: false
+    property bool authenticating: false
+    property bool available: true
+    property bool game: false
+    property bool deliver: true
+    property bool hardware: true
+    property bool lowPower: false
+    Component.onCompleted: {
+        ValoraConfig.style = Qt.binding(() => ({settingsTransition: preference}))
+        ValoraConfig.ready = Qt.binding(() => available)
+        ValoraMotion.panelMotionEnabled = Qt.binding(() => animate)
+        ValoraMotion.conserving = Qt.binding(() => lowPower)
+        ValoraContext.recording = Qt.binding(() => recorded)
+        ValoraState.screenLocked = Qt.binding(() => locked)
+        ValoraState.authenticating = Qt.binding(() => authenticating)
+        ValoraPerformance.gameModeActive = Qt.binding(() => game)
+        Probe.deliver = Qt.binding(() => deliver)
+        Probe.accelerated = Qt.binding(() => hardware)
+    }
+}
+""")
+    view = QQuickView()
+    view.engine().addImportPath(tmp)
+    warnings = []
+    view.engine().warnings.connect(lambda errors: warnings.extend(e.toString() for e in errors))
+    view.setSource(QUrl.fromLocalFile(str(folder / "Check.qml")))
+    view.show()
+    page = view.rootObject()
+    assert page, warnings
+    get = page.property
+
+    def change(**values):
+        for name, value in values.items():
+            assert page.setProperty(name, value), name
+
+    def close():
+        change(requested=False)
+        assert not get("held") and not get("showingLoader")
+        wait_for(lambda: get("distance") == get("reveal") == 0)
+
+    change(requested=True)
+    wait_for(lambda: get("started"))
+    assert get("held") and get("captures") == 1 and get("lastDisplay") == "DP-1"
+    wait_for(lambda: get("distance") == 1)
+    assert not get("held") and get("showingLoader") and not get("revealed")
+    change(contentReady=True)
+    wait_for(lambda: get("reveal") == 1)
+    # Switching tabs must not replay the desktop or request another frame.
+    change(contentReady=False, display="HDMI-A-1")
+    assert get("path") == "HDMI-A-1.jpg" and get("reveal") == 1 and not get("showingLoader")
+    change(contentReady=True)
+    assert get("captures") == 1
+    close()
+
+    # No frame returned. Opening still finishes and there is no retry.
+    change(deliver=False, requested=True)
+    wait_for(lambda: get("reveal") == 1)
+    assert not get("held") and get("captures") == 2 and get("lastDisplay") == "HDMI-A-1"
+    close()
+    change(deliver=True, requested=True)
+    wait_for(lambda: get("started"))
+    assert get("held")
+    change(display="DP-3")
+    assert not get("held")
+    close()
+    change(requested=True)
+    wait_for(lambda: get("started"))
+    change(recorded=True)
+    assert not get("held")
+    change(recorded=False, locked=True)
+    assert not get("held") and not get("opened")
+    close()
+    change(locked=False)
+    count = get("captures")
+    for option, value in (("animate", False), ("hardware", False), ("lowPower", True),
+                          ("game", True), ("recorded", True), ("available", False), ("authenticating", True),
+                          ("preference", "wallpaper"), ("preference", "off")):
+        previous = get(option)
+        change(**{option: value}, requested=True)
+        wait_for(lambda: get("started"))
+        if not get("motion"):
+            assert get("reveal") == 1 and not get("showingLoader"), option
+        wait_for(lambda: get("reveal") == 1)
+        assert not get("held") and get("captures") == count, option
+        close()
+        change(**{option: previous})
+    assert not warnings, warnings
+    view.close()
+
+print("Settings opening, one-frame lifetime, hotplug, slow pages and private fallbacks passed")

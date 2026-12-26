@@ -21,7 +21,7 @@ Scope {
 
         visible: presented && !!root.focusedScreen
         screen: root.focusedScreen
-        exclusiveZone: 0
+        exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         WlrLayershell.namespace: "quickshell:valora-settings"
         WlrLayershell.layer: WlrLayer.Overlay
@@ -38,18 +38,10 @@ Scope {
 
         function present(): void {
             closeTimer.stop()
-            const firstPresentation = !panelWindow.presented
-            panelWindow.presented = true
-            if (firstPresentation)
-                workspace.entered = false
-            Qt.callLater(() => {
-                if (ValoraState.settingsOpen)
-                    workspace.entered = true
-            })
+            panelWindow.presented = !ValoraState.screenLocked
         }
 
         function dismissVisual(): void {
-            workspace.entered = false
             closeTimer.restart()
         }
 
@@ -68,6 +60,12 @@ Scope {
 
         Connections {
             target: ValoraState
+
+            function onScreenLockedChanged(): void {
+                if (!ValoraState.screenLocked) return
+                panelWindow.hide()
+                panelWindow.presented = false
+            }
 
             function onSettingsOpenChanged(): void {
                 if (ValoraState.settingsOpen) {
@@ -98,101 +96,144 @@ Scope {
             function onDismissed(): void { panelWindow.hide() }
         }
 
-        Rectangle {
+        ValoraSettingsDepth {
+            id: transition
             anchors.fill: parent
-            color: "transparent"
-
-            MouseArea {
-                anchors.fill: parent
-                onClicked: panelWindow.hide()
-            }
+            output: panelWindow.screen
+            opened: panelWindow.visible && ValoraState.settingsOpen && !ValoraState.screenLocked
+            contentReady: contentLoader.status === Loader.Error || contentLoader.item?.pageReady === true
         }
 
-        ValoraSurface {
-            id: workspace
-            property bool entered: false
+        MouseArea {
+            anchors.fill: parent
+            onClicked: panelWindow.hide()
+        }
 
-            width: Math.min(parent.width - 64, 1130)
-            height: Math.min(parent.height - 96, 790)
+        Item {
+            id: workspace
+            readonly property real progress: transition.reveal
+            readonly property bool compact: width < 900
+            readonly property int rail: contentLoader.item?.railWidth ?? (compact ? 62 : 252)
+            readonly property int gutter: compact ? 8 : 12
+            readonly property int mainOffset: rail + gutter
+            readonly property real split: transition.motion ? (1 - progress) * 18 : 0
+            width: Math.max(1, Math.min(parent.width - (parent.width < 900 ? 44 : 96), 1160))
+            height: Math.max(1, Math.min(parent.height - (parent.height < 630 ? 78 : 104), 810))
             property real dx: 0
             property real dy: 0
             readonly property real roomX: (parent.width - width) / 2
             readonly property real roomY: (parent.height - height) / 2
             x: roomX + Math.max(-roomX, Math.min(roomX, dx))
             y: roomY + Math.max(-roomY, Math.min(roomY, dy))
-            surfaceRadius: ValoraTheme.radiusLarge
-            raised: true
-            showSheen: false
-            showInnerRim: false
-            idleColor: Qt.rgba(
-                ValoraTheme.backgroundElevated.r,
-                ValoraTheme.backgroundElevated.g,
-                ValoraTheme.backgroundElevated.b,
-                1
-            )
-            border.color: ValoraTheme.borderFaint
-            clip: true
-            opacity: entered ? 1 : 0
             focus: ValoraState.settingsOpen
+            opacity: progress
+            scale: transition.motion ? 0.956 + progress * 0.044 : 1
+            transform: Translate { y: workspace.split }
 
-            Loader {
-                id: wallpaperBackdrop
+            // Do not activate controls behind the loading mark.
+            MouseArea {
                 anchors.fill: parent
-                anchors.margins: 1
-                active: ValoraConfig.style.frostedWallpaper === true && !ValoraPerformance.gameModeActive
-                sourceComponent: ValoraGlassBackdrop {
-                    outputName: panelWindow.screen?.name ?? ""
-                    offset: Qt.point(workspace.x + 1, workspace.y + 1)
-                    viewport: Qt.size(panelWindow.width, panelWindow.height)
-                    paneRadius: Math.max(1, workspace.surfaceRadius - 1)
-                }
+                z: 100
+                visible: workspace.progress < 0.6
+                acceptedButtons: Qt.AllButtons
             }
 
-            transform: Translate {
-                y: workspace.entered || !ValoraMotion.panelTransformEnabled ? 0 : 10
-                Behavior on y {
-                    enabled: ValoraMotion.panelTransformEnabled
-                    NumberAnimation {
-                        duration: workspace.entered
-                            ? ValoraMotion.panelEnterDuration : ValoraMotion.panelExitDuration
-                        easing.type: workspace.entered ? ValoraMotion.easeEnter : ValoraMotion.easeExit
+            ValoraSurface {
+                id: railPanel
+                x: -workspace.split
+                width: workspace.rail
+                height: workspace.height
+                surfaceRadius: ValoraTheme.radiusHero
+                idleColor: Qt.alpha(ValoraTheme.surfaceDeep, 1)
+                idleBorderColor: ValoraTheme.borderStrong
+                showInnerRim: false
+                MouseArea { anchors.fill: parent }
+            }
+
+            ValoraSurface {
+                id: mainPanel
+                x: workspace.mainOffset + workspace.split
+                width: Math.max(1, workspace.width - workspace.mainOffset)
+                height: workspace.height
+                surfaceRadius: ValoraTheme.radiusHero
+                idleColor: Qt.alpha(ValoraTheme.background, 0.98)
+                idleBorderColor: ValoraTheme.borderStrong
+                showInnerRim: false
+                MouseArea { anchors.fill: parent }
+
+                Loader {
+                    id: wallpaperBackdrop
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    active: ValoraConfig.style.frostedWallpaper === true && !ValoraPerformance.gameModeActive
+                    sourceComponent: ValoraGlassBackdrop {
+                        outputName: panelWindow.screen?.name ?? ""
+                        offset: Qt.point(workspace.x + mainPanel.x + 1, workspace.y + 1)
+                        viewport: Qt.size(panelWindow.width, panelWindow.height)
+                        paneRadius: Math.max(1, mainPanel.surfaceRadius - 1)
                     }
                 }
-            }
-
-            Behavior on opacity {
-                enabled: ValoraMotion.panelMotionEnabled
-                NumberAnimation {
-                    duration: workspace.entered
-                        ? ValoraMotion.panelEnterDuration : ValoraMotion.panelExitDuration
-                    easing.type: workspace.entered ? ValoraMotion.easeEnter : ValoraMotion.easeExit
+                Rectangle {
+                    anchors.fill: wallpaperBackdrop
+                    visible: wallpaperBackdrop.item?.ready === true
+                    color: Qt.alpha(ValoraTheme.background, 0.26)
+                    radius: mainPanel.surfaceRadius - 1
                 }
             }
 
-            ValoraSettingsContentV3 {
-                id: settingsContent
-                wallpaperVisible: wallpaperBackdrop.active && wallpaperBackdrop.item?.ready === true
+            Loader {
+                id: contentLoader
                 anchors.fill: parent
                 anchors.topMargin: 52
+                anchors.bottomMargin: 7
+                active: panelWindow.presented
+                asynchronous: transition.motion
+                sourceComponent: ValoraSettingsContentV3 {
+                    opening: transition.motion && !transition.revealed
+                    gap: workspace.gutter
+                    split: workspace.split
+                    outputName: panelWindow.screen?.name ?? ""
+                    wallpaperPreviewUrl: transition.picture
+                }
             }
 
             Text {
+                visible: contentLoader.status === Loader.Error
+                anchors.centerIn: mainPanel
                 font.family: ValoraTheme.interfaceFont
-                x: 22
-                y: 18
-                width: Math.max(0, workspace.width - settingsSearch.width - 110)
-                height: 24
+                font.pixelSize: 14
+                color: ValoraTheme.error
+                text: qsTr("Could not load settings.")
+            }
+
+            Text {
+                visible: !workspace.compact
+                anchors.left: railPanel.left
+                anchors.leftMargin: 21
+                y: 17
+                width: workspace.rail - 63
                 text: qsTr("Settings")
-                color: ValoraTheme.text
-                font.pixelSize: 13
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: 16
                 font.weight: Font.DemiBold
+                color: ValoraTheme.text
                 elide: Text.ElideRight
+            }
+
+            ValoraIcon {
+                x: railPanel.x + (workspace.compact ? (workspace.rail - width) / 2 : workspace.rail - width - 18)
+                y: (52 - height) / 2
+                text: "drag_indicator"
+                rotation: 90
+                iconSize: 18
+                color: titleDrag.containsMouse ? ValoraTheme.accent : ValoraTheme.textMuted
             }
 
             MouseArea {
                 id: titleDrag
                 width: Math.max(0, settingsSearch.x - 6)
-                height: 56
+                height: 52
+                hoverEnabled: true
                 cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                 property point start
                 onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
@@ -206,7 +247,7 @@ Scope {
 
             ValoraIconButton {
                 z: 50
-                anchors { top: parent.top; right: parent.right; topMargin: 17; rightMargin: 52 }
+                anchors { top: parent.top; right: mainPanel.right; topMargin: 13; rightMargin: 51 }
                 buttonSize: 28
                 iconSize: 16
                 icon: "undo"
@@ -218,34 +259,19 @@ Scope {
 
             ValoraSettingsSearch {
                 id: settingsSearch
-                // Give focus back to the panel before the next page is built.
-                // Clearing a text input alone leaves keyboard focus unowned.
+                // The workspace is a plain Item so it can reclaim focus on
+                // Esc. A focus scope would forward it to the same input.
                 onDismissed: workspace.forceActiveFocus()
                 visible: true
                 z: 50
-                width: Math.min(690, Math.max(160, workspace.width - 275))
+                width: Math.min(710, Math.max(100, mainPanel.width - 112))
                 maximumResultsHeight: Math.max(120, workspace.height - 110)
                 height: 34
                 anchors {
                     top: parent.top
-                    right: parent.right
-                    topMargin: 15
+                    right: mainPanel.right
+                    topMargin: 10
                     rightMargin: 92
-                }
-                opacity: workspace.entered ? 1 : 0
-
-                transform: Translate {
-                    y: workspace.entered || !ValoraMotion.transformMotionEnabled ? 0 : -5
-                    Behavior on y {
-                        NumberAnimation {
-                            duration: ValoraMotion.standard
-                            easing.type: ValoraMotion.easeEmphasized
-                        }
-                    }
-                }
-
-                Behavior on opacity {
-                    NumberAnimation { duration: ValoraMotion.standard }
                 }
             }
 
@@ -261,21 +287,17 @@ Scope {
                 z: 50
                 anchors {
                     top: parent.top
-                    right: parent.right
-                    topMargin: 17
-                    rightMargin: 18
+                    right: mainPanel.right
+                    topMargin: 13
+                    rightMargin: 14
                 }
                 buttonSize: 28
                 iconSize: 13
                 icon: "close"
+                Accessible.name: qsTr("Close")
                 transparentIdle: true
                 showSheen: false
-                opacity: workspace.entered ? 1 : 0
                 onClicked: panelWindow.hide()
-
-                Behavior on opacity {
-                    NumberAnimation { duration: ValoraMotion.standard }
-                }
             }
 
             Keys.onPressed: event => {

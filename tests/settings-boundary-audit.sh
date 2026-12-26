@@ -10,6 +10,7 @@ fail() {
 }
 
 settings='modules/valora/ValoraSettings.qml'
+depth='modules/valora/ValoraSettingsDepth.qml'
 search='modules/valora/ValoraSettingsSearch.qml'
 content='modules/valora/ValoraSettingsContentV3.qml'
 navigation='modules/valora/ValoraSettingsNavigation.qml'
@@ -65,6 +66,17 @@ for registration in \
 done
 
 rg -q 'ValoraSettingsContentV3[[:space:]]*\{' "$settings" || fail 'Settings window is not routed through Settings V3'
+rg -Fq 'ValoraSettingsDepth {' "$settings" || fail 'Settings opening transition is detached'
+rg -Fq 'contentLoader.item?.pageReady' "$settings" || fail 'Settings loading indicator must wait for the real page'
+rg -Fq 'exclusionMode: ExclusionMode.Ignore' "$settings" || fail 'Settings opening leaves the bar exposed'
+for guard in 'live: false' 'paintCursor: false' '!ValoraState.screenLocked' '!ValoraContext.recording' \
+  '!ValoraState.authenticating' 'mode === "desktop"' 'root.releaseFrame()' 'root.begin(false)'; do
+  rg -Fq "$guard" "$depth" || fail "Settings still frame lost its privacy or timeout guard: $guard"
+done
+if rg -q 'grabToImage|saveToFile|Process[[:space:]]*\{|execDetached|FileView|XMLHttpRequest|captureFrame\(' "$depth"; then
+  fail 'The Settings transition must not persist, transmit or repeatedly capture frames'
+fi
+test -s modules/valora/shaders/settings-depth.frag.qsb || fail 'Settings blur shader is missing'
 if rg -n 'ValoraState\.settingsPage|^[[:space:]]*property string settingsPage:' modules/valora; then
   fail 'legacy Settings page state returned to runtime'
 fi

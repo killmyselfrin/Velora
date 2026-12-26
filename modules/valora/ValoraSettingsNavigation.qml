@@ -18,7 +18,7 @@ Item {
 
     signal pageRequested(int index)
 
-    implicitWidth: compact ? 62 : 238
+    implicitWidth: compact ? 62 : 252
 
     property var collapsed: ({})
 
