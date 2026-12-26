@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
@@ -14,93 +15,120 @@ Scope {
         ?? Quickshell.screens[0]
     readonly property var flow: agent.flow
     readonly property bool responseVisible: root.flow?.responseVisible ?? false
-    readonly property bool interactionAvailable: (root.flow?.isResponseRequired ?? false) && !root.submitting
+    readonly property bool interactionAvailable: !!root.flow?.isResponseRequired && !root.submitting
+        && agent.isActive && !root.cancelled && !ValoraState.screenLocked && !!root.focusedScreen
+    readonly property string message: String(root.flow?.message ?? "").trim()
+    readonly property string actionId: String(root.flow?.actionId ?? "").trim()
     readonly property string supplementaryMessage: String(root.flow?.supplementaryMessage ?? "").trim()
     readonly property bool supplementaryIsError: root.flow?.supplementaryIsError ?? false
-    property bool submitting: false
-
-    readonly property string message: {
-        const value = String(root.flow?.message ?? "").trim()
-        return value.endsWith(".") ? value.slice(0, -1) : value
-    }
+    readonly property bool hasError: root.retrying || (root.supplementaryIsError && !!root.supplementaryMessage)
     readonly property string prompt: {
-        const value = String(root.flow?.inputPrompt ?? "").trim()
-        const cleaned = value.endsWith(":") ? value.slice(0, -1) : value
-        return cleaned.length > 0 ? cleaned : (root.responseVisible ? qsTr("Input") : qsTr("Password"))
+        const value = String(root.flow?.inputPrompt ?? "").trim().replace(/:$/, "")
+        return value || (root.responseVisible ? qsTr("Response") : qsTr("Password"))
     }
+    property bool submitting: false
+    property bool retrying: false
+    property bool cancelled: false
 
     function focusInput(): void {
-        if (root.interactionAvailable)
-            Qt.callLater(inputField.forceActiveFocus)
+        Qt.callLater(() => {
+            if (!authWindow.visible) return
+            if (root.interactionAvailable) inputField.forceActiveFocus()
+            else dialog.forceActiveFocus()
+        })
     }
 
     function preparePrompt(): void {
-        root.submitting = false
         inputField.text = ""
+        root.submitting = false
         root.focusInput()
     }
 
     function cancel(): void {
-        if (root.flow)
-            root.flow.cancelAuthenticationRequest()
+        inputField.text = ""
+        if (!root.flow || root.cancelled) return
+        root.cancelled = true
+        root.flow.cancelAuthenticationRequest()
     }
 
     function submit(): void {
-        if (!root.flow || !root.interactionAvailable)
-            return
+        if (!root.flow || !root.interactionAvailable) return
         root.submitting = true
+        root.retrying = false
+        // The native flow is the only recipient. No response property,
+        // command, clipboard entry or asynchronous binding holds a copy.
         root.flow.submit(inputField.text)
+        inputField.text = ""
+        root.focusInput()
+    }
+
+    function startRequest(): void {
+        root.cancelled = false
+        root.retrying = false
+        root.preparePrompt()
+        details.contentY = 0
+        if (ValoraState.screenLocked) root.cancel()
     }
 
     PolkitAgent {
         id: agent
-
-        onAuthenticationRequestStarted: {
-            root.submitting = false
+        onAuthenticationRequestStarted: root.startRequest()
+        onIsActiveChanged: {
+            if (isActive) root.focusInput()
+            else {
+                inputField.text = ""
+                root.submitting = false
+                root.retrying = false
+            }
+        }
+        onFlowChanged: {
             inputField.text = ""
-            root.focusInput()
+            root.cancelled = false
+            root.submitting = false
+            root.retrying = false
+        }
+    }
+
+    Connections {
+        target: ValoraState
+        function onScreenLockedChanged(): void {
+            if (ValoraState.screenLocked && root.flow) root.cancel()
         }
     }
 
     Connections {
         target: root.flow
         ignoreUnknownSignals: true
-
         function onIsResponseRequiredChanged(): void {
-            if (root.flow?.isResponseRequired)
-                root.preparePrompt()
+            if (root.flow?.isResponseRequired) root.preparePrompt()
+            else inputField.text = ""
         }
-
         function onInputPromptChanged(): void {
-            if (root.flow?.isResponseRequired)
-                root.preparePrompt()
+            root.retrying = false
+            if (root.flow?.isResponseRequired) root.preparePrompt()
         }
-
-        function onAuthenticationFailed(): void { root.preparePrompt() }
-        function onAuthenticationSucceeded(): void { root.submitting = true }
-        function onAuthenticationRequestCancelled(): void {
-            root.submitting = false
+        function onResponseVisibleChanged(): void { inputField.text = "" }
+        function onAuthenticationFailed(): void {
+            root.retrying = true
+            root.preparePrompt()
+            if (authWindow.visible && ValoraMotion.panelTransformEnabled) shake.restart()
+        }
+        function onAuthenticationSucceeded(): void {
             inputField.text = ""
+            root.submitting = true
         }
-    }
-
-    Connections {
-        target: agent
-        function onIsActiveChanged(): void {
-            if (!agent.isActive) {
-                root.submitting = false
-                inputField.text = ""
-            } else {
-                root.focusInput()
-            }
+        function onAuthenticationRequestCancelled(): void {
+            inputField.text = ""
+            root.cancelled = true
+            root.submitting = false
         }
     }
 
     PanelWindow {
         id: authWindow
-
         screen: root.focusedScreen
-        visible: agent.isActive
+        visible: agent.isActive && !!root.flow && !!root.focusedScreen
+            && !ValoraState.screenLocked && !root.cancelled
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         exclusiveZone: 0
@@ -115,291 +143,302 @@ Scope {
             right: true
         }
 
+        property real reveal: 0
+        readonly property real entrance: ValoraMotion.panelTransformEnabled ? 1 - reveal : 0
+        readonly property bool compact: width < 500 || height < 400
         onVisibleChanged: {
             if (visible) {
-                dialog.entered = false
-                Qt.callLater(() => dialog.entered = true)
+                Qt.callLater(() => { if (authWindow.visible) authWindow.reveal = 1 })
+                root.focusInput()
             } else {
-                dialog.entered = false
+                inputField.text = ""
+                reveal = 0
+                shake.stop()
+                nudge.x = 0
             }
+        }
+        Behavior on reveal {
+            enabled: authWindow.visible && ValoraMotion.panelMotionEnabled
+            NumberAnimation { duration: ValoraMotion.panelEnterDuration; easing.type: ValoraMotion.easeEmphasized }
         }
 
         Rectangle {
             anchors.fill: parent
             color: ValoraTheme.dark
-                ? Qt.rgba(0.005, 0.008, 0.018, 0.72)
-                : Qt.rgba(0.14, 0.13, 0.12, 0.28)
-            opacity: dialog.entered ? 1 : 0
-
-            Behavior on opacity {
-                NumberAnimation { duration: ValoraMotion.standard; easing.type: ValoraMotion.easeStandard }
-            }
-
+                ? Qt.rgba(0.005, 0.008, 0.018, 0.44)
+                : Qt.rgba(0.08, 0.08, 0.12, 0.24)
+            opacity: authWindow.reveal
             MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
         }
 
         ValoraSurface {
             id: dialog
-            property bool entered: false
+            objectName: "authDialog"
+            readonly property int inset: authWindow.compact ? 14 : 22
+            readonly property int gap: authWindow.compact ? 10 : 15
+            readonly property real fixedHeight: header.height + field.height + actions.height + inset * 2 + gap * 3
 
-            width: Math.min(parent.width - 80, 460)
-            implicitHeight: content.implicitHeight + 40
-            height: implicitHeight
             anchors.centerIn: parent
-            surfaceRadius: 16
+            anchors.verticalCenterOffset: authWindow.entrance * 14
+            width: Math.max(1, Math.min(parent.width - 28, 456))
+            height: fixedHeight + details.height
+            surfaceRadius: ValoraTheme.radiusHero
             raised: true
+            color: ValoraTheme.backgroundElevated
             showSheen: false
+            showInnerRim: false
             border.color: ValoraTheme.borderStrong
-            opacity: entered ? 1 : 0
+            opacity: authWindow.reveal
+            scale: 1 - authWindow.entrance * 0.035
+            focus: true
+            Accessible.role: Accessible.Dialog
+            Accessible.name: qsTr("Authentication required")
+            Keys.onEscapePressed: root.cancel()
 
-            Behavior on opacity {
-                NumberAnimation { duration: ValoraMotion.standard; easing.type: ValoraMotion.easeStandard }
-            }
-
-            Rectangle {
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                    top: parent.top
-                    leftMargin: 18
-                    rightMargin: 18
-                }
-                height: 1
-                color: ValoraTheme.accent
-                opacity: 0.42
-            }
-
-            Keys.onPressed: event => {
-                if (event.key === Qt.Key_Escape) {
-                    root.cancel()
-                    event.accepted = true
-                }
-            }
-
-            ColumnLayout {
-                id: content
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                    top: parent.top
-                    margins: 20
-                }
-                spacing: 11
+            Column {
+                x: dialog.inset
+                y: dialog.inset
+                width: parent.width - 2 * dialog.inset
+                spacing: dialog.gap
 
                 RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 11
-
+                    id: header
+                    width: parent.width
+                    spacing: 13
                     Rectangle {
-                        Layout.preferredWidth: 3
-                        Layout.preferredHeight: 38
-                        radius: 1.5
-                        color: ValoraTheme.accent
-                    }
-
-                    ValoraSurface {
-                        Layout.preferredWidth: 38
-                        Layout.preferredHeight: 38
-                        surfaceRadius: 11
-                        active: true
-                        showSheen: false
-
+                        Layout.preferredWidth: authWindow.compact ? 38 : 48
+                        Layout.preferredHeight: Layout.preferredWidth
+                        radius: width / 2
+                        color: ValoraTheme.accentSoft
+                        border.color: ValoraTheme.accentBorder
+                        scale: 1 - 0.28 * authWindow.entrance
                         ValoraIcon {
                             anchors.centerIn: parent
-                            text: "security"
-                            iconSize: 20
-                            fill: 1
-                            symbolWeight: 540
+                            text: "verified_user"
+                            iconSize: authWindow.compact ? 22 : 27
+                            fill: 0.14
+                            rotation: -14 * authWindow.entrance
                             color: ValoraTheme.accent
                         }
                     }
-
                     ColumnLayout {
+                        spacing: 3
                         Layout.fillWidth: true
-                        spacing: 1
-
                         Text {
                             Layout.fillWidth: true
                             text: qsTr("Authentication required")
-                            color: ValoraTheme.text
-                            font.pixelSize: 14
+                            font.family: ValoraTheme.interfaceFont
+                            font.pixelSize: authWindow.compact ? 16 : 19
                             font.weight: Font.DemiBold
-                            elide: Text.ElideRight
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            visible: root.message.length > 0
-                            text: root.message
-                            color: ValoraTheme.textFaint
+                            color: ValoraTheme.text
                             wrapMode: Text.Wrap
-                            font.pixelSize: 8
-                            lineHeight: 1.18
+                        }
+                        Text {
+                            objectName: "authAction"
+                            Layout.fillWidth: true
+                            visible: !!root.actionId
+                            text: root.actionId
+                            textFormat: Text.PlainText
+                            font.family: ValoraTheme.interfaceFont
+                            font.pixelSize: 12
+                            color: ValoraTheme.textMuted
+                            elide: Text.ElideMiddle
+                            HoverHandler { id: actionHover }
+                            ValoraHint { visible: actionHover.hovered && parent.truncated; text: parent.text }
                         }
                     }
                 }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: ValoraTheme.borderFaint
-                }
+                // Keep the response and both actions reachable even with
+                // lengthy messages, repeated prompts or a small output.
+                Flickable {
+                    id: details
+                    objectName: "authDetails"
+                    width: parent.width
+                    height: Math.min(contentHeight, Math.max(32, authWindow.height - dialog.fixedHeight - 28))
+                    contentWidth: width
+                    contentHeight: copy.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
+                    clip: true
+                    Controls.ScrollBar.vertical: Controls.ScrollBar { policy: Controls.ScrollBar.AsNeeded }
+                    activeFocusOnTab: contentHeight > height
+                    Keys.onDownPressed: contentY = Math.min(contentHeight - height, contentY + 28)
+                    Keys.onUpPressed: contentY = Math.max(0, contentY - 28)
+                    Keys.onPressed: event => {
+                        if (event.key !== Qt.Key_PageUp && event.key !== Qt.Key_PageDown) return
+                        const delta = (event.key === Qt.Key_PageUp ? -1 : 1) * height * 0.8
+                        contentY = Math.max(0, Math.min(contentHeight - height, contentY + delta))
+                        event.accepted = true
+                    }
 
-                ValoraSurface {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: supplementaryText.implicitHeight + 18
-                    visible: root.supplementaryMessage.length > 0
-                    surfaceRadius: 9
-                    showSheen: false
-                    color: ValoraTheme.surfaceDeep
-                    border.color: root.supplementaryIsError ? ValoraTheme.critical : ValoraTheme.borderFaint
-
-                    Text {
-                        id: supplementaryText
-                        anchors {
-                            left: parent.left
-                            right: parent.right
-                            verticalCenter: parent.verticalCenter
-                            margins: 10
+                    Column {
+                        id: copy
+                        width: parent.width - 12
+                        spacing: 9
+                        Text {
+                            objectName: "authMessage"
+                            width: parent.width
+                            visible: !!root.message
+                            text: root.message
+                            textFormat: Text.PlainText
+                            font.family: ValoraTheme.interfaceFont
+                            font.pixelSize: 14
+                            lineHeight: 1.16
+                            color: ValoraTheme.text
+                            wrapMode: Text.Wrap
                         }
-                        text: root.supplementaryMessage
-                        color: root.supplementaryIsError ? ValoraTheme.critical : ValoraTheme.textMuted
-                        wrapMode: Text.Wrap
-                        font.pixelSize: 8
-                        lineHeight: 1.16
-
-                        Behavior on color { ColorAnimation { duration: ValoraMotion.micro } }
+                        Text {
+                            objectName: "authNotice"
+                            width: parent.width
+                            visible: !!text
+                            text: root.supplementaryMessage || (root.retrying ? qsTr("Authentication failed. Try again.") : "")
+                            textFormat: Text.PlainText
+                            font.family: ValoraTheme.interfaceFont
+                            font.pixelSize: 13
+                            color: root.hasError ? ValoraTheme.critical : ValoraTheme.textMuted
+                            wrapMode: Text.Wrap
+                        }
+                        Text {
+                            width: parent.width
+                            visible: root.interactionAvailable || root.submitting
+                            text: root.prompt
+                            textFormat: Text.PlainText
+                            font.family: ValoraTheme.interfaceFont
+                            font.pixelSize: 12
+                            font.weight: Font.DemiBold
+                            color: ValoraTheme.textMuted
+                            wrapMode: Text.Wrap
+                        }
                     }
                 }
 
-                Text {
-                    Layout.fillWidth: true
-                    text: root.prompt
-                    color: ValoraTheme.textMuted
-                    font.pixelSize: 8
-                    font.weight: Font.DemiBold
-                }
-
                 ValoraSurface {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 44
-                    surfaceRadius: 10
-                    hovered: inputField.activeFocus
+                    id: field
+                    width: parent.width
+                    height: authWindow.compact ? 42 : 48
+                    showInnerRim: false
                     showSheen: false
+                    surfaceRadius: ValoraTheme.radius
                     color: ValoraTheme.surfaceDeep
-                    border.color: inputField.activeFocus ? ValoraTheme.accentBorder : ValoraTheme.borderFaint
+                    border.color: root.hasError ? ValoraTheme.critical
+                        : inputField.activeFocus ? ValoraTheme.accent : ValoraTheme.borderStrong
+                    transform: Translate { id: nudge }
+                    SequentialAnimation {
+                        id: shake
+                        NumberAnimation { target: nudge; property: "x"; to: -5; duration: 45 }
+                        NumberAnimation { target: nudge; property: "x"; to: 4; duration: 60 }
+                        NumberAnimation { target: nudge; property: "x"; to: 0; duration: 70 }
+                    }
+
+                    ValoraIcon {
+                        anchors.left: parent.left
+                        anchors.leftMargin: 13
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.responseVisible ? "keyboard" : "lock"
+                        color: inputField.activeFocus ? ValoraTheme.accent : ValoraTheme.textMuted
+                        iconSize: 20
+                    }
 
                     TextInput {
                         id: inputField
+                        objectName: "authResponse"
                         anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
+                        anchors.leftMargin: 44
+                        anchors.rightMargin: 14
                         verticalAlignment: TextInput.AlignVCenter
                         enabled: root.interactionAvailable
+                        activeFocusOnTab: enabled
+                        Accessible.name: root.prompt
                         color: ValoraTheme.text
-                        selectionColor: ValoraTheme.accentSoft
-                        selectedTextColor: ValoraTheme.text
+                        selectionColor: ValoraTheme.accent
+                        selectedTextColor: ValoraTheme.onAccent
                         echoMode: root.responseVisible ? TextInput.Normal : TextInput.Password
-                        font.pixelSize: 10
+                        passwordMaskDelay: 0
+                        inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                            | (root.responseVisible ? 0 : Qt.ImhHiddenText)
+                        font.family: ValoraTheme.interfaceFont
+                        font.pixelSize: 16
                         clip: true
                         onAccepted: root.submit()
-
-                        Keys.onPressed: event => {
-                            if (event.key === Qt.Key_Escape) {
-                                root.cancel()
-                                event.accepted = true
-                            }
-                        }
+                        Keys.onEscapePressed: root.cancel()
                     }
-
-                    Text {
-                        anchors {
-                            left: parent.left
-                            leftMargin: 12
-                            verticalCenter: parent.verticalCenter
+                    Rectangle {
+                        visible: authWindow.visible && root.submitting
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 1
+                        width: parent.width * 0.26
+                        height: 2
+                        radius: 1
+                        color: ValoraTheme.accent
+                        x: (parent.width - width) / 2
+                        SequentialAnimation on x {
+                            running: authWindow.visible && root.submitting && ValoraMotion.panelTransformEnabled
+                            loops: Animation.Infinite
+                            NumberAnimation { from: 12; to: field.width * 0.74 - 12; duration: 650; easing.type: Easing.InOutSine }
+                            NumberAnimation { from: field.width * 0.74 - 12; to: 12; duration: 650; easing.type: Easing.InOutSine }
                         }
-                        visible: inputField.text.length === 0 && !inputField.activeFocus
-                        text: root.prompt
-                        color: ValoraTheme.textFaint
-                        font.pixelSize: 9
                     }
                 }
 
                 RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    Item { Layout.fillWidth: true }
-
+                    id: actions
+                    width: parent.width
+                    spacing: 10
                     AuthButton {
-                        title: qsTr("Cancel")
-                        onTriggered: root.cancel()
+                        objectName: "authCancel"
+                        text: qsTr("Cancel")
+                        onClicked: root.cancel()
                     }
                     AuthButton {
-                        title: root.interactionAvailable ? qsTr("Authenticate") : qsTr("Checking…")
+                        objectName: "authSubmit"
+                        text: root.interactionAvailable ? qsTr("Authenticate") : qsTr("Checking…")
                         primary: true
                         enabled: root.interactionAvailable
-                        onTriggered: root.submit()
+                        onClicked: root.submit()
                     }
                 }
             }
         }
     }
 
-    component AuthButton: ValoraSurface {
+    component AuthButton: Controls.Button {
         id: button
-        required property string title
         property bool primary: false
-        signal triggered()
-
-        Layout.preferredWidth: primary ? 128 : 96
-        Layout.preferredHeight: 36
-        surfaceRadius: 9
-        active: primary
-        transparentIdle: !primary && !hovered
-        showSheen: false
-        interactive: true
-        hovered: pointer.containsMouse || activeFocus
-        pressed: pointer.pressed
-        hoverScale: 1
-        pressedScale: 1
-        activeFocusOnTab: enabled
+        Layout.fillWidth: true
+        Layout.preferredWidth: primary ? 6 : 4
+        Layout.minimumWidth: 0
+        Layout.preferredHeight: authWindow.compact ? 36 : 40
+        padding: 5
+        focusPolicy: Qt.StrongFocus
+        Accessible.name: text
         opacity: enabled ? 1 : ValoraMotion.disabledOpacity
-        border.color: primary ? ValoraTheme.accentBorder
-            : hovered ? ValoraTheme.borderStrong : ValoraTheme.borderFaint
-
-        Text {
-            anchors.centerIn: parent
-            text: button.title
-            color: button.primary ? ValoraTheme.accent
-                : button.hovered ? ValoraTheme.text : ValoraTheme.textMuted
-            font.pixelSize: 8
+        Keys.onReturnPressed: if (enabled) clicked()
+        Keys.onEnterPressed: if (enabled) clicked()
+        HoverHandler { cursorShape: button.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor }
+        background: ValoraSurface {
+            surfaceRadius: ValoraTheme.radius
+            showSheen: false
+            showInnerRim: false
+            pressed: button.down
+            hovered: button.hovered
+            idleColor: button.primary ? ValoraTheme.accent : ValoraTheme.surfaceSubtle
+            hoverColor: button.primary ? Qt.tint(ValoraTheme.accent, ValoraTheme.highlight) : ValoraTheme.surfaceHover
+            pressedColor: button.primary ? ValoraTheme.accent : ValoraTheme.surfacePressed
+            border.color: button.activeFocus ? (button.primary ? ValoraTheme.onAccent : ValoraTheme.accent)
+                : button.primary ? "transparent" : ValoraTheme.borderStrong
+            border.width: button.activeFocus ? 2 : 1
+        }
+        contentItem: Text {
+            text: button.text
+            color: button.primary ? ValoraTheme.onAccent : ValoraTheme.text
+            font.family: ValoraTheme.interfaceFont
+            font.pixelSize: 13
             font.weight: Font.DemiBold
-
-            Behavior on color { ColorAnimation { duration: ValoraMotion.micro } }
-        }
-
-        MouseArea {
-            id: pointer
-            anchors.fill: parent
-            enabled: button.enabled
-            hoverEnabled: true
-            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onPressed: button.forceActiveFocus()
-            onClicked: button.triggered()
-        }
-
-        Keys.onPressed: event => {
-            if (!button.enabled)
-                return
-            if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                button.triggered()
-                event.accepted = true
-            }
-        }
-
-        Behavior on opacity {
-            NumberAnimation { duration: ValoraMotion.micro; easing.type: ValoraMotion.easeStandard }
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: 11
+            elide: Text.ElideRight
         }
     }
 }
