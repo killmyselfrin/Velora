@@ -273,6 +273,7 @@ QtObject {
         { section: "wallpapers", key: "wallpaperDirectory", label: qsTr("Wallpaper directory"), detail: qsTr("Wallpapers") },
         { section: "interface", key: "cursor", label: qsTr("Mouse cursor"), detail: "Iris · Frost · Ink", description: "cursor pointer", icon: "mouse" },
         { section: "interface", key: "fish", label: qsTr("Fish terminal theme"), detail: "Valora Nocturne", icon: "terminal" },
+        { section: "interface", key: "appTransparency", label: qsTr("App transparency"), detail: qsTr("Appearance"), description: "window opacity transparency app class Hyprland прозрачность окон приложений", icon: "opacity" },
         { section: "bar", key: "barChromaticFlow", label: qsTr("Wallpaper gradient"), detail: qsTr("Bar Studio") },
         { section: "bar", key: "barHeight", label: qsTr("Bar height"), detail: qsTr("Bar Studio") },
         { section: "bar", key: "barAutoHide", label: qsTr("Auto-hide bar"), detail: qsTr("Bar Studio") },

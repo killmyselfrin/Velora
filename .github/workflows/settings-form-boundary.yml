@@ -31,6 +31,14 @@ on:
       - 'modules/valora/services/ValoraMonitorManager.qml'
       - 'translations/valora/ru_RU*.json'
       - 'tests/test-time-source.py'
+      - 'modules/valora/ValoraAppTransparency.qml'
+      - 'modules/valora/ValoraAppearanceStudio.qml'
+      - 'modules/valora/ValoraAdaptiveIcon.qml'
+      - 'modules/valora/config/AppTransparency.js'
+      - 'modules/valora/config/ValoraConfig.qml'
+      - 'scripts/hyprland-sync.py'
+      - 'tests/test-app-transparency.py'
+      - 'tests/test-window-rules-ui.py'
       - 'tests/test-settings-policies.py'
       - 'assets/icons/valora*.svg'
       - 'tests/test-settings-routes.py'
@@ -90,6 +98,14 @@ on:
       - 'modules/valora/services/ValoraMonitorManager.qml'
       - 'translations/valora/ru_RU*.json'
       - 'tests/test-time-source.py'
+      - 'modules/valora/ValoraAppTransparency.qml'
+      - 'modules/valora/ValoraAppearanceStudio.qml'
+      - 'modules/valora/ValoraAdaptiveIcon.qml'
+      - 'modules/valora/config/AppTransparency.js'
+      - 'modules/valora/config/ValoraConfig.qml'
+      - 'scripts/hyprland-sync.py'
+      - 'tests/test-app-transparency.py'
+      - 'tests/test-window-rules-ui.py'
       - 'tests/test-settings-policies.py'
       - 'assets/icons/valora*.svg'
       - 'tests/test-settings-routes.py'
@@ -150,6 +166,8 @@ jobs:
           python tests/test-settings-routes.py
           python tests/test-time-source.py
           python tests/test-settings-policies.py
+          python tests/test-app-transparency.py
+          python tests/test-window-rules-ui.py
           python tests/test-wallpaper-target.py
           python tests/test-vela.py
           python tests/test-system-panel.py

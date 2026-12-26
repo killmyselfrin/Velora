@@ -149,56 +149,15 @@ Item {
         }
     }
 
-    RowLayout {
+    ValoraSettingsTabs {
         id: tabBar
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
-        anchors.topMargin: 8
-        visible: root.tabs.length > 0
+        y: 8
         width: Math.min(parent.width - 24, 540)
-        height: 36
-        spacing: 4
-        Repeater {
-            model: root.tabs
-            delegate: ValoraSurface {
-                id: tab
-                required property string modelData
-                required property int index
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                Layout.fillHeight: true
-                active: root.subpage === index
-                activeColor: ValoraTheme.accentSoft
-                activeBorderColor: ValoraTheme.accentBorder
-                hovered: tabMouse.containsMouse || activeFocus
-                activeFocusOnTab: true
-                surfaceRadius: ValoraTheme.radiusSmall
-                Accessible.role: Accessible.PageTab
-                Accessible.name: modelData
-                Accessible.selected: active
-                Accessible.onPressAction: root.selectTab(index)
-                Keys.onSpacePressed: root.selectTab(index)
-                Keys.onReturnPressed: root.selectTab(index)
-                Text {
-                    font.family: ValoraTheme.interfaceFont
-                    anchors.centerIn: parent
-                    width: parent.width - 10
-                    horizontalAlignment: Text.AlignHCenter
-                    elide: Text.ElideRight
-                    text: tab.modelData
-                    color: tab.active ? ValoraTheme.accent : ValoraTheme.textMuted
-                    font.pixelSize: 12
-                    font.weight: Font.DemiBold
-                }
-                MouseArea {
-                    id: tabMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.selectTab(tab.index)
-                }
-            }
-        }
+        visible: root.tabs.length > 0
+        labels: root.tabs
+        currentIndex: root.subpage
+        onChosen: index => root.selectTab(index)
     }
 
     Flickable {

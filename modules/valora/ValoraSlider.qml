@@ -15,6 +15,9 @@ FocusScope {
     property int handleWidth: handleSize
     property int handleHeight: handleSize
     signal moved(real value)
+    // Work that restarts external services should run on release, not on
+    // every intermediate mouse sample. Keyboard and wheel steps commit once.
+    signal committed(real value)
 
     readonly property real span: Math.max(0.000001, to - from)
     readonly property real normalizedValue: Math.max(0, Math.min(1, (value - from) / span))
@@ -57,7 +60,12 @@ FocusScope {
 
     function nudge(direction: int): void {
         const increment = stepSize > 0 ? stepSize : span / 100
-        root.moved(root.snapped(root.value + increment * direction))
+        root.commitStep(root.snapped(root.value + increment * direction))
+    }
+
+    function commitStep(next: real): void {
+        root.moved(next)
+        root.committed(next)
     }
 
     Behavior on opacity {
@@ -139,7 +147,11 @@ FocusScope {
             if (pressed)
                 root.applyX(mouse.x)
         }
-        onReleased: mouse => root.applyX(mouse.x)
+        onReleased: mouse => {
+            const next = root.valueForX(mouse.x)
+            root.applyX(mouse.x)
+            root.committed(next)
+        }
         onWheel: wheel => {
             if (!root.wheelEnabled)
                 return
@@ -159,10 +171,10 @@ FocusScope {
             root.nudge(1)
             event.accepted = true
         } else if (event.key === Qt.Key_Home) {
-            root.moved(root.from)
+            root.commitStep(root.from)
             event.accepted = true
         } else if (event.key === Qt.Key_End) {
-            root.moved(root.to)
+            root.commitStep(root.to)
             event.accepted = true
         }
     }

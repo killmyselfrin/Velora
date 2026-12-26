@@ -91,40 +91,14 @@ Item {
     property bool transitions: false
     onTransitionsChanged: scroller.contentY = 0
 
-    RowLayout {
+    ValoraSettingsTabs {
         id: tabs
         anchors.horizontalCenter: parent.horizontalCenter
-        y: 10
-        width: Math.min(484, parent.width - 32)
-        spacing: 5
-        Repeater {
-            model: [qsTr("Library"), qsTr("Transitions")]
-            delegate: Button {
-                id: tab
-                required property int index
-                required property string modelData
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                Layout.preferredHeight: 36
-                text: modelData
-                checked: root.transitions === (index === 1)
-                onClicked: root.transitions = index === 1
-                background: Rectangle {
-                    radius: ValoraTheme.radiusSmall
-                    color: tab.checked ? ValoraTheme.accentSoft : tab.hovered ? ValoraTheme.surfaceHover : ValoraTheme.surfaceDeep
-                    border.width: tab.activeFocus || tab.checked ? 1 : 0
-                    border.color: ValoraTheme.accentBorder
-                }
-                contentItem: Text {
-                    text: tab.text
-                    color: tab.checked ? ValoraTheme.accent : ValoraTheme.text
-                    font.pixelSize: ValoraTheme.typeBody
-                    font.weight: Font.DemiBold
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-            }
-        }
+        y: 8
+        width: Math.min(parent.width - 24, 540)
+        labels: [qsTr("Library"), qsTr("Transitions")]
+        currentIndex: root.transitions ? 1 : 0
+        onChosen: index => root.transitions = index === 1
     }
 
     Flickable {

@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "AppTransparency.js" as AppTransparency
 
 Singleton {
     id: root
@@ -36,6 +37,8 @@ Singleton {
     property bool pendingInitialWrite: false
     property bool hyprlandApplyPending: false
     property string lastHyprlandSignature: ""
+    readonly property bool applyingHyprland: hyprlandApplyPending || hyprlandSync.running
+    property int hyprlandApplyStatus: 0
 
     property string wallpaperPath: ""
     property string wallpaperDirectory: ""
@@ -158,6 +161,7 @@ Singleton {
     property string bluetoothCommand: "blueman-manager"
     property string taskManagerCommand: ""
     property string changePasswordCommand: "passwd"
+    property var appTransparency: []
 
     property string profileDisplayName: ""
     property string profileAvatarPath: ""
@@ -871,6 +875,7 @@ Singleton {
                 nightAutomatic: root.nightLightAutomatic
             },
             apps: {
+                transparency: AppTransparency.sanitize(root.appTransparency),
                 network: root.networkCommand,
                 networkEthernet: root.networkEthernetCommand,
                 bluetooth: root.bluetoothCommand,
@@ -931,6 +936,7 @@ Singleton {
 
     function hyprlandSignature(): string {
         return JSON.stringify({
+            transparency: AppTransparency.sanitize(root.appTransparency),
             keybinds: root.sanitizeKeybinds(root.keybinds),
             animations: root.sanitizeAnimations(root.animations)
         })
@@ -1102,6 +1108,7 @@ Singleton {
         root.assignIfPresent(display, "colorTemperature", value => root.colorTemperature = Math.max(1000, Math.min(10000, Number(value) || 5000)))
         root.assignIfPresent(display, "nightAutomatic", value => root.nightLightAutomatic = Boolean(value))
 
+        root.appTransparency = AppTransparency.sanitize(apps.transparency)
         root.assignIfPresent(apps, "network", value => root.networkCommand = String(value ?? ""))
         root.assignIfPresent(apps, "networkEthernet", value => root.networkEthernetCommand = String(value ?? ""))
         root.assignIfPresent(apps, "bluetooth", value => root.bluetoothCommand = String(value ?? ""))
@@ -1315,6 +1322,10 @@ Singleton {
     onBluetoothCommandChanged: scheduleSave()
     onTaskManagerCommandChanged: scheduleSave()
     onChangePasswordCommandChanged: scheduleSave()
+    onAppTransparencyChanged: {
+        scheduleSave()
+        scheduleHyprlandApply()
+    }
     onProfileDisplayNameChanged: scheduleSave()
     onProfileAvatarPathChanged: scheduleSave()
     onQuickSliderBrightnessChanged: scheduleSave()
@@ -1377,7 +1388,9 @@ Singleton {
         interval: 420
         repeat: false
         onTriggered: {
-            if (hyprlandSync.running) {
+            // The helper reads native.json. Never apply the previous file
+            // while a local edit is still waiting for its atomic write.
+            if (hyprlandSync.running || root.localChangesPending) {
                 hyprlandApplyTimer.restart()
                 return
             }
@@ -1385,7 +1398,7 @@ Singleton {
             hyprlandSync.exec([
                 "python3",
                 Quickshell.shellPath("scripts/hyprland-sync.py"),
-                "--apply"
+                "--apply", "--check-apply"
             ])
         }
     }
@@ -1393,7 +1406,8 @@ Singleton {
     Process {
         id: hyprlandSync
         onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0)
+            root.hyprlandApplyStatus = exitCode
+            if (exitCode !== 0 && exitCode !== 3 && exitCode !== 4)
                 console.warn("[ValoraConfig] Hyprland preference sync exited with", exitCode)
             if (root.hyprlandApplyPending)
                 hyprlandApplyTimer.restart()
@@ -1426,6 +1440,12 @@ Singleton {
         }
         onSaveFailed: error => {
             root.writing = false
+            if (root.hyprlandApplyPending) {
+                hyprlandApplyTimer.stop()
+                root.hyprlandApplyPending = false
+                root.hyprlandApplyStatus = 2
+                root.lastHyprlandSignature = ""
+            }
             console.warn("[ValoraConfig] Failed to save native config:", error)
         }
         onLoaded: {

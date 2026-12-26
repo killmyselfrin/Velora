@@ -71,7 +71,9 @@ Replay the butterfly intro from **Settings → About → Introduction → Show a
 
 Drag the title to the left of the search box to move Settings. Double-click the title to recenter it. Press **Ctrl + F** to find a control. Home and Profile stay at the top and bottom of the sidebar. Find interface sounds under **Notifications** and hot corners under **Hyprland**.
 
-At the bottom of **Appearance → Window material**, choose Solid, Blur, Liquid glass, Satin or Prism. Adjust blur and tint, then tune refraction and highlights for glass. The effect samples the current monitor’s wallpaper only. Game Mode turns it off. Software rendering and power saving use a softened background without refraction.
+Open **Settings → Appearance → App transparency**. Type an app name, select a running window or enter its exact Hyprland class. Use the slider to preview 0–70% transparency over your wallpaper. Releasing it saves the value for every window of that class. The trash button removes Valora’s rule. If a launcher uses a different name, pick the running window.
+
+At the bottom of **Appearance → Shell style → Window material**, choose Solid, Blur, Liquid glass, Satin or Prism. Adjust blur and tint, then tune refraction and highlights for glass. The effect samples the current monitor’s wallpaper only. Game Mode turns it off. Software rendering and power saving use a softened background without refraction.
 
 Under **Bar & Dock → Bar Studio**, compare the layout thumbnails. Try **Silk** for a slim continuous panel, **Eclipse** for a bottom bar or **Prism** for separate tiles around the player. These presets change the module order.
 

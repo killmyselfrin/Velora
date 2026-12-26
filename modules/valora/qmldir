@@ -168,3 +168,5 @@ ValoraOskKey 1.0 ValoraOskKey.qml
 ValoraOskContent 1.0 ValoraOskContent.qml
 ValoraOnScreenKeyboard 1.0 ValoraOnScreenKeyboard.qml
 ValoraAppearanceStudio 1.0 ValoraAppearanceStudio.qml
+ValoraSettingsTabs 1.0 ValoraSettingsTabs.qml
+ValoraAppTransparency 1.0 ValoraAppTransparency.qml
