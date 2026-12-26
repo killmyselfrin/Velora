@@ -76,6 +76,9 @@ for symbol in 'wallpaperPathForScreen' 'ValoraPaths\.defaultWallpaperPath' 'Valo
   rg -q "$symbol" "$surface" || fail "ValoraLockSurface lost native dependency: $symbol"
 done
 
+for symbol in 'echoMode: TextInput.Password' 'passwordMaskDelay: 0' 'Qt.ImhSensitiveData' 'Qt.ImhNoPredictiveText' 'Qt.ImhHiddenText' 'text: root.privateMode ? "" : root.displayName'; do
+  rg -Fq "$symbol" "$surface" || fail "Lock input lost privacy property: $symbol"
+done
 rg -q 'ipc", "call", "lock", "activate"' "$session" \
   || fail 'ValoraSession.lock does not route to the native lock IPC'
 if rg -n 'loginctl.*lock-session' "$session"; then
