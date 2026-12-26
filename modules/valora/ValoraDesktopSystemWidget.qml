@@ -3,10 +3,11 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 
+import qs.modules.valora.config
 import qs.modules.valora.services
 
-// The desktop status deck is read-only; live values belong to the existing
-// network, audio and system-info services, not another polling process.
+// The two shortcuts use the existing radio and audio surfaces. All state
+// continues to come from the shared services without additional polling.
 ValoraSurface {
     id: root
 
@@ -14,73 +15,69 @@ ValoraSurface {
 
     implicitHeight: root.compact ? 122 : 142
     surfaceRadius: ValoraTheme.radiusHero
-    raised: true
-    showSheen: true
-    showInnerRim: true
-    idleColor: ValoraTheme.surfaceRaised
+    idleColor: Qt.alpha(ValoraTheme.surfaceDeep, 0.90)
     idleBorderColor: ValoraTheme.borderFaint
+    showSheen: false
+    showInnerRim: false
     clip: true
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: root.compact ? 11 : 14
-        spacing: ValoraTheme.spacingSmall
+        anchors.margins: root.compact ? 9 : 12
+        spacing: 2
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 7
-
-            ValoraIcon {
-                text: "monitor_heart"
-                iconSize: 14
-                color: ValoraTheme.accent
-            }
+            Layout.leftMargin: 7
+            Layout.rightMargin: 7
+            Layout.bottomMargin: 3
+            spacing: 8
 
             Text {
                 font.family: ValoraTheme.interfaceFont
                 text: qsTr("SYSTEM")
-                color: ValoraTheme.textMuted
-                font.pixelSize: 10
+                color: ValoraTheme.accent
+                font.pixelSize: 11
                 font.weight: Font.DemiBold
-                font.letterSpacing: 1.1
+                font.letterSpacing: 1.0
             }
 
-            Item { Layout.fillWidth: true }
-
             Text {
-                font.family: ValoraTheme.interfaceFont
-                Layout.maximumWidth: root.compact ? 100 : 145
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 text: ValoraSystemInfo.hostname
-                color: ValoraTheme.textFaint
-                font.pixelSize: 9
+                textFormat: Text.PlainText
+                horizontalAlignment: Text.AlignRight
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: 11
+                color: ValoraTheme.textMuted
                 elide: Text.ElideRight
             }
         }
 
-        RowLayout {
+        StatusTile {
+            icon: ValoraNetwork.materialSymbol
+            label: qsTr("Network")
+            value: ValoraNetwork.networkName
+                || (ValoraNetwork.ethernet ? qsTr("Ethernet") : qsTr("Offline"))
+            statusActive: ValoraNetwork.wifiConnected || ValoraNetwork.ethernet
+            onTriggered: ValoraState.showRadioPicker("wifi", root.Window.window?.screen?.name ?? "", ValoraConfig.barHeight)
+        }
+
+        Rectangle {
             Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: ValoraTheme.spacingSmall
+            Layout.leftMargin: 7
+            Layout.rightMargin: 7
+            implicitHeight: 1
+            color: ValoraTheme.borderFaint
+        }
 
-            StatusTile {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                icon: ValoraNetwork.materialSymbol
-                label: qsTr("Network")
-                value: ValoraNetwork.networkName
-                    || (ValoraNetwork.ethernet ? qsTr("Ethernet") : qsTr("Offline"))
-                statusActive: ValoraNetwork.wifiConnected || ValoraNetwork.ethernet
-            }
-
-            StatusTile {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                icon: ValoraAudio.muted ? "volume_off" : "volume_up"
-                label: qsTr("Audio")
-                value: ValoraAudio.muted
-                    ? qsTr("Muted") : Math.round(ValoraAudio.volume * 100) + "%"
-                statusActive: !ValoraAudio.muted
-            }
+        StatusTile {
+            icon: ValoraAudio.muted ? "volume_off" : "volume_up"
+            label: qsTr("Audio")
+            value: ValoraAudio.muted ? qsTr("Muted") : Math.round(ValoraAudio.volume * 100) + "%"
+            statusActive: !ValoraAudio.muted && ValoraAudio.volume > 0
+            onTriggered: ValoraState.togglePrimary("controlCenter")
         }
     }
 
@@ -91,54 +88,61 @@ ValoraSurface {
         required property string label
         required property string value
         required property bool statusActive
+        signal triggered()
 
         Layout.fillHeight: true
-        surfaceRadius: ValoraTheme.radiusLarge
-        raised: false
+        Layout.fillWidth: true
+        surfaceRadius: ValoraTheme.radiusSmall
         showSheen: false
-        showInnerRim: true
-        idleColor: ValoraTheme.surfaceSubtle
-        idleBorderColor: ValoraTheme.borderFaint
+        showInnerRim: false
+        interactive: true
+        transparentIdle: true
+        hovered: hit.containsMouse
+        pressed: hit.pressed
+        Accessible.role: Accessible.Button
+        Accessible.name: label
+        Accessible.description: value
+        Accessible.onPressAction: if (!ValoraState.screenLocked) tile.triggered()
 
-        ColumnLayout {
+        RowLayout {
             anchors.fill: parent
-            anchors.margins: 8
-            spacing: 3
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 4
-
-                ValoraIcon {
-                    text: tile.icon
-                    iconSize: 14
-                    fill: tile.statusActive ? 1 : 0
-                    color: tile.statusActive ? ValoraTheme.accent : ValoraTheme.textFaint
-                }
-
-                Text {
-                    font.family: ValoraTheme.interfaceFont
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    text: tile.label
-                    color: ValoraTheme.textFaint
-                    font.pixelSize: 9
-                    elide: Text.ElideRight
-                }
+            anchors.leftMargin: 7
+            anchors.rightMargin: 7
+            spacing: 7
+            ValoraIcon {
+                text: tile.icon
+                iconSize: 18
+                fill: tile.statusActive ? 1 : 0
+                color: tile.statusActive || tile.hovered ? ValoraTheme.accent : ValoraTheme.textMuted
             }
-
-            Item { Layout.fillHeight: true }
 
             Text {
                 font.family: ValoraTheme.interfaceFont
+                text: tile.label
+                font.pixelSize: root.compact ? 12 : 13
+                color: ValoraTheme.textMuted
+            }
+
+            Text {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
+                horizontalAlignment: Text.AlignRight
+                font.family: ValoraTheme.interfaceFont
                 text: tile.value
-                color: ValoraTheme.text
-                font.pixelSize: 11
+                textFormat: Text.PlainText
+                font.pixelSize: root.compact ? 12 : 13
                 font.weight: Font.DemiBold
+                color: ValoraTheme.text
                 elide: Text.ElideRight
             }
+        }
+
+        MouseArea {
+            id: hit
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: if (!ValoraState.screenLocked) tile.triggered()
         }
     }
 }

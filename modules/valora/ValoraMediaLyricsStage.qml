@@ -91,6 +91,7 @@ Item {
                 visible: !root.lyricsLoading && root.lyricsAvailable && !root.instrumental
 
                 lines: root.lines
+                lineSize: width < 420 ? 13 : 15
                 playbackPosition: root.playbackPosition
                 focusMode: root.focusMode
                 syncedAvailable: root.syncedAvailable

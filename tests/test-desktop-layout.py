@@ -1,0 +1,188 @@
+"""Verify first-use placement, persistence, face changes and actual input geometry in Qt."""
+import os
+from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import tempfile
+
+fixture = runpy.run_path(str(Path(__file__).with_name("test-control-radios.py")))
+source = fixture["SOURCE"]
+
+CHECK = r"""
+import QtQuick
+import qs.modules.valora.config
+
+Window {
+    id: win
+    width: 800
+    height: 540
+    visible: true
+
+    ValoraDesktopWidgets {
+        id: desktop
+        screen: ({ name: "DP-1" })
+        anchors.fill: parent
+    }
+
+    function check(ok, label) {
+        if (!ok) {
+            console.error(label)
+            Qt.exit(1)
+            throw Error(label)
+        }
+    }
+
+    function checkPacking(w, h, mode, zoom, vela) {
+        const catalog = ValoraDesktopWidgetRegistry
+        const options = {
+            barVertical: mode === "left" || mode === "right",
+            barRight: mode === "right", barBottom: mode === "bottom", barHeight: 44,
+            dockEnabled: true, dockHeight: 68, desktopWidgetsScale: zoom, desktopWidgetsCompact: false,
+            defaultDesktopWidgetFreePlacements: () => ValoraConfig.defaultDesktopWidgetFreePlacements()
+        }
+        for (const id of catalog.widgetIds)
+            options[catalog.configKey(id)] = id !== "vela" || vela
+        const layout = catalog.initialLayout(w, h, options)
+        const rects = []
+        const scenario = [w, h, mode, zoom, vela].join("/")
+        for (const id of catalog.widgetIds) {
+            if (!options[catalog.configKey(id)]) continue
+            const p = layout[id]
+            const width = catalog.definition(id).freeWidth * p.size * zoom
+            const height = catalog.faceHeight(id, w < 1280) * p.size * zoom
+            const x = p.x * (w - width), y = p.y * (h - height)
+            check(p.size >= 0.65 && p.size <= 1.4 && x >= (mode === "left" ? 44 : 0)
+                  && y >= (mode === "top" ? 44 : 0) && x + width <= w - (mode === "right" ? 44 : 0)
+                  && y + height <= h - 68, scenario + ": clipped " + id)
+            for (const r of rects)
+                check(r.x + r.w <= x || x + width <= r.x || r.y + r.h <= y || y + height <= r.y,
+                      scenario + ": " + id + " overlaps " + r.id)
+            rects.push({ x: x, y: y, w: width, h: height, id: id })
+        }
+    }
+
+    Timer {
+        interval: 60
+        running: true
+        repeat: true
+        property int step: 0
+        onTriggered: {
+            const config = ValoraConfig
+            const hit = desktop.freeHitRect("context")
+            switch (step++) {
+            case 0:
+                for (const [w,h] of [[800,540],[1280,720],[1920,1080]])
+                    for (const mode of ["top", "bottom", "left", "right"])
+                        for (const zoom of [0.8, 1, 1.25])
+                            for (const vela of [false, true])
+                                win.checkPacking(w, h, mode, zoom, vela)
+                win.check(hit.height === 74 && hit.width === 420, "empty player hit area")
+                win.check(!desktop.freeHitRect("missing").width && !desktop.freeHitRect("timer").height,
+                          "hidden widget captured a click")
+                config.playing = true
+                break
+            case 1:
+                win.check(hit.height === 176, "compact player did not acquire its entire hit area")
+                win.width = 1280
+                win.height = 720
+                ValoraState.mediaOverlayOutput = "DP-2"
+                break
+            case 2:
+                win.check(hit.height === 360, "player hidden on the wrong screen or bounds stale")
+                const neighbours = desktop.initial
+                config.setDesktopWidgetPlacement("DP-1", "context", 0.6, 0.2, 0.82, neighbours)
+                const saved = config.desktopWidgetFreeLayouts["DP-1"]
+                for (const id of ValoraDesktopWidgetRegistry.widgetIds) {
+                    if (id === "context") continue
+                    for (const key of ["x","y","size"])
+                        win.check(saved[id][key] === neighbours[id][key], "drag changed " + id)
+                }
+                break
+            case 3:
+                win.check(Math.abs(hit.height - 360 * 0.82) < 0.01
+                          && Math.abs(hit.x - (1280 - hit.width) * 0.6) < 0.01, "fractional scale and drag")
+                ValoraState.mediaOverlayOutput = "DP-1"
+                break
+            case 4:
+                win.check(hit.height === 0, "overlay left a second player on the same screen")
+                config.resetDesktopWidgetFreeLayout("DP-1")
+                ValoraState.mediaOverlayOutput = ""
+                break
+            case 5:
+                win.check(!config.desktopWidgetFreeLayouts["DP-1"] && hit.height === 360, "layout reset")
+                config.desktopWidgetsLayout = "balanced"
+                config.playing = false
+                break
+            case 6:
+                win.check(desktop.primaryHitRect.height === 0 && hit.height === 0, "empty rail blocks clicks")
+                config.playing = true
+                break
+            case 7:
+                win.check(desktop.primaryHitRect.height === 360 && hit.height === 0, "rail not restored")
+                console.log("desktop layout and input checks passed")
+                Qt.quit()
+            }
+        }
+    }
+}
+"""
+
+with tempfile.TemporaryDirectory() as directory:
+    folder = Path(directory)
+    fixture["prepare"](folder)
+    for name in ("ValoraDesktopWidgets.qml", "ValoraDesktopWidgetHost.qml",
+                 "ValoraDesktopWidgetRegistry.qml", "ValoraPanelPlacement.js"):
+        shutil.copy(source / name, folder)
+    with (folder / "qmldir").open("a") as manifest:
+        manifest.write("singleton ValoraDesktopWidgetRegistry 1.0 ValoraDesktopWidgetRegistry.qml\n")
+    fixture["singleton"](folder, "ValoraState", """
+        property bool screenLocked: false
+        property bool desktopWidgetEditMode: false
+        property string desktopWidgetEditScreenName: ""
+        property string desktopWidgetEditWidgetId: ""
+        property string mediaOverlayOutput: ""
+    """)
+    motion = folder / "ValoraMotion.qml"
+    motion.write_text(motion.read_text().rstrip()[:-1] + "property int standard: 0\n}")
+    config = folder / "qs/modules/valora/config/ValoraConfig.qml"
+    native = (source / "config/ValoraConfig.qml").read_text()
+    placements = native[native.index("function defaultDesktopWidgetFreePlacements"):
+                        native.index("function sanitizeDesktopWidgetZone")]
+    clamp = native[native.index("function clampNumber"):native.index("function sanitizeMediaOverlayPosition")]
+    config.write_text(config.read_text().rstrip()[:-1] + """
+        id: root
+        property bool desktopWidgetsCompact: false
+        property string desktopWidgetsLayout: "free"
+        property real desktopWidgetsScale: 1
+        property real desktopWidgetsOpacity: 1
+        property bool desktopWidgetContext: true
+        property bool desktopWidgetVela: false
+        property bool barVertical: false
+        property bool barBottom: false
+        property bool barRight: false
+        property int barHeight: 44
+        property bool dockEnabled: true
+        property int dockHeight: 68
+        property bool playing: false
+        property var desktopWidgetFreeLayouts: ({})
+        property var desktopWidgetComposition: ({ primary: ["context"], secondary: [] })
+        function sanitizeDesktopWidgetComposition(value) { return value }
+        function desktopWidgetStyle(id) { return "classic" }
+    """ + placements + clamp + "\n}")
+    (folder / "ValoraDesktopContextWidget.qml").write_text("""
+import QtQuick
+import qs.modules.valora.config
+Item {
+    property bool compact: false
+    readonly property bool emptyFace: !ValoraConfig.playing
+    implicitHeight: emptyFace ? 74 : compact ? 176 : 360
+}
+""")
+    (folder / "Check.qml").write_text(CHECK)
+    env = dict(os.environ, QML_IMPORT_PATH=directory, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
+    result = subprocess.run([env.get("QML", "qml"), "Check.qml"], cwd=folder, env=env, timeout=12,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    print(result.stdout, end="")
+    if result.returncode or "desktop layout and input checks passed" not in result.stdout or "file:///" in result.stdout:
+        raise SystemExit(1)

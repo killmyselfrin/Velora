@@ -20,7 +20,7 @@ Item {
 
         ValoraIcon {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "lyrics"
+            text: "subtitles"
             iconSize: 28
             color: root.accent
         }
@@ -29,7 +29,8 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             text: qsTr("Looking for lyrics…")
             color: ValoraTheme.textMuted
-            font.pixelSize: 10
+            font.family: ValoraTheme.interfaceFont
+            font.pixelSize: 12
         }
     }
 
@@ -50,6 +51,7 @@ Item {
             width: parent.width
             text: qsTr("Instrumental track")
             color: ValoraTheme.text
+            font.family: ValoraTheme.interfaceFont
             font.pixelSize: 12
             font.weight: Font.DemiBold
             horizontalAlignment: Text.AlignHCenter
@@ -59,7 +61,8 @@ Item {
             width: parent.width
             text: qsTr("No vocal lyrics are expected for this recording.")
             color: ValoraTheme.textMuted
-            font.pixelSize: 9
+            font.family: ValoraTheme.interfaceFont
+            font.pixelSize: 11
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
         }
@@ -73,18 +76,20 @@ Item {
 
         ValoraIcon {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "lyrics"
+            text: "subtitles"
             iconSize: 28
             color: ValoraTheme.textFaint
         }
 
         Text {
             width: parent.width
+            textFormat: Text.PlainText
             text: root.errorText.length > 0
                 ? root.errorText
                 : qsTr("Lyrics are not available yet")
             color: ValoraTheme.textMuted
-            font.pixelSize: 9
+            font.family: ValoraTheme.interfaceFont
+            font.pixelSize: 11
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
         }

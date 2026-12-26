@@ -22,12 +22,16 @@ ValoraSurface {
                 trackPeek.restart()
         }
     }
-    readonly property bool iconOnly: densityMode === "icon"
+    // At rest the butterfly takes the place of the app icon. Never let a
+    // long title or event displace the adjacent clock on a narrow output.
+    readonly property bool resting: ValoraContext.mode === "idle"
+    readonly property bool iconOnly: root.resting || densityMode === "icon"
+    readonly property bool folded: root.iconOnly || width < 108
     readonly property var styleConfig: ValoraConfig.style ?? ({})
     readonly property real islandScale: Number(styleConfig.contextIslandScale ?? 1.0)
     readonly property bool showDetail: !root.condensed
         && (styleConfig.contextIslandDetail === undefined ? true : Boolean(styleConfig.contextIslandDetail))
-    readonly property bool showIndicators: !root.iconOnly
+    readonly property bool showIndicators: !root.folded
         && (styleConfig.contextIslandIndicators === undefined ? true : Boolean(styleConfig.contextIslandIndicators))
     readonly property bool priorityMode: ValoraContext.mode === "recording" || ValoraContext.mode === "privacy"
     readonly property bool progressMode: ValoraContext.mode === "event" && ValoraContext.eventProgress >= 0
@@ -38,7 +42,7 @@ ValoraSurface {
     readonly property bool mediaProgressMode: root.mediaMode
         && ValoraMedia.available
         && ValoraMedia.length > 0
-    readonly property bool showProgress: !root.iconOnly && (root.progressMode || root.mediaProgressMode)
+    readonly property bool showProgress: !root.folded && (root.progressMode || root.mediaProgressMode)
     readonly property real progressValue: root.progressMode
         ? ValoraContext.eventProgress
         : root.mediaProgressMode ? ValoraMedia.progress : 0
@@ -92,7 +96,9 @@ ValoraSurface {
             return Math.max(130, Math.min(176, Math.round(160 * root.islandScale)))
         const titleWidth = titleMetrics.advanceWidth
         const detailWidth = root.showDetail ? detailMetrics.advanceWidth : 0
-        const indicatorSpace = root.showIndicators ? (root.mediaMode ? 44 : root.indicatorIsIcon ? 34 : 28) : 10
+        // Keep the preferred size independent of the allocated width.
+        const indicatorSpace = styleConfig.contextIslandIndicators !== false
+            ? (root.mediaMode ? 44 : root.indicatorIsIcon ? 34 : 28) : 10
         const contentWidth = Math.max(titleWidth, detailWidth) + 58 + indicatorSpace
         return Math.max(root.modeMinimumWidth, Math.min(root.mediaMode ? 440 : 380, Math.round(contentWidth * root.islandScale)))
     }
@@ -181,11 +187,11 @@ ValoraSurface {
         radius: Math.min(ValoraTheme.radiusSmall, width / 2)
         clip: true
         anchors.left: parent.left
-        anchors.leftMargin: root.iconOnly ? 5 : 7
+        anchors.leftMargin: root.folded ? Math.round((parent.width - width) / 2) : 7
         anchors.verticalCenter: parent.verticalCenter
         color: Qt.rgba(root.modeColor.r, root.modeColor.g, root.modeColor.b,
-            root.priorityMode ? 0.16 : ValoraContext.mode === "idle" ? 0.055 : ValoraContext.mode === "scene" ? 0.13 : 0.10)
-        border.width: 1
+            root.priorityMode ? 0.16 : root.resting ? 0 : ValoraContext.mode === "scene" ? 0.13 : 0.10)
+        border.width: root.resting ? 0 : 1
         border.color: Qt.rgba(root.modeColor.r, root.modeColor.g, root.modeColor.b,
             root.priorityMode ? 0.56 : ValoraContext.mode === "event" ? 0.38 : ValoraContext.mode === "scene" ? 0.40 : 0.24)
 
@@ -207,9 +213,18 @@ ValoraSurface {
             fillMode: Image.PreserveAspectCrop
         }
 
+        ValoraDesktopVelaWidget {
+            anchors.centerIn: parent
+            width: parent.width - 3
+            height: width
+            visible: root.resting
+            enabled: root.morphMotionAllowed
+            Accessible.ignored: true
+        }
+
         ValoraIcon {
             anchors.centerIn: parent
-            visible: !root.albumArtAvailable || mediaCover.status !== Image.Ready
+            visible: !root.resting && (!root.albumArtAvailable || mediaCover.status !== Image.Ready)
             text: ValoraContext.icon
             iconSize: root.priorityMode ? 16 : 15
             fill: root.mediaMode
@@ -225,7 +240,7 @@ ValoraSurface {
     }
 
     Column {
-        visible: !root.iconOnly
+        visible: !root.folded
         anchors.left: iconPlate.right
         anchors.leftMargin: 9
         anchors.right: root.showIndicators ? statusIndicator.left : parent.right
@@ -237,6 +252,8 @@ ValoraSurface {
         Text {
             width: parent.width
             text: ValoraContext.title
+            textFormat: Text.PlainText
+            font.family: ValoraTheme.interfaceFont
             color: ValoraTheme.text
             font.pixelSize: ValoraTheme.typeLabel
             font.weight: root.priorityMode || ValoraContext.mode === "event" || ValoraContext.mode === "scene" ? Font.DemiBold : Font.Medium
@@ -247,6 +264,8 @@ ValoraSurface {
             width: parent.width
             visible: root.showDetail && text.length > 0
             text: ValoraContext.detail
+            textFormat: Text.PlainText
+            font.family: ValoraTheme.interfaceFont
             color: root.priorityMode || ValoraContext.mode === "event" || ValoraContext.mode === "scene"
                 ? root.modeColor
                 : ValoraTheme.textMuted
@@ -374,12 +393,14 @@ ValoraSurface {
 
     TextMetrics {
         id: titleMetrics
+        font.family: ValoraTheme.interfaceFont
         font.pixelSize: ValoraTheme.typeLabel
         font.weight: root.priorityMode || ValoraContext.mode === "event" || ValoraContext.mode === "scene" ? Font.DemiBold : Font.Medium
         text: ValoraContext.title
     }
     TextMetrics {
         id: detailMetrics
+        font.family: ValoraTheme.interfaceFont
         font.pixelSize: ValoraTheme.typeMicro
         text: ValoraContext.detail
     }

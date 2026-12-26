@@ -11,6 +11,8 @@ import qs.modules.valora.services
 // future placement metadata have one shared identity.
 Scope {
     readonly property bool desktopStyleReady: ValoraDesktopStyle.ready
+    // Restore confirmed modes on login, even if Settings is never opened.
+    readonly property bool monitorsReady: ValoraMonitorManager.ready
     // Keep the updater singleton alive with the product runtime rather than
     // lazily creating it only after the About page is opened.
     readonly property bool updaterAutomatic: ValoraUpdater.automaticUpdates
@@ -53,7 +55,6 @@ Scope {
     ValoraPanelLoader { surfaceId: "controlCenter"; component: ValoraControlCenter {} }
     ValoraPanelLoader { surfaceId: "radioPanel"; component: ValoraRadioPanel {} }
     ValoraPanelLoader { surfaceId: "settings"; component: ValoraSettings {} }
-    ValoraPanelLoader { surfaceId: "displaySettings"; component: ValoraDisplaySettings {} }
     ValoraPanelLoader { component: ValoraIntro {} }
     ValoraPanelLoader { component: ValoraNewYearCelebration {} }
     ValoraPanelLoader { component: ValoraLanguageWelcome {} }

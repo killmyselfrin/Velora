@@ -30,7 +30,10 @@ Item {
     clip: root.match?.motif !== "wing"
 
     function measureWord(): var {
-        if (!root.match || root.width < 1 || layoutProbe.contentHeight < 1)
+        // A reused delegate can already have the new match while the
+        // hidden document still contains the previous (shorter) phrase.
+        if (!root.match || root.width < 1 || layoutProbe.contentHeight < 1
+                || layoutProbe.text !== root.lineText || root.match.end > layoutProbe.length)
             return null
         const start = layoutProbe.positionToRectangle(root.match.start)
         const end = layoutProbe.positionToRectangle(root.match.end)
@@ -54,6 +57,8 @@ Item {
         id: layoutProbe
         anchors.fill: parent
         text: root.lineText
+        textFormat: TextEdit.PlainText
+        Accessible.ignored: true
         font: root.lyricFont
         horizontalAlignment: TextEdit.AlignHCenter
         verticalAlignment: TextEdit.AlignVCenter

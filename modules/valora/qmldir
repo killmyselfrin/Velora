@@ -23,6 +23,7 @@ CompositorGlobalShortcut 1.0 CompositorGlobalShortcut.qml
 ValoraPanelLoader 1.0 ValoraPanelLoader.qml
 ValoraSurfaceRouter 1.0 ValoraSurfaceRouter.qml
 ValoraBarModule 1.0 ValoraBarModule.qml
+ValoraBarViewport 1.0 ValoraBarViewport.qml
 ValoraQuickControlTile 1.0 ValoraQuickControlTile.qml
 ValoraSceneSwitcher 1.0 ValoraSceneSwitcher.qml
 ValoraIcon 1.0 ValoraIcon.qml
@@ -70,6 +71,8 @@ ValoraSysTray 1.0 ValoraSysTray.qml
 ValoraContextIsland 1.0 ValoraContextIsland.qml
 ValoraControlCenter 1.0 ValoraControlCenter.qml
 ValoraControlCenterHeader 1.0 ValoraControlCenterHeader.qml
+ValoraProfileAvatar 1.0 ValoraProfileAvatar.qml
+ValoraHint 1.0 ValoraHint.qml
 ValoraControlCenterFooter 1.0 ValoraControlCenterFooter.qml
 ValoraControlCenterStatusStrip 1.0 ValoraControlCenterStatusStrip.qml
 ValoraControlCenterActionDock 1.0 ValoraControlCenterActionDock.qml
@@ -86,6 +89,7 @@ ValoraNotificationCard 1.0 ValoraNotificationCard.qml
 ValoraNotificationCenter 1.0 ValoraNotificationCenter.qml
 ValoraGlassBackdrop 1.0 ValoraGlassBackdrop.qml
 ValoraSettings 1.0 ValoraSettings.qml
+ValoraSettingsDepth 1.0 ValoraSettingsDepth.qml
 ValoraDisplaySettings 1.0 ValoraDisplaySettings.qml
 ValoraIntro 1.0 ValoraIntro.qml
 ValoraNewYearCelebration 1.0 ValoraNewYearCelebration.qml
@@ -97,6 +101,7 @@ ValoraSettingsPageHeader 1.0 ValoraSettingsPageHeader.qml
 ValoraSettingsPreview 1.0 ValoraSettingsPreview.qml
 ValoraSettingsSectionPage 1.0 ValoraSettingsSectionPage.qml
 ValoraDesktopPreview 1.0 ValoraDesktopPreview.qml
+ValoraSettingsChoice 1.0 ValoraSettingsChoice.qml
 ValoraSettingsControlRow 1.0 ValoraSettingsControlRow.qml
 ValoraSettingsPreferences 1.0 ValoraSettingsPreferences.qml
 ValoraSettingsScenes 1.0 ValoraSettingsScenes.qml
@@ -165,3 +170,5 @@ ValoraOskKey 1.0 ValoraOskKey.qml
 ValoraOskContent 1.0 ValoraOskContent.qml
 ValoraOnScreenKeyboard 1.0 ValoraOnScreenKeyboard.qml
 ValoraAppearanceStudio 1.0 ValoraAppearanceStudio.qml
+ValoraSettingsTabs 1.0 ValoraSettingsTabs.qml
+ValoraAppTransparency 1.0 ValoraAppTransparency.qml

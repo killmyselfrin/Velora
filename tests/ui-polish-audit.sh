@@ -96,25 +96,31 @@ for contract in \
   rg -Fq "$contract" "$settings_home" \
     || fail "Settings Home lost keyboard/responsive glass contract: $contract"
 done
-# The main Settings landing surface uses three visually distinct
-# dashboard modules, never three stacked navigation rows.
+# The current output's wallpaper sits next to four equally sized shortcuts.
+# Stack the preview first, then collapse the shortcuts on very narrow screens.
+rg -Fq 'columns: homeColumn.width >= 580 ? 2 : 1' "$settings_home" \
+  || fail 'Settings Home wallpaper preview lost its compact layout'
+rg -Fq 'source: root.wallpaperPreviewUrl' "$settings_home" \
+  || fail 'Settings Home lost the selected output wallpaper'
+rg -Fq 'Modes.current(root.monitor)' "$settings_home" \
+  || fail 'Settings Home lost its live display mode'
 rg -Fq 'id: setupGrid' "$settings_home" \
   || fail 'Settings Home lost its current-setup dashboard grid'
-rg -Fq 'columns: width >= 720 ? 3 : 1' "$settings_home" \
+rg -Fq 'columns: homeColumn.width >= 362 ? 2 : 1' "$settings_home" \
   || fail 'Settings Home dashboard tiles lost their compact layout'
 rg -Fq 'surfaceRadius: ValoraTheme.radiusHero' "$settings_home" \
   || fail 'Settings Home dashboard lost modular surface geometry'
-rg -Fq 'showStateRail: true' "$settings_home" \
+rg -Fq 'showStateRail: tile.accent || tile.critical || tile.activeFocus' "$settings_home" \
   || fail 'Settings Home tiles lost their contextual accent'
 rg -Fq 'activeFocusOnTab: true' "$settings_home" \
   || fail 'Settings Home dashboard lost keyboard focus'
-[[ "$(rg -Fc 'SetupTile {' "$settings_home")" == 3 ]] \
-  || fail 'Settings Home should expose exactly three existing setup routes'
+[[ "$(rg -Fc 'SetupTile {' "$settings_home")" == 4 ]] \
+  || fail 'Settings Home should expose four setup tiles alongside the wallpaper preview'
 [[ "$(rg -Fc 'OverviewRow {' "$settings_home")" == 1 ]] \
   || fail 'Settings Home retained duplicated overview navigation rows'
 [[ "$(rg -Fc 'showInnerRim: true' "$settings_home")" == 3 ]] \
   || fail 'Settings Home modular and section surfaces lost glass material'
-for route in 'root.openPage("themes")' 'root.openPage("scenes")' 'root.openPage("about")'; do
+for route in 'root.openPage("wallpapers")' 'root.openPage("themes")' 'root.openPage("displays")' 'root.openPage("scenes")' 'root.openPage("about")'; do
   rg -Fq "$route" "$settings_home" \
     || fail "Settings Home lost its existing dashboard route: $route"
 done

@@ -19,8 +19,10 @@ Item {
         ?? (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
     readonly property int monitorWidth: Math.max(1, Math.round(root.monitorScreen?.width ?? 1920))
     readonly property int monitorHeight: Math.max(1, Math.round(root.monitorScreen?.height ?? 1080))
+    readonly property bool compact: ValoraConfig.desktopWidgetsCompact || monitorWidth < 1280
+    readonly property var initial: ValoraDesktopWidgetRegistry.initialLayout(monitorWidth, monitorHeight, ValoraConfig)
     readonly property var selectedDefinition: ValoraDesktopWidgetRegistry.definition(root.selectedWidgetId)
-    readonly property var selectedPlacement: ValoraConfig.desktopWidgetPlacement(root.monitorName, root.selectedWidgetId)
+    readonly property var selectedPlacement: ValoraConfig.desktopWidgetPlacement(root.monitorName, root.selectedWidgetId, root.initial)
     readonly property var widgetChoices: ValoraDesktopWidgetRegistry.definitions()
     readonly property var widgetIds: ValoraDesktopWidgetRegistry.widgetIds
 
@@ -59,15 +61,14 @@ Item {
         if (!p)
             return
         ValoraConfig.setDesktopWidgetPlacement(root.monitorName, root.selectedWidgetId,
-            p.x + dx, p.y + dy, p.size)
+            p.x + dx, p.y + dy, p.size, root.initial)
     }
 
     function resetSelected(): void {
-        const defaults = ValoraConfig.defaultDesktopWidgetFreePlacements()
-        const p = defaults[root.selectedWidgetId]
+        const p = root.initial[root.selectedWidgetId]
         if (p)
             ValoraConfig.setDesktopWidgetPlacement(root.monitorName, root.selectedWidgetId,
-                p.x, p.y, p.size)
+                p.x, p.y, p.size, root.initial)
     }
 
     function adjustSelectedSize(delta: real): void {
@@ -75,7 +76,7 @@ Item {
             return
         const p = root.selectedPlacement
         ValoraConfig.setDesktopWidgetPlacement(root.monitorName, root.selectedWidgetId,
-            p.x, p.y, Math.round((p.size + delta) * 100) / 100)
+            p.x, p.y, Math.round((p.size + delta) * 100) / 100, root.initial)
     }
 
     ColumnLayout {
@@ -187,12 +188,12 @@ Item {
                     required property var modelData
                     readonly property string widgetId: String(modelData)
                     readonly property var definition: ValoraDesktopWidgetRegistry.definition(widgetId)
-                    readonly property var placement: ValoraConfig.desktopWidgetPlacement(root.monitorName, widgetId)
+                    readonly property var placement: ValoraConfig.desktopWidgetPlacement(root.monitorName, widgetId, root.initial)
                     readonly property bool enabledWidget: Boolean(ValoraConfig[definition?.key ?? ""])
                     readonly property real baseWidth: Math.max(40,
                         (definition?.freeWidth ?? 280) * preview.width / root.monitorWidth)
                     readonly property real baseHeight: Math.max(22,
-                        (definition?.freeHeight ?? 120) * preview.height / root.monitorHeight)
+                        ValoraDesktopWidgetRegistry.faceHeight(widgetId, root.compact) * preview.height / root.monitorHeight)
                     property bool editing: false
                     property real workingX: 0
                     property real workingY: 0
@@ -242,7 +243,7 @@ Item {
                         const normX = travelX > 0 ? Math.max(0, Math.min(1, workingX / travelX)) : 0
                         const normY = travelY > 0 ? Math.max(0, Math.min(1, workingY / travelY)) : 0
                         ValoraConfig.setDesktopWidgetPlacement(root.monitorName, widgetId,
-                            normX, normY, workingSize)
+                            normX, normY, workingSize, root.initial)
                         editing = false
                     }
 

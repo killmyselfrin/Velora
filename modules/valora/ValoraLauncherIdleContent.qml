@@ -24,7 +24,7 @@ ColumnLayout {
         Text {
             text: qsTr("Pinned")
             color: ValoraTheme.textMuted
-            font.pixelSize: 8
+            font.pixelSize: ValoraTheme.typeLabel
             font.weight: Font.DemiBold
             font.letterSpacing: 0.6
         }
@@ -34,7 +34,7 @@ ColumnLayout {
         Text {
             text: qsTr("Dock apps")
             color: ValoraTheme.textFaint
-            font.pixelSize: 7
+            font.pixelSize: ValoraTheme.typeCaption
         }
     }
 
@@ -72,7 +72,7 @@ ColumnLayout {
         Text {
             text: qsTr("Quick access")
             color: ValoraTheme.textMuted
-            font.pixelSize: 8
+            font.pixelSize: ValoraTheme.typeLabel
             font.weight: Font.DemiBold
             font.letterSpacing: 0.6
         }
@@ -82,7 +82,7 @@ ColumnLayout {
         Text {
             text: "/  >  =  :"
             color: ValoraTheme.textFaint
-            font.pixelSize: 8
+            font.pixelSize: ValoraTheme.typeCaption
         }
     }
 
@@ -230,17 +230,19 @@ ColumnLayout {
                 Text {
                     Layout.fillWidth: true
                     text: String(actionCard.actionData?.name ?? "")
+                    textFormat: Text.PlainText
                     color: ValoraTheme.text
-                    font.pixelSize: 9
+                    font.pixelSize: ValoraTheme.typeClock
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
 
                 Text {
                     Layout.fillWidth: true
-                    text: String(actionCard.actionData?.type ?? "")
+                    text: String(actionCard.actionData?.comment || actionCard.actionData?.type || "")
+                    textFormat: Text.PlainText
                     color: ValoraTheme.textFaint
-                    font.pixelSize: 7
+                    font.pixelSize: ValoraTheme.typeCaption
                     elide: Text.ElideRight
                 }
             }

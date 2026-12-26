@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls as Controls
 
 import qs.modules.valora.config
 import qs.modules.valora.services
@@ -126,21 +125,41 @@ Item {
             visible: !root.pickerOpen
             Layout.fillWidth: true
             readonly property bool detailedDrawer: root.drawer && root.showTileLabels && root.width >= 368
-            columns: root.drawer ? (detailedDrawer ? 2 : Math.max(1, Math.min(root.tileLayout.length, Math.floor((root.width + columnSpacing) / (58 + columnSpacing))))) : Math.min(Math.max(1, root.tileColumns), Math.max(1, Math.floor((root.width + columnSpacing) / (184 + columnSpacing))))
+            // Only group a leading pair. A custom order must retain both its
+            // reading order and its keyboard order, even with a radio removed.
+            readonly property int utilities: root.tileLayout.length - 2
+            readonly property bool splitRows: detailedDrawer && utilities >= 3
+                && root.tileLayout.slice(0, 2).every(id => id === "network" || id === "bluetooth")
+            columns: splitRows ? 2 * utilities
+                : detailedDrawer ? 2
+                : root.drawer ? Math.max(1, Math.min(root.tileLayout.length, Math.floor((root.width + columnSpacing) / (58 + columnSpacing))))
+                : Math.min(Math.max(1, root.tileColumns), Math.max(1, Math.floor((root.width + columnSpacing) / (184 + columnSpacing))))
+            uniformCellWidths: true
             columnSpacing: ValoraTheme.spacingSmall
             rowSpacing: ValoraTheme.spacingSmall
+
+            // Disabled MouseAreas cannot explain a missing adapter. Observe
+            // pointer position on the grid without making the tile clickable.
+            HoverHandler {
+                id: gridHover
+                readonly property Item underPointer: hovered
+                    ? toggleGrid.childAt(point.position.x, point.position.y) : null
+            }
 
             Repeater {
                 model: root.tileLayout
 
                 delegate: ValoraQuickControlTile {
+                    id: tile
                     required property var modelData
 
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     Layout.minimumWidth: 0
-                    iconOnly: root.drawer && !toggleGrid.detailedDrawer
+                    Layout.columnSpan: toggleGrid.splitRows ? (showMenu ? toggleGrid.utilities : 2) : 1
+                    iconOnly: root.drawer && (!toggleGrid.detailedDrawer || (toggleGrid.splitRows && !showMenu))
                     tileId: String(modelData)
+                    unavailableHover: !enabled && gridHover.underPointer === tile
                     pickerMode: root.pickerMode
                     onPickerRequested: mode => root.togglePicker(mode)
                 }
@@ -177,8 +196,12 @@ Item {
             || (control.iconEnabled && (iconButton.hovered || iconButton.activeFocus))
             || (control.pickerEnabled && pickerButton.hovered)
 
-        Controls.ToolTip.visible: root.drawer && (control.rowHovered || valueSlider.activeFocus)
-        Controls.ToolTip.text: control.title + " · " + control.displayText
+        ValoraHint {
+            visible: control.visible && root.drawer && (control.rowHovered || valueSlider.activeFocus)
+            delay: valueSlider.activeFocus ? 0 : 450
+            text: control.title + (control.width < 260 ? " · " + control.displayText : "")
+                + (control.contextText ? " · " + control.contextText : "")
+        }
         implicitHeight: root.drawer ? 32 : 42
         surfaceRadius: ValoraTheme.radius
         transparentIdle: true
@@ -210,7 +233,7 @@ Item {
                     visible: !control.iconEnabled
                     anchors.centerIn: parent
                     text: control.icon
-                    iconSize: 16
+                    iconSize: 18
                     color: ValoraTheme.textMuted
                 }
 
@@ -219,8 +242,11 @@ Item {
                     visible: control.iconEnabled
                     anchors.centerIn: parent
                     buttonSize: 30
-                    iconSize: 15
+                    iconSize: 18
                     icon: control.icon
+                    Accessible.role: Accessible.Button
+                    Accessible.name: control.title + " · " + qsTr("Mute or unmute")
+                    Accessible.onPressAction: clicked()
                     emphasized: control.rowHovered && !control.pickerActive
                     transparentIdle: true
                     showSheen: false
@@ -272,6 +298,8 @@ Item {
                 Layout.fillWidth: true
                 Layout.minimumWidth: Math.min(118, Math.max(48, control.width - 236))
                 Layout.preferredHeight: 24
+                Accessible.name: control.title
+                Accessible.description: control.displayText
                 from: 0
                 to: 1
                 stepSize: 0.01
@@ -281,14 +309,34 @@ Item {
                 onMoved: value => control.valueChangedByUser(value)
             }
 
+            Text {
+                visible: root.drawer && control.width >= 260
+                Layout.preferredWidth: 42
+                horizontalAlignment: Text.AlignRight
+                color: control.rowHovered || valueSlider.activeFocus ? ValoraTheme.text : ValoraTheme.textMuted
+                font.family: ValoraTheme.interfaceFont
+                font.weight: Font.DemiBold
+                font.pixelSize: ValoraTheme.typeClock
+                text: control.displayText
+                elide: Text.ElideRight
+            }
+
+            Item {
+                visible: root.drawer && !control.pickerEnabled && (ValoraConfig.quickSliderVolume || ValoraConfig.quickSliderMic)
+                Layout.preferredWidth: 28
+            }
+
             ValoraIconButton {
                 id: pickerButton
                 visible: control.pickerEnabled
                 Layout.preferredWidth: control.pickerEnabled ? 28 : 0
                 Layout.preferredHeight: 28
                 buttonSize: 28
-                iconSize: 12
+                iconSize: 16
                 icon: "expand_more"
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Devices") + " · " + control.title + (control.contextText ? " · " + control.contextText : "")
+                Accessible.onPressAction: clicked()
                 emphasized: control.pickerActive
                 transparentIdle: true
                 showSheen: false

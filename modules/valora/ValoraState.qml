@@ -10,7 +10,20 @@ QtObject {
     id: root
 
     property bool launcherOpen: false
+    // The launcher loads asynchronously. Pass just the requested mode
+    // across that boundary, never clipboard entries or the previous query.
+    property bool launcherClipboardRequested: false
+    onLauncherOpenChanged: if (!launcherOpen) launcherClipboardRequested = false
+
+    function openClipboardSearch(): void {
+        if (root.screenLocked)
+            return
+        root.launcherClipboardRequested = true
+        root.setPrimaryOpen("launcher", true)
+    }
+
     property bool mediaOverlayOpen: false
+    property string mediaOverlayOutput: ""
     property bool calendarOpen: false
     property bool wallpaperSelectorOpen: false
     property bool overviewOpen: false
@@ -45,11 +58,11 @@ QtObject {
     property bool screenTranslatorOpen: false
     property bool oskOpen: false
     property bool settingsOpen: false
-    property bool displaySettingsOpen: false
     property bool sessionOpen: false
     property bool taskManagerOpen: false
     property bool osdOpen: false
     property bool screenLocked: false
+    property bool authenticating: false
     property bool superDown: false
 
     property bool desktopMenuOpen: false

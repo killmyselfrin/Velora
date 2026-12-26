@@ -283,7 +283,6 @@ Singleton {
         root.loading = false
         root.errorText = ""
         root.debugStatus = "matched"
-        console.info("[ValoraLyrics] matched", compact.artistName, "-", compact.trackName, "duration", compact.duration)
     }
 
     function parseSyncedLyrics(value: string): var {

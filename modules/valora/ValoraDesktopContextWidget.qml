@@ -7,12 +7,13 @@ ValoraSurface {
     id: root
     property bool compact: false
     readonly property bool hasMedia: ValoraMedia.available
+    readonly property bool emptyFace: !hasMedia
     readonly property string coverUrl: root.hasMedia ? String(ValoraMedia.artUrl ?? "") : ""
     readonly property bool expanded: height >= 290 && width >= 300
     property bool showLyrics: true
     readonly property bool readable: root.hasMedia && !ValoraLyrics.instrumental && ValoraLyrics.displayLines.length > 0
     readonly property bool miniLyrics: !root.expanded && root.hasMedia && root.showLyrics && ValoraLyrics.syncedAvailable
-    implicitHeight: root.hasMedia && !root.compact ? 360 : 176
+    implicitHeight: !root.hasMedia ? 74 : root.compact ? 176 : 360
     surfaceRadius: ValoraTheme.radiusHero
     idleColor: ValoraTheme.surfaceDeep
     idleBorderColor: ValoraTheme.borderStrong
@@ -37,8 +38,15 @@ ValoraSurface {
         RowLayout {
             Layout.fillWidth: true
             spacing: 16
+            ValoraIcon {
+                visible: !root.hasMedia
+                Layout.preferredWidth: 42
+                text: "music_note"
+                color: ValoraTheme.accent
+                iconSize: 26
+            }
             Item {
-                visible: root.width >= 280
+                visible: root.hasMedia && root.width >= 296
                 Layout.preferredWidth: visible ? Math.min(root.width * 0.33, root.expanded ? 136 : 108) : 0
                 Layout.preferredHeight: width
                 Canvas {
@@ -102,7 +110,7 @@ ValoraSurface {
                     font.family: ValoraTheme.interfaceFont
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
-                    text: root.hasMedia ? (ValoraMedia.title || qsTr("Unknown track")) : qsTr("Media")
+                    text: root.hasMedia ? (ValoraMedia.title || qsTr("Unknown track")) : qsTr("Media player")
                     color: ValoraTheme.text
                     font.pixelSize: root.expanded ? 18 : 15
                     font.weight: Font.Bold

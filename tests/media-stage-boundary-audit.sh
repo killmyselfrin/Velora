@@ -29,7 +29,7 @@ for contract in \
   'lyricsLoading: ValoraLyrics\.loading' \
   'lyricsAvailable: ValoraLyrics\.available' \
   'instrumental: ValoraLyrics\.instrumental' \
-  'lines: ValoraLyrics\.displayLines' \
+  'lines: panelWindow\.visible && root\.lyricsOpen \? ValoraLyrics\.displayLines : \[\]' \
   'syncedAvailable: ValoraLyrics\.syncedAvailable' \
   'syncedIndex: ValoraLyrics\.currentLineIndex' \
   'canSeek: ValoraMedia\.canSeek' \

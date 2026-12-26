@@ -265,8 +265,17 @@ for spec in \
   'ValoraSettings.qml:workspace:Settings'; do
   IFS=: read -r file surface signal <<< "$spec"
   path="modules/valora/$file"
-  for symbol in "on${signal}OpenChanged" 'ValoraMotion.panelEnterDuration' 'ValoraMotion.panelExitDuration' 'ValoraMotion.panelHoldDuration' 'ValoraMotion.panelMotionEnabled' 'ValoraMotion.panelTransformEnabled'; do
-    rg -Fq "$symbol" "$path" || fail "$file lost panel motion/lifetime contract: $symbol"
+  for symbol in "on${signal}OpenChanged" 'ValoraMotion.panelHoldDuration'; do
+    rg -Fq "$symbol" "$path" || fail "$file lost panel lifetime contract: $symbol"
+  done
+  motion_path="$path"
+  if [[ "$signal" == Settings ]]; then
+    rg -Fq 'ValoraSettingsDepth {' "$path" || fail 'Settings has no opening transition'
+    rg -Fq 'progress: transition.reveal' "$path" || fail 'Settings workspace no longer follows the transition'
+    motion_path=modules/valora/ValoraSettingsDepth.qml
+  fi
+  for symbol in 'ValoraMotion.panelEnterDuration' 'ValoraMotion.panelExitDuration' 'ValoraMotion.panelMotionEnabled' 'ValoraMotion.panelTransformEnabled'; do
+    rg -Fq "$symbol" "$motion_path" || fail "$file lost panel motion contract: $symbol"
   done
 done
 for path in modules/valora/ValoraLauncher.qml modules/valora/ValoraSettings.qml modules/valora/ValoraControlCenter.qml; do

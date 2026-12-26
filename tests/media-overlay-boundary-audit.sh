@@ -55,7 +55,7 @@ for contract in \
   'id: lyricsStage' \
   'visible: root\.lyricsOpen' \
   'lyricsStage\.centerCurrentLine\(animated\)' \
-  'lines: ValoraLyrics\.displayLines' \
+  'lines: panelWindow\.visible && root\.lyricsOpen \? ValoraLyrics\.displayLines : \[\]' \
   'syncedIndex: ValoraLyrics\.currentLineIndex' \
   'ValoraMedia\.cyclePlayer\(step\)' \
   'ValoraMedia\.raisePlayer\(\)' \

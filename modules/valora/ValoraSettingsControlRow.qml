@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls as Controls
 import QtQuick.Layouts
 
 import qs.modules.valora.config
@@ -90,11 +89,6 @@ ValoraSurface {
         return 0
     }
 
-    function currentChoice(): var {
-        const index = root.currentChoiceIndex()
-        return index >= 0 && index < root.choiceOptions.length ? root.choiceOptions[index] : null
-    }
-
     function setChoice(index: int): void {
         if (!root.entry || index < 0 || index >= root.choiceOptions.length)
             return
@@ -177,161 +171,14 @@ ValoraSurface {
             opacity: 1
         }
 
-        Controls.ComboBox {
-            id: choiceCombo
+        ValoraSettingsChoice {
             visible: root.choiceRow
             Layout.preferredWidth: root.compactRow ? Math.max(168, root.width * 0.36) : 210
             Layout.preferredHeight: 36
             model: root.choiceOptions
             currentIndex: root.currentChoiceIndex()
-            textRole: "label"
-            hoverEnabled: true
-            leftPadding: 12
-            rightPadding: 34
-            topPadding: 0
-            bottomPadding: 0
-
+            Accessible.name: root.entry?.label ?? ""
             onActivated: index => root.setChoice(index)
-
-            background: Rectangle {
-                radius: ValoraTheme.radiusSmall
-                color: choiceCombo.popup.visible || choiceCombo.activeFocus
-                    ? ValoraTheme.surfaceHover
-                    : ValoraTheme.surfaceDeep
-                border.width: 1
-                border.color: choiceCombo.popup.visible || choiceCombo.activeFocus
-                    ? ValoraTheme.accentBorder
-                    : choiceCombo.hovered ? ValoraTheme.borderStrong : ValoraTheme.borderFaint
-
-                Behavior on color { ColorAnimation { duration: ValoraMotion.micro } }
-                Behavior on border.color { ColorAnimation { duration: ValoraMotion.micro } }
-            }
-
-            contentItem: RowLayout {
-                spacing: ValoraTheme.spacingSmall
-
-                Rectangle {
-                    visible: String(root.currentChoice()?.color ?? "").length > 0
-                    Layout.preferredWidth: 14
-                    Layout.preferredHeight: 14
-                    radius: 7
-                    color: root.currentChoice()?.color ?? "transparent"
-                    border.width: 1
-                    border.color: ValoraTheme.borderStrong
-                }
-
-                ValoraIcon {
-                    visible: String(root.currentChoice()?.icon ?? "").length > 0
-                    text: root.currentChoice()?.icon ?? "tune"
-                    iconSize: 14
-                    color: ValoraTheme.accent
-                }
-
-                Text {
-                    font.family: ValoraTheme.interfaceFont
-                    Layout.fillWidth: true
-                    text: choiceCombo.displayText
-                    color: ValoraTheme.text
-                    font.pixelSize: 13
-                    font.weight: Font.Medium
-                    verticalAlignment: Text.AlignVCenter
-                    elide: Text.ElideRight
-                }
-            }
-
-            indicator: ValoraIcon {
-                x: choiceCombo.width - width - 11
-                y: (choiceCombo.height - height) / 2
-                text: choiceCombo.popup.visible ? "expand_less" : "expand_more"
-                iconSize: 14
-                color: choiceCombo.popup.visible ? ValoraTheme.accent : ValoraTheme.textMuted
-            }
-
-            delegate: Controls.ItemDelegate {
-                id: optionDelegate
-                required property var modelData
-                required property int index
-
-                width: choiceCombo.width - 8
-                height: 38
-                leftPadding: 10
-                rightPadding: 10
-                highlighted: choiceCombo.highlightedIndex === index
-
-                background: Rectangle {
-                    radius: ValoraTheme.radiusSmall
-                    color: optionDelegate.highlighted
-                        ? ValoraTheme.surfaceHover
-                        : optionDelegate.index === root.currentChoiceIndex()
-                            ? ValoraTheme.accentSoft
-                            : "transparent"
-                }
-
-                contentItem: RowLayout {
-                    spacing: ValoraTheme.spacingSmall
-
-                    Rectangle {
-                        visible: String(optionDelegate.modelData?.color ?? "").length > 0
-                        Layout.preferredWidth: 14
-                        Layout.preferredHeight: 14
-                        radius: 7
-                        color: optionDelegate.modelData?.color ?? "transparent"
-                        border.width: 1
-                        border.color: ValoraTheme.borderStrong
-                    }
-
-                    ValoraIcon {
-                        visible: String(optionDelegate.modelData?.icon ?? "").length > 0
-                        text: optionDelegate.modelData?.icon ?? "tune"
-                        iconSize: 14
-                        color: optionDelegate.index === root.currentChoiceIndex()
-                            ? ValoraTheme.accent : ValoraTheme.textMuted
-                    }
-
-                    Text {
-                        font.family: ValoraTheme.interfaceFont
-                        Layout.fillWidth: true
-                        text: String(optionDelegate.modelData?.label ?? "")
-                        color: ValoraTheme.text
-                        font.pixelSize: 12
-                        font.weight: optionDelegate.index === root.currentChoiceIndex()
-                            ? Font.DemiBold : Font.Normal
-                        elide: Text.ElideRight
-                    }
-
-                    ValoraIcon {
-                        visible: optionDelegate.index === root.currentChoiceIndex()
-                        text: "check"
-                        iconSize: 13
-                        fill: 1
-                        color: ValoraTheme.accent
-                    }
-                }
-            }
-
-            popup: Controls.Popup {
-                y: choiceCombo.height + 4
-                width: choiceCombo.width
-                padding: 4
-                implicitHeight: Math.min(contentItem.implicitHeight + 8, 260)
-
-                background: Rectangle {
-                    radius: ValoraTheme.radius
-                    color: ValoraTheme.surfaceRaised
-                    border.width: 1
-                    border.color: ValoraTheme.accentBorder
-                }
-
-                contentItem: ListView {
-                    clip: true
-                    implicitHeight: contentHeight
-                    model: choiceCombo.popup.visible ? choiceCombo.delegateModel : null
-                    currentIndex: choiceCombo.highlightedIndex
-                    spacing: 2
-                    boundsBehavior: Flickable.StopAtBounds
-                    Controls.ScrollIndicator.vertical: Controls.ScrollIndicator {}
-                }
-            }
         }
 
         ValoraSurface {

@@ -13,7 +13,7 @@ Item {
     property real imageScale: 1
 
     readonly property string fallbackSymbol: ValoraIconResolver.materialSymbol(iconSource)
-    readonly property bool useMaterialFallback: fallbackSymbol.length > 0 || iconSource.length === 0
+    readonly property bool useMaterialFallback: fallbackSymbol.length > 0 || !systemSource.length
     readonly property string systemSource: {
         let source = String(root.iconSource ?? "").trim()
         if (!source.length)
@@ -34,7 +34,9 @@ Item {
             source = source.slice(0, queryIndex)
         if (!source.length)
             return ""
-        return Quickshell.iconPath(source, "application-x-executable")
+        // Asking the provider for a missing fallback renders a magenta
+        // checkerboard on minimal icon themes. Check before loading it.
+        return Quickshell.iconPath(source, true)
     }
 
     implicitWidth: iconSize

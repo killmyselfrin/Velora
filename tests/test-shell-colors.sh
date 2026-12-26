@@ -8,7 +8,7 @@ trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 mkdir -p qs/modules/valora/{config,services}
 cp "$src"/Valora{ShellColors,MaterialYouEditor,WallpaperStudio,WallpaperHero,Slider,Theme,Surface,Icon,IconButton,BarFlow,BarChromaticWash}.qml "$src/ValoraColor.js" .
-cp "$src"/Valora{SettingsPageRegistry,SettingsControlRow,SettingsSearch,SettingsRouter,DesktopWidgetRegistry,Switch,Divider}.qml .
+cp "$src"/Valora{SettingsPageRegistry,SettingsControlRow,SettingsChoice,SettingsTabs,SettingsSearch,SettingsRouter,DesktopWidgetRegistry,Switch,Divider,Hint}.qml .
 cat > ValoraState.qml <<'QML'
 pragma Singleton
 import QtQuick
@@ -34,6 +34,8 @@ QtObject {
     property var easeStandard: 0
     property var micro: 0
     property var panelMotionEnabled: 0
+    property bool panelTransformEnabled: false
+    property int panelEnterDuration: 0
     property var transformMotionEnabled: 0
 }
 QML

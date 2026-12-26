@@ -145,7 +145,10 @@ Item {
         Layout.preferredHeight: implicitHeight
         surfaceRadius: haloStyle ? 13 : ValoraTheme.radiusSmall
         raised: false
-        active: selected
+        // Dots and dashes already carry the selection. Keep the whole
+        // button clickable but reserve the surrounding tile for numbers.
+        readonly property bool markerOnly: root.workspaceStyle !== "numbers"
+        active: selected && !markerOnly
         // In Halo, desktops are round status dots, with a soft highlight
         // on the actual Hyprland active workspace (no synthetic state).
         idleColor: haloStyle
@@ -159,13 +162,13 @@ Item {
         hovered: workspaceMouse.containsMouse
         pressed: workspaceMouse.pressed
         interactive: true
-        transparentIdle: !haloStyle && !selected && !urgent
+        transparentIdle: markerOnly || (!haloStyle && !selected && !urgent)
         hoverScale: 1
         pressedScale: 1
         showSheen: false
-        showInnerRim: selected
+        showInnerRim: active
         idleBorderColor: urgent ? ValoraTheme.critical : "transparent"
-        hoverBorderColor: urgent ? ValoraTheme.critical : ValoraTheme.borderStrong
+        hoverBorderColor: markerOnly ? "transparent" : urgent ? ValoraTheme.critical : ValoraTheme.borderStrong
         pressedBorderColor: urgent ? ValoraTheme.critical : ValoraTheme.borderStrong
         activeBorderColor: urgent ? ValoraTheme.critical : ValoraTheme.accentBorder
 
@@ -196,6 +199,7 @@ Item {
 
             // Preserve the workspace number even when showing an app icon.
             Text {
+                id: numberLabel
                 text: workspaceButton.workspaceId
                 color: workspaceButton.urgent ? ValoraTheme.critical
                     : workspaceButton.selected && workspaceButton.haloStyle
@@ -208,8 +212,15 @@ Item {
                 font.pixelSize: workspaceButton.selected ? ValoraTheme.typeMicro : ValoraTheme.typeTiny
                 font.weight: workspaceButton.selected ? Font.DemiBold : Font.Medium
 
-                Behavior on color { ColorAnimation { duration: ValoraMotion.micro } }
-                Behavior on opacity { NumberAnimation { duration: ValoraMotion.micro } }
+                Behavior on color {
+                    id: numberChange
+                    enabled: workspaceButton.canBlend(numberLabel.color, numberChange.targetValue)
+                    ColorAnimation { duration: ValoraMotion.micro }
+                }
+                Behavior on opacity {
+                    enabled: root.indicatorMotionAllowed
+                    NumberAnimation { duration: ValoraMotion.micro }
+                }
             }
 
             Loader {
@@ -245,6 +256,7 @@ Item {
         }
 
         Rectangle {
+            id: marker
             visible: root.workspaceStyle === "dots" || root.workspaceStyle === "minimal"
             anchors.centerIn: parent
             width: workspaceButton.dotStyle ? (workspaceButton.selected ? 20 : 10)
@@ -257,14 +269,15 @@ Item {
                 : workspaceButton.occupied ? ValoraTheme.textMuted
                 : ValoraTheme.textFaint
             opacity: workspaceButton.selected || workspaceButton.urgent ? 1
-                : workspaceButton.occupied ? 0.72 : 0.58
+                : workspaceButton.hovered ? 1 : workspaceButton.occupied ? 0.90 : 0.47
 
             Behavior on width {
                 enabled: root.indicatorMotionAllowed
                 NumberAnimation { duration: ValoraMotion.micro }
             }
             Behavior on color {
-                enabled: root.indicatorMotionAllowed
+                id: markerChange
+                enabled: workspaceButton.canBlend(marker.color, markerChange.targetValue)
                 ColorAnimation { duration: ValoraMotion.micro }
             }
             Behavior on opacity {
@@ -280,6 +293,8 @@ Item {
             cursorShape: Qt.PointingHandCursor
             Accessible.role: Accessible.Button
             Accessible.name: workspaceButton.displayName
+            Accessible.selected: workspaceButton.selected
+            Accessible.onPressAction: root.activateWorkspace(workspaceButton.workspaceId)
             Accessible.description: workspaceButton.appSummary.length > 0
                 ? qsTr("Applications: %1").arg(workspaceButton.appSummary)
                 : qsTr("Empty workspace")

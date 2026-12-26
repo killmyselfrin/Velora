@@ -325,7 +325,7 @@ Item {
             Rectangle {
                 visible: stage.height >= 368 && !root.minimal
                 Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: Math.min(142, stage.height - 263)
+                Layout.preferredWidth: Math.min(142, stage.height - (root.cinema ? 306 : 276))
                 Layout.preferredHeight: Layout.preferredWidth
                 radius: width / 2
                 color: ValoraTheme.accentSoft
@@ -367,17 +367,14 @@ Item {
                 text: Qt.locale(ValoraI18n.language).toString(root.now, "dddd, d MMMM")
                 color: ValoraTheme.textMuted
             }
-            RowLayout {
+            Caption {
                 visible: !root.privateMode
                 Layout.fillWidth: true
-                Tile {
-                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.preferredHeight: 38
-                    Caption { anchors.fill: parent; anchors.margins: 6; verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter; text: root.displayName }
-                }
-                Tile {
-                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.preferredHeight: 38
-                    Caption { anchors.centerIn: parent; text: qsTr("Password"); color: ValoraTheme.textMuted }
-                }
+                Layout.topMargin: stage.height > 320 ? 10 : 0
+                horizontalAlignment: Text.AlignHCenter
+                text: root.privateMode ? "" : root.displayName
+                font.weight: Font.DemiBold
+                font.pixelSize: 15
             }
 
             ValoraSurface {
@@ -397,7 +394,7 @@ Item {
                     anchors.rightMargin: 7
                     spacing: 9
                     ValoraIcon {
-                        text: root.context.showFailure ? "lock_reset" : "password"
+                        text: root.context.showFailure ? "lock_reset" : "lock"
                         iconSize: 18
                         fill: root.context.showFailure ? 1 : 0
                         symbolWeight: root.context.showFailure ? 560 : 430
@@ -406,24 +403,44 @@ Item {
                     }
                     TextInput {
                         id: passwordInput
+                        objectName: "lockPassword"
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.preferredHeight: 38
+                        verticalAlignment: TextInput.AlignVCenter
+                        Accessible.name: qsTr("Password")
                         text: root.context.currentText
                         color: ValoraTheme.text
                         selectionColor: ValoraTheme.accentSoft
                         selectedTextColor: ValoraTheme.text
                         echoMode: TextInput.Password
                         passwordCharacter: "●"
+                        passwordMaskDelay: 0
+                        inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                        font.family: ValoraTheme.interfaceFont
                         font.pixelSize: 15
                         clip: true
+                        activeFocusOnTab: enabled
                         enabled: !root.context.unlockInProgress
                         onTextEdited: root.context.currentText = text
                         Keys.onPressed: event => {
-                            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                            if (event.key === Qt.Key_Escape) {
+                                root.context.currentText = ""
+                                event.accepted = true
+                            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                                 root.context.tryUnlock()
                                 event.accepted = true
                             }
                         }
                         Component.onCompleted: forceActiveFocus()
+                        Caption {
+                            anchors.fill: parent
+                            anchors.leftMargin: 4
+                            visible: !passwordInput.length && !passwordInput.preeditText && !root.context.unlockInProgress
+                            verticalAlignment: Text.AlignVCenter
+                            text: qsTr("Password")
+                            color: ValoraTheme.textMuted
+                        }
                     }
                     Caption {
                         visible: root.layoutName.length > 0
@@ -433,6 +450,9 @@ Item {
                         color: ValoraTheme.textMuted
                     }
                     ValoraIconButton {
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("Unlock")
+                        Accessible.onPressAction: if (enabled) root.context.tryUnlock()
                         buttonSize: 39
                         iconSize: 18
                         icon: root.context.unlockInProgress ? "hourglass_top" : "arrow_forward"
@@ -446,6 +466,9 @@ Item {
             }
             RowLayout {
                 Layout.fillWidth: true
+                Layout.preferredHeight: 32
+                opacity: root.context.showFailure || root.context.fingerprintsConfigured || root.context.unlockInProgress ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: ValoraMotion.micro } }
                 spacing: 8
                 ValoraIcon {
                     text: root.context.showFailure ? "error" : root.context.fingerprintsConfigured ? "fingerprint" : "shield_lock"
@@ -455,7 +478,7 @@ Item {
                     color: root.context.showFailure ? ValoraTheme.critical
                         : root.context.fingerprintsConfigured ? ValoraTheme.accent : ValoraTheme.textMuted
                 }
-                Text {
+                Caption {
                     Layout.fillWidth: true
                     text: root.context.showFailure
                         ? qsTr("Authentication failed. Check your password and try again.")
@@ -463,7 +486,7 @@ Item {
                             ? qsTr("Checking your credentials…")
                             : root.context.fingerprintsConfigured
                                 ? qsTr("Fingerprint sensor is ready")
-                                : qsTr("System authentication is ready")
+                                : ""
                     color: root.context.showFailure ? ValoraTheme.critical : ValoraTheme.textMuted
                     font.pixelSize: 11
                     wrapMode: Text.WordWrap
@@ -474,28 +497,32 @@ Item {
     }
 
     Row {
+        id: powerActions
+        readonly property var current: suspendButton.hovered ? suspendButton
+            : rebootButton.hovered ? rebootButton : shutdownButton.hovered ? shutdownButton : null
         visible: root.height >= 270
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: 16
         spacing: 6
-        Text {
-            visible: root.width > 550
+        Caption {
+            visible: root.width > 550 && !!powerActions.current
             anchors.verticalCenter: parent.verticalCenter
-            text: qsTr("Hold a power button to activate")
-            font.family: ValoraTheme.interfaceFont
+            text: powerActions.current?.hint ?? ""
             color: "#fafafa"
             font.pixelSize: 12
             style: Text.Raised
             styleColor: "#66101218"
         }
         SystemButton {
+            id: suspendButton
             holdMs: 1100
             label: qsTr("Sleep")
             icon: "bedtime"
             onTriggered: ValoraSession.suspend()
         }
         SystemButton {
+            id: rebootButton
             holdMs: 1375
             label: qsTr("Reboot")
             icon: "restart_alt"
@@ -503,6 +530,7 @@ Item {
             onTriggered: ValoraSession.reboot()
         }
         SystemButton {
+            id: shutdownButton
             holdMs: 2000
             label: qsTr("Shutdown")
             icon: "power_settings_new"
@@ -543,6 +571,7 @@ Item {
         required property string icon
         required property int holdMs
         required property string label
+        readonly property string hint: label + " · " + qsTr("Hold for %1 s").arg(holdMs / 1000)
         property bool danger: false
         signal triggered()
 
@@ -583,7 +612,7 @@ Item {
             corner: control.surfaceRadius
             activeFocusOnTab: true
             Accessible.role: Accessible.Button
-            Accessible.name: control.label + " · " + qsTr("Hold for %1 s").arg(holdMs / 1000)
+            Accessible.name: control.hint
             onCommitted: control.triggered()
         }
     }

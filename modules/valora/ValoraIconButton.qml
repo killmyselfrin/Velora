@@ -25,6 +25,7 @@ ValoraSurface {
     opacity: enabled ? 1 : ValoraMotion.disabledOpacity
 
     ValoraIcon {
+        id: symbol
         anchors.centerIn: parent
         anchors.horizontalCenterOffset: root.iconOffset
         text: root.icon
@@ -39,7 +40,11 @@ ValoraSurface {
             : ValoraTheme.textMuted
         scale: root.transformMotionAllowed && pointer.pressed ? 0.94 : 1
 
-        Behavior on color { enabled: root.transformMotionAllowed; ColorAnimation { duration: ValoraMotion.micro } }
+        Behavior on color {
+            id: inkChange
+            enabled: root.canBlend(symbol.color, inkChange.targetValue)
+            ColorAnimation { duration: ValoraMotion.micro }
+        }
         Behavior on scale {
             enabled: root.transformMotionAllowed
             NumberAnimation { duration: ValoraMotion.micro; easing.type: ValoraMotion.easeStandard }

@@ -10,6 +10,7 @@ fail() {
 }
 
 settings='modules/valora/ValoraSettings.qml'
+depth='modules/valora/ValoraSettingsDepth.qml'
 search='modules/valora/ValoraSettingsSearch.qml'
 content='modules/valora/ValoraSettingsContentV3.qml'
 navigation='modules/valora/ValoraSettingsNavigation.qml'
@@ -65,6 +66,17 @@ for registration in \
 done
 
 rg -q 'ValoraSettingsContentV3[[:space:]]*\{' "$settings" || fail 'Settings window is not routed through Settings V3'
+rg -Fq 'ValoraSettingsDepth {' "$settings" || fail 'Settings opening transition is detached'
+rg -Fq 'contentLoader.item?.pageReady' "$settings" || fail 'Settings loading indicator must wait for the real page'
+rg -Fq 'exclusionMode: ExclusionMode.Ignore' "$settings" || fail 'Settings opening leaves the bar exposed'
+for guard in 'live: false' 'paintCursor: false' '!ValoraState.screenLocked' '!ValoraContext.recording' \
+  '!ValoraState.authenticating' 'mode === "desktop"' 'root.releaseFrame()' 'root.begin(false)'; do
+  rg -Fq "$guard" "$depth" || fail "Settings still frame lost its privacy or timeout guard: $guard"
+done
+if rg -q 'grabToImage|saveToFile|Process[[:space:]]*\{|execDetached|FileView|XMLHttpRequest|captureFrame\(' "$depth"; then
+  fail 'The Settings transition must not persist, transmit or repeatedly capture frames'
+fi
+test -s modules/valora/shaders/settings-depth.frag.qsb || fail 'Settings blur shader is missing'
 if rg -n 'ValoraState\.settingsPage|^[[:space:]]*property string settingsPage:' modules/valora; then
   fail 'legacy Settings page state returned to runtime'
 fi
@@ -91,7 +103,7 @@ done
 if rg -q 'key:[[:space:]]*"preferences".*hideHeader:[[:space:]]*true' "$registry"; then
   fail 'Keyboard & Motion regressed to a duplicate page-local header'
 fi
-rg -q 'externalSurface:[[:space:]]*"displaySettings"' "$registry" || fail 'Display Settings route lost external surface ownership'
+rg -q 'key:[[:space:]]*"displays".*source:[[:space:]]*"ValoraDisplaySettings\.qml"' "$registry" || fail 'Displays must load inside the shared Settings page'
 for alias in keybinds shortcuts keyboard motion animations animation; do
   rg -q "\"${alias}\"[[:space:]]*:" "$registry" || fail "Settings deep alias is missing: $alias"
 done
@@ -116,7 +128,7 @@ for contract in \
   'ValoraSettingsPageRegistry\.resolveRoute' \
   'ValoraSettingsPageRegistry\.resolvePageIndex' \
   'ValoraState\.setPrimaryOpen\("settings", true\)' \
-  'ValoraState\.setPrimaryOpen\(page\.externalSurface, true\)'; do
+  'root\.pageRequested\(page\.key, controlKey\)'; do
   rg -q "$contract" "$router" || fail "Settings router lost unified route contract: $contract"
 done
 if rg -n 'specialAliases|preferencesRequested|backupRequested|languageRequested|legacyStateBridge|onSettingsPageChanged' "$router"; then
@@ -181,7 +193,7 @@ if rg -n 'ValoraConfig\[|ValoraSwitch[[:space:]]*\{|ValoraIconButton[[:space:]]*
 fi
 for symbol in \
   'ValoraConfig\[' 'ValoraSwitch[[:space:]]*\{' 'ValoraSlider[[:space:]]*\{' \
-  'Controls\.ComboBox[[:space:]]*\{' 'TextInput[[:space:]]*\{' 'function changeNumber\(delta: real\): void' 'Keys\.onPressed'; do
+  'ValoraSettingsChoice[[:space:]]*\{' 'TextInput[[:space:]]*\{' 'function changeNumber\(delta: real\): void' 'Keys\.onPressed'; do
   rg -q "$symbol" "$control_row" || fail "Settings control row lost config-bound contract: $symbol"
 done
 

@@ -15,6 +15,9 @@ FocusScope {
     property int handleWidth: handleSize
     property int handleHeight: handleSize
     signal moved(real value)
+    // Work that restarts external services should run on release, not on
+    // every intermediate mouse sample. Keyboard and wheel steps commit once.
+    signal committed(real value)
 
     readonly property real span: Math.max(0.000001, to - from)
     readonly property real normalizedValue: Math.max(0, Math.min(1, (value - from) / span))
@@ -26,6 +29,9 @@ FocusScope {
     implicitHeight: Math.max(24, handleHeight + 4)
     activeFocusOnTab: enabled
     opacity: enabled ? 1 : ValoraMotion.disabledOpacity
+    Accessible.role: Accessible.Slider
+    Accessible.onIncreaseAction: if (enabled) root.nudge(1)
+    Accessible.onDecreaseAction: if (enabled) root.nudge(-1)
 
     function clamp(valueToClamp: real): real {
         return Math.max(from, Math.min(to, valueToClamp))
@@ -54,7 +60,12 @@ FocusScope {
 
     function nudge(direction: int): void {
         const increment = stepSize > 0 ? stepSize : span / 100
-        root.moved(root.snapped(root.value + increment * direction))
+        root.commitStep(root.snapped(root.value + increment * direction))
+    }
+
+    function commitStep(next: real): void {
+        root.moved(next)
+        root.committed(next)
     }
 
     Behavior on opacity {
@@ -74,13 +85,9 @@ FocusScope {
         id: track
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width
-        height: Math.min(root.trackHeight, root.hovered || pointer.pressed ? 8 : 6)
+        height: Math.max(0, Math.min(root.height, root.trackHeight))
         radius: height / 2
         color: ValoraTheme.borderStrong
-        Behavior on height {
-            enabled: ValoraMotion.transformMotionEnabled
-            NumberAnimation { duration: ValoraMotion.micro }
-        }
         Rectangle {
             width: Math.min(parent.width, root.knobX)
             height: parent.height
@@ -140,7 +147,11 @@ FocusScope {
             if (pressed)
                 root.applyX(mouse.x)
         }
-        onReleased: mouse => root.applyX(mouse.x)
+        onReleased: mouse => {
+            const next = root.valueForX(mouse.x)
+            root.applyX(mouse.x)
+            root.committed(next)
+        }
         onWheel: wheel => {
             if (!root.wheelEnabled)
                 return
@@ -160,10 +171,10 @@ FocusScope {
             root.nudge(1)
             event.accepted = true
         } else if (event.key === Qt.Key_Home) {
-            root.moved(root.from)
+            root.commitStep(root.from)
             event.accepted = true
         } else if (event.key === Qt.Key_End) {
-            root.moved(root.to)
+            root.commitStep(root.to)
             event.accepted = true
         }
     }

@@ -24,6 +24,8 @@ assert.equal(timing.parse("[offset:-250]\n[00:01]После")[0].time, 1.25)
 assert.equal(timing.parse("[00:00]\n[00:05]").length, 0)
 assert.equal(timing.parse("[00:01] [Припев] A < B")[0].text, "[Припев] A < B")
 assert.equal(timing.escapeText("<img> & x"), "&lt;img&gt; &amp; x")
+assert.equal(timing.highlight(null, 0, "#abc"), "")
+assert.equal(timing.highlight(undefined, 0, "#abc"), "")
 console.log("LRC offsets, repeats, words, breaks, translations and seeks passed")
 
 const plain = timing.parse("[00:01]Раз два три\n[00:04]Свет & тень")

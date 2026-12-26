@@ -3,11 +3,23 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
+import QtQuick.Effects
+
+import "services/MonitorModes.js" as Modes
 
 import qs.modules.valora.services
 
 Item {
     id: root
+
+    property string outputName: ""
+    property string wallpaperPreviewUrl: ""
+    readonly property var monitor: ValoraMonitorManager.monitorByName(root.outputName)
+        ?? ValoraMonitorManager.monitors.find(item => item.focused)
+    readonly property var mode: Modes.current(root.monitor)
+    readonly property string displayDetail: mode
+        ? mode.width + " × " + mode.height + "  ·  " + qsTr("%1 Hz").arg(Modes.formatRate(mode.rate)).replace(" ", "\u00a0")
+        : qsTr("Resolution") + " · " + qsTr("Refresh rate")
 
     readonly property string sceneName: {
         switch (ValoraScenes.activeSceneId) {
@@ -74,38 +86,144 @@ Item {
             spacing: ValoraTheme.spacingLarge
 
             GridLayout {
-                id: setupGrid
+                id: dashboard
                 Layout.fillWidth: true
-                columns: width >= 720 ? 3 : 1
+                columns: homeColumn.width >= 580 ? 2 : 1
                 columnSpacing: ValoraTheme.spacing
                 rowSpacing: ValoraTheme.spacing
 
-                SetupTile {
-                    icon: "palette"
-                    title: qsTr("Theme")
-                    detail: ValoraTheme.presetName
-                    onTriggered: root.openPage("themes")
+                Controls.AbstractButton {
+                    id: postcard
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: dashboard.columns === 2 ? Math.round(homeColumn.width * 0.36) : 1
+                    Layout.preferredHeight: dashboard.columns === 2 ? setupGrid.implicitHeight : 116
+                    text: qsTr("Wallpapers")
+                    hoverEnabled: true
+                    focusPolicy: Qt.StrongFocus
+                    onClicked: root.openPage("wallpapers")
+                    Keys.onReturnPressed: click()
+                    Keys.onEnterPressed: click()
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+
+                    background: ValoraSurface {
+                        surfaceRadius: ValoraTheme.radiusHero
+                        idleColor: ValoraTheme.surfaceRaised
+                        idleBorderColor: ValoraTheme.border
+                        hovered: postcard.hovered || postcard.visualFocus
+                        pressed: postcard.down
+                        Rectangle {
+                            id: mask
+                            anchors.fill: parent
+                            anchors.margins: 2
+                            radius: Math.max(0, parent.surfaceRadius - 2)
+                            visible: false
+                            layer.enabled: poster.layer.enabled
+                            layer.smooth: true
+                        }
+                        Image {
+                            id: poster
+                            anchors.fill: mask
+                            source: root.wallpaperPreviewUrl
+                            sourceSize.width: 680
+                            asynchronous: true
+                            fillMode: Image.PreserveAspectCrop
+                            smooth: true
+                            layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software && status === Image.Ready
+                            layer.effect: MultiEffect {
+                                maskEnabled: true
+                                maskSource: mask
+                                autoPaddingEnabled: false
+                            }
+                        }
+                        ValoraDesktopVelaWidget {
+                            anchors.centerIn: parent
+                            width: 70
+                            height: 62
+                            flutter: false
+                            visible: poster.status !== Image.Ready
+                            enabled: false
+                        }
+                    }
+                    contentItem: Item {
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.bottom: parent.bottom
+                            anchors.margins: 12
+                            width: Math.min(parent.width - 24, label.implicitWidth + 50)
+                            height: 32
+                            radius: height / 2
+                            color: postcard.hovered || postcard.visualFocus
+                                ? ValoraTheme.accent : Qt.alpha(ValoraTheme.background, 0.92)
+                            Text {
+                                id: label
+                                anchors.verticalCenter: parent.verticalCenter
+                                x: 14
+                                width: parent.width - 47
+                                text: postcard.text
+                                font.family: ValoraTheme.interfaceFont
+                                font.pixelSize: 13
+                                font.weight: Font.DemiBold
+                                color: postcard.hovered || postcard.visualFocus ? ValoraTheme.onAccent : ValoraTheme.text
+                                elide: Text.ElideRight
+                            }
+                            ValoraIcon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.right: parent.right
+                                anchors.rightMargin: 11
+                                text: "north_east"
+                                iconSize: 16
+                                color: label.color
+                            }
+                        }
+                    }
                 }
 
-                SetupTile {
-                    icon: ValoraScenes.activeSceneId === "gaming" ? "sports_esports"
-                        : ValoraScenes.activeSceneId === "focus" ? "center_focus_strong"
-                        : ValoraScenes.activeSceneId === "work" ? "work" : "tune"
-                    title: qsTr("Scene")
-                    detail: root.sceneDetail
-                    onTriggered: root.openPage("scenes")
-                }
+                GridLayout {
+                    id: setupGrid
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: Math.round(homeColumn.width * 0.64)
+                    columns: homeColumn.width >= 362 ? 2 : 1
+                    columnSpacing: ValoraTheme.spacing
+                    rowSpacing: ValoraTheme.spacing
+                    uniformCellWidths: true
 
-                SetupTile {
-                    icon: ValoraUpdater.errorText.length > 0 ? "error"
-                        : ValoraUpdater.updateAvailable ? "new_releases"
-                        : ValoraUpdater.checking || ValoraUpdater.applying ? "sync"
-                        : ValoraUpdater.lastCheckedText.length > 0 ? "verified" : "update"
-                    title: qsTr("Software updates")
-                    detail: root.updateStatus
-                    accent: ValoraUpdater.updateAvailable || ValoraUpdater.checking || ValoraUpdater.applying
-                    critical: ValoraUpdater.errorText.length > 0
-                    onTriggered: root.openPage("about")
+                    SetupTile {
+                        paletteIcon: true
+                        icon: "palette"
+                        title: qsTr("Theme")
+                        detail: ValoraTheme.presetName
+                        onTriggered: root.openPage("themes")
+                    }
+
+                    SetupTile {
+                        icon: "monitor"
+                        title: qsTr("Displays")
+                        detail: root.displayDetail
+                        onTriggered: root.openPage("displays")
+                    }
+
+                    SetupTile {
+                        icon: ValoraScenes.activeSceneId === "gaming" ? "sports_esports"
+                            : ValoraScenes.activeSceneId === "focus" ? "center_focus_strong"
+                            : ValoraScenes.activeSceneId === "work" ? "work" : "tune"
+                        title: qsTr("Scene")
+                        detail: root.sceneDetail
+                        onTriggered: root.openPage("scenes")
+                    }
+
+                    SetupTile {
+                        icon: ValoraUpdater.errorText.length > 0 ? "error"
+                            : ValoraUpdater.updateAvailable ? "new_releases"
+                            : ValoraUpdater.checking || ValoraUpdater.applying ? "sync"
+                            : ValoraUpdater.lastCheckedText.length > 0 ? "verified" : "update"
+                        title: qsTr("Software updates")
+                        detail: root.updateStatus
+                        accent: ValoraUpdater.updateAvailable || ValoraUpdater.checking || ValoraUpdater.applying
+                        critical: ValoraUpdater.errorText.length > 0
+                        onTriggered: root.openPage("about")
+                    }
                 }
             }
 
@@ -120,7 +238,7 @@ Item {
                 raised: false
                 showSheen: true
                 showInnerRim: true
-                idleColor: ValoraTheme.surfaceSubtle
+                idleColor: ValoraTheme.surfaceDeep
                 idleBorderColor: ValoraTheme.borderFaint
                 clip: true
 
@@ -137,7 +255,8 @@ Item {
                             required property int index
 
                             width: quickRows.width
-                            height: 62
+                            height: homeColumn.width < 560 ? 64 : 56
+                            idleColor: "transparent"
                             entry: modelData
                             lastRow: index >= root.commonSettings.length - 1
                         }
@@ -233,12 +352,13 @@ Item {
         required property string detail
         property bool accent: false
         property bool critical: false
+        property bool paletteIcon: false
         signal triggered()
 
         Layout.fillWidth: true
         Layout.minimumWidth: 0
         Layout.preferredWidth: 240
-        Layout.preferredHeight: setupGrid.columns === 1 ? 58 : 78
+        Layout.preferredHeight: setupGrid.columns === 1 ? 60 : (homeColumn.width < 700 ? 70 : 82)
         surfaceRadius: ValoraTheme.radiusHero
         raised: true
         showSheen: true
@@ -250,7 +370,7 @@ Item {
         interactive: true
         activeFocusOnTab: true
         clip: true
-        showStateRail: true
+        showStateRail: tile.accent || tile.critical || tile.activeFocus
         stateRailColor: tile.critical ? ValoraTheme.critical
             : tile.accent ? ValoraTheme.warning : ValoraTheme.accent
         stateRailLength: 42
@@ -262,14 +382,38 @@ Item {
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: ValoraTheme.panelPadding + 4
-            anchors.rightMargin: ValoraTheme.panelPadding
+            anchors.leftMargin: tile.width < 220 ? 11 : 16
+            anchors.rightMargin: tile.width < 220 ? 9 : 14
             spacing: ValoraTheme.spacing
 
-            ValoraIcon {
-                text: tile.icon
-                iconSize: 21
-                color: tile.stateRailColor
+            Rectangle {
+                implicitWidth: tile.width < 200 ? 28 : 36
+                implicitHeight: implicitWidth
+                radius: width / 2
+                color: Qt.alpha(tile.stateRailColor, 0.12)
+                ValoraIcon {
+                    anchors.centerIn: parent
+                    visible: !tile.paletteIcon
+                    text: tile.icon
+                    iconSize: tile.width < 200 ? 17 : 20
+                    color: tile.stateRailColor
+                }
+                Row {
+                    anchors.centerIn: parent
+                    visible: tile.paletteIcon
+                    spacing: -4
+                    Repeater {
+                        model: tile.paletteIcon ? [ValoraTheme.accent, ValoraTheme.accentSecondary, ValoraTheme.accentBlue] : []
+                        delegate: Rectangle {
+                            required property color modelData
+                            width: tile.width < 200 ? 10 : 13
+                            height: width
+                            radius: width / 2
+                            color: modelData
+                            border.color: ValoraTheme.surfaceRaised
+                        }
+                    }
+                }
             }
 
             ColumnLayout {
@@ -302,6 +446,7 @@ Item {
             }
 
             ValoraIcon {
+                visible: tile.width >= 220
                 text: "chevron_right"
                 iconSize: 16
                 color: tile.hovered ? ValoraTheme.accent : ValoraTheme.textMuted

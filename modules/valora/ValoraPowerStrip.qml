@@ -17,7 +17,9 @@ Item {
     ]
     readonly property var selected: actions[pending >= 0 ? pending : highlighted] ?? null
     signal execute(string key)
-    implicitHeight: 78
+    // Keep the action row on the same baseline throughout a hold. Only a
+    // confirmation needs a dedicated line above the two decision buttons.
+    implicitHeight: pending >= 0 ? 78 : 50
 
     function cancel(): void {
         timeout.stop()
@@ -44,23 +46,17 @@ Item {
     onEnabledChanged: if (!enabled) cancel()
     Timer { id: timeout; interval: 8000; onTriggered: root.cancel() }
 
-    Rectangle {
-        width: parent.width
-        height: 1
-        color: ValoraTheme.borderFaint
-    }
     Text {
+        visible: root.pending >= 0
         anchors.top: parent.top
         anchors.topMargin: 5
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
         elide: Text.ElideRight
-        color: root.pending >= 0 ? ValoraTheme.critical : ValoraTheme.textMuted
-        font.pixelSize: 11
-        text: root.pending >= 0
-            ? (root.warning ? qsTr("Updates or downloads in progress") : qsTr("Confirm %1").arg(root.selected?.title ?? ""))
-            : root.selected ? root.selected.title + " · " + qsTr("Hold for %1 s").arg(root.selected.ms / 1000)
-            : qsTr("Hold a power button to activate")
+        color: ValoraTheme.critical
+        font.family: ValoraTheme.interfaceFont
+        font.pixelSize: ValoraTheme.typeLabel
+        text: root.warning ? qsTr("Updates or downloads in progress") : qsTr("Confirm %1").arg(root.selected?.title ?? "")
     }
     RowLayout {
         anchors.bottom: parent.bottom
@@ -85,6 +81,11 @@ Item {
                 pressed: input.charging
                 showSheen: false
                 idleColor: ValoraTheme.surfaceSubtle
+                ValoraHint {
+                    visible: tile.visible && tile.hovered && root.highlighted === tile.index && root.pending < 0
+                    delay: input.activeFocus || input.charging ? 0 : 160
+                    text: input.Accessible.name
+                }
                 ValoraIcon {
                     anchors.centerIn: parent
                     iconSize: 19

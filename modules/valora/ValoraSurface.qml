@@ -48,6 +48,15 @@ Rectangle {
         && ValoraMotion.transformMotionEnabled
         && !ValoraPerformance.gameModeActive
 
+    // Interpolate local hover/press feedback, but switch opposite light
+    // and dark roles together. Two independent fades through grey can
+    // temporarily erase the glyph against its background.
+    function canBlend(from, to): bool {
+        return root.transformMotionAllowed && !!to
+            && (from.a < 0.05 || to.a < 0.05
+                || Math.abs(from.hslLightness - to.hslLightness) < 0.30)
+    }
+
     radius: surfaceRadius
     scale: interactive && transformMotionAllowed
         ? (pressed ? pressedScale : hovered ? hoverScale : 1)
@@ -146,7 +155,8 @@ Rectangle {
     }
 
     Behavior on color {
-        enabled: root.transformMotionAllowed
+        id: fillChange
+        enabled: root.canBlend(root.color, fillChange.targetValue)
         ColorAnimation { duration: ValoraMotion.micro }
     }
     Behavior on border.color {

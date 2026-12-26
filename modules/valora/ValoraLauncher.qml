@@ -32,17 +32,22 @@ Scope {
         barScale, ValoraConfig.barSurfaceStyle)
     readonly property bool browsing: ValoraSearch.query.trim().length === 0
     readonly property var results: {
-        if (!browsing) return ValoraSearch.results.slice(0, ValoraConfig.launcherResults)
+        if (!browsing)
+            return ValoraSearch.results.slice(0, ValoraConfig.launcherResults)
         const seen = new Set()
         const entries = []
         for (const app of [...pinnedApps, ...ValoraSearch.applications]) {
             if (!app || seen.has(app.id)) continue
             seen.add(app.id)
-            entries.push({name: app.name, iconName: app.icon || "application-x-executable",
+            entries.push({id: app.id, name: app.name, iconName: app.icon || "application-x-executable",
                 iconType: "system", comment: app.comment || app.genericName || "",
                 execute: () => ValoraSearch.executeApplication(app)})
             if (entries.length >= ValoraConfig.launcherResults) break
         }
+        // Keep pins and installed apps first. Only passive navigation can
+        // fill a short list, never a command, profile change or power action.
+        if (entries.length > 0 && entries.length < ValoraConfig.launcherResults)
+            entries.push(...ValoraSearch.navigationResults("").slice(0, Math.min(4, ValoraConfig.launcherResults - entries.length)))
         return entries
     }
     readonly property var idleActions: ValoraSearch.actionResults("").slice(0, 6)
@@ -96,9 +101,13 @@ Scope {
     }
 
     function executeSelected(): void {
-        if (!selection.hasItems)
+        if (!ValoraState.launcherOpen || ValoraState.screenLocked || !selection.hasItems)
             return
         const result = root.results[selection.currentIndex]
+        if (result?.surface) {
+            root.executeAction(result)
+            return
+        }
         if (!result || !result.execute)
             return
         root.close()
@@ -106,17 +115,32 @@ Scope {
     }
 
     function executePinned(entry): void {
-        if (!entry)
+        if (!entry || !ValoraState.launcherOpen || ValoraState.screenLocked)
             return
         root.close()
         ValoraSearch.executeApplication(entry)
     }
 
     function executeAction(action): void {
-        if (!action || !action.execute)
+        if (!ValoraState.launcherOpen || ValoraState.screenLocked || (!action?.surface && !action?.execute))
             return
         root.close()
+        if (action.surface) {
+            ValoraState.setSurfaceOpen(action.surface, true)
+            return
+        }
         action.execute()
+    }
+
+    function consumeClipboardRequest(): void {
+        if (!ValoraState.launcherOpen || !ValoraState.launcherClipboardRequested)
+            return
+        ValoraState.launcherClipboardRequested = false
+        if (ValoraState.screenLocked)
+            return
+        ValoraSearch.query = ":"
+        selection.reset()
+        searchBar.focusSearch()
     }
 
     PanelWindow {
@@ -158,6 +182,7 @@ Scope {
                 root.reset()
                 launcherSurface.entered = false
             }
+            root.consumeClipboardRequest()
             ValoraFocusGrab.addDismissable(panelWindow)
             Qt.callLater(() => {
                 if (!ValoraState.launcherOpen)
@@ -182,6 +207,7 @@ Scope {
 
         Connections {
             target: ValoraState
+            function onLauncherClipboardRequestedChanged(): void { root.consumeClipboardRequest() }
             function onLauncherOpenChanged(): void {
                 if (ValoraState.launcherOpen)
                     panelWindow.present()
@@ -207,6 +233,14 @@ Scope {
         ValoraSurface {
             id: launcherSurface
             property bool entered: false
+            Keys.onEscapePressed: root.close()
+            Keys.onUpPressed: navigate(-1)
+            Keys.onDownPressed: navigate(1)
+            function navigate(delta: int): void {
+                searchBar.focusSearch()
+                selection.move(delta)
+                resultsView.reveal(selection.currentIndex)
+            }
 
             anchors.fill: parent
             readonly property int inset: ValoraTheme.panelPadding + ValoraTheme.spacingTiny
@@ -259,7 +293,7 @@ Scope {
                     top: parent.top
                     margins: launcherSurface.inset
                 }
-                spacing: ValoraTheme.spacing + 1
+                spacing: ValoraTheme.spacingSmall
 
                 ValoraLauncherSearchBar {
                     id: searchBar
@@ -279,10 +313,7 @@ Scope {
                         ValoraState.setPrimaryOpen("settings", true)
                     }
                     onEscapeRequested: root.close()
-                    onSelectionMoveRequested: delta => {
-                        selection.move(delta)
-                        resultsView.reveal(selection.currentIndex)
-                    }
+                    onSelectionMoveRequested: delta => launcherSurface.navigate(delta)
                     onSubmitRequested: root.executeSelected()
                 }
 
@@ -334,9 +365,12 @@ Scope {
                     id: resultsView
 
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(implicitHeight, launcherSurface.bodyBudget)
+                    viewportBudget: launcherSurface.bodyBudget
+                    Layout.preferredHeight: Math.min(fittedHeight, viewportBudget)
                     visible: !root.browsing || root.results.length > 0
                     results: root.results
+                    mode: root.currentMode
+                    browsing: root.browsing
                     selectedIndex: selection.currentIndex
                     onSelectionHovered: index => selection.select(index)
                     onActivateRequested: index => {
@@ -349,6 +383,7 @@ Scope {
                     id: footer
                     resultCount: root.results.length
                     selectedIndex: selection.currentIndex
+                    mode: root.currentMode
 
                     Layout.fillWidth: true
                     Layout.preferredHeight: implicitHeight

@@ -40,7 +40,7 @@ Window {
         artUrl: Qt.resolvedUrl("cover.svg")
         accent: "#d8a1be"
         playerName: "Local Player"
-        title: "Night Garden"
+        title: "<i>Night Garden</i>"
         artist: "Valora Sessions"
         album: "Nocturne"
         elapsedText: "1:42"
@@ -88,6 +88,8 @@ Window {
                 scene.check(art.width === 90 && cover.visible && !fallback.visible, "desktop artwork")
                 scene.check(String(meter.fillColor) === String(hud.accent), "timeline accent")
                 scene.check(title.font.pixelSize === 18 && title.width > 190, "readable desktop title")
+                scene.check(title.textFormat === Text.PlainText && title.text === hud.title,
+                            "player metadata must remain literal")
                 meter.applyX(meter.width / 2)
                 scene.check(scene.seekRatio === 0.5, "seek routing")
                 hud.gamingEdgeMode = true
@@ -99,14 +101,26 @@ Window {
                 hud.lyricsOpen = true
                 break
             case 2:
-                scene.check(art.width === 60, "artwork scales for the lyrics header")
+                scene.check(hud.height === 52 && !art.visible && !title.visible && !String(cover.source),
+                            "lyrics header must own the only artwork and title")
+                scene.check(!scene.lookup(hud, "mediaHudActions").visible && meter.width > 145
+                            && scene.lookup(hud, "mediaHudTransport").visible, "lyrics transport geometry")
+                hud.gamingEdgeMode = false
+                scene.width = 620
+                break
+            case 3:
+                scene.check(!art.visible && !title.visible && meter.width > 336,
+                            "expanded lyrics leave the full timeline accessible")
+                hud.lyricsOpen = false
                 hud.mediaAvailable = false
                 hud.canSeek = false
                 break
-            case 3:
+            case 4:
+                scene.check(art.width === 60 && title.visible && scene.lookup(hud, "mediaHudActions").visible,
+                            "empty player regains its compact cover and actions")
                 scene.check(!cover.visible && fallback.visible && String(cover.source) === "",
                             "artwork released when player disappears")
-                scene.check(!meter.enabled, "no seek without a capable player")
+                scene.check(!meter.enabled && !meter.visible, "idle player retained a seek control")
                 console.log("media HUD fixture passed")
                 Qt.quit()
             }

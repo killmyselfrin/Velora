@@ -146,7 +146,7 @@ rg -q 'ValoraSlider[[:space:]]*\{' "$catalog" || fail 'Style Studio regressed fr
 rg -q 'ValoraSwitch[[:space:]]*\{' "$catalog" || fail 'Style Studio regressed from the shared switch'
 rg -q 'ValoraSwitch[[:space:]]*\{' "$settings_control" || fail 'Settings control rows regressed from the shared switch'
 rg -q 'ValoraSlider[[:space:]]*\{' "$settings_control" || fail 'Settings numeric controls regressed from the shared slider'
-rg -q 'Controls\.ComboBox[[:space:]]*\{' "$settings_control" || fail 'Settings choice controls lost the styled dropdown'
+rg -q 'ValoraSettingsChoice[[:space:]]*\{' "$settings_control" || fail 'Settings choice controls lost the styled dropdown'
 rg -q 'ValoraIconButton[[:space:]]*\{' "$media_hud" || fail 'Media Player HUD regressed from shared tactile icon buttons'
 rg -q 'ValoraControlCenterHeader[[:space:]]*\{' "$control" || fail 'Control Center lost the extracted tactile header'
 rg -q 'ValoraControlCenterFooter[[:space:]]*\{' "$control" || fail 'Control Center lost the extracted tactile footer'
@@ -186,7 +186,8 @@ if rg -n '#76171420|#8b2b203b|#841c1826|#1fc56cff' "$quick" "$quick_tile" "$cont
 fi
 rg -q 'ValoraTheme\.surfaceSubtle' "$quick_tile" || fail 'Quick Control tiles do not consume quiet surface tokens'
 rg -q 'ValoraTheme\.accentSoft' "$quick_tile" || fail 'Quick Control tiles lost soft active-state fill'
-rg -q 'ValoraTheme\.presetSurfaceDeep' "$settings_content" || fail 'Settings coordinator lost the solid navigation pane'
+rg -Uq 'id: railPanel[^}]*idleColor: Qt.alpha\(ValoraTheme\.surfaceDeep, 1\)' "$settings" || fail 'Settings lost the solid, themed navigation pane'
+rg -Uq 'id: mainPanel[^}]*x: workspace.mainOffset \+ workspace.split' "$settings" || fail 'Settings lost the independent content pane'
 rg -q 'ValoraSettingsNavigation[[:space:]]*\{' "$settings_content" || fail 'Settings coordinator no longer composes extracted navigation'
 rg -q 'ValoraSettingsPageHeader[[:space:]]*\{' "$settings_content" || fail 'Settings coordinator no longer composes extracted page header'
 

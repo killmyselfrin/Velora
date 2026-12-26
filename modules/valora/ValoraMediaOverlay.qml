@@ -49,6 +49,12 @@ Scope {
     readonly property var focusedScreen: Quickshell.screens.find(candidate => candidate.name === Hyprland.focusedMonitor?.name)
         ?? Quickshell.screens[0]
 
+    Binding {
+        target: ValoraState
+        property: "mediaOverlayOutput"
+        value: panelWindow.visible ? String(panelWindow.screen?.name ?? "") : ""
+    }
+
     function armGamingAutoHide(): void {
         gamingAutoHideTimer.stop()
         if (!ValoraState.mediaOverlayOpen
@@ -76,6 +82,10 @@ Scope {
         root.lyricsFocus = false
     }
     function showLyrics(): void {
+        if (!ValoraMedia.available) {
+            root.open()
+            return
+        }
         gamingAutoHideTimer.stop()
         ValoraState.mediaOverlayOpen = true
         root.lyricsOpen = true
@@ -112,8 +122,22 @@ Scope {
         function onMediaOverlayOpenChanged(): void {
             if (ValoraState.mediaOverlayOpen)
                 Qt.callLater(root.armGamingAutoHide)
-            else
+            else {
                 gamingAutoHideTimer.stop()
+                root.lyricsOpen = false
+                root.lyricsFocus = false
+            }
+        }
+    }
+
+    Connections {
+        target: ValoraMedia
+        function onAvailableChanged(): void {
+            if (!ValoraMedia.available && root.lyricsOpen)
+                Qt.callLater(() => {
+                    if (!ValoraMedia.available && root.lyricsOpen)
+                        root.toggleLyrics()
+                })
         }
     }
 
@@ -129,16 +153,19 @@ Scope {
     PanelWindow {
         id: panelWindow
 
-        visible: ValoraState.mediaOverlayOpen && !ValoraState.screenLocked && !!root.focusedScreen
+        // Keep playback, lyrics position and the open state while the launcher
+        // owns the foreground, including when both panels share a small output.
+        visible: ValoraState.mediaOverlayOpen && !ValoraState.screenLocked && !ValoraState.launcherOpen && !!root.focusedScreen
         screen: root.focusedScreen
         exclusiveZone: 0
         exclusionMode: root.lyricsFocus ? ExclusionMode.Ignore : ExclusionMode.Normal
         implicitWidth: root.lyricsFocus ? Math.max(1, screen?.width ?? 720)
-            : root.lyricsOpen ? 620
-            : root.gamingEdgeMode ? 430
-            : 540
+            : Math.min(Math.max(1, (screen?.width ?? 720) - 48),
+                root.lyricsOpen ? 620 : !ValoraMedia.available ? 390 : root.gamingEdgeMode ? 430 : 540)
         implicitHeight: root.lyricsFocus ? Math.max(1, screen?.height ?? 520)
-            : root.lyricsOpen ? 470
+            : root.lyricsOpen ? Math.max(1, Math.min(470,
+                (screen?.height ?? 620) - 52 - (ValoraConfig.barVertical ? 0 : ValoraConfig.barHeight)))
+            : !ValoraMedia.available ? 88
             : root.gamingEdgeMode ? 108
             : 126
         color: "transparent"
@@ -237,7 +264,7 @@ Scope {
                     lyricsAvailable: ValoraLyrics.available
                     instrumental: ValoraLyrics.instrumental
                     errorText: ValoraLyrics.errorText
-                    lines: ValoraLyrics.displayLines
+                    lines: panelWindow.visible && root.lyricsOpen ? ValoraLyrics.displayLines : []
                     syncedAvailable: ValoraLyrics.syncedAvailable
                     syncedIndex: ValoraLyrics.currentLineIndex
                     canSeek: ValoraMedia.canSeek
@@ -246,6 +273,7 @@ Scope {
                     focusHalo: root.lyricsFocusHalo
                     lyricEffectMode: ValoraConfig.lyricEffectMode
                     lyricEffectActive: root.lyricsOpen
+                        && panelWindow.visible
                         && ValoraMedia.isPlaying
                         && !root.gamingScene
                         && ValoraMotion.panelMotionEnabled
@@ -278,7 +306,7 @@ Scope {
                 ValoraMediaPlayerHud {
                     id: playerHud
                     Layout.fillWidth: true
-                    Layout.preferredHeight: visible ? implicitHeight : 0
+                    Layout.preferredHeight: visible ? (ValoraMedia.available ? implicitHeight : 70) : 0
                     visible: !root.lyricsFocus
 
                     lyricsOpen: root.lyricsOpen
@@ -310,6 +338,12 @@ Scope {
                     onCyclePlayerRequested: step => ValoraMedia.cyclePlayer(step)
                     onSeekRequested: ratio => ValoraMedia.seekRatio(ratio)
                     onLyricsRequested: root.toggleLyrics()
+                    onLauncherRequested: {
+                        if (!ValoraState.screenLocked) {
+                            root.close()
+                            ValoraState.setPrimaryOpen("launcher", true)
+                        }
+                    }
                     onRaiseRequested: ValoraMedia.raisePlayer()
                     onCloseRequested: root.close()
                     onPreviousRequested: ValoraMedia.previous()

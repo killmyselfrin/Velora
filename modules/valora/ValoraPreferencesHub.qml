@@ -12,6 +12,13 @@ Item {
     property string section: "keybinds"
     signal closeRequested()
 
+    function focusOpening(): void {
+        root.section = "motion"
+        Qt.callLater(() => {
+            if (root.section === "motion") body.item?.selectOpening()
+        })
+    }
+
     readonly property var shellBindings: [
         { key: "closeWindow", icon: "close", category: qsTr("WINDOW"), label: qsTr("Close active window"), detail: qsTr("Close the currently focused Hyprland window") },
         { key: "launcher", icon: "search", category: qsTr("SHELL"), label: qsTr("Launcher"), detail: qsTr("Open the Valora application launcher") },
@@ -182,35 +189,17 @@ Item {
         anchors.margins: 12
         spacing: 8
 
-        RowLayout {
+        ValoraSettingsTabs {
             Layout.fillWidth: true
-            Layout.preferredHeight: 38
-            spacing: 6
-
-            Item { Layout.fillWidth: true }
-
-            TabButton {
-                icon: "keyboard"
-                label: qsTr("Keybinds")
-                active: root.section === "keybinds"
-                onClicked: root.section = "keybinds"
-            }
-
-            TabButton {
-                icon: "animation"
-                label: qsTr("Motion")
-                active: root.section === "motion"
-                onClicked: root.section = "motion"
-            }
-        }
-
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            color: ValoraTheme.borderFaint
+            Layout.maximumWidth: 480
+            Layout.alignment: Qt.AlignHCenter
+            labels: [qsTr("Keybinds"), qsTr("Motion")]
+            currentIndex: root.section === "keybinds" ? 0 : 1
+            onChosen: index => root.section = index === 0 ? "keybinds" : "motion"
         }
 
         Loader {
+            id: body
             Layout.fillWidth: true
             Layout.fillHeight: true
             sourceComponent: root.section === "motion" ? motionPage : keybindPage
@@ -253,7 +242,8 @@ Item {
                         Layout.fillWidth: true
                         text: qsTr("Valora actions")
                         color: ValoraTheme.text
-                        font.pixelSize: 11
+                        font.family: ValoraTheme.interfaceFont
+                        font.pixelSize: 14
                         font.weight: Font.DemiBold
                     }
 
@@ -346,16 +336,22 @@ Item {
                                             spacing: 7
 
                                             Text {
+                                                Layout.minimumWidth: 0
+                                                Layout.fillWidth: true
+                                                elide: Text.ElideRight
                                                 text: actionRow.modelData.label
                                                 color: ValoraTheme.text
-                                                font.pixelSize: 10
+                                                font.family: ValoraTheme.interfaceFont
+                                                font.pixelSize: 13
                                                 font.weight: Font.DemiBold
                                             }
 
                                             Text {
+                                                visible: actionRow.width >= 670
                                                 text: actionRow.modelData.category
-                                                color: ValoraTheme.textFaint
-                                                font.pixelSize: 7
+                                                color: ValoraTheme.textMuted
+                                                font.family: ValoraTheme.interfaceFont
+                                                font.pixelSize: 10
                                                 font.weight: Font.DemiBold
                                                 font.letterSpacing: 0.7
                                             }
@@ -364,8 +360,9 @@ Item {
                                         Text {
                                             Layout.fillWidth: true
                                             text: actionRow.modelData.detail
-                                            color: ValoraTheme.textFaint
-                                            font.pixelSize: 8
+                                            color: ValoraTheme.textMuted
+                                            font.family: ValoraTheme.interfaceFont
+                                            font.pixelSize: ValoraTheme.typeLabel
                                             elide: Text.ElideRight
                                         }
                                     }
@@ -402,7 +399,8 @@ Item {
                     width: parent.width
                     text: qsTr("Application shortcuts")
                     color: ValoraTheme.text
-                    font.pixelSize: 11
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: 14
                     font.weight: Font.DemiBold
                 }
 
@@ -418,8 +416,9 @@ Item {
                 Text {
                     width: parent.width
                     text: qsTr("Click a shortcut chip and press the new combination. Press Backspace while recording to disable it. Duplicate combinations are highlighted before Hyprland applies the map.")
-                    color: ValoraTheme.textFaint
-                    font.pixelSize: 9
+                    color: ValoraTheme.textMuted
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: 12
                     lineHeight: 1.20
                     wrapMode: Text.WordWrap
                 }
@@ -432,6 +431,7 @@ Item {
 
         Flickable {
             id: motionFlick
+            function selectOpening(): void { openingControl.forceActiveFocus() }
             contentWidth: width
             contentHeight: motionColumn.implicitHeight + 28
             clip: true
@@ -459,7 +459,8 @@ Item {
                     width: parent.width
                     text: qsTr("Motion presets")
                     color: ValoraTheme.text
-                    font.pixelSize: 11
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: 14
                     font.weight: Font.DemiBold
                 }
 
@@ -495,11 +496,34 @@ Item {
                     }
                 }
 
+                ValoraSettingsControlRow {
+                    id: openingControl
+                    width: motionColumn.width
+                    height: width < 670 ? 82 : 68
+                    lastRow: true
+                    surfaceRadius: ValoraTheme.radiusLarge
+                    entry: ({
+                        key: "settingsTransition", type: "choice", style: true,
+                        label: qsTr("Opening settings"),
+                        detail: ValoraConfig.style.settingsTransition === "off"
+                            ? qsTr("Open settings directly over your desktop.")
+                            : ValoraConfig.style.settingsTransition === "wallpaper"
+                            ? qsTr("Animate the wallpaper without capturing open windows.")
+                            : qsTr("Zoom out and blur one frame of this display. The frame stays in memory during the transition."),
+                        options: [
+                            { value: "desktop", label: qsTr("Desktop view") },
+                            { value: "wallpaper", label: qsTr("Wallpaper only") },
+                            { value: "off", label: qsTr("No backdrop") }
+                        ]
+                    })
+                }
+
                 Text {
                     width: parent.width
                     text: qsTr("Fine tuning")
                     color: ValoraTheme.text
-                    font.pixelSize: 11
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: 14
                     font.weight: Font.DemiBold
                 }
 
@@ -598,15 +622,17 @@ Item {
                                     Text {
                                         text: qsTr("Valora shell motion")
                                         color: ValoraTheme.text
-                                        font.pixelSize: 10
+                                        font.family: ValoraTheme.interfaceFont
+                                        font.pixelSize: 13
                                         font.weight: Font.DemiBold
                                     }
 
                                     Text {
                                         Layout.fillWidth: true
                                         text: qsTr("Scale QML surface transitions independently from Hyprland")
-                                        color: ValoraTheme.textFaint
-                                        font.pixelSize: 8
+                                        color: ValoraTheme.textMuted
+                                        font.family: ValoraTheme.interfaceFont
+                                        font.pixelSize: ValoraTheme.typeLabel
                                         elide: Text.ElideRight
                                     }
                                 }
@@ -631,7 +657,7 @@ Item {
         property bool recording: false
         readonly property bool conflict: root.conflictCount(configKey) > 0
 
-        implicitWidth: 190
+        implicitWidth: root.width < 630 ? 142 : 190
         implicitHeight: 36
         activeFocusOnTab: true
 
@@ -670,7 +696,8 @@ Item {
                     text: recorder.recording ? qsTr("Press shortcut…") : (root.keybindValue(recorder.configKey) || qsTr("Disabled"))
                     color: recorder.conflict ? ValoraTheme.critical
                         : recorder.recording ? ValoraTheme.accent : ValoraTheme.text
-                    font.pixelSize: 8
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeLabel
                     font.weight: Font.DemiBold
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
@@ -800,8 +827,8 @@ Item {
             color: ValoraTheme.text
             selectionColor: ValoraTheme.accentSoft
             selectedTextColor: ValoraTheme.text
-            font.pixelSize: 8
-            font.family: editor.monospace ? "JetBrainsMono Nerd Font" : ""
+            font.pixelSize: ValoraTheme.typeLabel
+            font.family: editor.monospace ? "JetBrainsMono Nerd Font" : ValoraTheme.interfaceFont
             clip: true
             onEditingFinished: root.setKeybind(editor.configKey, text)
 
@@ -809,8 +836,9 @@ Item {
                 anchors.fill: parent
                 verticalAlignment: Text.AlignVCenter
                 text: editor.placeholderText
-                color: ValoraTheme.textFaint
-                font.pixelSize: 8
+                color: ValoraTheme.textMuted
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeLabel
                 visible: editorField.text.length === 0 && !editorField.activeFocus
             }
         }
@@ -840,15 +868,17 @@ Item {
                 Text {
                     text: toggleRow.label
                     color: ValoraTheme.text
-                    font.pixelSize: 10
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: 13
                     font.weight: Font.DemiBold
                 }
 
                 Text {
                     Layout.fillWidth: true
                     text: toggleRow.detail
-                    color: ValoraTheme.textFaint
-                    font.pixelSize: 8
+                    color: ValoraTheme.textMuted
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeLabel
                     elide: Text.ElideRight
                 }
             }
@@ -899,15 +929,17 @@ Item {
                 Text {
                     text: numberRow.label
                     color: ValoraTheme.text
-                    font.pixelSize: 10
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: 13
                     font.weight: Font.DemiBold
                 }
 
                 Text {
                     Layout.fillWidth: true
                     text: numberRow.detail
-                    color: ValoraTheme.textFaint
-                    font.pixelSize: 8
+                    color: ValoraTheme.textMuted
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeLabel
                     elide: Text.ElideRight
                 }
             }
@@ -969,7 +1001,8 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 text: stepControl.valueText
                 color: ValoraTheme.text
-                font.pixelSize: 9
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: 12
                 font.weight: Font.DemiBold
             }
 
@@ -995,7 +1028,8 @@ Item {
         signal clicked()
 
         Layout.fillWidth: true
-        Layout.preferredHeight: 74
+        Layout.preferredHeight: 84
+        Layout.minimumWidth: 0
         surfaceRadius: 11
         raised: false
         hovered: presetMouse.containsMouse || activeFocus
@@ -1008,24 +1042,10 @@ Item {
         color: hovered ? ValoraTheme.surfaceSubtle : ValoraTheme.surfaceDeep
         border.color: hovered ? ValoraTheme.borderStrong : ValoraTheme.borderFaint
 
-        Rectangle {
-            anchors {
-                left: parent.left
-                top: parent.top
-                bottom: parent.bottom
-                leftMargin: 2
-                topMargin: 10
-                bottomMargin: 10
-            }
-            width: 3
-            radius: 2
-            color: ValoraTheme.accent
-            opacity: preset.hovered || preset.activeFocus ? 0.50 : 0.16
-
-            Behavior on opacity {
-                NumberAnimation { duration: ValoraMotion.micro }
-            }
-        }
+        Accessible.role: Accessible.Button
+        Accessible.name: preset.title
+        Accessible.description: preset.detail
+        Accessible.onPressAction: preset.clicked()
 
         ColumnLayout {
             anchors.fill: parent
@@ -1042,15 +1062,17 @@ Item {
             Text {
                 text: preset.title
                 color: ValoraTheme.text
-                font.pixelSize: 9
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: 12
                 font.weight: Font.DemiBold
             }
 
             Text {
                 Layout.fillWidth: true
                 text: preset.detail
-                color: ValoraTheme.textFaint
-                font.pixelSize: 8
+                color: ValoraTheme.textMuted
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeLabel
                 elide: Text.ElideRight
             }
         }
@@ -1074,12 +1096,18 @@ Item {
 
     component SmallAction: FocusScope {
         id: smallAction
+        Keys.onSpacePressed: clicked()
+        Keys.onReturnPressed: clicked()
+        Keys.onEnterPressed: clicked()
+        Accessible.role: Accessible.Button
+        Accessible.name: label
+        Accessible.onPressAction: clicked()
 
         required property string icon
         required property string label
         signal clicked()
 
-        implicitWidth: 124
+        implicitWidth: 160
         implicitHeight: 34
         activeFocusOnTab: true
 
@@ -1110,7 +1138,8 @@ Item {
                 Text {
                     text: smallAction.label
                     color: ValoraTheme.text
-                    font.pixelSize: 9
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: 12
                     font.weight: Font.Medium
                 }
             }
@@ -1123,63 +1152,6 @@ Item {
             cursorShape: Qt.PointingHandCursor
             onPressed: smallAction.forceActiveFocus()
             onClicked: smallAction.clicked()
-        }
-    }
-
-    component TabButton: FocusScope {
-        id: tab
-
-        required property string icon
-        required property string label
-        required property bool active
-        signal clicked()
-
-        implicitWidth: 112
-        implicitHeight: 34
-        activeFocusOnTab: true
-
-        ValoraSurface {
-            anchors.fill: parent
-            surfaceRadius: 10
-            raised: false
-            active: tab.active
-            transparentIdle: !tab.active && !hovered
-            hovered: tabMouse.containsMouse || tab.activeFocus
-            pressed: tabMouse.pressed
-            interactive: true
-            showSheen: false
-            hoverScale: 1
-            pressedScale: 1
-            border.color: tab.active ? ValoraTheme.accentBorder
-                : hovered ? ValoraTheme.borderStrong : ValoraTheme.borderFaint
-
-            RowLayout {
-                anchors.centerIn: parent
-                spacing: 6
-
-                ValoraIcon {
-                    text: tab.icon
-                    iconSize: 14
-                    fill: tab.active ? 1 : tab.activeFocus || tabMouse.containsMouse ? 0.35 : 0
-                    color: tab.active ? ValoraTheme.accent : ValoraTheme.textMuted
-                }
-
-                Text {
-                    text: tab.label
-                    color: tab.active ? ValoraTheme.text : ValoraTheme.textMuted
-                    font.pixelSize: 9
-                    font.weight: Font.DemiBold
-                }
-            }
-        }
-
-        MouseArea {
-            id: tabMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onPressed: tab.forceActiveFocus()
-            onClicked: tab.clicked()
         }
     }
 }

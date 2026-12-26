@@ -12,7 +12,8 @@ Item {
     property int currentIndex: 0
     property real maximumResultsHeight: 340
     readonly property bool active: searchInput.activeFocus || root.query.length > 0
-    readonly property var entries: ValoraSettingsPageRegistry.searchEntries()
+    readonly property bool searching: root.query.trim().length > 0
+    readonly property var entries: root.searching ? ValoraSettingsPageRegistry.searchEntries() : []
     readonly property var filteredEntries: root.filtered(root.query)
 
     implicitWidth: 300

@@ -31,6 +31,7 @@ Item {
     signal cyclePlayerRequested(int step)
     signal seekRequested(real ratio)
     signal lyricsRequested()
+    signal launcherRequested()
     signal raiseRequested()
     signal closeRequested()
     signal previousRequested()
@@ -38,7 +39,7 @@ Item {
     signal nextRequested()
     signal volumeRequested(real value)
 
-    implicitHeight: root.lyricsOpen ? 74 : root.gamingEdgeMode ? 90 : 108
+    implicitHeight: root.lyricsOpen ? 52 : root.gamingEdgeMode ? 90 : 108
 
     RowLayout {
         anchors.fill: parent
@@ -48,14 +49,16 @@ Item {
         Item {
             id: artwork
             objectName: "mediaHudArtwork"
-            readonly property int edge: root.lyricsOpen ? 60 : root.gamingEdgeMode ? 76 : 90
+            // The lyrics header owns artwork and track information in expanded mode.
+            visible: !root.lyricsOpen
+            readonly property int edge: !root.mediaAvailable ? 60 : root.gamingEdgeMode ? 76 : 90
             Layout.preferredWidth: edge
             Layout.preferredHeight: edge
             Layout.alignment: Qt.AlignVCenter
 
             Rectangle {
                 anchors.fill: parent
-                radius: root.lyricsOpen ? 13 : 16
+                radius: root.mediaAvailable ? 16 : 13
                 color: ValoraTheme.surfaceSubtle
                 gradient: Gradient {
                     GradientStop {
@@ -73,8 +76,8 @@ Item {
                 id: cover
                 objectName: "mediaHudCover"
                 anchors.fill: parent
-                anchors.margins: root.lyricsOpen ? 4 : 5
-                source: root.mediaAvailable && root.visible ? root.artUrl : ""
+                anchors.margins: root.mediaAvailable ? 5 : 4
+                source: root.mediaAvailable && artwork.visible ? root.artUrl : ""
                 sourceSize: Qt.size(2 * artwork.edge, 2 * artwork.edge)
                 fillMode: Image.PreserveAspectCrop
                 clip: true
@@ -89,19 +92,23 @@ Item {
                 visible: !cover.visible
                 text: "music_note"
                 color: root.mediaAvailable ? root.accent : ValoraTheme.textMuted
-                iconSize: root.lyricsOpen ? 24 : root.gamingEdgeMode ? 28 : 32
+                iconSize: !root.mediaAvailable ? 24 : root.gamingEdgeMode ? 28 : 32
                 fill: root.playing ? 1 : 0
             }
         }
 
         ColumnLayout {
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
             Layout.fillHeight: true
             spacing: 1
 
+            Item { visible: !root.mediaAvailable; Layout.fillHeight: true }
+
             RowLayout {
+                visible: root.mediaAvailable
                 Layout.fillWidth: true
-                Layout.preferredHeight: root.gamingEdgeMode ? 14 : 18
+                Layout.preferredHeight: root.gamingEdgeMode ? 14 : root.lyricsOpen ? 26 : 18
                 spacing: 5
 
                 Rectangle {
@@ -112,14 +119,21 @@ Item {
                 }
 
                 Text {
+                    font.family: ValoraTheme.interfaceFont
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
-                    text: root.mediaAvailable
-                        ? (root.playerName.length > 0 ? root.playerName : qsTr("Media player"))
-                        : qsTr("No player")
-                    color: ValoraTheme.textFaint
-                    font.pixelSize: root.gamingEdgeMode ? 9 : 10
+                    text: root.playerName || qsTr("Media player")
+                    color: ValoraTheme.textMuted
+                    font.pixelSize: root.gamingEdgeMode ? 10 : 11
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
+                }
+
+                MiniButton {
+                    visible: root.lyricsOpen && !root.gamingEdgeMode && root.canRaise
+                    icon: "open_in_new"
+                    tooltip: qsTr("Open player")
+                    onClicked: root.raiseRequested()
                 }
 
                 MiniButton {
@@ -139,40 +153,47 @@ Item {
 
             Text {
                 objectName: "mediaHudTrackTitle"
+                visible: !root.lyricsOpen
+                font.family: ValoraTheme.interfaceFont
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
-                text: root.mediaAvailable && root.title.length > 0
-                    ? root.title
-                    : qsTr("Nothing is playing")
+                text: root.mediaAvailable ? (root.title || qsTr("Unknown track")) : qsTr("Media player")
                 color: ValoraTheme.text
-                font.pixelSize: root.gamingEdgeMode || root.lyricsOpen ? 14 : 18
+                font.pixelSize: root.gamingEdgeMode ? 14 : 18
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
+                HoverHandler { id: titleHover }
+                ValoraHint { visible: titleHover.hovered && parent.truncated; text: parent.text }
             }
 
             Text {
                 Layout.fillWidth: true
-                text: root.mediaAvailable && root.artist.length > 0
-                    ? root.artist
-                    : qsTr("Start a MPRIS-compatible player")
+                textFormat: Text.PlainText
+                font.family: ValoraTheme.interfaceFont
+                text: root.mediaAvailable ? root.artist : qsTr("Play a track to begin")
+                visible: !root.lyricsOpen && text.length > 0
                 color: ValoraTheme.textMuted
-                font.pixelSize: root.gamingEdgeMode || root.lyricsOpen ? 10 : 12
+                font.pixelSize: root.gamingEdgeMode ? 11 : 13
                 font.weight: Font.Medium
                 elide: Text.ElideRight
             }
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
+                font.family: ValoraTheme.interfaceFont
                 visible: !root.gamingEdgeMode && !root.lyricsOpen
-                    && root.mediaAvailable && root.album.length > 0
+                    && root.mediaAvailable && root.album.length > 0 && root.album !== root.title
                 text: root.album
-                color: ValoraTheme.textFaint
-                font.pixelSize: 10
+                color: ValoraTheme.textMuted
+                font.pixelSize: 11
                 elide: Text.ElideRight
             }
 
             Item { Layout.fillHeight: true }
 
             RowLayout {
+                visible: root.mediaAvailable && (root.canSeek || root.elapsedText !== "--:--")
                 Layout.fillWidth: true
                 Layout.preferredHeight: 16
                 spacing: root.gamingEdgeMode ? 4 : 6
@@ -180,8 +201,11 @@ Item {
                 Text {
                     Layout.preferredWidth: root.gamingEdgeMode ? 31 : 35
                     text: root.elapsedText
-                    color: ValoraTheme.textFaint
-                    font.pixelSize: root.gamingEdgeMode ? 7 : 8
+                    font.family: ValoraTheme.interfaceFont
+                    color: ValoraTheme.textMuted
+                    font.pixelSize: root.gamingEdgeMode ? 10 : 11
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 9
                     horizontalAlignment: Text.AlignLeft
                 }
 
@@ -189,12 +213,13 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 15
                     objectName: "mediaHudProgress"
+                    Accessible.name: qsTr("Track position")
                     fillColor: root.accent
                     from: 0
                     to: 1
                     stepSize: 0.001
                     value: root.progress
-                    enabled: root.canSeek
+                    enabled: root.mediaAvailable && root.canSeek
                     showHandle: hovered || activeFocus
                     trackHeight: root.gamingEdgeMode ? 3 : 4
                     onMoved: ratio => root.seekRequested(ratio)
@@ -203,32 +228,46 @@ Item {
                 Text {
                     Layout.preferredWidth: root.gamingEdgeMode ? 35 : 40
                     text: root.remainingText
-                    color: ValoraTheme.textFaint
-                    font.pixelSize: root.gamingEdgeMode ? 7 : 8
+                    font.family: ValoraTheme.interfaceFont
+                    color: ValoraTheme.textMuted
+                    font.pixelSize: root.gamingEdgeMode ? 10 : 11
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 9
                     horizontalAlignment: Text.AlignRight
                 }
             }
         }
 
         ColumnLayout {
-            Layout.preferredWidth: root.gamingEdgeMode ? 118 : 142
+            Layout.preferredWidth: !root.mediaAvailable ? 68 : root.gamingEdgeMode ? 118 : 142
             Layout.fillHeight: true
             spacing: 2
 
+            Item { visible: !root.mediaAvailable; Layout.fillHeight: true }
+
             RowLayout {
                 Layout.fillWidth: true
+                objectName: "mediaHudActions"
+                visible: !root.lyricsOpen
                 Layout.preferredHeight: 28
                 spacing: 3
 
                 MiniButton {
-                    icon: "lyrics"
+                    visible: root.mediaAvailable
+                    icon: "subtitles"
                     tooltip: qsTr("Lyrics")
-                    enabled: root.mediaAvailable
                     onClicked: root.lyricsRequested()
                 }
 
                 MiniButton {
-                    visible: !root.gamingEdgeMode && root.canRaise
+                    visible: !root.mediaAvailable
+                    icon: "search"
+                    tooltip: qsTr("Open launcher")
+                    onClicked: root.launcherRequested()
+                }
+
+                MiniButton {
+                    visible: !root.gamingEdgeMode && root.canRaise && root.mediaAvailable
                     icon: "open_in_new"
                     tooltip: qsTr("Open player")
                     onClicked: root.raiseRequested()
@@ -243,15 +282,18 @@ Item {
                 }
             }
 
-            Item { Layout.fillHeight: true }
+            Item { visible: !root.lyricsOpen; Layout.fillHeight: true }
 
             RowLayout {
+                objectName: "mediaHudTransport"
+                visible: root.mediaAvailable
                 Layout.fillWidth: true
                 Layout.preferredHeight: 42
                 spacing: root.gamingEdgeMode ? 3 : 5
 
                 MainButton {
                     icon: "skip_previous"
+                    Accessible.name: qsTr("Previous track")
                     enabled: root.canGoPrevious
                     compact: root.gamingEdgeMode
                     onClicked: root.previousRequested()
@@ -259,6 +301,7 @@ Item {
 
                 MainButton {
                     icon: root.playing ? "pause" : "play_arrow"
+                    Accessible.name: root.playing ? qsTr("Pause") : qsTr("Play")
                     enabled: root.canTogglePlaying
                     emphasized: true
                     compact: root.gamingEdgeMode
@@ -267,6 +310,7 @@ Item {
 
                 MainButton {
                     icon: "skip_next"
+                    Accessible.name: qsTr("Next track")
                     enabled: root.canGoNext
                     compact: root.gamingEdgeMode
                     onClicked: root.nextRequested()
@@ -274,7 +318,7 @@ Item {
             }
 
             RowLayout {
-                visible: !root.gamingEdgeMode && !root.lyricsOpen && root.volumeSupported
+                visible: !root.gamingEdgeMode && !root.lyricsOpen && root.volumeSupported && root.mediaAvailable
                 Layout.fillWidth: true
                 Layout.preferredHeight: visible ? 20 : 0
                 spacing: 5
@@ -288,6 +332,7 @@ Item {
                 ValoraSlider {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 18
+                    Accessible.name: qsTr("Volume")
                     from: 0
                     to: 1
                     stepSize: 0.01
@@ -301,9 +346,12 @@ Item {
     }
 
     component MiniButton: ValoraIconButton {
+        id: mini
         property string tooltip: ""
+        Accessible.name: tooltip
+        ValoraHint { visible: mini.hovered && mini.visible; text: mini.tooltip }
         buttonSize: 28
-        iconSize: 14
+        iconSize: 17
         transparentIdle: true
         showSheen: false
         hoverScale: 1

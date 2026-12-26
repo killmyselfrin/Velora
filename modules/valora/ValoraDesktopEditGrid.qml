@@ -13,6 +13,7 @@ Item {
     // This QML file is loaded only while the on-desktop editor is active.
     property bool editing: true
     property string monitorName: ""
+    property var initial: ({})
     readonly property int gridStep: 32
     property bool gridVisible: false
     readonly property bool compact: width < 600
@@ -59,11 +60,11 @@ Item {
     onCurrentIdChanged: if (currentId) category = -1
     readonly property var definition: ValoraDesktopWidgetRegistry.definition(currentId)
     readonly property bool canStyle: ["clock", "context", "system"].includes(currentId)
-    readonly property var placement: ValoraConfig.desktopWidgetPlacement(monitorName, currentId)
+    readonly property var placement: ValoraConfig.desktopWidgetPlacement(monitorName, currentId, root.initial)
 
     function resizeBy(delta) {
         const p = placement
-        if (p) ValoraConfig.setDesktopWidgetPlacement(monitorName, currentId, p.x, p.y, p.size + delta)
+        if (p) ValoraConfig.setDesktopWidgetPlacement(monitorName, currentId, p.x, p.y, p.size + delta, root.initial)
     }
 
     // Only the active widget gets a contextual strip. Flip above near the shelf.
@@ -114,8 +115,8 @@ Item {
                 icon: "restart_alt"
                 label: qsTr("Reset")
                 onTriggered: {
-                    const p = ValoraConfig.defaultDesktopWidgetFreePlacements()[root.currentId]
-                    if (p) ValoraConfig.setDesktopWidgetPlacement(root.monitorName, root.currentId, p.x, p.y, p.size)
+                    const p = root.initial?.[root.currentId]
+                    if (p) ValoraConfig.setDesktopWidgetPlacement(root.monitorName, root.currentId, p.x, p.y, p.size, root.initial)
                 }
             }
             Action {

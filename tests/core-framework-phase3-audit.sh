@@ -101,7 +101,14 @@ for registration in \
 done
 rg -q 'ValoraSurface[[:space:]]*\{' "$launcher" || fail 'active Launcher is not consuming Valora common widgets'
 
-for surface_id in launcher wallpaper overview controlCenter overlay screenTranslator settings displaySettings session taskManager desktopMenu mediaOverlay regionSelector osk osd; do
+if rg -n 'displaySettings(Open)?|externalSurface|quickshell:valora-display-settings' \
+    "$surface_registry" "$state" modules/valora/Valora{SettingsPageRegistry,SettingsRouter,SurfaceRouter}.qml panelFamilies/ValoraFamily.qml \
+    || rg -n 'PanelWindow|WlrLayershell|IpcHandler' modules/valora/ValoraDisplaySettings.qml; then
+  fail 'Displays must share the Settings surface, focus and lifetime'
+fi
+rg -q 'target: "displays"' modules/valora/ValoraSurfaceRouter.qml || fail 'Displays lost its resident IPC route'
+rg -Fq 'ValoraSettingsRouter.request("displays", "")' modules/valora/ValoraSurfaceRouter.qml || fail 'Displays IPC must open Settings'
+for surface_id in launcher wallpaper overview controlCenter overlay screenTranslator settings session taskManager desktopMenu mediaOverlay regionSelector osk osd; do
   rg -q "\"${surface_id}\"[[:space:]]*:" "$surface_registry" || fail "surface registry lost product surface: $surface_id"
 done
 for contract in primarySurfaceIds transientSurfaceIds actionAliases normalizeId definition stateProperty isPrimary isTransient; do

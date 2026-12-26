@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "AppTransparency.js" as AppTransparency
 
 Singleton {
     id: root
@@ -36,6 +37,8 @@ Singleton {
     property bool pendingInitialWrite: false
     property bool hyprlandApplyPending: false
     property string lastHyprlandSignature: ""
+    readonly property bool applyingHyprland: hyprlandApplyPending || hyprlandSync.running
+    property int hyprlandApplyStatus: 0
 
     property string wallpaperPath: ""
     property string wallpaperDirectory: ""
@@ -158,6 +161,7 @@ Singleton {
     property string bluetoothCommand: "blueman-manager"
     property string taskManagerCommand: ""
     property string changePasswordCommand: "passwd"
+    property var appTransparency: []
 
     property string profileDisplayName: ""
     property string profileAvatarPath: ""
@@ -216,6 +220,7 @@ Singleton {
         radiusScale: 1.0,
         densityScale: 1.0,
         motionScale: 0.92,
+        settingsTransition: "desktop",
         accentStrength: 1.0,
         sheenEnabled: true,
         dockHoverScale: 1.04,
@@ -449,17 +454,17 @@ Singleton {
         return result
     }
 
-    function desktopWidgetPlacement(monitor, widgetId): var {
+    function desktopWidgetPlacement(monitor, widgetId, initial): var {
         const name = String(monitor ?? "default")
         const id = String(widgetId ?? "")
         const defaults = root.defaultDesktopWidgetFreePlacements()
         if (!Object.prototype.hasOwnProperty.call(defaults, id))
             return null
         const placements = root.desktopWidgetFreeLayouts[name]
-        return placements?.[id] ?? defaults[id]
+        return placements?.[id] ?? initial?.[id] ?? defaults[id]
     }
 
-    function setDesktopWidgetPlacement(monitor, widgetId, x, y, size): void {
+    function setDesktopWidgetPlacement(monitor, widgetId, x, y, size, initial): void {
         const name = String(monitor ?? "default")
         const id = String(widgetId ?? "")
         if (!/^[a-zA-Z0-9_.:-]{1,80}$/.test(name) || ["__proto__", "prototype", "constructor"].includes(name) || !Object.prototype.hasOwnProperty.call(root.defaultDesktopWidgetFreePlacements(), id))
@@ -467,7 +472,7 @@ Singleton {
         const next = Object.assign({}, root.desktopWidgetFreeLayouts)
         if (!Object.prototype.hasOwnProperty.call(next, name) && Object.keys(next).length >= 8)
             return
-        const data = Object.assign({}, root.sanitizeDesktopWidgetFreePlacements(next[name]))
+        const data = root.sanitizeDesktopWidgetFreePlacements(next[name] ?? initial)
         data[id] = {
             x: root.clampNumber(x, 0, 1, data[id].x),
             y: root.clampNumber(y, 0, 1, data[id].y),
@@ -542,6 +547,7 @@ Singleton {
             radiusScale: 1.0,
             densityScale: 1.0,
             motionScale: 0.92,
+            settingsTransition: "desktop",
             accentStrength: 1.0,
             sheenEnabled: true,
             dockHoverScale: 1.04,
@@ -608,6 +614,7 @@ Singleton {
             radiusScale: root.clampNumber(input.radiusScale, 0.7, 1.4, 1.0),
             densityScale: root.clampNumber(input.densityScale, 0.82, 1.18, 1.0),
             motionScale: root.clampNumber(input.motionScale, 0.0, 1.4, 0.92),
+            settingsTransition: ["wallpaper", "off"].includes(input.settingsTransition) ? input.settingsTransition : "desktop",
             accentStrength: root.clampNumber(input.accentStrength, 0.45, 1.5, 1.0),
             sheenEnabled: input.sheenEnabled === undefined ? true : Boolean(input.sheenEnabled),
             dockHoverScale: root.clampNumber(input.dockHoverScale, 1.0, 1.12, 1.04),
@@ -871,6 +878,7 @@ Singleton {
                 nightAutomatic: root.nightLightAutomatic
             },
             apps: {
+                transparency: AppTransparency.sanitize(root.appTransparency),
                 network: root.networkCommand,
                 networkEthernet: root.networkEthernetCommand,
                 bluetooth: root.bluetoothCommand,
@@ -931,6 +939,7 @@ Singleton {
 
     function hyprlandSignature(): string {
         return JSON.stringify({
+            transparency: AppTransparency.sanitize(root.appTransparency),
             keybinds: root.sanitizeKeybinds(root.keybinds),
             animations: root.sanitizeAnimations(root.animations)
         })
@@ -1102,6 +1111,7 @@ Singleton {
         root.assignIfPresent(display, "colorTemperature", value => root.colorTemperature = Math.max(1000, Math.min(10000, Number(value) || 5000)))
         root.assignIfPresent(display, "nightAutomatic", value => root.nightLightAutomatic = Boolean(value))
 
+        root.appTransparency = AppTransparency.sanitize(apps.transparency)
         root.assignIfPresent(apps, "network", value => root.networkCommand = String(value ?? ""))
         root.assignIfPresent(apps, "networkEthernet", value => root.networkEthernetCommand = String(value ?? ""))
         root.assignIfPresent(apps, "bluetooth", value => root.bluetoothCommand = String(value ?? ""))
@@ -1315,6 +1325,10 @@ Singleton {
     onBluetoothCommandChanged: scheduleSave()
     onTaskManagerCommandChanged: scheduleSave()
     onChangePasswordCommandChanged: scheduleSave()
+    onAppTransparencyChanged: {
+        scheduleSave()
+        scheduleHyprlandApply()
+    }
     onProfileDisplayNameChanged: scheduleSave()
     onProfileAvatarPathChanged: scheduleSave()
     onQuickSliderBrightnessChanged: scheduleSave()
@@ -1377,7 +1391,9 @@ Singleton {
         interval: 420
         repeat: false
         onTriggered: {
-            if (hyprlandSync.running) {
+            // The helper reads native.json. Never apply the previous file
+            // while a local edit is still waiting for its atomic write.
+            if (hyprlandSync.running || root.localChangesPending) {
                 hyprlandApplyTimer.restart()
                 return
             }
@@ -1385,7 +1401,7 @@ Singleton {
             hyprlandSync.exec([
                 "python3",
                 Quickshell.shellPath("scripts/hyprland-sync.py"),
-                "--apply"
+                "--apply", "--check-apply"
             ])
         }
     }
@@ -1393,7 +1409,8 @@ Singleton {
     Process {
         id: hyprlandSync
         onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0)
+            root.hyprlandApplyStatus = exitCode
+            if (exitCode !== 0 && exitCode !== 3 && exitCode !== 4)
                 console.warn("[ValoraConfig] Hyprland preference sync exited with", exitCode)
             if (root.hyprlandApplyPending)
                 hyprlandApplyTimer.restart()
@@ -1426,6 +1443,12 @@ Singleton {
         }
         onSaveFailed: error => {
             root.writing = false
+            if (root.hyprlandApplyPending) {
+                hyprlandApplyTimer.stop()
+                root.hyprlandApplyPending = false
+                root.hyprlandApplyStatus = 2
+                root.lastHyprlandSignature = ""
+            }
             console.warn("[ValoraConfig] Failed to save native config:", error)
         }
         onLoaded: {

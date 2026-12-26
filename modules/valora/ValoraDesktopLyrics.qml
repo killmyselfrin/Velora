@@ -103,12 +103,15 @@ Item {
         visible: !root.list
         Text {
             id: phrase
+            objectName: "sungPhrase"
             anchors.centerIn: parent
             width: parent.width
-            textFormat: root.karaoke ? Text.StyledText : Text.PlainText
-            text: !root.line ? "♪" : root.karaoke
-                ? Timing.highlight(root.sung, root.cursor, ValoraTheme.accent.toString()) : root.line.text
-            color: root.karaoke ? Qt.rgba(ValoraTheme.textMuted.r, ValoraTheme.textMuted.g, ValoraTheme.textMuted.b, 0.65)
+            // A mode change can reach this binding before the timed words
+            // are ready. Format and paint the same line snapshot.
+            textFormat: root.sung ? Text.StyledText : Text.PlainText
+            text: root.sung ? Timing.highlight(root.sung, root.cursor, ValoraTheme.accent.toString())
+                : root.line?.text ?? "♪"
+            color: root.sung ? Qt.alpha(ValoraTheme.textMuted, 0.82)
                 : !root.line ? ValoraTheme.textMuted
                 : root.singleLine ? ValoraTheme.accent : ValoraTheme.text
             font.family: ValoraTheme.interfaceFont
