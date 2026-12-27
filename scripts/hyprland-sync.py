@@ -403,7 +403,10 @@ def sync() -> tuple[pathlib.Path | None, bool]:
     keybinds = keybinds_from(document)
     animations = animations_from(document)
 
-    if LUA_SNIPPET.exists():
+    # Older installers wrote both files. Use the actual entry point instead
+    # of accidentally updating dormant Lua bindings on a hyprlang desktop.
+    legacy_only = (HYPR_DIR / "hyprland.conf").is_file() and not (HYPR_DIR / "hyprland.lua").is_file()
+    if LUA_SNIPPET.exists() and not legacy_only:
         lines = [
             "-- Generated from ~/.config/valora/native.json; edit through Valora Settings.",
             *lua_unbind_lines(keybinds),
@@ -414,7 +417,7 @@ def sync() -> tuple[pathlib.Path | None, bool]:
         changed = replace_block(LUA_SNIPPET, LUA_START, LUA_END, OLD_LUA_START, OLD_LUA_END, lines)
         return LUA_SNIPPET, changed
 
-    if LEGACY_SNIPPET.exists():
+    if LEGACY_SNIPPET.exists() and not (HYPR_DIR / "hyprland.lua").is_file():
         lines = [
             "# Generated from ~/.config/valora/native.json; edit through Valora Settings.",
             *legacy_unbind_lines(keybinds),

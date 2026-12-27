@@ -1,4 +1,5 @@
 {
+  "Install libpulse (pactl) for system audio.": "Для записи системного звука установите libpulse (pactl).",
   "Screenshot or recording": "Снимок или запись экрана",
   "Check access to your video folder.": "Проверьте доступ к папке с видео.",
   "Check the selected area and available disk space.": "Проверьте область записи и свободное место на диске.",

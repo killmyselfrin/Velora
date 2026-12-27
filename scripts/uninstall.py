@@ -56,6 +56,13 @@ def main():
         if any((runtime / f).exists() for f in ('.git', 'install.sh', 'install-valora.sh')):
             raise SystemExit('Refusing to delete a source checkout.')
         files.append(runtime)
+    recovery = runtime.with_name(".valora-previous")
+    if recovery.exists():
+        from runtime_transaction import is_recovery
+        if is_recovery(recovery):
+            files.append(recovery)
+        else:
+            print("Leaving unrecognized recovery directory untouched:", recovery)
     for path, marker in (
         (service, 'Description=Valora shell for Hyprland'),
         (cli, 'VALORA_QS_CONFIG'),
@@ -123,7 +130,7 @@ def main():
         replacement.chmod(stat.S_IMODE(path.stat().st_mode))
         replacement.replace(path)
     for path in files:
-        if path == runtime:
+        if path in (runtime, recovery):
             shutil.rmtree(path)
         else:
             path.unlink()

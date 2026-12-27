@@ -59,6 +59,7 @@ if [[ -n $region ]]; then
 fi
 
 if ((sound)); then
+  command -v pactl >/dev/null || fail 26 'Install libpulse (pactl) for system audio.'
   # Passing bare --audio when speaker discovery fails opens the default
   # input device on some systems. Require an actual output monitor.
   sink="$(pactl get-default-sink 2>/dev/null)" || fail 22 'No default audio output.'

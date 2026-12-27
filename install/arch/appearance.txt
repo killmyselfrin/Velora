@@ -1,0 +1,3 @@
+# Applied only to apps launched with "valora themed".
+qt6ct
+adw-gtk-theme

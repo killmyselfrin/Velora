@@ -11,6 +11,17 @@ on:
       - 'install/menu.py'
       - 'scripts/uninstall.py'
       - 'tests/test-installer.py'
+      - 'tests/test-dependencies.py'
+      - 'tests/test-deployment.py'
+      - 'install/arch/**'
+      - 'install/aur/PKGBUILD'
+      - 'scripts/valora'
+      - 'scripts/runtime_transaction.py'
+      - 'scripts/update-valora.py'
+      - 'scripts/capture-tools.py'
+      - 'scripts/install-deps.sh'
+      - 'scripts/prune-runtime.sh'
+      - 'scripts/validate-runtime-payload.sh'
       - "scripts/hyprland-config-mode.sh"
       - "tests/test-hyprland-config-mode.sh"
       - "scripts/import-shell-profile.py"
@@ -26,6 +37,17 @@ on:
       - 'install/menu.py'
       - 'scripts/uninstall.py'
       - 'tests/test-installer.py'
+      - 'tests/test-dependencies.py'
+      - 'tests/test-deployment.py'
+      - 'install/arch/**'
+      - 'install/aur/PKGBUILD'
+      - 'scripts/valora'
+      - 'scripts/runtime_transaction.py'
+      - 'scripts/update-valora.py'
+      - 'scripts/capture-tools.py'
+      - 'scripts/install-deps.sh'
+      - 'scripts/prune-runtime.sh'
+      - 'scripts/validate-runtime-payload.sh'
       - "scripts/hyprland-config-mode.sh"
       - "tests/test-hyprland-config-mode.sh"
       - "scripts/import-shell-profile.py"
@@ -46,6 +68,9 @@ jobs:
       - name: Check shell syntax
         run: |
           bash -n install/bootstrap.sh
+          bash -n scripts/install-deps.sh
+          bash -n scripts/valora
+          bash -n install/aur/PKGBUILD
           bash -n install.sh
           bash -n install-online.sh
           bash -n install-valora.sh
@@ -61,3 +86,9 @@ jobs:
 
       - name: Test removal in an isolated home
         run: python3 tests/test-installer.py
+
+      - name: Test package detection and transaction guards
+        run: python3 tests/test-dependencies.py
+
+      - name: Test staging, startup failure and rollback with isolated services
+        run: python3 tests/test-deployment.py

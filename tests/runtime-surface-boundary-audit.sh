@@ -156,8 +156,9 @@ if rg -n 'OCR is still being migrated|Native OCR is still being migrated' module
   fail 'native region OCR regressed to a migration placeholder'
 fi
 
-for tool in grim slurp wf-recorder; do
-  rg -q "^${tool}$" "$features" || fail "feature package manifest lost ${tool}"
+rg -q '^slurp$' "$features" || fail 'CLI region selection requires slurp'
+for tool in grim wf-recorder libpulse ffmpeg; do
+  rg -q "^${tool}$" "$required" || fail "upgrades using the core manifest lost ${tool}"
 done
 rg -q '^wl-clipboard$' "$required" || fail 'required package manifest lost wl-clipboard'
 rg -q '^xdg-utils$' "$required" || fail 'required package manifest lost xdg-utils for image-search handoff'

@@ -45,6 +45,7 @@ required=(
   defaults/native.json
   install/arch/required.txt
   install/arch/features.txt
+  install/arch/{appearance,effects,development}.txt
   modules/valora
   modules/valora/qmldir
   modules/valora/ValoraDesktopLyricModes.qml
@@ -99,6 +100,7 @@ required=(
   scripts/cursor-theme.py
   scripts/lock-metrics.py
   scripts/install-deps.sh
+  scripts/capture-tools.py
   scripts/prune-runtime.sh
   scripts/validate-runtime-payload.sh
   scripts/runtime-smoke-check.sh
@@ -110,6 +112,7 @@ required=(
   scripts/lyrics-resolve.py
   scripts/cover-accent.py
   scripts/update-valora.py
+  scripts/runtime_transaction.py
   scripts/theme-catalog.py
   scripts/graphics-driver-check.py
   scripts/region-ocr.sh
@@ -178,7 +181,7 @@ valid = (
 raise SystemExit(0 if valid else 1)
 PY
 
-python3 - "$TARGET/scripts/process-snapshot.py" "$TARGET/scripts/lyrics-resolve.py" "$TARGET/scripts/cover-accent.py" "$TARGET/scripts/wallpaper-palette.py" "$TARGET/scripts/update-valora.py" "$TARGET/scripts/theme-catalog.py" "$TARGET/scripts/graphics-driver-check.py" <<'PY' || fail 'native Python runtime helper is invalid'
+python3 - "$TARGET/scripts/process-snapshot.py" "$TARGET/scripts/lyrics-resolve.py" "$TARGET/scripts/cover-accent.py" "$TARGET/scripts/wallpaper-palette.py" "$TARGET/scripts/update-valora.py" "$TARGET/scripts/runtime_transaction.py" "$TARGET/scripts/theme-catalog.py" "$TARGET/scripts/graphics-driver-check.py" <<'PY' || fail 'native Python runtime helper is invalid'
 import pathlib
 import sys
 for raw in sys.argv[1:]:

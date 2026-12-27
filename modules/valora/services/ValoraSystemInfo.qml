@@ -140,7 +140,7 @@ Singleton {
     Process {
         id: hostnameProbe
         running: true
-        command: ["hostname"]
+        command: ["uname", "-n"]
         stdout: SplitParser { onRead: data => root.hostname = data.trim() }
     }
 

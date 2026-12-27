@@ -10,6 +10,7 @@ START_AFTER_INSTALL=1
 MIGRATE_LEGACY=0
 choice=""
 MENU=1
+PROFILE=full
 if (($#)); then MENU=0; fi
 
 if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
@@ -38,6 +39,7 @@ Options:
   --uninstall       Remove the user installation (alias --deinstall).
   --dry-run         Preview removal with --uninstall.
   --yes             Accept recommended choices without interactive questions.
+  --minimal         Core shell and capture without extended features or SDDM.
   --no-login-theme  Do not install/select the Valora SDDM theme.
   --no-start        Install and enable autostart without starting Valora now.
   --migrate-legacy  Import the supported subset of an older compatible config.
@@ -54,6 +56,7 @@ esac
 while (($#)); do
   case "$1" in
     --yes|-y) ASSUME_YES=1 ;;
+    --minimal) PROFILE=minimal; INSTALL_LOGIN_THEME=0 ;;
     --no-login-theme) INSTALL_LOGIN_THEME=0 ;;
     --no-start) START_AFTER_INSTALL=0 ;;
     --migrate-legacy) MIGRATE_LEGACY=1 ;;
@@ -150,9 +153,18 @@ command -v pacman >/dev/null 2>&1 || { fail 'pacman is required.'; exit 1; }
 ok 'Package manager ready'
 
 section 'Dependencies'
-mapfile -t core_packages < <(bash "$DEPS" --minimal --print)
-mapfile -t full_packages < <(bash "$DEPS" --full --print)
-mapfile -t missing_packages < <(bash "$DEPS" --full --missing)
+read_plan() {
+  local data
+  data="$(bash "$DEPS" "$@")" || return 1
+  plan=()
+  if [[ -n "$data" ]]; then mapfile -t plan <<< "$data"; fi
+}
+read_plan --minimal --print
+core_packages=("${plan[@]}")
+read_plan "--$PROFILE" --print
+full_packages=("${plan[@]}")
+read_plan "--$PROFILE" --missing
+missing_packages=("${plan[@]}")
 
 core_count=${#core_packages[@]}
 total_count=${#full_packages[@]}
@@ -171,6 +183,24 @@ if ((MENU)) && [[ -t 0 && -t 2 && ${TERM:-dumb} != dumb ]] && command -v python3
   esac
 fi
 
+if [[ -z "${choice:-}" ]] && ((INSTALL_LOGIN_THEME)) && ((ASSUME_YES == 0)); then
+  if ! confirm 'Install and select the Valora SDDM login theme?' yes; then
+    INSTALL_LOGIN_THEME=0
+  fi
+fi
+
+deps=("--$PROFILE")
+if ((INSTALL_LOGIN_THEME)); then
+  deps+=(--login-theme)
+  ((total_count += 1))
+  ((feature_count += 1))
+  if pacman -Qq sddm >/dev/null 2>&1; then
+    ((installed_count += 1))
+  else
+    missing_packages+=(sddm)
+    ((missing_count += 1))
+  fi
+fi
 info "Dependency profile: ${total_count} requirements · ${core_count} core + ${feature_count} desktop features"
 info "Current system: ${installed_count}/${total_count} already satisfied · ${missing_count} missing"
 
@@ -195,14 +225,8 @@ else
   fi
 
   section 'Installing dependencies'
-  bash "$DEPS" --full --yes
+  bash "$DEPS" "${deps[@]}" --yes
   ok 'Dependency set verified'
-fi
-
-if [[ -z "${choice:-}" ]] && ((INSTALL_LOGIN_THEME)) && ((ASSUME_YES == 0)); then
-  if ! confirm 'Install and select the Valora SDDM login theme?' yes; then
-    INSTALL_LOGIN_THEME=0
-  fi
 fi
 
 if [[ -z "${choice:-}" ]] && ((START_AFTER_INSTALL)) && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && ((ASSUME_YES == 0)); then
@@ -213,6 +237,7 @@ fi
 
 section 'Installing Valora'
 backend_args=(--no-deps)
+[[ "$PROFILE" != minimal ]] || backend_args+=(--minimal)
 ((INSTALL_LOGIN_THEME)) || backend_args+=(--no-login-theme)
 ((START_AFTER_INSTALL)) || backend_args+=(--no-start)
 ((MIGRATE_LEGACY)) && backend_args+=(--migrate-legacy)
@@ -232,13 +257,13 @@ else
   exit 1
 fi
 
-if [[ -f "$HOME/.config/hypr/hyprland.lua" ]]; then
-  if grep -Fq 'require("valora")' "$HOME/.config/hypr/hyprland.lua" 2>/dev/null; then
-    ok 'Hyprland 0.55+ integration installed'
+if [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.lua" ]]; then
+  if grep -Fq 'require("valora")' "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.lua" 2>/dev/null; then
+    ok 'Hyprland Lua integration installed'
   else
     warn 'Hyprland Lua integration could not be verified.'
   fi
-elif grep -Fq 'source = ~/.config/hypr/valora.conf' "$HOME/.config/hypr/hyprland.conf" 2>/dev/null; then
+elif grep -Fq 'source = ~/.config/hypr/valora.conf' "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.conf" 2>/dev/null; then
   ok 'Hyprland integration installed'
 else
   warn 'Hyprland integration could not be verified.'
@@ -247,8 +272,8 @@ fi
 section 'Installation complete'
 line
 printf '\n  %s%sValora is ready.%s\n' "$BOLD" "$WHITE" "$RESET"
-printf '  %sRuntime%s     %s\n' "$DIM" "$RESET" "$HOME/.config/quickshell/valora"
-printf '  %sSettings%s    %s\n' "$DIM" "$RESET" "$HOME/.config/valora/native.json"
+printf '  %sRuntime%s     %s\n' "$DIM" "$RESET" "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/valora"
+printf '  %sSettings%s    %s\n' "$DIM" "$RESET" "${XDG_CONFIG_HOME:-$HOME/.config}/valora/native.json"
 printf '  %sAutostart%s   %s\n' "$DIM" "$RESET" 'valora.service · enabled'
 printf '  %sLogin theme%s %s\n' "$DIM" "$RESET" "$([[ $INSTALL_LOGIN_THEME -eq 1 ]] && printf 'Valora SDDM' || printf 'unchanged')"
 

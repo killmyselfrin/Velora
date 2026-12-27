@@ -1,12 +1,15 @@
-# Valora required runtime packages for Arch Linux.
+# Valora core desktop packages for Arch Linux.
 # One requirement per line. `a|b` means either installed package satisfies it;
 # when neither is installed, the first (official repository) package is used.
 # GPU drivers are intentionally absent.
 
 hyprland
 quickshell
+qt6-base
+qt6-declarative
 qt6-5compat
 qt6-multimedia
+qt6-multimedia-ffmpeg|qt6-multimedia-gstreamer
 qt6-svg
 qt6-wayland
 networkmanager
@@ -21,13 +24,21 @@ xdg-desktop-portal-gtk
 upower
 python
 matugen
+systemd
+dbus
+util-linux
+fontconfig
 git
-rsync
 ripgrep
 jq
 procps-ng
 libnotify
+# Default capture shortcuts, audio monitor and recording verification.
 wl-clipboard
+grim
+wf-recorder
+libpulse
+ffmpeg
 xdg-utils
 xdg-user-dirs
 hicolor-icon-theme

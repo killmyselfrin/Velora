@@ -98,6 +98,7 @@ Singleton {
         case 21: return qsTr("Choose an available display.")
         case 22: return qsTr("System audio is unavailable. Try recording without sound.")
         case 23: return qsTr("Check access to your video folder.")
+        case 26: return qsTr("Install libpulse (pactl) for system audio.")
         case 25: return qsTr("The video was saved without system audio.")
         default: return qsTr("Check the selected area and available disk space.")
         }

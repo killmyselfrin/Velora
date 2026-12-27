@@ -27,7 +27,7 @@ INSTALL_DEPS=1
 INSTALL_LOGIN_THEME=1
 START_AFTER_INSTALL=1
 MIGRATE_LEGACY=0
-START_FAILED=0
+DEPENDENCY_PROFILE=full
 LOGIN_THEME_STATUS="skipped"
 
 usage() {
@@ -44,7 +44,8 @@ login theme. Re-running the installer is safe and updates the same installation.
 Options:
   --deps            Install the full Valora dependency set (default; retained
                     for backwards compatibility).
-  --no-deps         Skip automatic dependency installation.
+  --minimal         Only install and maintain the core profile.
+  --no-deps         Skip automatic dependency installation for this run.
   --no-login-theme  Skip automatic Valora SDDM login-theme installation.
   --migrate-legacy  Import the directly supported subset of an existing
                     illogical-impulse config into Valora native settings.
@@ -63,6 +64,7 @@ while (($#)); do
   case "$1" in
     --deps) INSTALL_DEPS=1 ;;
     --no-deps) INSTALL_DEPS=0 ;;
+    --minimal) DEPENDENCY_PROFILE=minimal; INSTALL_LOGIN_THEME=0 ;;
     --no-login-theme) INSTALL_LOGIN_THEME=0 ;;
     --migrate-legacy) MIGRATE_LEGACY=1 ;;
     --no-start) START_AFTER_INSTALL=0 ;;
@@ -81,13 +83,16 @@ if [[ ${EUID:-$(id -u)} -eq 0 ]]; then
   exit 1
 fi
 
+preflight() {
 if ((INSTALL_DEPS)); then
   [[ -f "$ROOT/scripts/install-deps.sh" ]] || {
     echo '[Valora] scripts/install-deps.sh is missing.' >&2
     exit 1
   }
-  printf '[Valora] Installing complete Valora dependency set...\n\n'
-  bash "$ROOT/scripts/install-deps.sh" --full
+  printf '[Valora] Resolving %s dependencies...\n\n' "$DEPENDENCY_PROFILE"
+  local -a deps=("--$DEPENDENCY_PROFILE")
+  ((INSTALL_LOGIN_THEME == 0)) || deps+=(--login-theme)
+  bash "$ROOT/scripts/install-deps.sh" "${deps[@]}"
   printf '\n[Valora] Valora dependencies installed.\n\n'
 fi
 
@@ -131,6 +136,7 @@ required_runtime=(
   "scripts/install-login-theme.sh"
   "scripts/sync-login-wallpaper.sh"
   "scripts/migrate-legacy-config.py"
+  "scripts/runtime_transaction.py"
   "scripts/prune-runtime.sh"
   "scripts/validate-runtime-payload.sh"
   "scripts/wallpaper-palette.py"
@@ -161,16 +167,24 @@ fi
 
 # Resolve the compositor configuration format before stopping the shell or
 # touching any user configuration. Hyprland 0.57+ only loads Lua configs.
-HYPRLAND_VERSION_OUTPUT="$(hyprctl version 2>&1)" || {
-  echo '[Valora] Could not query the installed Hyprland version; refusing to guess the config format.' >&2
-  exit 1
-}
+if ! HYPRLAND_VERSION_OUTPUT="$(hyprctl version 2>&1)"; then
+  HYPRLAND_VERSION_OUTPUT="$(Hyprland --version 2>&1)" || {
+    echo '[Valora] Could not query the installed Hyprland version; refusing to guess the config format.' >&2
+    exit 1
+  }
+fi
 if ! HYPRLAND_CONFIG_MODE="$(bash "$ROOT/scripts/hyprland-config-mode.sh" \
   "$HYPRLAND_VERSION_OUTPUT" "$HYPR_LUA_MAIN" "$HYPR_LEGACY_MAIN")"; then
   echo '[Valora] Hyprland compatibility preflight failed; no shell or user config changes were made.' >&2
   exit 1
 fi
 printf '[Valora] Hyprland config mode: %s\n' "$HYPRLAND_CONFIG_MODE"
+local snippet="$HYPR_LUA_SNIPPET"
+[[ "$HYPRLAND_CONFIG_MODE" != legacy ]] || snippet="$HYPR_LEGACY_SNIPPET"
+if [[ -L "$snippet" ]] || { [[ -e "$snippet" ]] && ! grep -Fq 'Managed by install-valora.sh' "$snippet"; }; then
+  echo "[Valora] Unrecognized Hyprland integration, left untouched: $snippet" >&2
+  exit 1
+fi
 
 if command -v rg >/dev/null 2>&1; then
   printf '[Valora] Running static Valora audit...\n'
@@ -218,10 +232,20 @@ if [[ -n "$QMLFORMAT_BIN" ]]; then
   done
 fi
 
-printf '[Valora] Installing Hyprland shell...\n'
+}
 
-systemctl --user stop valora.service >/dev/null 2>&1 || true
-systemctl --user reset-failed valora.service >/dev/null 2>&1 || true
+# The supervisor validates the payload before stopping Valora. Run session
+# setup inside its transaction so a failed unit or launch restores the old pair.
+if [[ ${VALORA_SETUP_PHASE:-} != configure ]]; then
+  preflight
+  options=(--no-deps)
+  ((INSTALL_LOGIN_THEME)) || options+=(--no-login-theme)
+  ((START_AFTER_INSTALL)) || options+=(--no-start)
+  ((MIGRATE_LEGACY == 0)) || options+=(--migrate-legacy)
+  export HYPRLAND_VERSION_OUTPUT HYPRLAND_CONFIG_MODE
+  exec python3 "$ROOT/scripts/runtime_transaction.py" install "$DEPENDENCY_PROFILE" "${options[@]}"
+fi
+[[ -f "$RUNTIME/shell.qml" && -n "$HYPRLAND_CONFIG_MODE" ]] || exit 1
 
 mkdir -p "$RUNTIME" "$BIN_DIR" "$APPLICATIONS_DIR" "$APP_ICON_DIR" "$SYSTEMD_DIR" "$HYPR_DIR" "$VALORA_CONFIG"
 
@@ -293,31 +317,6 @@ PY
   fi
 fi
 
-# Stage only the standalone product payload. Development documents, patches,
-# repository metadata and unrelated root files never enter the installed
-# Quickshell configuration. scripts/ remains conservative so every native
-# backend is preserved; prune-runtime removes source-only audits afterwards.
-find "$RUNTIME" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
-mkdir -p "$RUNTIME/modules" "$RUNTIME/panelFamilies" "$RUNTIME/defaults" "$RUNTIME/install"
-cp -a "$ROOT/shell.qml" "$ROOT/qmldir" "$ROOT/VERSION" "$RUNTIME/"
-if [[ -d "$ROOT/.git" ]] && revision="$(git -C "$ROOT" rev-parse --verify HEAD 2>/dev/null)"; then
-  printf '%s\n' "$revision" > "$RUNTIME/REVISION"
-fi
-cp -a "$ROOT/modules/valora" "$RUNTIME/modules/"
-cp -a "$ROOT/panelFamilies/ValoraFamily.qml" "$RUNTIME/panelFamilies/"
-cp -a "$ROOT/defaults/native.json" "$RUNTIME/defaults/"
-cp -a "$ROOT/install/arch" "$RUNTIME/install/"
-cp -a "$ROOT/assets" "$RUNTIME/"
-cp -a "$ROOT/translations" "$RUNTIME/"
-cp -a "$ROOT/scripts" "$RUNTIME/"
-
-# Keep the pruner as an upgrade/self-heal boundary for users coming from older
-# installations. On a fresh staged runtime it mainly removes source-only audits.
-bash "$ROOT/scripts/prune-runtime.sh" "$RUNTIME"
-bash "$ROOT/scripts/validate-runtime-payload.sh" "$RUNTIME"
-
-install -m 0755 "$ROOT/scripts/valora" "$BIN_DIR/valora"
-
 # Install the Valora-owned launcher entry and icon for shell settings.
 # Generate the desktop entry at install time so graphical launchers do not
 # depend on the session PATH containing ~/.local/bin.
@@ -365,7 +364,9 @@ Environment=QT_QPA_PLATFORM=wayland
 WantedBy=default.target
 SERVICE
 
-# Hyprland <=0.54 integration.
+# Only seed the active compositor format. On upgrades retain user edits
+# outside the dynamic block maintained by hyprland-sync.py.
+if [[ "$HYPRLAND_CONFIG_MODE" == legacy && ! -e "$HYPR_LEGACY_SNIPPET" ]]; then
 cat > "$HYPR_LEGACY_SNIPPET" <<'HYPR'
 # Valora shell integration
 # Managed by install-valora.sh
@@ -462,7 +463,7 @@ layerrule = blur, quickshell:valora-overview
 HYPR_BLUR
 fi
 
-# Hyprland 0.55+ integration.
+elif [[ "$HYPRLAND_CONFIG_MODE" != legacy && ! -e "$HYPR_LUA_SNIPPET" ]]; then
 cat > "$HYPR_LUA_SNIPPET" <<'LUA'
 -- Valora shell integration for Hyprland 0.55+
 -- Managed by install-valora.sh
@@ -525,6 +526,7 @@ for workspace = 1, 10 do
         { description = "Valora: Move window to workspace " .. workspace })
 end
 LUA
+fi
 
 SOURCE_LINE='source = ~/.config/hypr/valora.conf'
 OLD_AUTOSTART_SOURCE='source = ~/.config/hypr/valora-autostart.conf'
@@ -552,9 +554,15 @@ if previous:
                           f"-- {previous.capitalize()} shell integration (managed by install-{previous}.sh)"})
 lines = [line for line in lines if line.strip() != marker and line.strip() not in require_lines]
 content = "\n".join(lines).rstrip() + "\n\n" + marker + "\n" + 'require("valora")' + "\n"
-tmp = path.with_suffix(path.suffix + ".tmp")
-tmp.write_text(content, encoding="utf-8")
-tmp.replace(path)
+if path.read_text(encoding="utf-8") != content:
+    import stat
+    import tempfile
+    path = path.resolve()
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False, encoding="utf-8") as file:
+        file.write(content)
+    tmp = pathlib.Path(file.name)
+    tmp.chmod(stat.S_IMODE(path.stat().st_mode))
+    tmp.replace(path)
 PY
   printf '[Valora] Hyprland Lua config detected; installed 0.55+ integration.\n'
 else
@@ -575,15 +583,24 @@ if previous:
                     f"# {previous.capitalize()} shell"})
 lines = [line for line in lines if line.strip() not in managed]
 content = "\n".join(lines).rstrip() + "\n\n# Valora shell\n" + source_line + "\n"
-tmp = path.with_suffix(path.suffix + ".tmp")
-tmp.write_text(content, encoding="utf-8")
-tmp.replace(path)
+if path.read_text(encoding="utf-8") != content:
+    import stat
+    import tempfile
+    path = path.resolve()
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False, encoding="utf-8") as file:
+        file.write(content)
+    tmp = pathlib.Path(file.name)
+    tmp.chmod(stat.S_IMODE(path.stat().st_mode))
+    tmp.replace(path)
 PY
   else
     printf '%s\n' "$SOURCE_LINE" > "$HYPR_LEGACY_MAIN"
   fi
   printf '[Valora] Legacy Hyprland config detected; installed hyprlang integration.\n'
 fi
+
+# Generate the configured shortcuts before first launch, without a compositor reload.
+python3 "$ROOT/scripts/hyprland-sync.py"
 
 # The login theme is part of the normal Valora installation. The helper stays
 # reusable for preview/wallpaper-sync operations, but users do not need to run
@@ -615,14 +632,6 @@ systemctl --user daemon-reload
 systemctl --user enable valora.service >/dev/null 2>&1 || true
 systemctl --user reset-failed valora.service >/dev/null 2>&1 || true
 
-if ((START_AFTER_INSTALL)) && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
-  printf '[Valora] Starting shell for runtime validation...\n'
-  if ! "$BIN_DIR/valora" start; then
-    START_FAILED=1
-  fi
-fi
-
-printf '\n[Valora] Installed.\n'
 printf 'Runtime: %s\n' "$RUNTIME"
 printf 'Settings: %s\n' "$VALORA_CONFIG_FILE"
 printf 'Autostart: %s\n' "$VALORA_AUTOSTART_FILE"
@@ -631,15 +640,5 @@ printf 'Hyprland integration: %s\n' "$HYPR_INTEGRATION"
 printf 'Login theme: %s\n\n' "$LOGIN_THEME_STATUS"
 if ((START_AFTER_INSTALL == 0)); then
   printf 'Start manually with: valora start\n'
-elif ((START_FAILED)); then
-  printf 'Runtime startup failed; the diagnostic log was printed above.\n'
-  printf 'Foreground debug: valora stop && valora run\n'
-else
-  printf 'Start/restart with: valora restart\n'
 fi
 printf 'Batch diagnostics: valora doctor all\n'
-printf 'Debug in terminal: valora run\n'
-
-if ((START_FAILED)); then
-  exit 1
-fi

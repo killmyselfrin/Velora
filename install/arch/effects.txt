@@ -1,0 +1,3 @@
+# Extra renderers. The shell can start with neither Qt module installed.
+qt6-lottie
+qt6-canvaspainter
