@@ -197,7 +197,10 @@ Item {
         ValoraState.setPrimaryOpen("desktopMenu", true)
     }
 
-    opacity: root.desktopEditActive ? 1 : (shown ? ValoraConfig.desktopWidgetsOpacity : 0)
+    // The visibility fade belongs to the canvas. The user's opacity applies
+    // to the card material, never to the clock, cover art, lyrics or Vela.
+    readonly property real cardOpacity: root.desktopEditActive ? 1 : ValoraConfig.desktopWidgetsOpacity
+    opacity: shown ? 1 : 0
     // In free mode the global scale is applied per widget, so coordinate
     // clamping still uses the physical monitor bounds, not a scaled canvas.
     scale: root.railScale
@@ -205,6 +208,7 @@ Item {
     visible: opacity > 0
 
     Behavior on opacity {
+        enabled: ValoraMotion.enabled
         NumberAnimation {
             duration: ValoraMotion.standard
             easing.type: ValoraMotion.easeStandard
@@ -313,6 +317,7 @@ Item {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     widgetId: placedWidget.widgetId
+                    cardOpacity: root.cardOpacity
                     reserveSpace: true
                     compact: root.compact
                     shown: root.showFace(placedWidget.widgetId, true)
@@ -463,6 +468,7 @@ Item {
                 required property var modelData
 
                 widgetId: String(modelData)
+                cardOpacity: root.cardOpacity
                 compact: root.compact
                 shown: root.showFace(widgetId, false)
                 onWidgetMenuRequested: (id, x, y) => root.openWidgetContext(id, x, y)
@@ -488,6 +494,7 @@ Item {
                 required property var modelData
 
                 widgetId: String(modelData)
+                cardOpacity: root.cardOpacity
                 compact: root.compact
                 shown: root.showFace(widgetId, false)
                 onWidgetMenuRequested: (id, x, y) => root.openWidgetContext(id, x, y)

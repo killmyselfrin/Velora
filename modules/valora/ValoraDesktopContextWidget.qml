@@ -3,9 +3,8 @@ import QtQuick
 import QtQuick.Layouts
 import qs.modules.valora.services
 
-ValoraSurface {
+ValoraWidgetSurface {
     id: root
-    property bool compact: false
     readonly property bool hasMedia: ValoraMedia.available
     readonly property bool emptyFace: !hasMedia
     readonly property string coverUrl: root.hasMedia ? String(ValoraMedia.artUrl ?? "") : ""
@@ -14,12 +13,6 @@ ValoraSurface {
     readonly property bool readable: root.hasMedia && !ValoraLyrics.instrumental && ValoraLyrics.displayLines.length > 0
     readonly property bool miniLyrics: !root.expanded && root.hasMedia && root.showLyrics && ValoraLyrics.syncedAvailable
     implicitHeight: !root.hasMedia ? 74 : root.compact ? 176 : 360
-    surfaceRadius: ValoraTheme.radiusHero
-    idleColor: ValoraTheme.surfaceDeep
-    idleBorderColor: ValoraTheme.borderStrong
-    showSheen: false
-    showInnerRim: false
-    clip: true
 
     Rectangle {
         anchors.fill: parent
@@ -29,7 +22,7 @@ ValoraSurface {
             GradientStop { position: 0; color: ValoraTheme.accentSoft }
             GradientStop { position: 1; color: "transparent" }
         }
-        opacity: 0.35
+        opacity: 0.35 * root.materialOpacity
     }
     ColumnLayout {
         anchors.fill: parent

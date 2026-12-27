@@ -3,13 +3,11 @@ import QtQuick
 import QtQuick.Layouts
 import qs.modules.valora.config
 
-ValoraSurface {
+ValoraWidgetSurface {
     id: root
-    property bool compact: false
     readonly property date today: timeSource.now
     readonly property var locale: Qt.locale(ValoraI18n.language)
     implicitHeight: 140
-    idleColor: ValoraTheme.surfaceRaised
     ValoraTimeSource {
         id: timeSource
         running: root.visible

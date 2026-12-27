@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Persist Valora-owned keybind, window and animation preferences into Hyprland.
+"""Persist Valora-owned keybind and animation preferences into Hyprland.
 
 The native Valora config remains the source of truth. This helper only owns a
 small marked block inside the installer-managed valora.lua / valora.conf
@@ -146,63 +146,6 @@ def animations_from(document: dict[str, Any]) -> dict[str, Any]:
 
 def lua_string(value: str) -> str:
     return json.dumps(value, ensure_ascii=False)
-
-
-def transparency_rules(document: dict[str, Any]) -> list[tuple[str, int]]:
-    """Validate again at the config boundary, including hand-edited profiles."""
-    apps = document.get("apps")
-    rules = apps.get("transparency") if isinstance(apps, dict) else None
-    result: list[tuple[str, int]] = []
-    seen: set[str] = set()
-    if not isinstance(rules, list):
-        return result
-    for rule in rules:
-        if not isinstance(rule, dict) or not isinstance(rule.get("appId"), str):
-            continue
-        app_id = rule["appId"].strip()
-        percent = rule.get("percent")
-        if not re.fullmatch(r"[A-Za-z0-9_А-Яа-яЁё][A-Za-z0-9_А-Яа-яЁё .+-]{0,95}", app_id):
-            continue
-        if app_id.lower() in seen or type(percent) not in (int, float) or percent not in range(71):
-            continue
-        seen.add(app_id.lower())
-        # All other accepted characters are literals outside a character class.
-        literal = app_id.replace(".", "[.]").replace("+", "[+]")
-        result.append((f"(?i)^{literal}$", int(percent)))
-        if len(result) == 64:
-            break
-    return result
-
-
-def legacy_windowrule_v2() -> bool:
-    """Window rules gained match:class in Hyprland 0.53."""
-    if not shutil.which("hyprctl") or not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        return False
-    try:
-        reply = subprocess.run(["hyprctl", "version"], text=True, capture_output=True, timeout=3, check=False)
-        version = re.search(r"\b[vV]?(\d+)\.(\d+)\.\d+", reply.stdout)
-        return bool(version and (int(version[1]), int(version[2])) < (0, 53))
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-
-
-def window_rule_lines(document: dict[str, Any], *, lua: bool) -> list[str]:
-    rules = transparency_rules(document)
-    if not rules:
-        return []
-    use_v2 = not lua and legacy_windowrule_v2()
-    lines = [""]
-    for pattern, percent in rules:
-        # One alpha covers focused, inactive and fullscreen windows. Override
-        # avoids multiplying this setting by the compositor's global opacity.
-        opacity = f"{(100 - percent) / 100:.2f} override"
-        if lua:
-            lines.append(f"hl.window_rule({{ match = {{ class = {lua_string(pattern)} }}, opacity = {lua_string(opacity)} }})")
-        elif use_v2:
-            lines.append(f"windowrulev2 = opacity {opacity}, class:{pattern}")
-        else:
-            lines.append(f"windowrule = match:class {pattern}, opacity {opacity}")
-    return lines
 
 
 def legacy_parts(combo: str) -> tuple[str, str] | None:
@@ -438,19 +381,24 @@ def replace_block(
     old_start: str,
     old_end: str,
     block_lines: list[str],
-) -> None:
+) -> bool:
     if not path.exists():
-        return
+        return False
     text = path.read_text(encoding="utf-8")
     clean = strip_marked_blocks(text, [(start, end), (old_start, old_end)])
     block = "\n".join([start, *block_lines, end])
     content = clean + "\n\n" + block + "\n"
+    # Hyprland also watches this file. Even rewriting identical bytes can
+    # trigger an output reconfiguration before the explicit reload below.
+    if text == content:
+        return False
     temporary = path.with_suffix(path.suffix + ".tmp")
     temporary.write_text(content, encoding="utf-8")
     temporary.replace(path)
+    return True
 
 
-def sync() -> pathlib.Path | None:
+def sync() -> tuple[pathlib.Path | None, bool]:
     document = load_document()
     keybinds = keybinds_from(document)
     animations = animations_from(document)
@@ -462,10 +410,9 @@ def sync() -> pathlib.Path | None:
             *lua_bind_lines(keybinds),
             "",
             *lua_animation_lines(animations),
-            *window_rule_lines(document, lua=True),
         ]
-        replace_block(LUA_SNIPPET, LUA_START, LUA_END, OLD_LUA_START, OLD_LUA_END, lines)
-        return LUA_SNIPPET
+        changed = replace_block(LUA_SNIPPET, LUA_START, LUA_END, OLD_LUA_START, OLD_LUA_END, lines)
+        return LUA_SNIPPET, changed
 
     if LEGACY_SNIPPET.exists():
         lines = [
@@ -474,9 +421,8 @@ def sync() -> pathlib.Path | None:
             *legacy_bind_lines(keybinds),
             "",
             *legacy_animation_lines(animations),
-            *window_rule_lines(document, lua=False),
         ]
-        replace_block(
+        changed = replace_block(
             LEGACY_SNIPPET,
             LEGACY_START,
             LEGACY_END,
@@ -484,9 +430,9 @@ def sync() -> pathlib.Path | None:
             OLD_LEGACY_END,
             lines,
         )
-        return LEGACY_SNIPPET
+        return LEGACY_SNIPPET, changed
 
-    return None
+    return None, False
 
 
 def reload_hyprland() -> bool:
@@ -506,12 +452,14 @@ def main() -> int:
     parser.add_argument("--print-path", action="store_true", help="print the managed snippet path")
     args = parser.parse_args()
 
-    path = sync()
+    path, changed = sync()
     if args.print_path and path:
         print(path)
     if args.apply:
         if not path:
             return 3 if args.check_apply else 0
+        if not changed:
+            return 0
         applied = reload_hyprland()
         if args.check_apply and not applied:
             return 4 if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else 5

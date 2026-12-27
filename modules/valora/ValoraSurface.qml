@@ -61,13 +61,17 @@ Rectangle {
     scale: interactive && transformMotionAllowed
         ? (pressed ? pressedScale : hovered ? hoverScale : 1)
         : 1
-    color: pressed
+    property real materialOpacity: 1
+    readonly property color stateFill: pressed
         ? root.pressedColor
         : active
             ? root.activeColor
             : hovered
                 ? root.hoverColor
                 : root.idleColor
+    // Change the coating without attenuating labels, icons or cover art.
+    color: materialOpacity === 1 ? stateFill
+        : Qt.alpha(stateFill, stateFill.a * Math.max(0, Math.min(1, materialOpacity)))
     border.width: transparentIdle && !active && !hovered && !pressed ? 0 : 1
     border.color: active
         ? root.activeBorderColor

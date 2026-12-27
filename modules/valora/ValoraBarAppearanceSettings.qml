@@ -15,94 +15,6 @@ Item {
         return column.children.find(card => card.controlGroup === group) ?? null
     }
 
-    readonly property var presets: [
-        {
-            id: "silk", label: qsTr("Silk"), detail: qsTr("A slim continuous panel"),
-            surface: "panel", group: "transparent", height: 38, radius: 0,
-            opacity: 0.92, margin: 0, spacing: 6, padding: 8, background: true, shadow: false
-        },
-        {
-            id: "eclipse", label: qsTr("Eclipse"), detail: qsTr("A low profile bottom panel with central workspaces"),
-            surface: "panel", group: "transparent", height: 38, radius: 0,
-            opacity: 0.96, margin: 0, spacing: 7, padding: 8, background: true, shadow: false
-        },
-        {
-            id: "prism", label: qsTr("Prism"), detail: qsTr("Separate tiles with the player in the middle"),
-            surface: "islands", group: "separated", height: 48, radius: 12,
-            opacity: 0.96, margin: 12, spacing: 7, padding: 6, background: true, shadow: true
-        },
-        {
-            id: "mosaic", label: qsTr("Mosaic"), detail: qsTr("Compact modules with a two-line clock"),
-            surface: "hug", group: "segmented", height: 44, radius: 7,
-            opacity: 1, margin: 0, spacing: 5, padding: 6, background: true, shadow: false
-        },
-        {
-            id: "ether", label: "Éther", detail: qsTr("Floating glass with a centered clock"),
-            surface: "float", group: "pills", height: 46, radius: 23,
-            opacity: 0.92, margin: 16, spacing: 8, padding: 12, background: true, shadow: true
-        },
-        {
-            id: "nova", label: "Nova", detail: qsTr("Expand the island on track changes"),
-            surface: "float", group: "pills", height: 48, radius: 20,
-            opacity: 0.97, margin: 12, spacing: 6, padding: 9, background: true, shadow: true
-        },
-        {
-            id: "minimal", label: qsTr("Minimal"), detail: qsTr("Workspaces, clock and essential controls"),
-            surface: "panel", group: "transparent", height: 36, radius: 0,
-            opacity: 1, margin: 0, spacing: 4, padding: 5, background: true, shadow: false
-        },
-        {
-            id: "classic", label: qsTr("Classic"), detail: qsTr("Calm edge-hugging groups with consistent spacing"),
-            surface: "hug", group: "pills", height: 42, radius: 12,
-            opacity: 0.96, margin: 0, spacing: 6, padding: 8, background: true, shadow: false
-        },
-        {
-            id: "floating", label: qsTr("Float"), detail: qsTr("Three quiet glass islands with comfortable gaps"),
-            surface: "float", group: "pills", height: 44, radius: 18,
-            opacity: 0.92, margin: 18, spacing: 6, padding: 9, background: true, shadow: true
-        },
-        {
-            id: "cinematic", label: qsTr("Cinematic"), detail: qsTr("Soft accent highlights and balanced floating pods"),
-            surface: "float", group: "pills", height: 44, radius: 22,
-            opacity: 0.91, margin: 20, spacing: 7, padding: 10, background: true, shadow: true
-        },
-        {
-            id: "halo", label: qsTr("Halo"), detail: qsTr("One centered, muted adaptive-glass capsule"),
-            surface: "float", group: "transparent", height: 44, radius: 22,
-            opacity: 0.90, margin: 24, spacing: 6, padding: 10, background: true, shadow: true
-        },
-        {
-            id: "islands", label: qsTr("Islands"), detail: qsTr("Distinct module cards and open breathing room"),
-            surface: "islands", group: "separated", height: 44, radius: 16,
-            opacity: 0.92, margin: 16, spacing: 8, padding: 7, background: true, shadow: true
-        },
-        {
-            id: "compact", label: qsTr("Compact"), detail: qsTr("A compact bar with simplified clock and context"),
-            surface: "float", group: "segmented", height: 38, radius: 11,
-            opacity: 0.94, margin: 10, spacing: 3, padding: 5, background: true, shadow: false
-        },
-        {
-            id: "orbit", label: qsTr("Orbit"), detail: qsTr("A compact centered capsule for a focused desktop"),
-            surface: "float", group: "transparent", height: 44, radius: 22,
-            opacity: 0.94, margin: 18, spacing: 5, padding: 8, background: true, shadow: false
-        },
-        {
-            id: "ribbon", label: qsTr("Ribbon"), detail: qsTr("A slim continuous panel with crisp edges"),
-            surface: "panel", group: "transparent", height: 36, radius: 0,
-            opacity: 0.98, margin: 0, spacing: 5, padding: 8, background: true, shadow: false
-        },
-        {
-            id: "ink", label: qsTr("Ink"), detail: qsTr("Only the essential modules over your wallpaper"),
-            surface: "float", group: "transparent", height: 40, radius: 12,
-            opacity: 1, margin: 18, spacing: 6, padding: 8, background: false, shadow: false
-        },
-        {
-            id: "panel", label: qsTr("Panel"), detail: qsTr("Simple continuous edge-to-edge system panel"),
-            surface: "panel", group: "transparent", height: 42, radius: 0,
-            opacity: 0.96, margin: 0, spacing: 6, padding: 8, background: true, shadow: false
-        }
-    ]
-
     readonly property var positionOptions: [
         { id: "top", label: qsTr("Top"), icon: "arrow_upward" },
         { id: "left", label: qsTr("Left"), icon: "arrow_back" },
@@ -161,54 +73,6 @@ Item {
         }
     }
 
-    // The miniatures and Apply use the same three zones. A style-only
-    // preset keeps the user's modules, including intentionally empty zones.
-    readonly property var centeredLayout: ({
-        left: ["launcher", "workspaces"],
-        center: ["clock", "context"],
-        right: ["tray", "system", "control"]
-    })
-    readonly property var composedLayouts: ({
-        silk: { left: ["launcher", "workspaces"], center: ["clock"], right: ["tray", "network", "bluetooth", "audio", "control"] },
-        eclipse: { left: ["launcher", "context"], center: ["workspaces"], right: ["tray", "system", "clock", "control"] },
-        prism: { left: ["settings", "launcher", "workspaces"], center: ["context"], right: ["network", "audio", "clock", "control", "session"] },
-        ether: { left: ["launcher", "workspaces"], center: ["clock"], right: ["network", "bluetooth", "audio", "control"] },
-        nova: { left: ["launcher", "workspaces"], center: ["context"], right: ["audio", "clock", "control"] },
-        minimal: { left: ["workspaces"], center: ["clock"], right: ["audio", "control"] },
-        mosaic: ValoraConfig.defaultBarModuleLayout(),
-        halo: root.centeredLayout,
-        orbit: root.centeredLayout
-    })
-
-    function applyPreset(preset): void {
-        const layout = root.composedLayouts[preset.id]
-        if (ValoraConfig.barStylePreset === "eclipse")
-            ValoraConfig.barBottom = false
-        ValoraConfig.barStylePreset = String(preset.id)
-        ValoraConfig.barSurfaceStyle = String(preset.surface)
-        ValoraConfig.barGroupStyle = String(preset.group)
-        ValoraConfig.barHeight = Number(preset.height)
-        ValoraConfig.barRadius = Number(preset.radius)
-        ValoraConfig.barOpacity = Number(preset.opacity)
-        ValoraConfig.barEdgeMargin = Number(preset.margin)
-        ValoraConfig.barModuleSpacing = Number(preset.spacing)
-        ValoraConfig.barHorizontalPadding = Number(preset.padding)
-        ValoraConfig.barShowBackground = Boolean(preset.background)
-        ValoraConfig.barShadow = Boolean(preset.shadow)
-        if (layout) {
-            ValoraConfig.barVertical = false
-            if (layout !== root.centeredLayout)
-                ValoraConfig.barBottom = preset.id === "eclipse"
-            ValoraConfig.barModuleLayout = {
-                left: layout.left.slice(), center: layout.center.slice(), right: layout.right.slice()
-            }
-        }
-        if (["silk", "eclipse", "prism", "mosaic"].includes(preset.id)) {
-            ValoraConfig.barClockShowSeconds = preset.id === "mosaic"
-            ValoraConfig.barClockDateFormat = "compact"
-        }
-    }
-
     function markCustom(): void {
         ValoraConfig.barStylePreset = "custom"
     }
@@ -239,38 +103,6 @@ Item {
         spacing: 12
 
         SectionCard {
-            id: presetSection
-            controlGroup: "presets"
-            readonly property var selected: root.presets.find(p => p.id === ValoraConfig.barStylePreset)
-            property var inspected: null
-            icon: "palette"
-            title: qsTr("Presets")
-            subtitle: inspected?.detail ?? selected?.detail
-                ?? qsTr("Start from a complete panel layout, then customize any option.")
-
-            GridLayout {
-                Layout.fillWidth: true
-                columns: Math.max(1, Math.min(5, Math.floor(width / 178)))
-                columnSpacing: 8
-                rowSpacing: 8
-
-                Repeater {
-                    model: root.presets
-                    delegate: PresetTile {
-                        required property var modelData
-                        preset: modelData
-                        onHoveredChanged: {
-                            if (hovered)
-                                presetSection.inspected = preset
-                            else if (presetSection.inspected === preset)
-                                presetSection.inspected = null
-                        }
-                    }
-                }
-            }
-        }
-
-        SectionCard {
             controlGroup: "position"
             icon: "dashboard_customize"
             title: qsTr("Position & surface")
@@ -280,6 +112,7 @@ Item {
                 Layout.fillWidth: true
                 text: qsTr("Position")
                 color: ValoraTheme.textMuted
+                font.family: ValoraTheme.interfaceFont
                 font.pixelSize: 12
                 font.weight: Font.DemiBold
             }
@@ -309,6 +142,7 @@ Item {
                 Layout.topMargin: 4
                 text: qsTr("Bar style")
                 color: ValoraTheme.textMuted
+                font.family: ValoraTheme.interfaceFont
                 font.pixelSize: 12
                 font.weight: Font.DemiBold
             }
@@ -338,6 +172,7 @@ Item {
                 Layout.topMargin: 4
                 text: qsTr("Group style")
                 color: ValoraTheme.textMuted
+                font.family: ValoraTheme.interfaceFont
                 font.pixelSize: 12
                 font.weight: Font.DemiBold
             }
@@ -373,65 +208,50 @@ Item {
                 Layout.fillWidth: true
                 spacing: 0
 
-                ToggleRow {
+                ValoraSettingsControlRow {
                     Layout.fillWidth: true
-                    icon: "variable_insert"
-                    title: qsTr("Show background")
-                    detail: qsTr("Draw panel and group surfaces")
-                    checked: ValoraConfig.barShowBackground
-                    onToggled: value => {
-                        root.markCustom()
-                        ValoraConfig.barShowBackground = value
-                    }
+                    Layout.preferredHeight: 58
+                    entry: ({ type: "toggle", key: "barShowBackground", icon: "variable_insert",
+                        label: qsTr("Show background"), detail: qsTr("Draw panel and group surfaces") })
+                    onEdited: root.markCustom()
                 }
 
-                ToggleRow {
+                ValoraSettingsControlRow {
                     Layout.fillWidth: true
-                    icon: "filter_vintage"
-                    title: qsTr("Surface depth")
-                    detail: qsTr("Use the raised surface treatment")
-                    checked: ValoraConfig.barShadow
-                    onToggled: value => {
-                        root.markCustom()
-                        ValoraConfig.barShadow = value
-                    }
+                    Layout.preferredHeight: 58
+                    entry: ({ type: "toggle", key: "barShadow", icon: "filter_vintage",
+                        label: qsTr("Surface depth"), detail: qsTr("Use the raised surface treatment") })
+                    onEdited: root.markCustom()
                 }
 
-                ToggleRow {
+                ValoraSettingsControlRow {
                     Layout.fillWidth: true
-                    icon: "preview_off"
-                    title: qsTr("Auto-hide")
-                    detail: qsTr("Hide the bar until interaction requires it")
-                    checked: ValoraConfig.barAutoHide
-                    onToggled: value => ValoraConfig.barAutoHide = value
+                    Layout.preferredHeight: 58
+                    entry: ({ type: "toggle", key: "barAutoHide", icon: "preview_off",
+                        label: qsTr("Auto-hide"), detail: qsTr("Hide the bar until interaction requires it") })
                 }
 
-                ToggleRow {
+                ValoraSettingsControlRow {
                     Layout.fillWidth: true
-                    icon: "open_in_full"
-                    title: qsTr("Push windows")
-                    detail: qsTr("Reserve space while the auto-hidden bar is visible")
-                    checked: ValoraConfig.barAutoHidePushWindows
+                    Layout.preferredHeight: 58
+                    entry: ({ type: "toggle", key: "barAutoHidePushWindows", icon: "open_in_full",
+                        label: qsTr("Push windows"), detail: qsTr("Reserve space while the auto-hidden bar is visible") })
                     enabled: ValoraConfig.barAutoHide
-                    onToggled: value => ValoraConfig.barAutoHidePushWindows = value
+                    opacity: enabled ? 1 : 0.6
                 }
 
-                ToggleRow {
+                ValoraSettingsControlRow {
                     Layout.fillWidth: true
-                    icon: "keyboard_command_key"
-                    title: qsTr("Reveal on Super")
-                    detail: qsTr("Temporarily reveal the bar while Super is held")
-                    checked: ValoraConfig.barShowOnSuper
-                    onToggled: value => ValoraConfig.barShowOnSuper = value
+                    Layout.preferredHeight: 58
+                    entry: ({ type: "toggle", key: "barShowOnSuper", icon: "keyboard_command_key",
+                        label: qsTr("Reveal on Super"), detail: qsTr("Temporarily reveal the bar while Super is held") })
                 }
 
-                ToggleRow {
+                ValoraSettingsControlRow {
                     Layout.fillWidth: true
-                    icon: "calendar_today"
-                    title: qsTr("Show date")
-                    detail: qsTr("Display the date alongside the clock")
-                    checked: ValoraConfig.barShowDate
-                    onToggled: value => ValoraConfig.barShowDate = value
+                    Layout.preferredHeight: 58
+                    entry: ({ type: "toggle", key: "barShowDate", icon: "calendar_today",
+                        label: qsTr("Show date"), detail: qsTr("Display the date alongside the clock") })
                 }
 
             }
@@ -459,6 +279,7 @@ Item {
                 Layout.fillWidth: true
                 text: qsTr("Indicator style")
                 color: ValoraTheme.textMuted
+                font.family: ValoraTheme.interfaceFont
                 font.pixelSize: 12
                 font.weight: Font.DemiBold
             }
@@ -492,22 +313,18 @@ Item {
                 columnSpacing: 8
                 rowSpacing: 8
 
-                ToggleRow {
+                ValoraSettingsControlRow {
                     Layout.fillWidth: true
-                    icon: "schedule"
-                    title: qsTr("24-hour time")
-                    detail: qsTr("Use 24-hour time instead of AM/PM")
-                    checked: ValoraConfig.barClock24Hour
-                    onToggled: value => ValoraConfig.barClock24Hour = value
+                    Layout.preferredHeight: 58
+                    entry: ({ type: "toggle", key: "barClock24Hour", icon: "schedule",
+                        label: qsTr("24-hour time"), detail: qsTr("Use 24-hour time instead of AM/PM") })
                 }
 
-                ToggleRow {
+                ValoraSettingsControlRow {
                     Layout.fillWidth: true
-                    icon: "timer"
-                    title: qsTr("Show seconds")
-                    detail: qsTr("Update the clock every second")
-                    checked: ValoraConfig.barClockShowSeconds
-                    onToggled: value => ValoraConfig.barClockShowSeconds = value
+                    Layout.preferredHeight: 58
+                    entry: ({ type: "toggle", key: "barClockShowSeconds", icon: "timer",
+                        label: qsTr("Show seconds"), detail: qsTr("Update the clock every second") })
                 }
             }
 
@@ -515,6 +332,7 @@ Item {
                 Layout.fillWidth: true
                 text: qsTr("Date format")
                 color: ValoraTheme.textMuted
+                font.family: ValoraTheme.interfaceFont
                 font.pixelSize: 12
                 font.weight: Font.DemiBold
                 opacity: ValoraConfig.barShowDate ? 1 : 0.45
@@ -549,13 +367,11 @@ Item {
                 Layout.fillWidth: true
                 spacing: 0
 
-                ToggleRow {
+                ValoraSettingsControlRow {
                     Layout.fillWidth: true
-                    icon: "auto_awesome"
-                    title: qsTr("Wallpaper gradient")
-                    detail: qsTr("Gently exchange two prominent wallpaper colors")
-                    checked: ValoraConfig.barChromaticFlow
-                    onToggled: value => ValoraConfig.barChromaticFlow = value
+                    Layout.preferredHeight: 58
+                    entry: ({ type: "toggle", key: "barChromaticFlow", icon: "auto_awesome",
+                        label: qsTr("Wallpaper gradient"), detail: qsTr("Gently exchange two prominent wallpaper colors") })
                 }
 
                 RowLayout {
@@ -586,6 +402,7 @@ Item {
                         Layout.fillWidth: true
                         text: qsTr("Colors extracted from the currently applied wallpaper")
                         color: ValoraTheme.textMuted
+                        font.family: ValoraTheme.interfaceFont
                         font.pixelSize: 12
                         wrapMode: Text.WordWrap
                     }
@@ -860,6 +677,7 @@ Item {
                     Text {
                         text: section.title
                         color: ValoraTheme.text
+                        font.family: ValoraTheme.interfaceFont
                         font.pixelSize: 13
                         font.weight: Font.DemiBold
                     }
@@ -868,6 +686,7 @@ Item {
                         Layout.fillWidth: true
                         text: section.subtitle
                         color: ValoraTheme.textMuted
+                        font.family: ValoraTheme.interfaceFont
                         font.pixelSize: 11
                         wrapMode: Text.WordWrap
                     }
@@ -879,110 +698,6 @@ Item {
                 Layout.fillWidth: true
                 spacing: 0
             }
-        }
-    }
-
-    component PresetTile: ValoraSurface {
-        id: tile
-        required property var preset
-        readonly property var zones: root.composedLayouts[preset.id] ?? ValoraConfig.barModuleLayout
-        readonly property bool continuous: preset.surface === "panel" || preset.group === "transparent"
-        readonly property bool centered: preset.id === "orbit" || preset.id === "halo"
-        readonly property color ink: active || hovered ? ValoraTheme.accent : ValoraTheme.textMuted
-
-        Layout.fillWidth: true
-        Layout.preferredWidth: 1
-        Layout.preferredHeight: 65
-        surfaceRadius: ValoraTheme.radius
-        showSheen: false
-        showStateRail: false
-        active: ValoraConfig.barStylePreset === preset.id
-        activeColor: ValoraTheme.accentSoft
-        idleColor: ValoraTheme.surfaceDeep
-        border.color: active || activeFocus ? ValoraTheme.accent : ValoraTheme.borderFaint
-        interactive: true
-        hovered: pointer.containsMouse || activeFocus
-        pressed: pointer.pressed
-        activeFocusOnTab: true
-        Accessible.role: Accessible.RadioButton
-        Accessible.checked: active
-        Accessible.name: preset.label
-        Accessible.description: preset.detail
-        Accessible.onPressAction: choose()
-        Keys.onSpacePressed: choose()
-        Keys.onReturnPressed: choose()
-        Keys.onEnterPressed: choose()
-        function choose(): void { root.applyPreset(preset) }
-
-        Text {
-            anchors { left: parent.left; right: check.left; top: parent.top; margins: 10 }
-            text: tile.preset.label
-            font.family: ValoraTheme.interfaceFont
-            font.pixelSize: 12
-            font.weight: Font.DemiBold
-            color: tile.active ? ValoraTheme.accent : ValoraTheme.text
-            elide: Text.ElideRight
-        }
-
-        ValoraIcon {
-            id: check
-            anchors { right: parent.right; top: parent.top; margins: 9 }
-            text: "check"
-            iconSize: 16
-            visible: tile.active
-            color: ValoraTheme.accent
-        }
-
-        Rectangle {
-            id: strip
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: parent.width - (tile.centered ? 58 : 20 + tile.preset.margin * 0.6)
-            height: Math.round(tile.preset.height / 3)
-            y: tile.preset.id === "eclipse" ? 45 : 35
-            radius: tile.preset.radius / 3
-            color: tile.continuous && tile.preset.background ? ValoraTheme.surfaceHover : "transparent"
-
-            Repeater {
-                model: ["left", "center", "right"]
-                delegate: Rectangle {
-                    id: zone
-                    required property string modelData
-                    required property int index
-                    readonly property var modules: tile.zones[modelData] ?? []
-                    readonly property bool split: tile.preset.group === "separated"
-                    visible: modules.length > 0
-                    height: strip.height
-                    width: Math.min(strip.width * 0.32, 13 + modules.length * 9)
-                    radius: strip.radius
-                    x: index === 1 ? (strip.width - width) / 2
-                        : index === 0 ? 0 : strip.width - width
-                    color: tile.continuous || split ? "transparent" : ValoraTheme.surfaceHover
-
-                    Row {
-                        anchors.centerIn: parent
-                        spacing: tile.preset.group === "segmented" ? 1 : 2
-                        Repeater {
-                            model: zone.modules
-                            delegate: Rectangle {
-                                required property string modelData
-                                width: Math.max(1, Math.min(20, (zone.width - 6) / zone.modules.length - 2))
-                                height: zone.split ? strip.height - 2 : modelData === "clock" ? 4 : 6
-                                radius: Math.min(width, height, strip.radius + 1) / 2
-                                color: zone.index === 1 || modelData === "workspaces" ? ValoraTheme.accent : tile.ink
-                                opacity: zone.index === 1 || modelData === "workspaces" ? 1 : 0.54
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        MouseArea {
-            id: pointer
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: tile.choose()
         }
     }
 
@@ -1038,6 +753,7 @@ Item {
                     Layout.fillWidth: true
                     text: String(chip.option.label ?? chip.option.id ?? "")
                     color: chip.selected ? ValoraTheme.text : ValoraTheme.textMuted
+                    font.family: ValoraTheme.interfaceFont
                     font.pixelSize: 12
                     font.weight: chip.selected ? Font.DemiBold : Font.Medium
                     elide: Text.ElideRight
@@ -1059,91 +775,6 @@ Item {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: chip.chosen()
-        }
-    }
-
-    component ToggleRow: ValoraSurface {
-        id: toggle
-
-        property string icon: "toggle_on"
-        property string title: ""
-        property string detail: ""
-        property bool checked: false
-        signal toggled(bool value)
-
-        implicitHeight: 60
-        surfaceRadius: ValoraTheme.radius
-        raised: false
-        interactive: enabled
-        hovered: enabled && (toggleMouse.containsMouse || activeFocus)
-        activeFocusOnTab: enabled
-        Accessible.role: Accessible.CheckBox
-        Accessible.name: title
-        Accessible.description: detail
-        Accessible.checked: checked
-        Accessible.onPressAction: toggled(!checked)
-        Keys.onReturnPressed: toggled(!checked)
-        Keys.onEnterPressed: toggled(!checked)
-        Keys.onSpacePressed: toggled(!checked)
-        pressed: enabled && toggleMouse.pressed
-        showSheen: false
-        showInnerRim: false
-        transparentIdle: true
-        idleBorderColor: "transparent"
-        hoverBorderColor: "transparent"
-        hoverColor: ValoraTheme.surfaceHover
-        opacity: enabled ? 1 : 0.45
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 4
-            anchors.rightMargin: 4
-            spacing: 10
-
-            ValoraIcon {
-                text: toggle.icon
-                iconSize: 16
-                color: toggle.checked ? ValoraTheme.accent : ValoraTheme.textMuted
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 0
-
-                Text {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: toggle.title
-                    color: ValoraTheme.text
-                    font.pixelSize: 12
-                    font.weight: Font.Medium
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    maximumLineCount: 2
-                    text: toggle.detail
-                    color: ValoraTheme.textMuted
-                    font.pixelSize: 11
-                    elide: Text.ElideRight
-                }
-            }
-
-            ValoraSwitch {
-                checked: toggle.checked
-                enabled: false
-                opacity: 1
-            }
-        }
-
-        MouseArea {
-            id: toggleMouse
-            anchors.fill: parent
-            enabled: toggle.enabled
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: toggle.toggled(!toggle.checked)
         }
     }
 
@@ -1184,6 +815,7 @@ Item {
                     Text {
                         text: sliderRow.title
                         color: ValoraTheme.text
+                        font.family: ValoraTheme.interfaceFont
                         font.pixelSize: 12
                         font.weight: Font.Medium
                     }
@@ -1194,6 +826,7 @@ Item {
                         wrapMode: Text.WordWrap
                         maximumLineCount: 2
                         color: ValoraTheme.textMuted
+                        font.family: ValoraTheme.interfaceFont
                         font.pixelSize: 11
                         elide: Text.ElideRight
                     }
@@ -1214,6 +847,7 @@ Item {
                         anchors.centerIn: parent
                         text: Math.round(sliderRow.value * sliderRow.multiplier) + sliderRow.suffix
                         color: ValoraTheme.textMuted
+                        font.family: ValoraTheme.interfaceFont
                         font.pixelSize: 11
                         font.weight: Font.DemiBold
                     }

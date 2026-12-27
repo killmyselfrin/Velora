@@ -13,6 +13,10 @@ Item {
     property string outputName: ""
     property string wallpaperPreviewUrl: ""
     property bool opening: false
+    property bool deferLoading: false
+    property alias flyingHome: navigation.flyingHome
+    readonly property alias homeMark: navigation.homeMark
+    property real arrival: 1
     readonly property int railWidth: navigation.implicitWidth
     readonly property bool pageReady: pageLoader.status === Loader.Ready || pageLoader.status === Loader.Error
     property int currentPage: 0
@@ -77,7 +81,7 @@ Item {
         const revision = ValoraSettingsRouter.routeRevision
         root.pendingControl = String(ValoraSettingsRouter.requestedControlKey ?? "")
         root.currentPage = index
-        pageLoader.source = root.currentPageInfo?.source ?? ""
+        root.setPageSource(root.currentPageInfo?.source ?? "")
         ValoraSettingsRouter.acknowledgeRoute(revision)
         return true
     }
@@ -100,6 +104,13 @@ Item {
     function resolvedSource(source: string): string {
         const value = String(source ?? "")
         return value.length > 0 ? String(Qt.resolvedUrl(value)) : ""
+    }
+
+    function setPageSource(nextSource: string): void {
+        if (root.currentPageInfo?.key === "interface" && root.pendingControl === "appTransparency")
+            pageLoader.setSource(nextSource, { showWindows: true })
+        else
+            pageLoader.source = nextSource
     }
 
     function isLoaded(source: string): bool {
@@ -128,14 +139,16 @@ Item {
             if (sameSource && pageLoader.item)
                 Qt.callLater(root.configureLoadedPage)
             else
-                pageLoader.source = nextSource
+                root.setPageSource(nextSource)
             return
         }
 
         pageExit.restart()
     }
 
-    onCurrentPageChanged: {
+    // The index changes before the descriptor binding is refreshed. With
+    // motion off there is no exit animation to defer reading its source.
+    onCurrentPageInfoChanged: {
         if (root.currentPageInfo?.key === "about" && ValoraSystemInfo.cpu === "")
             ValoraSystemInfo.refresh()
         // On startup restoreRememberedRoute assigns the source itself.
@@ -167,6 +180,7 @@ Item {
             id: navigation
             Layout.fillHeight: true
             Layout.preferredWidth: root.railWidth
+            opacity: Math.min(1, root.arrival * 1.7)
             transform: Translate { x: -root.split }
             pages: root.pages
             currentPage: root.currentPage
@@ -180,7 +194,8 @@ Item {
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            transform: Translate { x: root.split }
+            opacity: Math.max(0, Math.min(1, (root.arrival - 0.18) * 1.6))
+            transform: Translate { x: root.split; y: (1 - root.arrival) * 12 }
 
             ColumnLayout {
                 anchors.fill: parent
@@ -221,7 +236,7 @@ Item {
 
                         Loader {
                             id: pageLoader
-                            asynchronous: root.opening
+                            asynchronous: root.deferLoading
                             anchors.fill: parent
                             anchors.leftMargin: 0
                             anchors.rightMargin: 0
@@ -274,7 +289,7 @@ Item {
                                 root.configureLoadedPage()
                                 root.preparePageEnter()
                             } else {
-                                pageLoader.source = nextSource
+                                root.setPageSource(nextSource)
                             }
                         }
                     }

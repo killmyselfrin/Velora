@@ -55,7 +55,7 @@ product_properties=(
   hotCornerClicklessEnd hotCornerVerticalOffset oskPinned oskLayout osdTimeout colorTemperature nightLightAutomatic
   networkCommand networkEthernetCommand bluetoothCommand taskManagerCommand changePasswordCommand
   profileDisplayName profileAvatarPath quickSliderBrightness quickSliderVolume quickSliderMic
-  desktopWidgetsEnabled desktopWidgetClock desktopWidgetContext desktopWidgetSystem desktopWidgetMotto desktopWidgetsCompact
+  desktopWidgetsEnabled desktopWidgetClock desktopWidgetContext desktopWidgetSystem desktopWidgetVela desktopWidgetCalendar desktopWidgetWeather desktopWidgetTimer desktopWidgetsCompact
   contextIslandEnabled mediaOverlayEnabled integrationMode themePreset
 )
 for property_name in "${product_properties[@]}"; do

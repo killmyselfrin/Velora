@@ -8,18 +8,10 @@ import qs.modules.valora.services
 
 // The two shortcuts use the existing radio and audio surfaces. All state
 // continues to come from the shared services without additional polling.
-ValoraSurface {
+ValoraWidgetSurface {
     id: root
 
-    property bool compact: false
-
     implicitHeight: root.compact ? 122 : 142
-    surfaceRadius: ValoraTheme.radiusHero
-    idleColor: Qt.alpha(ValoraTheme.surfaceDeep, 0.90)
-    idleBorderColor: ValoraTheme.borderFaint
-    showSheen: false
-    showInnerRim: false
-    clip: true
 
     ColumnLayout {
         anchors.fill: parent

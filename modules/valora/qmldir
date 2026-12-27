@@ -38,6 +38,7 @@ ValoraBackground 1.0 ValoraBackground.qml
 ValoraDesktopCanvas 1.0 ValoraDesktopCanvas.qml
 ValoraDesktopWidgets 1.0 ValoraDesktopWidgets.qml
 ValoraDesktopWidgetHost 1.0 ValoraDesktopWidgetHost.qml
+ValoraWidgetSurface 1.0 ValoraWidgetSurface.qml
 ValoraDesktopEditGrid 1.0 ValoraDesktopEditGrid.qml
 ValoraDesktopClockWidget 1.0 ValoraDesktopClockWidget.qml
 ValoraDesktopClockStyles 1.0 ValoraDesktopClockStyles.qml
@@ -52,7 +53,6 @@ ValoraDesktopVelaWidget 1.0 ValoraDesktopVelaWidget.qml
 ValoraDesktopCalendarWidget 1.0 ValoraDesktopCalendarWidget.qml
 ValoraDesktopWeatherWidget 1.0 ValoraDesktopWeatherWidget.qml
 ValoraDesktopTimerWidget 1.0 ValoraDesktopTimerWidget.qml
-ValoraDesktopMottoWidget 1.0 ValoraDesktopMottoWidget.qml
 ValoraDesktopWidgetLayoutStudio 1.0 ValoraDesktopWidgetLayoutStudio.qml
 ValoraFreeWidgetStudio 1.0 ValoraFreeWidgetStudio.qml
 ValoraOverview 1.0 ValoraOverview.qml
@@ -90,6 +90,7 @@ ValoraNotificationCenter 1.0 ValoraNotificationCenter.qml
 ValoraGlassBackdrop 1.0 ValoraGlassBackdrop.qml
 ValoraSettings 1.0 ValoraSettings.qml
 ValoraSettingsDepth 1.0 ValoraSettingsDepth.qml
+ValoraSettingsOpening 1.0 ValoraSettingsOpening.qml
 ValoraDisplaySettings 1.0 ValoraDisplaySettings.qml
 ValoraIntro 1.0 ValoraIntro.qml
 ValoraNewYearCelebration 1.0 ValoraNewYearCelebration.qml
@@ -172,3 +173,9 @@ ValoraOnScreenKeyboard 1.0 ValoraOnScreenKeyboard.qml
 ValoraAppearanceStudio 1.0 ValoraAppearanceStudio.qml
 ValoraSettingsTabs 1.0 ValoraSettingsTabs.qml
 ValoraAppTransparency 1.0 ValoraAppTransparency.qml
+ValoraBarStyles 1.0 ValoraBarStyles.qml
+ValoraStyleCard 1.0 ValoraStyleCard.qml
+ValoraBarStyleCard 1.0 ValoraBarStyleCard.qml
+ValoraWinterSettings 1.0 ValoraWinterSettings.qml
+ValoraBarWinter 1.0 ValoraBarWinter.qml
+ValoraNewYearScene 1.0 ValoraNewYearScene.qml

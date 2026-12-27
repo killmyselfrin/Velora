@@ -4,11 +4,23 @@ import QtQuick
 Item {
     id: root
     property bool showWindows: false
+    property string pendingTarget: ""
+
+    function focusTarget(): void {
+        if (root.pendingTarget === "appTransparency" && windows.item && root.showWindows) {
+            windows.item.focusSearch()
+        } else if (["fish", "cursor"].includes(root.pendingTarget) && catalog.item && !root.showWindows) {
+            catalog.item.showIntegration(root.pendingTarget)
+        } else {
+            return
+        }
+        root.pendingTarget = ""
+    }
 
     function goTo(key: string): void {
+        root.pendingTarget = key
         root.showWindows = key === "appTransparency"
-        if (root.showWindows) Qt.callLater(() => windows.item?.focusSearch())
-        else if (key === "fish" || key === "cursor") Qt.callLater(() => catalog.showIntegration(key))
+        Qt.callLater(root.focusTarget)
     }
 
     ValoraSettingsTabs {
@@ -18,15 +30,26 @@ Item {
         width: Math.min(parent.width - 24, 540)
         labels: [qsTr("Shell style"), qsTr("App transparency")]
         currentIndex: root.showWindows ? 1 : 0
-        onChosen: index => root.showWindows = index === 1
+        onChosen: index => {
+            root.pendingTarget = ""
+            root.showWindows = index === 1
+        }
     }
 
-    ValoraThemeCatalog {
+    // A background deep link should not build the entire theme library.
+    // Once visited, retain the gallery's scroll position between tabs.
+    Loader {
         id: catalog
+        property bool visited: false
         anchors.fill: parent
         anchors.topMargin: 52
+        active: !root.showWindows || visited
         visible: !root.showWindows
-        appearanceOnly: true
+        sourceComponent: ValoraThemeCatalog { appearanceOnly: true }
+        onLoaded: {
+            visited = true
+            Qt.callLater(root.focusTarget)
+        }
     }
 
     Loader {
@@ -35,5 +58,6 @@ Item {
         anchors.topMargin: 52
         active: root.showWindows
         sourceComponent: ValoraAppTransparency {}
+        onLoaded: Qt.callLater(root.focusTarget)
     }
 }

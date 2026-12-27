@@ -225,10 +225,11 @@ Item {
             implicitHeight: 30
             buttonSize: 30
             iconSize: 17
-            icon: ValoraConfig.barStylePreset === "mosaic" ? "search" : ""
+            readonly property bool searchGlyph: ["mosaic", "nocturne"].includes(ValoraConfig.barStylePreset)
+            icon: searchGlyph ? "search" : ""
             Accessible.name: qsTr("Open launcher")
             Image {
-                visible: ValoraConfig.barStylePreset !== "mosaic"
+                visible: !parent.searchGlyph
                 anchors.centerIn: parent
                 width: 22; height: 22
                 source: ValoraPaths.fileUrl(ValoraPaths.join(ValoraPaths.assetsPath, "icons/valora.svg"))

@@ -10,6 +10,7 @@ Item {
 
     required property string widgetId
     property bool compact: false
+    property real cardOpacity: 1
     property bool shown: true
     // Keep the face loaded to receive changes from its own service. Only
     // free placement reserves a permanent target for an empty face.
@@ -62,6 +63,12 @@ Item {
         property: "compact"
         value: root.compact
         when: contentLoader.item !== null
+    }
+    Binding {
+        target: contentLoader.item
+        property: "materialOpacity"
+        value: root.cardOpacity
+        when: contentLoader.item !== null && contentLoader.item.hasOwnProperty("materialOpacity")
     }
     Binding {
         target: contentLoader.item

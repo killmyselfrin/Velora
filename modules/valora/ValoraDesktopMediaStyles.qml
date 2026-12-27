@@ -7,33 +7,25 @@ import qs.modules.valora.services
 
 // Interactive Minimal and Aurora MPRIS cards. Both reuse the existing
 // ValoraMedia singleton; no duplicate players, probes, polling or processes.
-ValoraSurface {
+ValoraWidgetSurface {
     id: root
 
-    property bool compact: false
-    property string faceStyle: "minimal"
+    faceStyle: "minimal"
 
     readonly property bool tight: width < 375
-    readonly property bool aurora: faceStyle === "aurora"
     readonly property bool miniLyrics: root.hasMedia && ValoraLyrics.syncedAvailable
     readonly property bool hasMedia: ValoraMedia.available
     readonly property bool emptyFace: !hasMedia
     readonly property string artwork: hasMedia ? String(ValoraMedia.artUrl ?? "") : ""
 
     implicitHeight: compact ? 146 : 164
-    surfaceRadius: aurora ? 20 : 12
-    raised: aurora
-    showSheen: aurora
-    idleColor: aurora ? ValoraTheme.surfaceRaised : ValoraTheme.surfaceDeep
-    idleBorderColor: aurora ? ValoraTheme.accentBorder : ValoraTheme.borderFaint
-    clip: true
 
     Rectangle {
         anchors.fill: parent
         visible: root.aurora
         radius: root.surfaceRadius
         color: ValoraTheme.accentSoft
-        opacity: 0.28
+        opacity: 0.28 * root.materialOpacity
     }
 
     RowLayout {
@@ -92,7 +84,8 @@ ValoraSurface {
                     elide: Text.ElideRight
                     text: root.aurora && !root.tight ? qsTr("AURORA / NOW PLAYING") : qsTr("NOW PLAYING")
                     color: ValoraTheme.textMuted
-                    font.pixelSize: 9
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeCaption
                     font.weight: Font.DemiBold
                     font.letterSpacing: 1
                 }
@@ -104,7 +97,8 @@ ValoraSurface {
                     textFormat: Text.PlainText
                     text: root.hasMedia ? (ValoraMedia.playerName || qsTr("Player")) : qsTr("No media")
                     color: ValoraTheme.textFaint
-                    font.pixelSize: 8
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeCaption
                     elide: Text.ElideRight
                     Layout.maximumWidth: 95
                 }
@@ -118,6 +112,7 @@ ValoraSurface {
                 textFormat: Text.PlainText
                 text: root.hasMedia ? (ValoraMedia.title || qsTr("Unknown track")) : qsTr("Ready for your music")
                 color: ValoraTheme.text
+                font.family: ValoraTheme.interfaceFont
                 font.pixelSize: root.aurora ? (root.compact ? 13 : 16) : 15
                 font.weight: Font.DemiBold
                 maximumLineCount: root.miniLyrics ? 1 : 2
@@ -132,7 +127,8 @@ ValoraSurface {
                 text: root.hasMedia ? (ValoraMedia.artist || ValoraMedia.album || qsTr("Unknown artist"))
                     : qsTr("Play a track to begin")
                 color: root.aurora ? ValoraTheme.accent : ValoraTheme.textMuted
-                font.pixelSize: 10
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeCaption
                 elide: Text.ElideRight
             }
 
@@ -165,7 +161,8 @@ ValoraSurface {
 
                 Text {
                     text: root.hasMedia ? ValoraMedia.formatTime(ValoraMedia.position) : "0:00"
-                    font.pixelSize: 9
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeCaption
                     color: ValoraTheme.textFaint
                 }
 
@@ -193,7 +190,8 @@ ValoraSurface {
                 Text {
                     visible: parent.width >= 170
                     text: root.hasMedia ? ValoraMedia.formatTime(ValoraMedia.length) : "0:00"
-                    font.pixelSize: 9
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeCaption
                     color: ValoraTheme.textFaint
                 }
             }

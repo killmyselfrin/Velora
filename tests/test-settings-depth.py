@@ -9,7 +9,7 @@ import time
 os.environ.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtQuick import QQuickView
+from PySide6.QtQuick import QQuickItem, QQuickView
 from PySide6.QtTest import QTest
 
 app = QGuiApplication([])
@@ -65,6 +65,8 @@ with tempfile.TemporaryDirectory() as tmp:
         .replace("GraphicsInfo.api !== GraphicsInfo.Software", "Probe.accelerated"))
     (folder / "shaders").mkdir()
     shutil.copy(source / "shaders/settings-depth.frag.qsb", folder / "shaders")
+    for name in ("ValoraSettingsOpening.qml", "ValoraDesktopVelaWidget.qml"):
+        shutil.copy(source / name, folder)
     (folder / "ScreencopyView.qml").write_text("""
 import QtQuick
 Item {
@@ -120,6 +122,49 @@ ValoraSettingsDepth {
     }
 }
 """)
+    # Exercise the actual animated mark at deterministic points on its arc.
+    # Its endpoint follows the sidebar, even after a drag or a width change.
+    (folder / "Landing.qml").write_text("""
+import QtQuick
+Item {
+    id: screen
+    width: 1280; height: 720
+    property real phase: 0
+    property int drag: 0
+    property bool ready: false
+    property bool animate: true
+    Item {
+        x: 30 + screen.drag; y: 42
+        scale: 0.91 + 0.09 * screen.phase
+        width: screen.width - 60
+        height: screen.height - 84
+        Item {
+            id: sidebar
+            width: parent.width >= 900 ? 252 : 62
+            height: parent.height
+            Item {
+                id: logo
+                width: 26; height: 26
+                x: sidebar.width >= 200 ? 22 : (sidebar.width - width) / 2
+                y: 60
+            }
+        }
+        Item {
+            id: body
+            x: sidebar.width + 12; width: parent.width - x; height: parent.height
+        }
+    }
+    ValoraSettingsOpening {
+        anchors.fill: parent
+        leftPanel: sidebar
+        rightPanel: body
+        mark: screen.ready ? logo : null
+        travel: 1
+        progress: screen.phase
+        moving: screen.animate
+    }
+}
+""")
     view = QQuickView()
     view.engine().addImportPath(tmp)
     warnings = []
@@ -144,6 +189,7 @@ ValoraSettingsDepth {
     assert get("held") and get("captures") == 1 and get("lastDisplay") == "DP-1"
     wait_for(lambda: get("distance") == 1)
     assert not get("held") and get("showingLoader") and not get("revealed")
+    assert not get("deferLoading")
     change(contentReady=True)
     wait_for(lambda: get("reveal") == 1)
     # Switching tabs must not replay the desktop or request another frame.
@@ -180,7 +226,7 @@ ValoraSettingsDepth {
         change(**{option: value}, requested=True)
         wait_for(lambda: get("started"))
         if not get("motion"):
-            assert get("reveal") == 1 and not get("showingLoader"), option
+            assert get("reveal") == 1 and not get("showingLoader") and not get("deferLoading"), option
         wait_for(lambda: get("reveal") == 1)
         assert not get("held") and get("captures") == count, option
         close()
@@ -188,4 +234,30 @@ ValoraSettingsDepth {
     assert not warnings, warnings
     view.close()
 
-print("Settings opening, one-frame lifetime, hotplug, slow pages and private fallbacks passed")
+    view.setSource(QUrl.fromLocalFile(str(folder / "Landing.qml")))
+    view.show()
+    QTest.qWait(20)
+    page = view.rootObject()
+    assert page, warnings
+    mark = page.findChild(QQuickItem, "settingsArrival")
+
+    def center():
+        app.processEvents()
+        return (round(mark.x() + mark.width() / 2), round(mark.y() + mark.height() / 2))
+
+    assert center() == (640, 342) and not mark.isEnabled()
+    change(ready=True, phase=0.48)
+    halfway = center()
+    assert halfway[0] in range(345, 380) and halfway[1] < 170 and mark.property("airborne"), halfway
+    change(drag=17, phase=1)
+    assert center() == (82, 115) and not mark.property("airborne"), center()
+    change(width=600, height=480, phase=0)
+    assert center() == (300, 222)
+    change(phase=1)
+    assert center() == (78, 115), center()
+    change(animate=False, ready=False, phase=0)
+    assert not mark.property("flutter") and not mark.property("animating")
+    assert not warnings, warnings
+    view.close()
+
+print("Settings opening, measured landing, one-frame lifetime, hotplug, slow pages and private fallbacks passed")

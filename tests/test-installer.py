@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 root = Path(__file__).resolve().parents[1]
@@ -28,10 +29,16 @@ with tempfile.TemporaryDirectory() as tmp:
     ctl.chmod(0o755)
     for ext, line in [('conf', 'source = ~/.config/hypr/valora.conf'), ('lua', 'require("valora")')]:
         (hypr / ('hyprland.' + ext)).write_text('keep\n' + line + '\n')
+    kitty = cfg / 'kitty/kitty.conf'
+    kitty.parent.mkdir()
+    original = 'background_opacity 0.90\n'
+    kitty.write_text(original)
+    subprocess.run([sys.executable, root / 'scripts/app_backgrounds.py', 'kitty', '36'], check=True, env=env)
     remove = ['bash', root / 'install.sh', '--deinstall']
     subprocess.run(remove + ['--dry-run'], check=True, env=env)
     assert subprocess.run(remove, stdin=subprocess.DEVNULL, env=env).returncode != 0
     assert not log.exists() and service.exists() and runtime.exists()
+    assert 'background_opacity 0.64' in kitty.read_text()
     link = hypr / 'valora.conf'
     link.symlink_to(profile)
     assert subprocess.run(remove + ['--yes'], env=env).returncode != 0
@@ -39,6 +46,7 @@ with tempfile.TemporaryDirectory() as tmp:
     link.unlink()
     link.write_text('# Managed by install-valora.sh\n')
     subprocess.run(remove + ['--yes'], check=True, env=env)
+    assert kitty.read_text() == original
     assert not runtime.exists() and not link.exists() and not service.exists()
     assert profile.read_text() == '{}'
     assert all((hypr / ('hyprland.' + ext)).read_text() == 'keep\n' for ext in ('conf', 'lua'))

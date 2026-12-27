@@ -16,7 +16,7 @@ ValoraSurface {
         : ValoraConfig.barModuleLayout
     readonly property var layout: ValoraBarModuleRegistry.sanitizeLayout(sourceLayout, orientation)
 
-    implicitHeight: vertical ? 220 : 76
+    implicitHeight: vertical ? 122 : 72
     surfaceRadius: ValoraTheme.radiusLarge
     raised: false
     transparentIdle: true
@@ -27,7 +27,7 @@ ValoraSurface {
 
     Item {
         anchors.fill: parent
-        anchors.margins: root.vertical ? 14 : 6
+        anchors.margins: 6
 
         ValoraSurface {
             id: horizontalBar
@@ -42,7 +42,7 @@ ValoraSurface {
             }
             height: Math.max(42, Math.min(64, ValoraConfig.barHeight + 10))
             surfaceRadius: Math.max(0, Math.min(ValoraConfig.barRadius, height / 2))
-            opacity: ValoraConfig.barOpacity
+            materialOpacity: ValoraConfig.barOpacity
             raised: ValoraConfig.barShadow
             transparentIdle: !ValoraConfig.barShowBackground
                 || !(ValoraConfig.barSurfaceStyle === "panel" || ["halo", "orbit"].includes(ValoraConfig.barStylePreset))
@@ -78,51 +78,79 @@ ValoraSurface {
             }
         }
 
+        // A compact rail at the actual edge and a readable legend. Giving
+        // every glyph a full vertical slot made dense layouts overlap.
         ValoraSurface {
             id: verticalBar
             visible: root.vertical
-            width: 68
-            anchors {
-                top: parent.top
-                bottom: parent.bottom
-                left: !ValoraConfig.barRight ? parent.left : undefined
-                right: ValoraConfig.barRight ? parent.right : undefined
-                leftMargin: ValoraConfig.barRight ? 0 : 12
-                rightMargin: ValoraConfig.barRight ? 12 : 0
-            }
-            surfaceRadius: Math.max(0, Math.min(ValoraConfig.barRadius, width / 2))
-            opacity: ValoraConfig.barOpacity
-            raised: ValoraConfig.barShadow
-            transparentIdle: !ValoraConfig.barShowBackground
-                || ValoraConfig.barGroupStyle !== "pills"
+            anchors.fill: parent
+            surfaceRadius: ValoraTheme.radius
+            idleColor: ValoraTheme.surfaceDeep
+            showInnerRim: false
             showSheen: false
-            border.color: "transparent"
+            border.color: ValoraTheme.borderFaint
+
+            Rectangle {
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.margins: 8
+                anchors.left: ValoraConfig.barRight ? undefined : parent.left
+                anchors.right: ValoraConfig.barRight ? parent.right : undefined
+                width: 18
+                radius: Math.min(width / 2, ValoraConfig.barRadius)
+                color: Qt.alpha(ValoraTheme.background, ValoraConfig.barOpacity)
+                Repeater {
+                    model: [root.layout.left, root.layout.center, root.layout.right]
+                    delegate: Column {
+                        required property int index
+                        required property var modelData
+                        x: 5
+                        y: (parent.height - height) * index / 2
+                        spacing: 2
+                        Repeater {
+                            model: Math.min(4, parent.modelData.length)
+                            Rectangle {
+                                width: 8
+                                height: 5
+                                radius: 2
+                                color: ValoraTheme.accent
+                            }
+                        }
+                    }
+                }
+            }
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.topMargin: 10
-                anchors.bottomMargin: 10
-                spacing: Math.max(2, ValoraConfig.barModuleSpacing + 2)
-
-                VerticalPreviewZone {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    items: root.layout.left ?? []
-                    alignment: Qt.AlignTop
-                }
-
-                VerticalPreviewZone {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    items: root.layout.center ?? []
-                    alignment: Qt.AlignVCenter
-                }
-
-                VerticalPreviewZone {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    items: root.layout.right ?? []
-                    alignment: Qt.AlignBottom
+                anchors.leftMargin: ValoraConfig.barRight ? 14 : 42
+                anchors.rightMargin: ValoraConfig.barRight ? 42 : 14
+                spacing: 0
+                Repeater {
+                    model: [
+                        { name: qsTr("Top"), items: root.layout.left },
+                        { name: qsTr("Middle"), items: root.layout.center },
+                        { name: qsTr("Bottom"), items: root.layout.right }
+                    ]
+                    RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 8
+                        Text {
+                            Layout.preferredWidth: 96
+                            text: parent.modelData.name
+                            font.family: ValoraTheme.interfaceFont
+                            font.pixelSize: 12
+                            color: ValoraTheme.textMuted
+                            elide: Text.ElideRight
+                        }
+                        PreviewZone {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            items: parent.modelData.items ?? []
+                            alignment: ValoraConfig.barRight ? Qt.AlignRight : Qt.AlignLeft
+                        }
+                    }
                 }
             }
         }
@@ -135,11 +163,13 @@ ValoraSurface {
         property int alignment: Qt.AlignLeft
 
         Rectangle {
-            anchors.fill: previewRow
-            anchors.margins: -5
+            anchors.centerIn: previewRow
+            width: previewRow.width * previewRow.scale + 8
+            height: previewRow.height * previewRow.scale + 6
+            transform: Translate { x: (previewRow.width - width + 8) * (zone.alignment === Qt.AlignRight ? 0.5 : zone.alignment === Qt.AlignLeft ? -0.5 : 0) }
             radius: Math.min(ValoraConfig.barRadius, height / 2)
             color: ValoraTheme.surface
-            visible: zone.items.length > 0 && ValoraConfig.barShowBackground
+            visible: !root.vertical && zone.items.length > 0 && ValoraConfig.barShowBackground
                 && ValoraConfig.barSurfaceStyle !== "panel"
                 && !["halo", "orbit"].includes(ValoraConfig.barStylePreset)
                 && ValoraConfig.barGroupStyle === "pills"
@@ -150,7 +180,9 @@ ValoraSurface {
             anchors.left: zone.alignment === Qt.AlignLeft ? parent.left : undefined
             anchors.right: zone.alignment === Qt.AlignRight ? parent.right : undefined
             anchors.horizontalCenter: zone.alignment === Qt.AlignHCenter ? parent.horizontalCenter : undefined
-            spacing: 5
+            transformOrigin: zone.alignment === Qt.AlignLeft ? Item.Left : zone.alignment === Qt.AlignRight ? Item.Right : Item.Center
+            scale: Math.max(0, Math.min(1, (zone.width - 6) / Math.max(1, implicitWidth)))
+            spacing: Math.min(10, ValoraConfig.barModuleSpacing)
 
             Repeater {
                 model: zone.items
@@ -158,32 +190,7 @@ ValoraSurface {
                 delegate: ModuleGlyph {
                     required property var modelData
                     moduleId: String(modelData)
-                    verticalPreview: false
-                }
-            }
-        }
-    }
-
-    component VerticalPreviewZone: Item {
-        id: zone
-
-        required property var items
-        property int alignment: Qt.AlignTop
-
-        Column {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: zone.alignment === Qt.AlignTop ? parent.top : undefined
-            anchors.bottom: zone.alignment === Qt.AlignBottom ? parent.bottom : undefined
-            anchors.verticalCenter: zone.alignment === Qt.AlignVCenter ? parent.verticalCenter : undefined
-            spacing: 4
-
-            Repeater {
-                model: zone.items
-
-                delegate: ModuleGlyph {
-                    required property var modelData
-                    moduleId: String(modelData)
-                    verticalPreview: true
+                    verticalPreview: root.vertical
                 }
             }
         }
@@ -266,7 +273,7 @@ ValoraSurface {
                             anchors.centerIn: parent
                             text: String(parent.index + 1)
                             color: parent.index === 0 ? ValoraTheme.accent : ValoraTheme.textFaint
-                            font.pixelSize: 7
+                            font.pixelSize: 11
                             font.weight: parent.index === 0 ? Font.DemiBold : Font.Medium
                         }
 
@@ -291,7 +298,7 @@ ValoraSurface {
                     ? (ValoraConfig.barClockShowSeconds ? "18:42:15" : "18:42")
                     : (ValoraConfig.barClockShowSeconds ? "6:42:15 PM" : "6:42 PM")
                 color: ValoraTheme.text
-                font.pixelSize: 7
+                font.pixelSize: 11
                 font.weight: Font.DemiBold
             }
         }

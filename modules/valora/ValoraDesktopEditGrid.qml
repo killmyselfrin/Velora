@@ -51,7 +51,7 @@ Item {
     property int category: -1
     readonly property var categories: [
         { title: qsTr("Time and date"), icon: "schedule", ids: ["clock", "calendar", "timer"] },
-        { title: qsTr("Personal"), icon: "spa", ids: ["vela", "motto", "context"] },
+        { title: qsTr("Personal"), icon: "spa", ids: ["vela", "context"] },
         { title: qsTr("System"), icon: "tune", ids: ["system", "weather"] }
     ]
 
@@ -292,7 +292,7 @@ Item {
             height: 28
             color: ValoraTheme.background
             radius: 9
-            Text { id: caption; anchors.centerIn: parent; text: action.label; color: ValoraTheme.text; font.pixelSize: 12 }
+            Text { id: caption; anchors.centerIn: parent; text: action.label; color: ValoraTheme.text; font.family: ValoraTheme.interfaceFont; font.pixelSize: 12 }
         }
     }
 }

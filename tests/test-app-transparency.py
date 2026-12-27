@@ -1,11 +1,10 @@
-"""Exercise the actual Qt matcher and both window-rule emitters without a compositor."""
+"""Exercise the Qt app matcher and ensure background edits never reconfigure Hyprland."""
 import json
 import os
 from pathlib import Path
-import re
 import runpy
 import tempfile
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from PySide6.QtCore import QCoreApplication
 from PySide6.QtQml import QJSEngine
@@ -37,6 +36,13 @@ assert evaluate('matches(apps, "терминал")[0].appId') == "Gnome-terminal
 assert evaluate('matches(apps, "Kate")[0].appId') == "org.kde.kate"
 assert evaluate('matches(apps, "C++ App")[0].manual') is True
 assert evaluate('matches(apps, ".*")') == []
+assert evaluate('matches(apps, "fir").length') == 1
+assert evaluate('adapter("com.mitchellh.ghostty.desktop")') == "ghostty"
+assert evaluate('adapter("org.alacritty.Alacritty")') == "alacritty"
+assert evaluate('adapter("demo.kitty")') == ""
+assert evaluate('sanitize([{appId:"foot",percent:42,background:true},{appId:"footclient",percent:32}])') == [
+    {"appId": "foot", "percent": 42, "background": True}]
+assert evaluate('sanitize([{appId:"Firefox",percent:10,background:true}])') == [{"appId": "Firefox", "percent": 10}]
 
 valid = [{"appId": "org.mozilla.firefox", "percent": 18},
          {"appId": "C++ App", "percent": 70},
@@ -55,20 +61,11 @@ with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"XDG_CONFIG_
     sync = runpy.run_path(str(ROOT / "scripts/hyprland-sync.py"))
     write = sync["sync"]
     document = {"apps": {"transparency": rules}}
-    patterns = sync["transparency_rules"](document)
-    assert len(patterns) == len(valid)
-    for (pattern, percent), rule in zip(patterns, valid):
-        assert percent == rule["percent"]
-        assert re.fullmatch(pattern, rule["appId"].upper())
-        assert not re.fullmatch(pattern, "x" + rule["appId"])
-    assert not re.fullmatch(patterns[0][0], "orgxmozilla.firefox")
-    assert not re.fullmatch(patterns[1][0], "C App")
     limit = [{"appId": f"app-{i}", "percent": 15} for i in range(75)]
     assert evaluate(f"sanitize({json.dumps(limit)}).length") == 64
-    assert len(sync["transparency_rules"]({"apps": {"transparency": limit}})) == 64
     config = sync["VALORA_CONFIG"]
     config.parent.mkdir()
-    assert write() is None
+    assert write() == (None, False)
     sync["HYPR_DIR"].mkdir()
     for fmt, marker, rule_line in (
         ("LEGACY", "# local", "windowrule = match:class (?i)^org[.]mozilla[.]firefox$, opacity 0.82 override"),
@@ -76,17 +73,30 @@ with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"XDG_CONFIG_
     ):
         snippet = sync[fmt + "_SNIPPET"]
         config.write_text(json.dumps(document))
-        snippet.write_text(marker + "\n")
-        assert write() == snippet
+        # Migrate only the previous Valora block. A hand-written rule with
+        # similar syntax outside those markers belongs to the user.
+        original = marker + "\n" + rule_line.replace("firefox", "myapp") + "\n"
+        snippet.write_text(original + sync[fmt + "_START"] + "\n" + rule_line + "\n" + sync[fmt + "_END"] + "\n")
+        assert write() == (snippet, True)
         first = snippet.read_text()
-        assert first.startswith(marker + "\n") and rule_line in first
-        assert first.count(" override") == 3 and "0.30 override" in first and "1.00 override" in first
-        write()
-        assert snippet.read_text() == first, "repeated sync duplicated rules"
-        config.write_text("{}")
-        write()
-        assert " override" not in snippet.read_text() and marker in snippet.read_text()
-    with patch.dict(write.__globals__, {"legacy_windowrule_v2": lambda: True}):
-        assert sync["window_rule_lines"](document, lua=False)[1].startswith("windowrulev2 = opacity 0.82 override, class:")
+        assert first.startswith(original) and rule_line not in first
+        assert first.count(" override") == 1
+        before = snippet.stat()
+        with patch.dict(write.__globals__, {"reload_hyprland": Mock(side_effect=AssertionError("unexpected reload"))}), \
+                patch("sys.argv", ["hyprland-sync.py", "--apply", "--check-apply"]):
+            for entries in ([], valid, valid[:1], [{"appId": "kitty", "percent": 70}], [], limit):
+                config.write_text(json.dumps({"apps": {"transparency": entries}}))
+                assert sync["main"]() == 0
+                assert snippet.read_text() == first
+                assert snippet.stat().st_ino == before.st_ino
+                assert snippet.stat().st_mtime_ns == before.st_mtime_ns
+        # Actual compositor preferences still work.
+        config.write_text(json.dumps({"animations": {"enabled": False}}))
+        assert write() == (snippet, True)
+        assert write() == (snippet, False)
 
-print("Qt app matching, literal identities, limits and reversible Lua/Hyprlang opacity rules passed")
+qml = (ROOT / "modules/valora/config/ValoraConfig.qml").read_text()
+assert "onAppTransparencyChanged: scheduleSave()" in qml
+signature = qml.split("function hyprlandSignature()", 1)[1].split("function applyDocument", 1)[0]
+assert "transparency" not in signature.lower()
+print("Qt app matching, user rule preservation, no window opacity rules or compositor reloads passed")

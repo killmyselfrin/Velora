@@ -277,6 +277,10 @@ QtObject {
     readonly property color accentGlow: Qt.rgba(accent.r, accent.g, accent.b, Math.min(0.68, (dark ? 0.34 : 0.22) * accentStrength))
     readonly property color accentBorder: Qt.rgba(accent.r, accent.g, accent.b, Math.min(0.86, (dark ? 0.58 : 0.44) * accentStrength))
 
+    // Decorative winter lights stay distinct from semantic warning colours.
+    readonly property color winterGold: dark ? "#ffda99" : "#c07a24"
+    readonly property color winterFrost: dark ? "#e1efff" : "#96b6dc"
+
     readonly property color success: activePreset.success
     readonly property color positive: success
     readonly property color warning: root.materialColor("tertiary", activePreset.warning)

@@ -1,0 +1,144 @@
+"""Exercise real key events, drag cancellation and drops on the bar module editor."""
+import json
+import os
+from pathlib import Path
+import runpy
+import shutil
+import tempfile
+
+os.environ.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
+from PySide6.QtCore import QPoint, QPointF, Qt, QUrl
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQuick import QQuickView
+from PySide6.QtTest import QTest
+
+app = QGuiApplication([])
+fx = runpy.run_path(str(Path(__file__).with_name("test-control-radios.py")))
+source = fx["SOURCE"]
+
+
+def find(root, name):
+    if root.objectName() == name:
+        return root
+    for child in root.childItems():
+        result = find(child, name)
+        if result is not None:
+            return result
+
+
+def center(item):
+    return item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint()
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    folder = Path(tmp)
+    fx["prepare"](folder)
+    fx["singleton"](folder, "ValoraUiFeedback", "function play(effect) {}")
+    for name in ("ValoraBarLayoutEditor", "ValoraBarModuleRegistry"):
+        shutil.copy(source / f"{name}.qml", folder)
+    with (folder / "qmldir").open("a") as out:
+        out.write("singleton ValoraBarModuleRegistry 1.0 ValoraBarModuleRegistry.qml\n")
+    config = folder / "qs/modules/valora/config/ValoraConfig.qml"
+    config.write_text(config.read_text().rstrip()[:-1] + """
+        property bool barKeepLayout: false
+        property bool barVertical: false
+        property var barModuleLayout: ({left: ["settings", "launcher", "workspaces"],
+            center: ["clock"], right: ["audio", "control"]})
+        property var barVerticalModuleLayout: ({left: ["launcher"], center: ["clock"], right: ["session"]})
+    }""")
+    (folder / "Check.qml").write_text("""
+import QtQuick
+import qs.modules.valora.config
+ValoraBarLayoutEditor {
+    width: 824; height: 1000
+    property string snapshot: JSON.stringify(layout)
+    property bool keep: ValoraConfig.barKeepLayout
+    function fill(): void {
+        ValoraConfig.barModuleLayout = {left:["launcher"], center:Array(16).fill("separator"), right:[]}
+    }
+    function last(): void {
+        ValoraConfig.barModuleLayout = {left:[], center:["clock"], right:[]}
+    }
+}
+""")
+    view = QQuickView()
+    view.engine().addImportPath(tmp)
+    warnings = []
+    view.engine().warnings.connect(lambda errors: warnings.extend(e.toString() for e in errors))
+    view.setSource(QUrl.fromLocalFile(str(folder / "Check.qml")))
+    view.show()
+    page = view.rootObject()
+    QTest.qWait(85)
+    assert page, warnings
+
+    def snapshot():
+        return json.loads(page.property("snapshot"))
+
+    def item(name):
+        row = find(page, name)
+        assert row and row.isVisible(), (name, snapshot(), warnings)
+        return row
+
+    def key(button):
+        QTest.keyClick(view, button)
+        QTest.qWait(35)
+
+    def drag(name, destination):
+        start = center(item(name))
+        QTest.mousePress(view, Qt.LeftButton, Qt.NoModifier, start)
+        for i in range(1, 13):
+            QTest.mouseMove(view, start + (destination - start) * (i / 12))
+            QTest.qWait(8)
+        assert page.property("dragging"), warnings
+        QTest.mouseRelease(view, Qt.LeftButton, Qt.NoModifier, destination)
+        QTest.qWait(40)
+        assert not page.property("dragging")
+
+    original = snapshot()
+    first = "module-left-0"
+    start = center(item(first))
+    assert start.x() < center(item("module-center-0")).x()
+    drag(first, QPoint(30, 926))
+    assert snapshot() == original and center(item(first)) == start and not page.property("keep")
+    drag(first, center(item("module-left-1")) + QPoint(0, 15))
+    assert snapshot()["left"] == ["launcher", "settings", "workspaces"], snapshot()
+    assert page.property("keep")
+    drag(first, center(item("module-center-0")) + QPoint(0, 15))
+    assert snapshot()["center"] == ["clock", "launcher"], snapshot()
+    item("module-center-1").forceActiveFocus()
+    key(Qt.Key_Up)
+    assert snapshot()["center"] == ["launcher", "clock"] and item("module-center-0").hasActiveFocus()
+    key(Qt.Key_Right)
+    assert snapshot()["right"] == ["audio", "control", "launcher"]
+    assert item("module-right-2").hasActiveFocus()
+    key(Qt.Key_Delete)
+    assert snapshot()["right"] == ["audio", "control"]
+    chip = item("add-launcher")
+    QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, center(chip))
+    QTest.qWait(40)
+    assert snapshot()["left"][-1] == "launcher"
+    original = snapshot()
+    page.setProperty("orientation", "vertical")
+    page.setProperty("width", 432)
+    QTest.qWait(45)
+    assert center(item(first)).y() < center(item("module-center-0")).y()
+    item(first).forceActiveFocus()
+    key(Qt.Key_Right)
+    assert snapshot()["center"] == ["clock", "launcher"]
+    page.setProperty("orientation", "horizontal")
+    assert snapshot() == original
+    page.fill()
+    QTest.qWait(40)
+    full = snapshot()
+    item(first).forceActiveFocus()
+    key(Qt.Key_Right)
+    assert len(full["center"]) == 16 and full == snapshot()
+    page.last()
+    QTest.qWait(40)
+    item("module-center-0").forceActiveFocus()
+    key(Qt.Key_Delete)
+    assert snapshot()["center"] == ["clock"]
+    assert not warnings, warnings
+    view.close()
+
+print("Both bar layouts, cancelled and accepted drops, index, focus and capacity checks passed")

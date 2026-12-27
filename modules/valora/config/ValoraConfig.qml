@@ -96,6 +96,11 @@ Singleton {
     property string barSurfaceStyle: "hug"
     property string barGroupStyle: "segmented"
     property bool barShowBackground: true
+    property bool barKeepLayout: false
+    property bool barWinter: false
+    property bool barSnow: true
+    property bool barLights: true
+    property bool barNewYearIntro: true
     property bool barShadow: false
     // Chromatic Flow is independent from the optional adaptive accent theme.
     property bool barChromaticFlow: false
@@ -179,7 +184,6 @@ Singleton {
     property bool desktopWidgetCalendar: false
     property bool desktopWidgetWeather: false
     property bool desktopWidgetTimer: false
-    property bool desktopWidgetMotto: true
     property var desktopWidgetComposition: root.defaultDesktopWidgetComposition()
     // Per-monitor positions are used only by the opt-in free layout.
     property var desktopWidgetFreeLayouts: ({})
@@ -374,7 +378,7 @@ Singleton {
     function defaultDesktopWidgetComposition(): var {
         return {
             primary: ["clock", "context", "vela", "timer"],
-            secondary: ["system", "motto", "calendar", "weather"]
+            secondary: ["system", "calendar", "weather"]
         }
     }
 
@@ -421,8 +425,7 @@ Singleton {
             vela: { x: 0.51, y: 0.19, size: 1.0 },
             calendar: { x: 0.96, y: 0.12, size: 1.0 },
             weather: { x: 0.96, y: 0.38, size: 1.0 },
-            timer: { x: 0.5, y: 0.63, size: 1.0 },
-            motto: { x: 0.97, y: 0.87, size: 1.0 }
+            timer: { x: 0.5, y: 0.63, size: 1.0 }
         }
     }
 
@@ -492,7 +495,7 @@ Singleton {
     }
 
     function sanitizeDesktopWidgetZone(value, used): var {
-        const validIds = ["clock", "context", "system", "motto", "vela", "calendar", "weather", "timer"]
+        const validIds = ["clock", "context", "system", "vela", "calendar", "weather", "timer"]
         const input = Array.isArray(value) ? value : []
         const result = []
         for (let i = 0; i < input.length && result.length < validIds.length; ++i) {
@@ -801,6 +804,11 @@ Singleton {
                 surfaceStyle: root.barSurfaceStyle,
                 groupStyle: root.barGroupStyle,
                 showBackground: root.barShowBackground,
+                keepLayout: root.barKeepLayout,
+                winter: root.barWinter,
+                snow: root.barSnow,
+                lights: root.barLights,
+                newYearIntro: root.barNewYearIntro,
                 shadow: root.barShadow,
                 chromaticFlow: root.barChromaticFlow,
                 chromaticIntensity: root.barChromaticIntensity,
@@ -904,7 +912,6 @@ Singleton {
                 showCalendar: root.desktopWidgetCalendar,
                 showWeather: root.desktopWidgetWeather,
                 showTimer: root.desktopWidgetTimer,
-                showMotto: root.desktopWidgetMotto,
                 composition: root.sanitizeDesktopWidgetComposition(root.desktopWidgetComposition),
                 freeLayouts: root.sanitizeDesktopWidgetFreeLayouts(root.desktopWidgetFreeLayouts),
                 styles: root.sanitizeDesktopWidgetStyles(root.desktopWidgetStyles),
@@ -939,7 +946,6 @@ Singleton {
 
     function hyprlandSignature(): string {
         return JSON.stringify({
-            transparency: AppTransparency.sanitize(root.appTransparency),
             keybinds: root.sanitizeKeybinds(root.keybinds),
             animations: root.sanitizeAnimations(root.animations)
         })
@@ -1030,7 +1036,7 @@ Singleton {
         root.assignIfPresent(bar, "verticalModules", value => root.barVerticalModuleLayout = root.sanitizeVerticalBarModuleLayout(value))
         root.assignIfPresent(bar, "stylePreset", value => {
             const requested = String(value ?? "floating")
-            root.barStylePreset = ["ether", "nova", "minimal", "silk", "eclipse", "prism", "mosaic", "classic", "floating", "cinematic", "halo", "orbit", "ribbon", "ink", "islands", "compact", "panel", "pill", "flat", "custom"].includes(requested) ? requested : "floating"
+            root.barStylePreset = ["nocturne", "ether", "nova", "minimal", "silk", "eclipse", "prism", "mosaic", "classic", "floating", "cinematic", "halo", "orbit", "ribbon", "ink", "islands", "compact", "panel", "pill", "flat", "custom"].includes(requested) ? requested : "floating"
         })
         root.assignIfPresent(bar, "surfaceStyle", value => {
             const requested = String(value ?? "float")
@@ -1041,6 +1047,11 @@ Singleton {
             root.barGroupStyle = ["transparent", "pills", "separated", "segmented"].includes(requested) ? requested : "pills"
         })
         root.assignIfPresent(bar, "showBackground", value => root.barShowBackground = Boolean(value))
+        root.assignIfPresent(bar, "keepLayout", value => root.barKeepLayout = value === true)
+        root.assignIfPresent(bar, "winter", value => root.barWinter = value === true)
+        root.assignIfPresent(bar, "snow", value => root.barSnow = value === true)
+        root.assignIfPresent(bar, "lights", value => root.barLights = value === true)
+        root.assignIfPresent(bar, "newYearIntro", value => root.barNewYearIntro = value === true)
         root.assignIfPresent(bar, "shadow", value => root.barShadow = Boolean(value))
         root.assignIfPresent(bar, "chromaticFlow", value => root.barChromaticFlow = Boolean(value))
         root.assignIfPresent(bar, "chromaticIntensity", value =>
@@ -1134,7 +1145,6 @@ Singleton {
         root.assignIfPresent(desktopWidgets, "showCalendar", value => root.desktopWidgetCalendar = Boolean(value))
         root.assignIfPresent(desktopWidgets, "showWeather", value => root.desktopWidgetWeather = Boolean(value))
         root.assignIfPresent(desktopWidgets, "showTimer", value => root.desktopWidgetTimer = Boolean(value))
-        root.assignIfPresent(desktopWidgets, "showMotto", value => root.desktopWidgetMotto = Boolean(value))
         root.assignIfPresent(desktopWidgets, "composition", value => root.desktopWidgetComposition = root.sanitizeDesktopWidgetComposition(value))
         root.assignIfPresent(desktopWidgets, "freeLayouts", value => root.desktopWidgetFreeLayouts = root.sanitizeDesktopWidgetFreeLayouts(value))
         root.assignIfPresent(desktopWidgets, "styles", value => root.desktopWidgetStyles = root.sanitizeDesktopWidgetStyles(value))
@@ -1267,6 +1277,11 @@ Singleton {
     onBarSurfaceStyleChanged: scheduleSave()
     onBarGroupStyleChanged: scheduleSave()
     onBarShowBackgroundChanged: scheduleSave()
+    onBarKeepLayoutChanged: scheduleSave()
+    onBarWinterChanged: scheduleSave()
+    onBarSnowChanged: scheduleSave()
+    onBarLightsChanged: scheduleSave()
+    onBarNewYearIntroChanged: scheduleSave()
     onBarShadowChanged: scheduleSave()
     onBarChromaticFlowChanged: scheduleSave()
     onBarChromaticIntensityChanged: scheduleSave()
@@ -1325,10 +1340,9 @@ Singleton {
     onBluetoothCommandChanged: scheduleSave()
     onTaskManagerCommandChanged: scheduleSave()
     onChangePasswordCommandChanged: scheduleSave()
-    onAppTransparencyChanged: {
-        scheduleSave()
-        scheduleHyprlandApply()
-    }
+    // App backgrounds are native app preferences. Never reload the
+    // compositor or reconcile monitor profiles for a background edit.
+    onAppTransparencyChanged: scheduleSave()
     onProfileDisplayNameChanged: scheduleSave()
     onProfileAvatarPathChanged: scheduleSave()
     onQuickSliderBrightnessChanged: scheduleSave()
@@ -1343,7 +1357,6 @@ Singleton {
     onDesktopWidgetCalendarChanged: scheduleSave()
     onDesktopWidgetWeatherChanged: scheduleSave()
     onDesktopWidgetTimerChanged: scheduleSave()
-    onDesktopWidgetMottoChanged: scheduleSave()
     onDesktopWidgetCompositionChanged: scheduleSave()
     onDesktopWidgetFreeLayoutsChanged: scheduleSave()
     onDesktopWidgetStylesChanged: scheduleSave()

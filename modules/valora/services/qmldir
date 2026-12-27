@@ -31,3 +31,4 @@ singleton ValoraRecorder 1.0 ValoraRecorder.qml
 singleton ValoraDiagnostics 1.0 ValoraDiagnostics.qml
 singleton ValoraScreenTranslation 1.0 ValoraScreenTranslation.qml
 ValoraLoginWallpaperSync 1.0 ValoraLoginWallpaperSync.qml
+singleton ValoraAppBackgrounds 1.0 ValoraAppBackgrounds.qml

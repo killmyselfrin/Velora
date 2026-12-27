@@ -1,0 +1,134 @@
+"""Exercise all style cards, preserving custom layouts and vertical bar state."""
+import os
+from pathlib import Path
+import runpy
+import shutil
+import tempfile
+
+os.environ.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
+from PySide6.QtCore import QPointF, Qt, QUrl
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQuick import QQuickView
+from PySide6.QtTest import QTest
+
+app = QGuiApplication([])
+fx = runpy.run_path(str(Path(__file__).with_name("test-control-radios.py")))
+source, single = fx["SOURCE"], fx["singleton"]
+
+
+def extend(file, properties):
+    file.write_text(file.read_text().rstrip()[:-1] + properties + "\n}")
+
+
+def cards(item):
+    if item.objectName().startswith("bar-style-"):
+        yield item
+    for child in item.childItems():
+        yield from cards(child)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    folder = Path(tmp)
+    fx["prepare"](folder)
+    module = folder / "qs/modules/valora"
+    for name in ("ValoraStyleCard", "ValoraBarStyleCard", "ValoraBarModuleRegistry", "ValoraSwitch"):
+        shutil.copy(source / f"{name}.qml", folder)
+    with (folder / "qmldir").open("a") as out:
+        out.write("singleton ValoraBarModuleRegistry 1.0 ValoraBarModuleRegistry.qml\n")
+    styles = (source / "ValoraBarStyles.qml").read_text().replace("import Quickshell\n", "")
+    (folder / "ValoraBarStyles.qml").write_text(styles)
+    extend(folder / "ValoraMotion.qml", "property int standard: 0")
+    native = (source / "config/ValoraConfig.qml").read_text()
+    default_layout = native[native.index("function defaultBarModuleLayout"):native.index("function defaultVerticalBarModuleLayout")]
+    extend(module / "config/ValoraConfig.qml", """
+        id: root
+        property bool barKeepLayout: false
+        property bool barVertical: true
+        property bool barBottom: false
+        property bool barShadow: false
+        property bool barShowBackground: true
+        property bool barClockShowSeconds: true
+        property string barClockDateFormat: "full"
+        property string barStylePreset: "mosaic"
+        property string barSurfaceStyle: "hug"
+        property string barGroupStyle: "segmented"
+        property int barHeight: 44
+        property int barRadius: 9
+        property real barOpacity: 1
+        property int barEdgeMargin: 4
+        property int barModuleSpacing: 4
+        property int barHorizontalPadding: 8
+        property string wallpaperPath: ""
+        property var barModuleLayout: defaultBarModuleLayout()
+    """ + default_layout)
+    single(module / "config", "ValoraPaths", 'property string defaultWallpaperPath: ""; function fileUrl(s) { return "" }')
+    single(module / "services", "ValoraUiFeedback", "function play(name) {}")
+    single(module / "services", "ValoraWallpapers", "function isVideo(path) { return false }")
+    (folder / "Check.qml").write_text("""
+import QtQuick
+import qs.modules.valora.config
+
+ValoraBarStyles {
+    width: 800
+    property string selectedName: ValoraConfig.barStylePreset
+    property bool lower: ValoraConfig.barBottom
+    property int total: presets.length
+    function preserve(): bool {
+        const c = ValoraConfig
+        c.barKeepLayout = true
+        c.barVertical = true
+        c.barBottom = false
+        c.barModuleLayout = {left: ["clock"], center: [], right: ["control"]}
+        c.barClockShowSeconds = true
+        c.barClockDateFormat = "full"
+        for (const style of presets) {
+            applyPreset(style)
+            if (!c.barVertical || c.barBottom || !c.barClockShowSeconds || c.barClockDateFormat !== "full"
+                || c.barModuleLayout.left.join() !== "clock" || c.barModuleLayout.center.length
+                || c.barModuleLayout.right.join() !== "control") return false
+        }
+        return true
+    }
+}
+""")
+    view = QQuickView()
+    view.engine().addImportPath(tmp)
+    warnings = []
+    view.engine().warnings.connect(lambda errors: warnings.extend(e.toString() for e in errors))
+    view.setSource(QUrl.fromLocalFile(str(folder / "Check.qml")))
+    view.show()
+    QTest.qWait(120)
+    page = view.rootObject()
+    assert page, warnings
+    seen = set()
+    for i in range(3):
+        page.setProperty("page", i)
+        QTest.qWait(40)
+        tiles = list(cards(page))
+        assert len(tiles) == 6, [c.objectName() for c in tiles]
+        for j, tile in enumerate(tiles):
+            name = tile.objectName().removeprefix("bar-style-")
+            assert name not in seen
+            seen.add(name)
+            if j % 2:
+                tile.forceActiveFocus()
+                QTest.keyClick(view, Qt.Key_Space)
+            else:
+                point = tile.mapToScene(QPointF(24, 42)).toPoint()
+                QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, point)
+            assert page.property("selectedName") == name and tile.property("selected"), name
+            assert sum(t.property("selected") for t in tiles) == 1
+            if name == "eclipse":
+                assert page.property("lower")
+            if name == "nocturne":
+                assert not page.property("lower")
+        for width in (394, 510, 696, 836):
+            page.setWidth(width)
+            QTest.qWait(36)
+            for tile in tiles:
+                assert tile.width() >= 188 and tile.x() + tile.width() <= width + 1
+    assert len(seen) == page.property("total") == 18
+    assert page.preserve()
+    assert not warnings, warnings[:6]
+    view.close()
+print("18 style cards, pointer, keyboard, narrow layout and module preservation passed")

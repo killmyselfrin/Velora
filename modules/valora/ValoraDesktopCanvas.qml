@@ -95,7 +95,6 @@ Variants {
             WidgetRegion { bounds: desktopWidgets.freeHitRect("calendar") }
             WidgetRegion { bounds: desktopWidgets.freeHitRect("weather") }
             WidgetRegion { bounds: desktopWidgets.freeHitRect("timer") }
-            WidgetRegion { bounds: desktopWidgets.freeHitRect("motto") }
         }
 
         ValoraDesktopWidgets {

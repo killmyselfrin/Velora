@@ -2,202 +2,186 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-
 import qs.modules.valora.config
 
-// Compact, static style catalog. No secondary media player, clock timer,
-// hardware polling or QML loader is needed to preview a face.
-Item {
+// Static previews share the wallpaper and material with the running desktop.
+// No extra MPRIS client, media artwork requests, clocks or hardware probes.
+ColumnLayout {
     id: root
+    property string wallpaperPreviewUrl: ""
+    readonly property var kinds: ["clock", "context", "system"]
+    readonly property bool narrow: width < 448
+    spacing: ValoraTheme.spacing
 
-    readonly property var widgetTypes: [
-        { id: "clock", icon: "schedule", title: qsTr("Clock") },
-        { id: "context", icon: "music_note", title: qsTr("Music") },
-        { id: "system", icon: "monitor_heart", title: qsTr("System") }
-    ]
-    readonly property var faceStyles: ValoraDesktopWidgetRegistry.faceStyles
-
-    implicitHeight: studio.implicitHeight
-
-    ColumnLayout {
-        id: studio
-        width: parent.width
-        spacing: 12
-
-        RowLayout {
+    Repeater {
+        model: root.kinds
+        delegate: ColumnLayout {
+            id: section
+            required property string modelData
+            readonly property var widget: ValoraDesktopWidgetRegistry.definition(modelData)
             Layout.fillWidth: true
-            spacing: 9
+            spacing: ValoraTheme.spacingSmall
 
-            ValoraIcon {
-                text: "dashboard_customize"
-                iconSize: 20
-                color: ValoraTheme.accent
-            }
-
-            ColumnLayout {
+            RowLayout {
                 Layout.fillWidth: true
-                spacing: 3
-
+                spacing: ValoraTheme.spacingSmall
+                ValoraIcon { text: section.widget.icon; iconSize: 17; color: ValoraTheme.accent }
                 Text {
-                    text: qsTr("WIDGET LIBRARY")
-                    font.pixelSize: 12
+                    Layout.fillWidth: true
+                    text: section.widget.title
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeBody
                     font.weight: Font.DemiBold
-                    font.letterSpacing: 1
                     color: ValoraTheme.text
-                }
-                Text {
-                    text: qsTr("Three looks for every clock, music and system widget")
-                    font.pixelSize: 10
-                    color: ValoraTheme.textMuted
+                    elide: Text.ElideRight
                 }
             }
-        }
 
-        Repeater {
-            model: root.widgetTypes
-
-            delegate: ColumnLayout {
-                id: section
-                required property var modelData
-                readonly property string widgetId: String(modelData.id)
-
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: 7
+                columns: width < 324 ? 1 : 3
+                columnSpacing: ValoraTheme.spacingSmall
+                rowSpacing: ValoraTheme.spacingSmall
+                Repeater {
+                    model: ValoraDesktopWidgetRegistry.faceStyles
+                    delegate: ValoraStyleCard {
+                        id: card
+                        required property var modelData
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        Layout.minimumWidth: 0
+                        Layout.preferredHeight: 103
+                        objectName: "widget-style-" + section.widget.id + "-" + modelData.key
+                        selected: ValoraConfig.desktopWidgetStyle(section.widget.id) === modelData.key
+                        title: modelData.title
+                        detail: modelData.detail
+                        compact: true
+                        wallpaper: root.wallpaperPreviewUrl
+                        Accessible.name: section.widget.title + " · " + title
+                        onChosen: ValoraConfig.setDesktopWidgetStyle(section.widget.id, modelData.key)
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-
-                    ValoraIcon {
-                        text: section.modelData.icon
-                        iconSize: 16
-                        color: ValoraTheme.accent
-                    }
-                    Text {
-                        text: section.modelData.title
-                        color: ValoraTheme.text
-                        font.pixelSize: 11
-                        font.weight: Font.DemiBold
-                    }
-                    Item { Layout.fillWidth: true }
-                    Text {
-                        text: qsTr("Select a face")
-                        color: ValoraTheme.textFaint
-                        font.pixelSize: 9
-                    }
-                }
-
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: 3
-                    columnSpacing: 8
-                    rowSpacing: 8
-
-                    Repeater {
-                        model: root.faceStyles
-
-                        delegate: ValoraSurface {
-                            id: faceCard
-                            required property var modelData
-
-                            readonly property string styleKey: String(modelData.key)
-                            readonly property bool selected: ValoraConfig.desktopWidgetStyle(section.widgetId) === styleKey
-
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 130
-                            surfaceRadius: 12
-                            showSheen: selected
-                            raised: selected
-                            hoverScale: 1
-                            pressedScale: 1
-                            idleColor: styleKey === "aurora" ? ValoraTheme.surfaceRaised : ValoraTheme.surfaceDeep
-                            border.width: selected ? 2 : 1
-                            border.color: selected ? ValoraTheme.accentBorder : ValoraTheme.borderFaint
-
-                            ColumnLayout {
+                        ValoraWidgetSurface {
+                            id: sample
+                            readonly property bool classic: faceStyle === "classic"
+                            anchors.centerIn: parent
+                            width: Math.min(163, parent.width - 14)
+                            height: 44
+                            faceStyle: card.modelData.key
+                            surfaceRadius: classic ? 12 : aurora ? 10 : 6
+                            materialOpacity: ValoraConfig.desktopWidgetsOpacity
+                            Accessible.ignored: true
+                            Rectangle {
+                                visible: sample.aurora
                                 anchors.fill: parent
-                                anchors.margins: 10
-                                spacing: 6
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 4
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: faceCard.modelData.title
-                                        color: ValoraTheme.text
-                                        font.pixelSize: 11
-                                        font.weight: Font.DemiBold
-                                    }
-                                    ValoraIcon {
-                                        visible: faceCard.selected
-                                        text: "check_circle"
-                                        iconSize: 16
-                                        color: ValoraTheme.accent
-                                    }
+                                radius: parent.radius
+                                gradient: Gradient {
+                                    orientation: Gradient.Horizontal
+                                    GradientStop { position: 0; color: ValoraTheme.accentSoft }
+                                    GradientStop { position: 1; color: "transparent" }
                                 }
+                            }
+                            Loader {
+                                anchors.centerIn: parent
+                                sourceComponent: section.widget.id === "clock" ? clock
+                                    : section.widget.id === "system" ? status : music
+                            }
 
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 51
-                                    radius: faceCard.styleKey === "minimal" ? 5 : 10
-                                    color: faceCard.styleKey === "aurora" ?
-                                        ValoraTheme.accentSoft : ValoraTheme.background
-                                    border.width: 1
-                                    border.color: faceCard.styleKey === "aurora" ?
-                                        ValoraTheme.accentBorder : ValoraTheme.borderFaint
-
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        anchors.margins: 9
-                                        spacing: 7
-
-                                        Rectangle {
-                                            Layout.preferredWidth: faceCard.styleKey === "minimal" ? 2 : 4
-                                            Layout.fillHeight: true
-                                            radius: 2
-                                            color: ValoraTheme.accent
-                                        }
-
-                                        ValoraIcon {
-                                            visible: section.widgetId !== "clock"
-                                            text: section.modelData.icon
-                                            iconSize: 21
-                                            color: ValoraTheme.accent
-                                        }
-
+                            Component {
+                                id: clock
+                                Row {
+                                    spacing: 9
+                                    Rectangle {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        visible: sample.classic && sample.width > 111
+                                        width: 30; height: 30; radius: 15
+                                        color: ValoraTheme.accentSoft
+                                        Rectangle { x: 14; y: 7; width: 2; height: 9; color: ValoraTheme.accent; rotation: -48; transformOrigin: Item.Bottom }
+                                        Rectangle { x: 14; y: 4; width: 2; height: 12; color: ValoraTheme.text; rotation: 56; transformOrigin: Item.Bottom }
+                                    }
+                                    Column {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: 2
+                                        Line { visible: sample.classic; width: 31 }
                                         Text {
-                                            Layout.fillWidth: true
-                                            text: section.widgetId === "clock" ? "21:42"
-                                                : section.widgetId === "context" ? qsTr("Now playing")
-                                                : qsTr("Online · 72%")
-                                            font.pixelSize: section.widgetId === "clock" ? 24 : 11
-                                            font.weight: faceCard.styleKey === "minimal" ? Font.DemiBold : Font.Light
-                                            color: ValoraTheme.text
-                                            elide: Text.ElideRight
+                                            text: "10:09"
+                                            font.family: ValoraTheme.interfaceFont
+                                            font.pixelSize: root.narrow || sample.classic ? 17 : 22
+                                            font.weight: sample.aurora ? Font.DemiBold : Font.Normal
+                                            color: sample.aurora ? ValoraTheme.accent : ValoraTheme.text
                                         }
+                                        Line { width: sample.classic ? 44 : 39; color: ValoraTheme.textMuted }
                                     }
-                                }
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: faceCard.modelData.detail
-                                    color: ValoraTheme.textFaint
-                                    font.pixelSize: 9
-                                    elide: Text.ElideRight
                                 }
                             }
 
-                            MouseArea {
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: ValoraConfig.setDesktopWidgetStyle(section.widgetId, faceCard.styleKey)
+                            Component {
+                                id: music
+                                Row {
+                                    spacing: 9
+                                    Rectangle {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        visible: sample.width > 79
+                                        width: 28; height: width
+                                        radius: sample.classic ? width / 2 : 5
+                                        color: sample.faceStyle === "minimal" ? ValoraTheme.surfaceHover : ValoraTheme.accentSoft
+                                        border.color: sample.classic ? ValoraTheme.accent : "transparent"
+                                        ValoraIcon {
+                                            anchors.centerIn: parent
+                                            text: sample.classic ? "album" : "music_note"
+                                            iconSize: 15; color: ValoraTheme.accent
+                                        }
+                                    }
+                                    Column {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: 4
+                                        Line { width: root.narrow ? 29 : 53; color: ValoraTheme.text }
+                                        Line { width: root.narrow ? 19 : 32; color: ValoraTheme.textMuted }
+                                        Row {
+                                            spacing: 5
+                                            ValoraIcon { text: "skip_previous"; fill: 1; iconSize: 10 }
+                                            ValoraIcon { text: "play_arrow"; fill: 1; iconSize: 11; color: ValoraTheme.accent }
+                                            ValoraIcon { text: "skip_next"; fill: 1; iconSize: 10 }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Component {
+                                id: status
+                                Grid {
+                                    columns: sample.classic && sample.width > 95 ? 1 : 2
+                                    columnSpacing: root.narrow ? 7 : 12
+                                    rowSpacing: 4
+                                    Repeater {
+                                        model: ["wifi", "volume_up"]
+                                        delegate: Row {
+                                            required property string modelData
+                                            spacing: 6
+                                            ValoraIcon {
+                                                text: modelData
+                                                iconSize: 12
+                                                color: sample.aurora ? ValoraTheme.accent : ValoraTheme.text
+                                            }
+                                            Line {
+                                                visible: sample.width > 105
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                width: sample.classic ? 62 : 22
+                                                color: modelData === "wifi" ? ValoraTheme.text : ValoraTheme.accent
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    component Line: Rectangle {
+        height: 3
+        radius: 1.5
+        color: ValoraTheme.accent
     }
 }

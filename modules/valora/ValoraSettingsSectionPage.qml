@@ -23,6 +23,8 @@ Item {
     readonly property var extension: ValoraSettingsSectionRegistry.extension(sectionKey)
     readonly property var tabs: extension?.tabs ?? []
     property int subpage: 0
+    readonly property int baseTab: extension?.baseTab ?? 0
+    readonly property bool inBaseTab: subpage === baseTab
 
     // Resolve the tab before enabling its loaders. A direct link to an editor
     // should never construct the default section or the tabs it skips.
@@ -81,7 +83,7 @@ Item {
             })
             return
         }
-        root.selectTab(0)
+        root.selectTab(root.baseTab)
         const normalized = needle.toLowerCase()
         let index = root.entries.findIndex(entry => entry.key.toLowerCase() === normalized)
         if (index < 0)
@@ -153,7 +155,7 @@ Item {
         id: tabBar
         anchors.horizontalCenter: parent.horizontalCenter
         y: 8
-        width: Math.min(parent.width - 24, 540)
+        width: Math.min(parent.width - 24, 134 * root.tabs.length)
         visible: root.tabs.length > 0
         labels: root.tabs
         currentIndex: root.subpage
@@ -194,7 +196,7 @@ Item {
             spacing: ValoraTheme.spacing
 
             SectionIntro {
-                visible: root.subpage === 0 && (title !== "" || note !== "")
+                visible: root.inBaseTab && (title !== "" || note !== "")
                 width: parent.width
                 title: ValoraSettingsPageRegistry.subsections[root.sectionKey]
                     && root.sectionTitle !== root.pageInfo?.name ? root.sectionTitle : ""
@@ -212,7 +214,7 @@ Item {
                 readonly property string preview: root.sectionKey === "desktop" ? "ValoraDesktopPreview.qml"
                     : root.extension?.previewSource ?? ""
                 width: parent.width
-                active: root.sectionReady && root.subpage === 0 && preview !== ""
+                active: root.sectionReady && root.inBaseTab && preview !== ""
                 source: active ? Qt.resolvedUrl(preview) : ""
                 visible: active
                 height: item ? item.implicitHeight : 0
@@ -220,7 +222,7 @@ Item {
 
             ValoraSurface {
                 id: settingsSurface
-                visible: root.subpage === 0
+                visible: root.inBaseTab
                 width: parent.width
                 height: settingsList.implicitHeight
                 surfaceRadius: ValoraTheme.radiusLarge
@@ -256,7 +258,7 @@ Item {
 
                     Repeater {
                         id: settingsRows
-                        model: root.sectionReady && root.subpage === 0 ? root.entries : []
+                        model: root.sectionReady && root.inBaseTab ? root.entries : []
 
                         delegate: Column {
                             id: setting
@@ -314,7 +316,7 @@ Item {
                 Loader {
                     id: extensionLoader
                     width: parent.width
-                    active: root.sectionReady && root.extensionSource !== "" && (!root.tabs.length || root.subpage > 0)
+                    active: root.sectionReady && root.extensionSource !== "" && (!root.tabs.length || !root.inBaseTab)
                     source: root.extensionSource
 
                     onLoaded: {

@@ -35,7 +35,7 @@ search='modules/valora/ValoraSettingsSearch.qml'
 config='modules/valora/config/ValoraConfig.qml'
 defaults='defaults/native.json'
 
-for path in "$canvas" "$widgets" "$host" "$clock" "$context" "$system" "$motto" "$studio" "$layout_studio" "$edit_grid" "$style_studio" "$clock_faces" "$music_faces" "$system_faces" "$desktop_menu" "$background" "$state" "$free_studio" "$widget_registry" "$qmldir" "$settings" "$registry" "$search" "$config" "$defaults"; do
+for path in "$canvas" "$widgets" "$host" "$clock" "$context" "$system" "$studio" "$layout_studio" "$edit_grid" "$style_studio" "$clock_faces" "$music_faces" "$system_faces" "$desktop_menu" "$background" "$state" "$free_studio" "$widget_registry" "$qmldir" "$settings" "$registry" "$search" "$config" "$defaults"; do
   [[ -f "$path" ]] || fail "missing native widget path: $path"
 done
 
@@ -46,11 +46,15 @@ for registration in \
   '^ValoraDesktopClockWidget 1\.0 ValoraDesktopClockWidget\.qml$' \
   '^ValoraDesktopContextWidget 1\.0 ValoraDesktopContextWidget\.qml$' \
   '^ValoraDesktopSystemWidget 1\.0 ValoraDesktopSystemWidget\.qml$' \
-  '^ValoraDesktopMottoWidget 1\.0 ValoraDesktopMottoWidget\.qml$' \
   '^ValoraDesktopWidgetLayoutStudio 1\.0 ValoraDesktopWidgetLayoutStudio\.qml$' \
   '^ValoraFreeWidgetStudio 1\.0 ValoraFreeWidgetStudio\.qml$'; do
   rg -q "$registration" "$qmldir" || fail "desktop widget runtime lost registration: $registration"
 done
+
+[[ ! -e "$motto" ]] || fail 'retired motto widget still shipped'
+if rg -in 'motto|Move quietly' modules/valora defaults/native.json; then
+  fail 'retired widget must not be selectable or occupy a layout slot'
+fi
 
 # Widget context menus must reuse the existing desktop popup and Qt input
 # masks: wallpaper remains clickable outside widget bounds.
@@ -62,7 +66,7 @@ rg -Fq 'source: active ? Qt.resolvedUrl("ValoraDesktopEditGrid.qml") : ""' "$wid
 rg -Fq 'status === Loader.Error' "$widgets" \
   || fail 'desktop edit grid load failure does not leave edit mode safely'
 rg -Fq 'mask: Region {' "$canvas" || fail 'widget canvas traps clicks across the wallpaper'
-for widget in clock context system motto vela calendar weather timer; do
+for widget in clock context system vela calendar weather timer; do
   rg -Fq "desktopWidgets.freeHitRect(\"$widget\")" "$canvas" \
     || fail "free $widget widget is missing from input mask"
 done
@@ -129,13 +133,13 @@ rg -Fq 'active: root.desktopEditActive' "$widgets" \
 rg -Fq 'desktopWidgetEditMode' "$host" \
   || fail 'widget host may open context menu during a drag'
 
-rg -q 'readonly property var widgetIds:[[:space:]]*\["clock", "context", "system", "motto", "vela", "calendar", "weather", "timer"\]' "$widget_registry" \
+rg -q 'readonly property var widgetIds:[[:space:]]*\["clock", "context", "system", "vela", "calendar", "weather", "timer"\]' "$widget_registry" \
   || fail 'Desktop Widget Registry lost the native widget ids'
-for widget_id in clock context system motto vela calendar weather timer; do
+for widget_id in clock context system vela calendar weather timer; do
   rg -q "${widget_id}:[[:space:]]*\{" "$widget_registry" \
     || fail "Desktop Widget Registry lost ${widget_id} metadata"
 done
-for source in ValoraDesktopClockWidget.qml ValoraDesktopContextWidget.qml ValoraDesktopSystemWidget.qml ValoraDesktopMottoWidget.qml ValoraDesktopVelaWidget.qml ValoraDesktopCalendarWidget.qml ValoraDesktopWeatherWidget.qml ValoraDesktopTimerWidget.qml; do
+for source in ValoraDesktopClockWidget.qml ValoraDesktopContextWidget.qml ValoraDesktopSystemWidget.qml ValoraDesktopVelaWidget.qml ValoraDesktopCalendarWidget.qml ValoraDesktopWeatherWidget.qml ValoraDesktopTimerWidget.qml; do
   rg -q "source:[[:space:]]*\"${source}\"" "$widget_registry" \
     || fail "Desktop Widget Registry lost runtime source ${source}"
 done
@@ -162,9 +166,9 @@ jq -e '
   (.desktopWidgets.showClock | type == "boolean") and
   (.desktopWidgets.showContext | type == "boolean") and
   (.desktopWidgets.showSystem | type == "boolean") and
-  (.desktopWidgets.showMotto | type == "boolean") and
+  (.desktopWidgets | has("showMotto") | not) and
   (.desktopWidgets.composition.primary == ["clock", "context", "vela", "timer"]) and
-  (.desktopWidgets.composition.secondary == ["system", "motto", "calendar", "weather"]) and
+  (.desktopWidgets.composition.secondary == ["system", "calendar", "weather"]) and
   (.desktopWidgets.compact | type == "boolean") and
   (.desktopWidgets.layout == "balanced") and
   (.desktopWidgets.freeLayouts == {}) and
@@ -258,7 +262,6 @@ rg -q 'ValoraNetwork\.' "$system" || fail 'system widget lost native network ser
 rg -q 'ValoraAudio\.' "$system" || fail 'system widget lost native audio service ownership'
 rg -q 'ValoraSystemInfo\.' "$system" || fail 'system widget lost native host-status ownership'
 rg -q 'ValoraTimeSource[[:space:]]*\{' "$clock" || fail 'clock widget lost its local idle-safe time source'
-rg -q 'Move quietly\. Keep going\.' "$motto" || fail 'motto widget lost native ambient copy'
 
 rg -q 'ValoraDesktopWidgetRegistry\.definitions\(\)' "$studio" \
   || fail 'Widget Studio no longer consumes registry widget metadata'
@@ -309,7 +312,7 @@ done
 
 properties=(
   desktopWidgetsEnabled desktopWidgetClock desktopWidgetContext
-  desktopWidgetSystem desktopWidgetMotto desktopWidgetsCompact
+  desktopWidgetSystem desktopWidgetVela desktopWidgetCalendar desktopWidgetWeather desktopWidgetTimer desktopWidgetsCompact
   desktopWidgetVela desktopWidgetWeather desktopWidgetCalendar desktopWidgetTimer
 )
 for property_name in "${properties[@]}"; do
@@ -346,16 +349,27 @@ if [[ -e defaults/widgets ]]; then
   find defaults/widgets -type f -print -quit | grep -q . \
     && fail 'retired inherited widget SDK returned'
 fi
-if rg -n '^import qs\.services$|^import qs\.modules\.common|AbstractBackgroundWidget' "$canvas" "$widgets" "$host" "$clock" "$context" "$system" "$motto" "$studio" "$layout_studio" "$widget_registry" "$settings" "$registry" "$search"; then
+if rg -n '^import qs\.services$|^import qs\.modules\.common|AbstractBackgroundWidget' "$canvas" "$widgets" "$host" "$clock" "$context" "$system" "$studio" "$layout_studio" "$widget_registry" "$settings" "$registry" "$search"; then
   fail 'desktop widgets depend on retired inherited APIs'
 fi
 
-# Validate the actual modern Valora widget face architecture. The visual
-# composition has evolved; do not require obsolete hero labels or sizing.
+# Classic cards have neither a sheen nor an inner rim. Only the Aurora
+# alternatives can enable either treatment, through the shared material.
+material='modules/valora/ValoraWidgetSurface.qml'
+for file in "$clock" "$system" "$context" "$clock_faces" "$music_faces" "$system_faces" \
+            modules/valora/ValoraDesktop{Weather,Calendar,Timer}Widget.qml; do
+  rg -q '^ValoraWidgetSurface \{' "$file" || fail "No shared material on $file"
+  if rg -q '^    (showSheen|showInnerRim):' "$file"; then
+    fail "Widget bypassed shared rim and sheen policy: $file"
+  fi
+done
+for contract in 'property string faceStyle: "classic"' 'readonly property bool aurora: faceStyle === "aurora"' \
+                'showSheen: aurora' 'showInnerRim: aurora'; do
+  rg -Fq "$contract" "$material" || fail "Desktop cards lost material policy: $contract"
+done
+rg -Fq 'property: "materialOpacity"' "$host" || fail 'Widget tint must not fade its contents'
 for contract in \
   'implicitHeight: root.compact ? 154 : 190' \
-  'showSheen: false' \
-  'showInnerRim: false' \
   'readonly property date now: timeSource.now' \
   'running: root.visible' \
   'rotation: root.now.getMinutes() * 6'; do

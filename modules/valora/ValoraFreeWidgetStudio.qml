@@ -95,6 +95,7 @@ Item {
                 Text {
                     text: qsTr("Free layout editor")
                     color: ValoraTheme.text
+                    font.family: ValoraTheme.interfaceFont
                     font.pixelSize: 13
                     font.weight: Font.DemiBold
                 }
@@ -103,7 +104,8 @@ Item {
                     Layout.fillWidth: true
                     text: qsTr("Drag widgets to move them. Drag a corner to resize. Changes are saved for each monitor.")
                     color: ValoraTheme.textMuted
-                    font.pixelSize: 10
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeCaption
                     wrapMode: Text.WordWrap
                 }
             }
@@ -114,6 +116,7 @@ Item {
                 model: Quickshell.screens.map(s => s.name)
                 currentIndex: Math.max(0, model.indexOf(root.monitorName))
                 onActivated: root.monitorName = String(currentText)
+                font.family: ValoraTheme.interfaceFont
                 font.pixelSize: 11
                 background: Rectangle {
                     color: ValoraTheme.surfaceRaised
@@ -125,7 +128,8 @@ Item {
             Controls.Button {
                 text: qsTr("Reset monitor")
                 onClicked: ValoraConfig.resetDesktopWidgetFreeLayout(root.monitorName)
-                font.pixelSize: 10
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeCaption
                 background: Rectangle {
                     color: ValoraTheme.surfaceRaised
                     radius: 9
@@ -264,7 +268,8 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             text: tile.definition?.title ?? tile.widgetId
-                            font.pixelSize: 10
+                            font.family: ValoraTheme.interfaceFont
+                            font.pixelSize: ValoraTheme.typeCaption
                             font.weight: Font.DemiBold
                             color: ValoraTheme.text
                             elide: Text.ElideRight
@@ -343,7 +348,8 @@ Item {
                 }
                 text: root.monitorName + "  ·  " + root.monitorWidth + " × " + root.monitorHeight
                 color: ValoraTheme.textFaint
-                font.pixelSize: 9
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeCaption
             }
         }
 
@@ -358,7 +364,8 @@ Item {
                 textRole: "title"
                 currentIndex: Math.max(0, root.widgetIds.indexOf(root.selectedWidgetId))
                 onActivated: index => root.selectedWidgetId = String(root.widgetChoices[index].id)
-                font.pixelSize: 10
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeCaption
                 background: Rectangle {
                     radius: 8
                     color: ValoraTheme.surfaceRaised
@@ -374,6 +381,7 @@ Item {
                     text: (root.selectedDefinition?.title ?? qsTr("Widget")) + "  ·  "
                         + Math.round((root.selectedPlacement?.size ?? 1) * 100) + "%"
                     color: ValoraTheme.text
+                    font.family: ValoraTheme.interfaceFont
                     font.pixelSize: 11
                     font.weight: Font.DemiBold
                 }
@@ -381,7 +389,8 @@ Item {
                 Text {
                     text: qsTr("Drag to move; use arrow keys after selection for precise adjustments.")
                     color: ValoraTheme.textMuted
-                    font.pixelSize: 9
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeCaption
                 }
             }
 
@@ -389,6 +398,7 @@ Item {
                 text: "−"
                 enabled: (root.selectedPlacement?.size ?? 1) > 0.65
                 onClicked: root.adjustSelectedSize(-0.05)
+                font.family: ValoraTheme.interfaceFont
                 font.pixelSize: 14
             }
 
@@ -396,13 +406,15 @@ Item {
                 text: "+"
                 enabled: (root.selectedPlacement?.size ?? 1) < 1.4
                 onClicked: root.adjustSelectedSize(0.05)
+                font.family: ValoraTheme.interfaceFont
                 font.pixelSize: 14
             }
 
             Controls.Button {
                 text: qsTr("Reset")
                 onClicked: root.resetSelected()
-                font.pixelSize: 10
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeCaption
             }
         }
     }

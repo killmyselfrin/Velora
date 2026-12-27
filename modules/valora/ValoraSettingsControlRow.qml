@@ -11,18 +11,27 @@ ValoraSurface {
     property var entry: null
     property bool lastRow: false
     property bool highlighted: false
+    property bool standalone: false
+    property Component leading: null
+    signal edited()
 
     readonly property bool toggleRow: root.entry?.type === "toggle"
     readonly property bool numberRow: root.entry?.type === "number"
     readonly property bool textRow: root.entry?.type === "text"
     readonly property bool choiceRow: root.entry?.type === "choice"
     readonly property var choiceOptions: root.entry?.options ?? []
-    readonly property bool rowHovered: rowHover.hovered || activeFocus
+    readonly property bool rowHovered: enabled && (rowHover.hovered || activeFocus)
     readonly property bool compactRow: width < 620
+    readonly property bool showIcon: !compactRow || (root.toggleRow && width >= 274)
 
     height: root.numberRow && root.compactRow ? 80 : root.textRow ? 64 : 56
     activeFocusOnTab: root.toggleRow || root.numberRow || root.choiceRow
-    surfaceRadius: ValoraTheme.radiusSmall
+    surfaceRadius: standalone ? ValoraTheme.radius : ValoraTheme.radiusSmall
+    Accessible.role: toggleRow ? Accessible.CheckBox : Accessible.Grouping
+    Accessible.name: entry?.label ?? ""
+    Accessible.description: entry?.detail ?? ""
+    Accessible.checked: toggleRow && !!currentValue
+    Accessible.onPressAction: if (enabled && toggleRow) writeValue(!Boolean(currentValue))
     active: root.highlighted
     idleColor: ValoraTheme.surfaceDeep
     showSheen: false
@@ -31,7 +40,8 @@ ValoraSurface {
     hoverColor: ValoraTheme.surfaceHover
     activeColor: ValoraTheme.accentSoft
     activeBorderColor: "transparent"
-    border.width: 0
+    border.width: root.standalone || root.highlighted || root.activeFocus ? 1 : 0
+    border.color: root.highlighted || root.activeFocus ? ValoraTheme.accent : ValoraTheme.borderFaint
     showStateRail: false
 
     readonly property var currentValue: !entry ? undefined
@@ -54,6 +64,7 @@ ValoraSurface {
         } else {
             ValoraConfig[root.entry.key] = value
         }
+        root.edited()
     }
 
     function changeNumber(delta: real): void {
@@ -62,13 +73,15 @@ ValoraSurface {
         const current = Number(root.currentValue ?? 0)
         const minimum = Number(root.entry.min)
         const maximum = Number(root.entry.max)
-        root.writeValue(Math.max(minimum, Math.min(maximum, current + delta)))
+        root.writeValue(Math.max(minimum, Math.min(maximum, Number((current + delta).toFixed(6)))))
     }
 
     function numberText(): string {
         if (!root.entry)
             return ""
         const value = Number(root.currentValue ?? 0)
+        if (root.entry.unit === "percent")
+            return Math.round(value * 100) + "%"
         const step = Number(root.entry.step ?? 1)
         if (step > 0 && step < 0.1)
             return value.toFixed(2)
@@ -104,6 +117,7 @@ ValoraSurface {
     }
 
     readonly property string rowIcon: {
+        if (entry?.icon) return entry.icon
         const key = String(entry?.key ?? "").toLowerCase()
         if (key.includes("volume")) return "volume_up"
         if (key.includes("mic")) return "mic"
@@ -128,11 +142,18 @@ ValoraSurface {
         anchors.rightMargin: ValoraTheme.panelPadding
         spacing: root.compactRow ? ValoraTheme.spacing : ValoraTheme.spacing + ValoraTheme.spacingSmall
 
+        Loader {
+            active: root.showIcon && !!root.leading
+            visible: active
+            Layout.preferredWidth: 22
+            Layout.preferredHeight: 22
+            sourceComponent: root.leading
+        }
         ValoraIcon {
-            visible: !root.compactRow
+            visible: root.showIcon && !root.leading
             text: root.rowIcon
             iconSize: 18
-            color: root.highlighted ? ValoraTheme.accent : ValoraTheme.textMuted
+            color: root.highlighted || (root.toggleRow && root.currentValue) ? ValoraTheme.accent : ValoraTheme.textMuted
         }
         ColumnLayout {
             Layout.fillWidth: true
@@ -164,6 +185,7 @@ ValoraSurface {
 
         ValoraSwitch {
             visible: root.toggleRow
+            Accessible.ignored: true
             Layout.preferredWidth: 44
             Layout.preferredHeight: 26
             checked: root.entry ? Boolean(root.currentValue) : false
@@ -197,6 +219,9 @@ ValoraSurface {
 
             TextInput {
                 id: field
+                Accessible.name: root.entry?.label ?? ""
+                font.family: ValoraTheme.interfaceFont
+                activeFocusOnTab: true
                 anchors.fill: parent
                 anchors.leftMargin: 12
                 anchors.rightMargin: 12
@@ -282,6 +307,7 @@ ValoraSurface {
         }
 
         ValoraSlider {
+            Accessible.name: root.entry?.label ?? ""
             Layout.fillWidth: root.compactRow
             Layout.preferredWidth: root.compactRow ? -1 : Math.min(256, root.width * 0.32)
             Layout.preferredHeight: 24
@@ -298,7 +324,7 @@ ValoraSurface {
     }
 
     ValoraDivider {
-        visible: !root.lastRow && !ValoraTheme.mattePreset
+        visible: !root.lastRow && !root.standalone && !ValoraTheme.mattePreset
         anchors {
             left: parent.left
             right: parent.right

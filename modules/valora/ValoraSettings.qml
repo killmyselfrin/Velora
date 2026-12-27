@@ -18,6 +18,13 @@ Scope {
         id: panelWindow
 
         property bool presented: false
+        // Take focus once on a keyboard/IPC open. Return it to the compositor
+        // as soon as our surface is active so native file pickers can focus.
+        readonly property bool acceptsKeys: visible && ValoraState.settingsOpen
+            && !ValoraState.screenLocked && !ValoraState.authenticating
+            && !ValoraSeasonalEvents.celebrationVisible && !ValoraFocusGrab.dismissSuppressed
+        property bool claimFocus: false
+        onAcceptsKeysChanged: claimFocus = acceptsKeys && !workspace.Window.active
 
         visible: presented && !!root.focusedScreen
         screen: root.focusedScreen
@@ -25,9 +32,8 @@ Scope {
         color: "transparent"
         WlrLayershell.namespace: "quickshell:valora-settings"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: ValoraState.settingsOpen
-            ? WlrKeyboardFocus.OnDemand
-            : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: !acceptsKeys ? WlrKeyboardFocus.None
+            : claimFocus ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
         anchors {
             top: true
@@ -109,6 +115,22 @@ Scope {
             onClicked: panelWindow.hide()
         }
 
+        Loader {
+            id: openingVisual
+            anchors.fill: parent
+            z: 110
+            active: transition.opened && transition.started && transition.reveal < 1
+                && (transition.motion || !transition.contentReady)
+            sourceComponent: ValoraSettingsOpening {
+                travel: transition.distance
+                progress: transition.reveal
+                moving: transition.motion
+                mark: contentLoader.item?.homeMark ?? null
+                leftPanel: railPanel
+                rightPanel: mainPanel
+            }
+        }
+
         Item {
             id: workspace
             readonly property real progress: transition.reveal
@@ -116,7 +138,7 @@ Scope {
             readonly property int rail: contentLoader.item?.railWidth ?? (compact ? 62 : 252)
             readonly property int gutter: compact ? 8 : 12
             readonly property int mainOffset: rail + gutter
-            readonly property real split: transition.motion ? (1 - progress) * 18 : 0
+            readonly property real split: transition.motion ? (1 - progress) * 27 : 0
             width: Math.max(1, Math.min(parent.width - (parent.width < 900 ? 44 : 96), 1160))
             height: Math.max(1, Math.min(parent.height - (parent.height < 630 ? 78 : 104), 810))
             property real dx: 0
@@ -126,8 +148,13 @@ Scope {
             x: roomX + Math.max(-roomX, Math.min(roomX, dx))
             y: roomY + Math.max(-roomY, Math.min(roomY, dy))
             focus: ValoraState.settingsOpen
-            opacity: progress
-            scale: transition.motion ? 0.956 + progress * 0.044 : 1
+            Window.onActiveChanged: {
+                if (Window.active)
+                    Qt.callLater(() => panelWindow.claimFocus = false)
+            }
+            readonly property real arrival: transition.motion && transition.opened ? progress : 1
+            opacity: transition.opened ? Math.min(1, progress * 1.65) : progress
+            scale: transition.motion ? 0.91 + progress * 0.09 : 1
             transform: Translate { y: workspace.split }
 
             // Do not activate controls behind the loading mark.
@@ -187,9 +214,12 @@ Scope {
                 anchors.topMargin: 52
                 anchors.bottomMargin: 7
                 active: panelWindow.presented
-                asynchronous: transition.motion
+                asynchronous: transition.deferLoading
                 sourceComponent: ValoraSettingsContentV3 {
                     opening: transition.motion && !transition.revealed
+                    deferLoading: transition.deferLoading
+                    flyingHome: openingVisual.active && transition.motion
+                    arrival: workspace.arrival
                     gap: workspace.gutter
                     split: workspace.split
                     outputName: panelWindow.screen?.name ?? ""
@@ -313,6 +343,12 @@ Scope {
                     } else {
                         panelWindow.hide()
                     }
+                    event.accepted = true
+                } else if (workspace.activeFocus && panelWindow.acceptsKeys
+                        && transition.contentReady && event.text.trim().length > 0
+                        && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+                        && event.text.charCodeAt(0) >= 32 && event.text.charCodeAt(0) !== 127) {
+                    settingsSearch.beginSearch(event.text)
                     event.accepted = true
                 }
             }

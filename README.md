@@ -77,13 +77,13 @@ Open **Settings → Displays** and select a monitor. Choose **Resolution** and *
 
 Choose **Test changes** and **Keep** within 15 seconds. **Esc**, closing Settings or leaving Displays restores the previous mode. **Save profile** remembers the current mode without switching. **Forget profile** stops restoring it at login, reconnect and Hyprland reload. The profile stores the connector, make, model and settings locally in `~/.config/valora/monitors.json`.
 
-Open **Settings → Appearance → App transparency**. Type an app name, select a running window or enter its exact Hyprland class. Use the slider to preview 0–70% transparency over your wallpaper. Releasing it saves the value for every window of that class. The trash button removes Valora’s rule. If a launcher uses a different name, pick the running window.
+Open **Settings → Appearance → App transparency**. Select Kitty, foot, Ghostty or Alacritty and adjust the background from 0 to 70%. Text and images keep their own opacity. Valora writes the terminal’s local configuration when you select it or release the slider. Reopen the app to see changes. The trash button restores the previous setting. Old window rules are paused, and unsupported apps stay unchanged.
 
 At the bottom of **Appearance → Shell style → Window material**, choose Solid, Blur, Liquid glass, Satin or Prism. Adjust blur and tint, then tune refraction and highlights for glass. The effect samples the current monitor’s wallpaper only. Game Mode turns it off. Software rendering and power saving use a softened background without refraction.
 
-Under **Bar & Dock → Bar Studio**, compare the layout thumbnails. Try **Silk** for a slim continuous panel, **Eclipse** for a bottom bar or **Prism** for separate tiles around the player. These presets change the module order.
+Open **Bar & Dock → Styles** and browse three collections with the arrow buttons. Nocturne places the clock between two floating groups. **Keep my layout** preserves the module order, clock and position. Editing modules enables it automatically. To restore the original layout, turn it off and choose **Mosaic**. Under **Modules**, drag a row or focus it with **Tab** and use the arrow keys to reorder it or move it across groups.
 
-Select **Mosaic** to restore the player, stacked clock with seconds and weather shortcut in the default order. Saved module layouts are preserved until you apply the preset.
+Under **Bar & Dock → New Year**, try the snow and greeting before enabling the winter theme. Brush the snow off with the pointer. Lights, snow and the greeting have individual switches. The greeting appears once on 1 January at local midnight or at the next available moment before 06:00. Previewing it does not use up the annual greeting. Click or press any key to dismiss.
 
 In **Wallpapers → Library**, choose a folder, a picker layout and up to eight grid columns. Smaller windows fit as many columns as space allows. **Super + W** opens the gallery. Select **Videos** beside search to browse local clips. Two bundled loops appear when the folder contains no videos. The sliders button opens favorites and collections.
 
@@ -114,7 +114,7 @@ Valora Nocturne highlights commands, shortens paths and shows Git status, failed
 
 ## Widget editor
 
-Choose the widgets to display in **Settings → Widgets**. Search for **Vela** to enable the butterfly.
+In **Settings → Widgets**, use **Library** to choose widgets, resize them and change the background opacity. Text and album covers stay clear. **Placement** controls the layout and order. **Styles** previews Classic, Minimal and Aurora for the clock, player and system status. Search for **Vela** to enable the butterfly.
 
 Right-click the desktop and choose **Edit widgets**. Pick a category at the bottom. A dot marks widgets already on the desktop. Select one to resize it or change its style where available. The grid button enables 32-pixel snapping. Choose **Done** or press **Esc** to finish.
 

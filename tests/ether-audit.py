@@ -13,8 +13,9 @@ for key, default in [('lockStyle', 'dashboard'), ('lockPrivate', False)]:
     assert wall[key] == default and f'key: "{key}"' in registry
     assert f'{key}: root.{key}' in cfg and f'assignIfPresent(wallpaper, "{key}"' in cfg
     assert f'on{key[0].upper() + key[1:]}Changed: scheduleSave()' in cfg
-for preset in ['silk', 'ether', 'nova', 'minimal']:
-    assert f'id: "{preset}"' in (qml / 'ValoraBarAppearanceSettings.qml').read_text()
+assert 'ValoraBarStyles {}' in (qml / 'ValoraBarStudio.qml').read_text()
+for preset in ['silk', 'ether', 'nova', 'minimal', 'nocturne']:
+    assert f'id: "{preset}"' in (qml / 'ValoraBarStyles.qml').read_text()
     assert f'"{preset}"' in cfg
 lock = (qml / 'ValoraLockSurface.qml').read_text()
 assert 'compact: privateMode || cinema' in lock and lock.count('active: !root.compact') == 2

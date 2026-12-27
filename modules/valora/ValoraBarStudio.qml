@@ -7,7 +7,7 @@ import qs.modules.valora.config
 
 Item {
     id: root
-    property int subpage: 1
+    property int subpage: -1
     readonly property bool modulesOnly: subpage === 2
 
     property string moduleOrientation: ValoraConfig.barVertical ? "vertical" : "horizontal"
@@ -46,6 +46,7 @@ Item {
                     Layout.leftMargin: 5
                     text: qsTr("Editing layout")
                     color: ValoraTheme.textFaint
+                    font.family: ValoraTheme.interfaceFont
                     font.pixelSize: 12
                     font.weight: Font.Medium
                 }
@@ -104,6 +105,7 @@ Item {
                             Text {
                                 text: modeButton.modelData.label
                                 color: modeButton.selected ? ValoraTheme.text : ValoraTheme.textMuted
+                                font.family: ValoraTheme.interfaceFont
                                 font.pixelSize: 12
                                 font.weight: modeButton.selected ? Font.DemiBold : Font.Medium
                             }
@@ -119,6 +121,20 @@ Item {
                     }
                 }
             }
+        }
+
+        Loader {
+            active: root.subpage === 0
+            visible: active
+            Layout.fillWidth: true
+            sourceComponent: ValoraBarStyles {}
+        }
+
+        Loader {
+            active: root.subpage === 4
+            visible: active
+            Layout.fillWidth: true
+            sourceComponent: ValoraWinterSettings {}
         }
 
         Loader {

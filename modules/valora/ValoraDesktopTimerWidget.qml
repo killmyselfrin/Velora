@@ -2,15 +2,13 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 
-ValoraSurface {
+ValoraWidgetSurface {
     id: root
-    property bool compact: false
     property double now: Date.now()
     readonly property bool counting: ValoraState.focusDeadline > now
     readonly property int seconds: ValoraState.focusDeadline > 0
         ? Math.max(0, Math.ceil((ValoraState.focusDeadline - now) / 1000)) : ValoraState.focusRemaining
     implicitHeight: 86
-    idleColor: ValoraTheme.surfaceRaised
     Timer {
         interval: 500
         running: root.visible && root.counting

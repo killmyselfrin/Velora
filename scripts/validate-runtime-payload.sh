@@ -51,8 +51,17 @@ required=(
   modules/valora/ValoraDesktopLyrics.qml
   modules/valora/ValoraLyricTiming.js
   modules/valora/ValoraDesktopWidgets.qml
+  modules/valora/ValoraWidgetSurface.qml
+  modules/valora/ValoraStyleCard.qml
   modules/valora/ValoraDayPanel.qml
   modules/valora/ValoraTimeSource.qml
+  modules/valora/ValoraBar{Styles,StyleCard,Winter}.qml
+  modules/valora/ValoraWinterSettings.qml
+  modules/valora/ValoraNewYear{Celebration,Scene}.qml
+  modules/valora/ValoraSeasonalEvents.qml
+  modules/valora/ValoraSeasonalCalendar.js
+  modules/valora/ValoraSnow.js
+  modules/valora/services/ValoraAppBackgrounds.qml
   modules/valora/ValoraDesktopEditGrid.qml
   modules/valora/ValoraDesktop{Vela,Timer,Calendar,Weather}Widget.qml
   modules/valora/ValoraWallpaperCinema.qml
@@ -64,6 +73,7 @@ required=(
   modules/valora/ValoraDesktopStyle.qml
   modules/valora/shaders/liquid.frag.qsb
   modules/valora/ValoraSettingsDepth.qml
+  modules/valora/ValoraSettingsOpening.qml
   modules/valora/shaders/settings-depth.frag.qsb
   modules/valora/ValoraDesktopClockStyles.qml
   modules/valora/ValoraDesktopMediaStyles.qml
@@ -81,6 +91,7 @@ required=(
   panelFamilies/ValoraFamily.qml
   scripts/autostart.sh
   scripts/uninstall.py
+  scripts/app_backgrounds.py
   scripts/fish-theme.sh
   scripts/valora-nocturne.fish
   scripts/cursor-theme.py

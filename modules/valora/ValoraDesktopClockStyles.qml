@@ -6,23 +6,13 @@ import qs.modules.valora.config
 
 // Two clock faces over the same one-minute time source as the classic face.
 // No network, shell process, animated shader or new service subscription.
-ValoraSurface {
+ValoraWidgetSurface {
     id: root
 
-    property bool compact: false
-    property string faceStyle: "minimal"
+    faceStyle: "minimal"
     readonly property date now: timeSource.now
 
-    readonly property bool aurora: faceStyle === "aurora"
-
     implicitHeight: compact ? 154 : 190
-    surfaceRadius: aurora ? 22 : 14
-    raised: aurora
-    showSheen: aurora
-    showInnerRim: aurora
-    idleColor: aurora ? ValoraTheme.surfaceRaised : ValoraTheme.surfaceDeep
-    idleBorderColor: aurora ? ValoraTheme.accentBorder : ValoraTheme.borderFaint
-    clip: true
 
     ValoraTimeSource {
         id: timeSource
@@ -33,7 +23,7 @@ ValoraSurface {
         anchors.fill: parent
         visible: root.aurora
         radius: root.surfaceRadius
-        opacity: 0.35
+        opacity: 0.35 * root.materialOpacity
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0; color: ValoraTheme.accentSoft }
@@ -69,7 +59,8 @@ ValoraSurface {
 
             Text {
                 text: root.aurora ? qsTr("AURORA CLOCK") : qsTr("TIME")
-                font.pixelSize: 9
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeCaption
                 font.weight: Font.DemiBold
                 font.letterSpacing: 1.7
                 color: ValoraTheme.textMuted
@@ -79,7 +70,8 @@ ValoraSurface {
 
             Text {
                 text: root.now.toLocaleDateString(Qt.locale(ValoraI18n.language), "ddd").toUpperCase()
-                font.pixelSize: 10
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeCaption
                 color: ValoraTheme.textFaint
             }
         }
@@ -96,6 +88,7 @@ ValoraSurface {
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 16
                 text: Qt.formatTime(root.now, ValoraConfig.barClock24Hour ? "HH:mm" : "h:mm AP")
+                font.family: ValoraTheme.interfaceFont
                 font.pixelSize: root.compact ? 52 : (root.aurora ? 74 : 68)
                 font.weight: root.aurora ? Font.Light : Font.DemiBold
                 font.letterSpacing: root.aurora ? -2.3 : -1.8
@@ -121,6 +114,7 @@ ValoraSurface {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 text: root.now.toLocaleDateString(Qt.locale(ValoraI18n.language), root.aurora ? "dddd · d MMMM yyyy" : "ddd, d MMM yyyy")
+                font.family: ValoraTheme.interfaceFont
                 font.pixelSize: root.compact ? 10 : 12
                 color: root.aurora ? ValoraTheme.accent : ValoraTheme.textMuted
                 font.weight: Font.Medium
