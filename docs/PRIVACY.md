@@ -16,6 +16,8 @@ the compositor, installed packages, external programs or user commands.
 | Screen translation | Tesseract performs OCR locally. The translation provider used by translate-shell receives the recognized text. Avoid selecting secrets. |
 | Region search | Valora copies the selected image to the clipboard and opens Google Lens. Uploading or pasting the image is a separate browser action. Clipboard managers can retain it. |
 | Installation and updates | GitHub serves the source and version information. Package managers contact their configured repositories. |
+| Screenshots | The selector draws a local overlay over live windows. After confirmation, `grim` captures the selected area or output. Valora supplies a PNG to `wl-copy`. Clipboard managers may retain it. With PNG saving disabled, the private temporary file is unlinked after copying. Optional copies stay in the XDG Pictures folder under `Screenshots`. |
+| Screen recording | After confirmation, `wf-recorder` writes a private MP4 in the XDG Videos directory or `VALORA_RECORDING_DIR`. The toolbar defaults to silent recording. System audio, the sound shortcut and the gameplay action use the default output monitor, which may include calls and notification sounds. An unavailable monitor fails without falling back to the microphone. Locking Valora or opening its authentication prompt cancels selection and requests a stop. A running external recorder is never stopped by Valora. |
 
 Ordinary notifications, including message bodies, can persist in
 `$XDG_CONFIG_HOME/valora/notifications.json` (normally under `~/.config`).

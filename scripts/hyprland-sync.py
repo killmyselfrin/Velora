@@ -51,7 +51,7 @@ DEFAULT_KEYBINDS: dict[str, str] = {
     "screenshot": "SUPER + SHIFT + S",
     "regionSearch": "",
     "regionOcr": "",
-    "regionRecord": "",
+    "regionRecord": "SUPER + SHIFT + R",
     "regionRecordWithSound": "",
 }
 

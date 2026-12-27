@@ -74,7 +74,11 @@ Singleton {
     readonly property string screenshotTempDirectory: root.join(root.captureTempDirectory, "screenshot")
 
     readonly property string screenshotsDirectory: root.join(root.pictures.length > 0 ? root.pictures : root.home, "Screenshots")
-    readonly property string recordingsDirectory: root.join(root.videos.length > 0 ? root.videos : root.home, "Valora")
+    readonly property string recordingsDirectory: {
+        const override = String(Quickshell.env("VALORA_RECORDING_DIR") ?? "")
+        if (override.length) return override.startsWith("/") ? override : root.join(root.home, override)
+        return root.videos || root.join(root.home, "Videos")
+    }
 
     readonly property string defaultAvatarUrl: Quickshell.shellPath("assets/images/default_avatar.svg")
     readonly property string bundledWallpaperDirectory: root.join(root.assetsPath, "wallpapers")

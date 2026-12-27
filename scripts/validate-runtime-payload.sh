@@ -88,6 +88,8 @@ required=(
   modules/valora/services/ValoraUpdater.qml
   modules/valora/services/ValoraScenes.qml
   modules/valora/services/ValoraRecorder.qml
+  modules/valora/ValoraCaptureOverlay.qml
+  modules/valora/ValoraRegionSelector.qml
   panelFamilies/ValoraFamily.qml
   scripts/autostart.sh
   scripts/uninstall.py
@@ -118,6 +120,7 @@ required=(
   scripts/wallpaper-palette.py
   scripts/thumbnails/generate-thumbnails-magick.sh
   scripts/videos/record.sh
+  scripts/screenshot.sh
 )
 
 for path in "${required[@]}"; do

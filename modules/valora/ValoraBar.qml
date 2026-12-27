@@ -16,9 +16,9 @@ Scope {
 
     readonly property var focusedScreen: Quickshell.screens.find(screen => screen.name === Hyprland.focusedMonitor?.name)
         ?? Quickshell.screens[0]
-    readonly property var activeLayout: ValoraBarModuleRegistry.sanitizeLayout(
+    readonly property var activeLayout: ValoraBarModuleRegistry.sanitizeLayoutForBar(
         ValoraConfig.barModuleLayout,
-        "horizontal"
+        "horizontal", ValoraRecorder.ownedRecording
     )
     readonly property bool showDateConfigured: ValoraConfig.barShowDate
     readonly property bool contextConfigured: root.activeLayout.left.includes("context")

@@ -9,7 +9,7 @@ import "AppTransparency.js" as AppTransparency
 Singleton {
     id: root
 
-    readonly property int schemaVersion: 18
+    readonly property int schemaVersion: 19
     readonly property string configDirectory: ValoraPaths.configDirectory
     readonly property string filePath: ValoraPaths.nativeConfigFile
 
@@ -259,7 +259,7 @@ Singleton {
             screenshot: "SUPER + SHIFT + S",
             regionSearch: "",
             regionOcr: "",
-            regionRecord: "",
+            regionRecord: "SUPER + SHIFT + R",
             regionRecordWithSound: "",
             app1Name: "Application 1",
             app1Keys: "",

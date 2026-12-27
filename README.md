@@ -44,8 +44,16 @@ The launcher is `valora`, the user service is `valora.service`, and the default 
 | **Super + R** | Search apps and actions |
 | **Super + C** | Open Control Center |
 | **Super + S** | View the calendar, daylight arc and forecast |
+| **Super + Shift + S** | Copy a screenshot to the clipboard |
+| **Super + Shift + R** | Select what to record or stop the current recording |
 | **Super + W** | Browse wallpapers and transitions |
 | **Super + Esc** | Open settings |
+
+### Screenshots and recordings
+
+Drag across one display or press **Enter** to capture the whole display under the pointer. **Esc** and right-click cancel. The capture button in Control Center opens the same toolbar.
+
+Screenshots go to the clipboard. Enable **Settings → Screenshots → Save a PNG copy** to keep files in `Pictures/Screenshots`. Videos go to your system Videos folder as MP4. Recording starts muted. Select **System audio** for speaker output. Click the recording timer in the bar or press **Super + Shift + R** again to finish.
 
 ## Music player
 

@@ -240,13 +240,13 @@ Singleton {
                 execute: () => ValoraAudio.cycleDefaultSink()
             },
             {
-                name: ValoraRecorder.recording ? qsTr("Stop recording") : qsTr("Record gameplay"),
-                iconName: ValoraRecorder.recording ? "stop_circle" : "fiber_manual_record",
+                name: ValoraRecorder.ownedRecording ? qsTr("Stop recording") : qsTr("Record gameplay"),
+                iconName: ValoraRecorder.ownedRecording ? "stop_circle" : "fiber_manual_record",
                 iconType: "material",
-                verb: ValoraRecorder.recording ? qsTr("STOP") : qsTr("RECORD"),
+                verb: ValoraRecorder.ownedRecording ? qsTr("STOP") : qsTr("RECORD"),
                 type: qsTr("Gaming action"),
-                comment: ValoraRecorder.recording
-                    ? qsTr("Recording · %1").arg(ValoraRecorder.ownedRecording ? ValoraRecorder.elapsedText : qsTr("active"))
+                comment: ValoraRecorder.ownedRecording
+                    ? qsTr("Recording · %1").arg(ValoraRecorder.elapsedText)
                     : (ValoraRecorder.available ? qsTr("Focused monitor with audio") : qsTr("wf-recorder unavailable")),
                 execute: () => ValoraRecorder.toggleFullscreen(true)
             },

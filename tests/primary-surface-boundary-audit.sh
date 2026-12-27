@@ -71,7 +71,7 @@ rg -q 'stateProperty:[[:space:]]*"taskManagerOpen"' "$registry" \
 rg -q 'ValoraSurfaceRegistry\.primarySurfaceIds' "$state" \
   || fail 'primary coordinator no longer derives exclusivity from the surface registry'
 
-# Normal screenshots preserve the currently visible shell while slurp owns
+# Normal screenshots preserve the currently visible shell while the overlay owns
 # compositor focus. OCR, image search and recording still use the destructive
 # capture path and dismiss all primary surfaces before their backends start.
 rg -q 'property bool dismissSuppressed:[[:space:]]*false' "$focus" \
@@ -101,9 +101,9 @@ rg -q 'Quickshell\.execDetached\(' "$region" \
   || fail 'normal screenshot no longer uses the known-good detached runtime path'
 rg -q 'function finishScreenshot\(\): void' "$region" \
   || fail 'screenshot lifecycle has no local completion handler'
-rg -q 'function captureFinished\(\): void' "$region" \
+rg -q 'function captureFinished\(ticket: string, code: int\): void' "$region" \
   || fail 'detached screenshot command cannot report completion through IPC'
-rg -q 'qs -c valora ipc call region captureFinished' "$region" \
+rg -Fq 'qs -p "$config" ipc call region captureFinished "$ticket" "$code"' "$region" \
   || fail 'detached screenshot command lost its completion callback'
 rg -q 'id:[[:space:]]*captureFailsafe' "$region" \
   || fail 'screenshot dismiss suppression has no failsafe recovery timer'

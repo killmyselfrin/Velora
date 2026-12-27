@@ -219,7 +219,7 @@ import sys
 
 path = pathlib.Path(sys.argv[1])
 data = json.loads(path.read_text(encoding="utf-8"))
-assert data["schemaVersion"] == 18
+assert data["schemaVersion"] == 19
 assert data["wallpaper"]["path"] == "/tmp/keep-wallpaper.png"
 assert data["wallpaper"]["preview"] is False
 assert data["dock"]["iconSize"] == 51
@@ -283,4 +283,4 @@ root_qml_count="$(find "$tmp_runtime" -mindepth 1 -maxdepth 1 -type f -name '*.q
 
 bash tests/runtime-payload-audit.sh
 
-printf 'standalone-runtime-audit: source/runtime are native-only, current Task/Lyrics/graphics/product/smoke validators survive clean staging, doctor reuses strict payload validation and older settings upgrade safely to schema v18\n'
+printf 'standalone-runtime-audit: source/runtime are native-only, current Task/Lyrics/graphics/product/smoke validators survive clean staging, doctor reuses strict payload validation and older settings upgrade safely to schema v19\n'

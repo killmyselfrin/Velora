@@ -2,6 +2,8 @@
 
 ## 2.0.0-dev — Éther
 
+- Use Super + Shift + S for screenshots and Super + Shift + R to start or stop recording. Select a region or one display, opt into system audio and finish MP4 files from the bar or Control Center.
+
 - Add four panel designs, a private lock layout switch, fullscreen timed lyrics and optional CAVA output.
 - Keep per-monitor wallpapers across locking, simplify first run and group routine settings.
 - Integrate the focus timer with notifications, filter common secret previews and remove credentials from Wi-Fi command arguments.

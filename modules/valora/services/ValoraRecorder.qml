@@ -9,19 +9,24 @@ Singleton {
     id: root
 
     property bool available: false
+    property bool blocked: false
     property bool externalRecording: false
     property string lastError: ""
     property string captureMode: "fullscreen"
-    property bool captureSound: true
+    property string captureOutput: ""
+    property bool captureSound: false
     property double startedAtMs: 0
     property int elapsedSeconds: 0
-    property string pendingError: ""
+    property bool stopping: false
+    property bool saved: false
 
     readonly property string recorderScript: Quickshell.shellPath("scripts/videos/record.sh")
-    readonly property bool ownedRecording: recordProcess.running
+    readonly property bool ownedRecording: recordProcess.running && root.startedAtMs > 0
     readonly property bool recording: root.ownedRecording || root.externalRecording
+    readonly property bool busy: recordProcess.running || root.stopping
     readonly property string elapsedText: root.formatElapsed(root.elapsedSeconds)
 
+    signal selectionRequested(bool sound)
     signal captureStarted(string mode)
     signal captureStopped()
 
@@ -33,32 +38,29 @@ Singleton {
     }
 
     function refreshExternalState(): void {
-        if (!stateProbe.running)
+        if (!stateProbe.running && !root.busy)
             stateProbe.running = true
     }
 
-    function start(mode, sound): bool {
-        if (root.recording || recordProcess.running)
-            return false
-        if (!root.available) {
-            root.lastError = "wf-recorder is not installed"
-            availabilityProbe.running = true
-            return false
-        }
-
-        const requestedMode = String(mode ?? "fullscreen").trim().toLowerCase()
-        if (requestedMode !== "fullscreen" && requestedMode !== "region")
+    function startSelected(output: string, geometry: string, sound: bool): bool {
+        if (root.blocked || root.busy)
             return false
 
-        root.captureMode = requestedMode
-        root.captureSound = sound === undefined ? true : Boolean(sound)
+        root.captureMode = geometry.length ? "region" : "fullscreen"
+        root.captureOutput = output
+        root.captureSound = sound
         root.lastError = ""
-        root.pendingError = ""
-
-        const command = [root.recorderScript]
-        if (requestedMode === "fullscreen")
+        root.saved = false
+        // Availability can change without restarting the shell. The helper
+        // checks its dependencies again and reports a specific exit code.
+        const command = ["bash", root.recorderScript, "--owned"]
+        if (output.length)
+            command.push("--output", output)
+        if (geometry.length)
+            command.push("--region", geometry)
+        else
             command.push("--fullscreen")
-        if (root.captureSound)
+        if (sound)
             command.push("--sound")
         recordProcess.command = command
         recordProcess.running = true
@@ -66,75 +68,105 @@ Singleton {
     }
 
     function startFullscreen(sound): bool {
-        return root.start("fullscreen", sound)
+        return root.startSelected("", "", !!sound)
     }
 
     function startRegion(sound): bool {
-        return root.start("region", sound)
+        if (root.blocked || root.busy)
+            return false
+        root.selectionRequested(!!sound)
+        return true
     }
 
     function stop(): bool {
-        if (!root.recording)
+        if (!recordProcess.running || root.stopping)
             return false
-        Quickshell.execDetached(["pkill", "-INT", "-x", "wf-recorder"])
+        root.stopping = true
+        // Quickshell may inherit ignored SIGINT as a background job. Use
+        // SIGTERM for the helper, which forwards SIGINT to its encoder only.
+        recordProcess.signal(15)
         return true
     }
 
     function toggleFullscreen(sound): bool {
-        return root.recording ? root.stop() : root.startFullscreen(sound)
+        return root.busy ? root.stop() : root.startFullscreen(sound)
     }
 
-    onOwnedRecordingChanged: {
-        if (root.ownedRecording) {
-            root.externalRecording = false
-            root.startedAtMs = Date.now()
-            root.elapsedSeconds = 0
-            root.captureStarted(root.captureMode)
-            return
+    function failure(code: int): string {
+        switch (code) {
+        case 20: return qsTr("Install wf-recorder to record the screen.")
+        case 21: return qsTr("Choose an available display.")
+        case 22: return qsTr("System audio is unavailable. Try recording without sound.")
+        case 23: return qsTr("Check access to your video folder.")
+        case 25: return qsTr("The video was saved without system audio.")
+        default: return qsTr("Check the selected area and available disk space.")
         }
+    }
 
-        if (root.startedAtMs > 0)
-            root.captureStopped()
-        root.startedAtMs = 0
-        root.elapsedSeconds = 0
-        Qt.callLater(root.refreshExternalState)
+    onBlockedChanged: if (root.blocked) root.stop()
+    Component.onDestruction: root.stop()
+
+    Connections {
+        target: Quickshell
+        function onScreensChanged(): void {
+            if (root.busy && root.captureOutput && !Quickshell.screens.some(s => s.name === root.captureOutput))
+                root.stop()
+        }
     }
 
     Process {
         id: availabilityProbe
         command: ["bash", "-c", "command -v wf-recorder >/dev/null 2>&1"]
-        onExited: (exitCode, exitStatus) => root.available = exitCode === 0
+        onExited: exitCode => root.available = exitCode === 0
     }
 
     Process {
         id: stateProbe
-        command: ["pgrep", "-x", "wf-recorder"]
-        onExited: (exitCode, exitStatus) => {
-            root.externalRecording = exitCode === 0 && !root.ownedRecording
+        command: ["bash", "-c", "pgrep -u \"$UID\" -x wf-recorder >/dev/null"]
+        onExited: exitCode => {
+            if (!root.busy)
+                root.externalRecording = exitCode === 0
         }
     }
 
     Process {
         id: recordProcess
-
-        stderr: StdioCollector {
-            onStreamFinished: {
-                const lines = String(text ?? "").trim().split("\n").filter(line => line.trim().length > 0)
-                root.pendingError = lines.length > 0 ? lines[lines.length - 1] : ""
+        // Only consume the helper's protocol. Encoder diagnostics can be
+        // arbitrarily long and contain device names and paths.
+        stdout: SplitParser {
+            onRead: line => {
+                if (line === "recording") {
+                    root.available = true
+                    root.externalRecording = false
+                    root.startedAtMs = Date.now()
+                    root.elapsedSeconds = 0
+                    root.captureStarted(root.captureMode)
+                } else if (line === "saved") {
+                    root.saved = true
+                }
             }
         }
-
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0 && root.pendingError.length > 0)
-                root.lastError = root.pendingError
-            else if (exitCode === 0)
-                root.lastError = ""
-            root.pendingError = ""
+        onExited: exitCode => {
+            const cancelled = root.stopping && !root.startedAtMs
+            const completed = root.saved && exitCode === 0
+            root.startedAtMs = 0
+            root.elapsedSeconds = 0
+            root.stopping = false
+            if (exitCode === 20) root.available = false
+            if (completed) {
+                root.captureStopped()
+                if (!root.blocked)
+                    ValoraNotifications.transientMessage(qsTr("Recording saved"), qsTr("MP4 in your video folder"))
+            } else if (!cancelled) {
+                root.lastError = root.failure(exitCode)
+                if (!root.blocked)
+                    ValoraNotifications.transientMessage(exitCode === 25 ? qsTr("Recording saved") : qsTr("Recording unavailable"), root.lastError)
+            }
+            Qt.callLater(root.refreshExternalState)
         }
     }
 
     Timer {
-        id: elapsedTimer
         interval: 1000
         repeat: true
         running: root.ownedRecording
@@ -142,7 +174,6 @@ Singleton {
     }
 
     Timer {
-        id: externalProbeTimer
         interval: 1600
         repeat: true
         running: root.externalRecording && !root.ownedRecording
@@ -157,6 +188,7 @@ Singleton {
                 available: root.available,
                 recording: root.recording,
                 owned: root.ownedRecording,
+                stopping: root.stopping,
                 mode: root.captureMode,
                 sound: root.captureSound,
                 elapsed: root.elapsedSeconds,
@@ -165,11 +197,11 @@ Singleton {
         }
 
         function fullscreen(): string {
-            return root.startFullscreen(true) ? "started" : (root.recording ? "already-recording" : "unavailable")
+            return root.startFullscreen(false) ? "started" : (root.busy ? "already-recording" : "unavailable")
         }
 
         function region(): string {
-            return root.startRegion(true) ? "started" : (root.recording ? "already-recording" : "unavailable")
+            return root.startRegion(false) ? "selecting" : (root.busy ? "already-recording" : "unavailable")
         }
 
         function stop(): string {
@@ -177,8 +209,8 @@ Singleton {
         }
 
         function toggle(): string {
-            const wasRecording = root.recording
-            const changed = root.toggleFullscreen(true)
+            const wasRecording = root.busy
+            const changed = root.toggleFullscreen(false)
             if (!changed)
                 return "unavailable"
             return wasRecording ? "stopping" : "started"

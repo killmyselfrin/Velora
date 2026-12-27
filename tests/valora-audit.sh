@@ -300,8 +300,8 @@ if rg -n 'install-foundation-deps|sync-end4-foundation|git[[:space:]]+clone' ins
   fail 'normal install/doctor path executes upstream shell infrastructure'
 fi
 
-rg -q '"schemaVersion"[[:space:]]*:[[:space:]]*18' defaults/native.json \
-  || fail 'native defaults are not schema v18'
+rg -q '"schemaVersion"[[:space:]]*:[[:space:]]*19' defaults/native.json \
+  || fail 'native defaults are not schema v19'
 python3 scripts/migrate-legacy-config.py --help >/dev/null
 
 bash -n scripts/valora
@@ -331,6 +331,7 @@ bash -n scripts/install-deps.sh
 bash -n scripts/screen-translate.sh
 bash -n scripts/region-ocr.sh
 bash -n scripts/region-search.sh
+bash -n scripts/screenshot.sh
 bash -n scripts/videos/record.sh
 bash -n install/install-valora.sh
 

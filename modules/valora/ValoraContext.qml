@@ -15,8 +15,8 @@ Item {
     property bool eventSignalsReady: false
     property bool sceneTransitionMuted: false
 
-    readonly property bool gameplayRecording: ValoraRecorder.recording
-    readonly property bool recording: root.gameplayRecording || ValoraPrivacy.recordingActive
+    readonly property bool gameplayRecording: ValoraRecorder.ownedRecording
+    readonly property bool recording: ValoraRecorder.recording || ValoraPrivacy.recordingActive
     readonly property bool microphone: ValoraPrivacy.microphoneActive
     readonly property bool camera: ValoraPrivacy.cameraActive
 
@@ -49,7 +49,8 @@ Item {
         : windowTitle.length > 0 ? "window"
         : "idle"
 
-    readonly property string icon: recording ? "screen_record"
+    readonly property string icon: gameplayRecording ? "stop_circle"
+        : recording ? "screen_record"
         : camera ? "videocam"
         : microphone ? "mic"
         : eventTitle.length > 0 ? eventIcon
@@ -58,7 +59,7 @@ Item {
         : windowTitle.length > 0 ? "web_asset"
         : "circle"
 
-    readonly property string title: gameplayRecording ? qsTr("Gameplay recording")
+    readonly property string title: gameplayRecording ? (ValoraRecorder.stopping ? qsTr("Saving video…") : qsTr("Recording · %1").arg(ValoraRecorder.elapsedText))
         : recording ? qsTr("Screen capture")
         : camera && microphone ? qsTr("Camera and microphone")
         : camera ? qsTr("Camera in use")
@@ -70,11 +71,10 @@ Item {
         : qsTr("Valora")
 
     readonly property string detail: {
-        if (gameplayRecording) {
-            if (ValoraRecorder.ownedRecording)
-                return qsTr("Recording · %1").arg(ValoraRecorder.elapsedText)
+        if (gameplayRecording)
+            return ValoraRecorder.captureSound ? qsTr("System audio") : qsTr("No sound")
+        if (ValoraRecorder.externalRecording)
             return qsTr("wf-recorder is active")
-        }
         if (ValoraPrivacy.recordingActive)
             return ValoraPrivacy.recordingApp || qsTr("Screen sharing or recording")
         if (camera && microphone)
@@ -280,33 +280,8 @@ Item {
         target: ValoraRecorder
 
         function onRecordingChanged(): void {
-            if (ValoraRecorder.recording) {
+            if (ValoraRecorder.recording)
                 root.clearTransientEvent()
-                return
-            }
-            if (!root.eventSignalsReady)
-                return
-            root.showEvent(
-                qsTr("Recording stopped"),
-                qsTr("Gameplay capture finished"),
-                "stop_circle",
-                "success",
-                -1,
-                2400
-            )
-        }
-
-        function onLastErrorChanged(): void {
-            if (!root.eventSignalsReady || ValoraRecorder.lastError.length === 0)
-                return
-            root.showEvent(
-                qsTr("Recording unavailable"),
-                ValoraRecorder.lastError,
-                "error",
-                "warning",
-                -1,
-                3000
-            )
         }
     }
 

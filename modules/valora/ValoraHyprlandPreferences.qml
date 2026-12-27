@@ -17,7 +17,8 @@ Item {
         { key: "settings", icon: "settings", label: qsTr("Settings"), detail: qsTr("Open Valora Settings") },
         { key: "controlCenter", icon: "tune", label: qsTr("Control Center"), detail: qsTr("Open the right-side Control Center") },
         { key: "mediaOverlay", icon: "music_note", label: qsTr("Media overlay"), detail: qsTr("Open the fullscreen-friendly media controls") },
-        { key: "screenshot", icon: "screenshot_region", label: qsTr("Region screenshot"), detail: qsTr("Select a region and copy the screenshot") }
+        { key: "screenshot", icon: "screenshot_region", label: qsTr("Screenshot"), detail: qsTr("Select an area or copy a whole display") },
+        { key: "regionRecord", icon: "screen_record", label: qsTr("Record screen"), detail: qsTr("Select a display or area. Press again to stop.") }
     ]
 
     function copyObject(value): var {

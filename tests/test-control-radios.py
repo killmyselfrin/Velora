@@ -46,6 +46,11 @@ Window {
                 const search = actions.children.find(child => child.objectName === "controlCenterSearch")
                 const layout = actions.children.find(child => child.objectName === "controlCenterLayout")
                 const settings = actions.children.find(child => child.objectName === "controlCenterSettings")
+                const capture = actions.children.find(child => child.objectName === "controlCenterCapture")
+                tile.check(capture.visible === header.drawer, "capture must stay reachable in the compact drawer")
+                if (header.drawer)
+                    tile.check(search.x + search.width <= capture.x && capture.width >= 36 &&
+                        capture.x + capture.width <= layout.x, "capture button clipping at " + header.width)
                 const power = actions.children.find(child => child.objectName === "controlCenterPower")
                 tile.check(!power, "duplicate power action in header")
                 tile.check(search.width >= 36, "search hit target")

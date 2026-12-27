@@ -7,16 +7,19 @@ ValoraSurface {
     id: root
 
     signal screenshotRequested()
+    signal recordingRequested()
+    property bool recording: false
+    property string elapsed: ""
     signal translatorRequested()
     signal oskRequested()
     signal wallpaperRequested()
     signal powerRequested()
 
-    // Five actions fit in three rows normally. On narrow panels give them
+    // Six actions fit in three rows normally. On narrow panels give them
     // dedicated rows, and size the surface from the actual row geometry.
     // A fixed 154px card used to clip its third row at default spacing.
     readonly property bool singleColumn: root.width < 224
-    readonly property int actionRows: root.singleColumn ? 5 : 3
+    readonly property int actionRows: root.singleColumn ? 6 : 3
     readonly property int actionHeight: 40
     readonly property int headerHeight: 24
 
@@ -76,6 +79,17 @@ ValoraSurface {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 actionHeight: root.actionHeight
+                icon: root.recording ? "stop_circle" : "screen_record"
+                label: root.recording ? qsTr("Stop · %1").arg(root.elapsed) : qsTr("Record screen")
+                accent: root.recording
+                Accessible.name: root.recording ? qsTr("Stop recording") : label
+                onTriggered: root.recordingRequested()
+            }
+
+            ActionButton {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                actionHeight: root.actionHeight
                 icon: "translate"
                 label: qsTr("Translate")
                 onTriggered: root.translatorRequested()
@@ -102,7 +116,6 @@ ValoraSurface {
             ActionButton {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                Layout.columnSpan: root.singleColumn ? 1 : 2
                 actionHeight: root.actionHeight
                 icon: "power_settings_new"
                 label: qsTr("Power")
