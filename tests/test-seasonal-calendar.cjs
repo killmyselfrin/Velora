@@ -33,4 +33,27 @@ assert.equal(calendar.newYearGreetingKey(2027, 0, 1, 1, 0, "", 0), "");
 assert.equal(calendar.newYearGreetingKey(2027, 0, 1, 1, 0, "", 48), "new-year:2027");
 assert.equal(calendar.newYearGreetingKey(1969, 0, 1, 1, 0, "", 6), "");
 
-console.log("Seasonal calendar tests passed (20 assertions).");
+const snowPath = path.join(path.dirname(sourcePath), "ValoraSnow.js");
+const snow = {};
+vm.runInNewContext(fs.readFileSync(snowPath, "utf8").replace(/^\.pragma library\s*/, ""), snow, {filename: snowPath});
+for (const length of [340, 800, 1920, 5120]) {
+    const f = snow.field(length, 44);
+    const middle = Math.floor(f.drift.length / 2);
+    assert.ok(f.drift[middle] > 0);
+    snow.sweep(f, 80, true);
+    snow.sweep(f, length - 80, true);
+    assert.equal(f.drift[middle], 0);
+    assert.ok(f.drift[0] > 0 && f.spray.length <= 36);
+    snow.sweep(f, middle * f.step, true);
+    for (let i = 0; i < 80; ++i) snow.advance(f, 0.04, true);
+    assert.equal(f.drift[middle], 0);
+    assert.equal(f.spray.length, 0);
+    f.cursor = -1;
+    for (let i = 0; i < 180; ++i) snow.advance(f, 0.04, false);
+    assert.ok(f.drift[middle] > 0.25 && f.drift.every(v => v >= 0 && v <= 4.5));
+    assert.ok(f.drift.length <= 641 && f.flakes.length <= 126);
+    snow.sweep(f, middle * f.step, false);
+    assert.equal(f.spray.length, 0);
+    assert.equal(f.drift[middle], 0);
+}
+console.log("Seasonal calendar, fast pointer sweeps, snow recovery and bounded particles passed");

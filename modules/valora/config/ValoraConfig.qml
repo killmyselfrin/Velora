@@ -96,6 +96,11 @@ Singleton {
     property string barSurfaceStyle: "hug"
     property string barGroupStyle: "segmented"
     property bool barShowBackground: true
+    property bool barKeepLayout: false
+    property bool barWinter: false
+    property bool barSnow: true
+    property bool barLights: true
+    property bool barNewYearIntro: true
     property bool barShadow: false
     // Chromatic Flow is independent from the optional adaptive accent theme.
     property bool barChromaticFlow: false
@@ -799,6 +804,11 @@ Singleton {
                 surfaceStyle: root.barSurfaceStyle,
                 groupStyle: root.barGroupStyle,
                 showBackground: root.barShowBackground,
+                keepLayout: root.barKeepLayout,
+                winter: root.barWinter,
+                snow: root.barSnow,
+                lights: root.barLights,
+                newYearIntro: root.barNewYearIntro,
                 shadow: root.barShadow,
                 chromaticFlow: root.barChromaticFlow,
                 chromaticIntensity: root.barChromaticIntensity,
@@ -1026,7 +1036,7 @@ Singleton {
         root.assignIfPresent(bar, "verticalModules", value => root.barVerticalModuleLayout = root.sanitizeVerticalBarModuleLayout(value))
         root.assignIfPresent(bar, "stylePreset", value => {
             const requested = String(value ?? "floating")
-            root.barStylePreset = ["ether", "nova", "minimal", "silk", "eclipse", "prism", "mosaic", "classic", "floating", "cinematic", "halo", "orbit", "ribbon", "ink", "islands", "compact", "panel", "pill", "flat", "custom"].includes(requested) ? requested : "floating"
+            root.barStylePreset = ["nocturne", "ether", "nova", "minimal", "silk", "eclipse", "prism", "mosaic", "classic", "floating", "cinematic", "halo", "orbit", "ribbon", "ink", "islands", "compact", "panel", "pill", "flat", "custom"].includes(requested) ? requested : "floating"
         })
         root.assignIfPresent(bar, "surfaceStyle", value => {
             const requested = String(value ?? "float")
@@ -1037,6 +1047,11 @@ Singleton {
             root.barGroupStyle = ["transparent", "pills", "separated", "segmented"].includes(requested) ? requested : "pills"
         })
         root.assignIfPresent(bar, "showBackground", value => root.barShowBackground = Boolean(value))
+        root.assignIfPresent(bar, "keepLayout", value => root.barKeepLayout = value === true)
+        root.assignIfPresent(bar, "winter", value => root.barWinter = value === true)
+        root.assignIfPresent(bar, "snow", value => root.barSnow = value === true)
+        root.assignIfPresent(bar, "lights", value => root.barLights = value === true)
+        root.assignIfPresent(bar, "newYearIntro", value => root.barNewYearIntro = value === true)
         root.assignIfPresent(bar, "shadow", value => root.barShadow = Boolean(value))
         root.assignIfPresent(bar, "chromaticFlow", value => root.barChromaticFlow = Boolean(value))
         root.assignIfPresent(bar, "chromaticIntensity", value =>
@@ -1262,6 +1277,11 @@ Singleton {
     onBarSurfaceStyleChanged: scheduleSave()
     onBarGroupStyleChanged: scheduleSave()
     onBarShowBackgroundChanged: scheduleSave()
+    onBarKeepLayoutChanged: scheduleSave()
+    onBarWinterChanged: scheduleSave()
+    onBarSnowChanged: scheduleSave()
+    onBarLightsChanged: scheduleSave()
+    onBarNewYearIntroChanged: scheduleSave()
     onBarShadowChanged: scheduleSave()
     onBarChromaticFlowChanged: scheduleSave()
     onBarChromaticIntensityChanged: scheduleSave()

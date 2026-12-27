@@ -101,6 +101,11 @@
     "clock24Hour": true,
     "clockShowSeconds": true,
     "clockDateFormat": "compact",
+    "keepLayout": false,
+    "winter": false,
+    "snow": true,
+    "lights": true,
+    "newYearIntro": true,
     "stylePreset": "mosaic",
     "surfaceStyle": "hug",
     "groupStyle": "segmented"

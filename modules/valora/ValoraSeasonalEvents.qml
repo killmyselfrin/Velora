@@ -23,17 +23,20 @@ Singleton {
 
     signal seasonChanged(string season, int year)
 
-    onCelebrationVisibleChanged: {
-        if (root.celebrationVisible && root.activeEventKey.length > 0
-                && root.activeEventKey !== "preview"
-                && root.lastPresentedKey !== root.activeEventKey) {
-            root.lastPresentedKey = root.activeEventKey
-            root.persist()
-        }
+    function acknowledgePresentation(): void {
+        if (!celebrationVisible || presentationBlocked || activeEventKey === ""
+                || activeEventKey === "preview" || activeEventKey === lastPresentedKey)
+            return
+        lastPresentedKey = activeEventKey
+        persist()
     }
 
+    readonly property bool automaticEnabled: ValoraConfig.barWinter && ValoraConfig.barNewYearIntro
     readonly property int newYearGraceHours: 6
-    readonly property bool presentationBlocked: ValoraState.screenLocked
+    readonly property bool presentationBlocked: ValoraState.screenLocked || ValoraState.authenticating
+        || !ValoraStartupState.started || ValoraStartupState.introVisible
+        || ValoraI18n.pickerOpen || ValoraMonitorManager.pending
+        || Quickshell.screens.length === 0
         || ValoraContext.recording
         || ValoraContext.camera
         || ValoraContext.microphone
@@ -67,12 +70,15 @@ Singleton {
     }
 
     function checkNow(): void {
+        root.checkAt(new Date())
+    }
+
+    function checkAt(now: var): void {
         if (!root.ready || !ValoraConfig.ready || !ValoraI18n.ready)
             return
 
-        const now = new Date()
         root.updateSeason(now)
-        if (root.celebrationVisible || root.presentationBlocked)
+        if (!root.automaticEnabled || !root.stateDirectoryReady || root.celebrationVisible || root.presentationBlocked)
             return
         const key = SeasonalCalendar.newYearGreetingKey(
             now.getFullYear(), now.getMonth(), now.getDate(),
@@ -95,7 +101,7 @@ Singleton {
     }
 
     function applyRuntimeGates(): void {
-        if (root.presentationBlocked) {
+        if (root.presentationBlocked || (!root.automaticEnabled && root.activeEventKey !== "preview")) {
             root.dismissCelebration()
             return
         }
@@ -127,6 +133,7 @@ Singleton {
     FileView {
         id: stateFile
         path: root.statePath
+        atomicWrites: true
         onLoaded: {
             if (!root.stateDirectoryReady)
                 return
@@ -137,41 +144,25 @@ Singleton {
         onLoadFailed: error => {
             if (!root.stateDirectoryReady)
                 return
-            if (error !== FileViewError.FileNotFound)
+            if (error !== FileViewError.FileNotFound) {
                 console.warn("[ValoraSeasonal] Could not read seasonal state:", error)
+                root.stateDirectoryReady = false
+            }
             root.parseState("")
             root.ready = true
             root.checkNow()
         }
     }
 
-    Timer {
-        interval: 30000
-        repeat: true
-        running: root.ready
-        triggeredOnStart: true
-        onTriggered: root.checkNow()
+    // Wall-clock aligned ticks catch midnight without waking the shell
+    // every 30 seconds. No background clock outside the opt-in theme.
+    ValoraTimeSource {
+        running: root.ready && root.automaticEnabled
+        onNowChanged: root.checkAt(now)
     }
 
-    Connections {
-        target: ValoraState
-        function onScreenLockedChanged(): void {
-            if (!ValoraState.screenLocked)
-                root.checkNow()
-            else
-                root.dismissCelebration()
-        }
-    }
-    Connections {
-        target: ValoraContext
-        function onRecordingChanged(): void { root.applyRuntimeGates() }
-        function onCameraChanged(): void { root.applyRuntimeGates() }
-        function onMicrophoneChanged(): void { root.applyRuntimeGates() }
-    }
-    Connections {
-        target: ValoraPerformance
-        function onGameModeActiveChanged(): void { root.applyRuntimeGates() }
-    }
+    onPresentationBlockedChanged: root.applyRuntimeGates()
+    onAutomaticEnabledChanged: root.applyRuntimeGates()
     Connections {
         target: ValoraConfig
         function onReadyChanged(): void { root.checkNow() }

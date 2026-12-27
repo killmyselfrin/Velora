@@ -67,6 +67,16 @@ Window {
             for (const key of ["quick", "general"])
                 win.check(!extensions.extension(key).tabs?.length, "duplicate tab " + key)
 
+            const bar = extensions.extension("bar")
+            win.check(bar.tabs.length === 5 && bar.baseTab === 3, "missing Dock tab")
+            for (const [key, tab] of [["barStylePreset", 0], ["barKeepLayout", 0], ["barHeight", 1],
+                    ["barModuleLayout", 2], ["barWinter", 4], ["barSnow", 4], ["barLights", 4],
+                    ["barNewYearIntro", 4]]) {
+                const group = extensions.controlGroup("bar", key)
+                win.check(!!group && (bar.groupTabs[group] ?? 1) === tab, "wrong panel " + key)
+                win.check(seen.has("bar:" + key), "missing panel route " + key)
+            }
+
             const legacyRoutes = [
                 ["matugen", "themes", "wallpaperAdaptiveTheme"],
                 ["interface:wallpaperAdaptiveTheme", "themes", "wallpaperAdaptiveTheme"],

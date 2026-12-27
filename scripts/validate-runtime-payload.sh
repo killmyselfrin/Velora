@@ -53,6 +53,13 @@ required=(
   modules/valora/ValoraDesktopWidgets.qml
   modules/valora/ValoraDayPanel.qml
   modules/valora/ValoraTimeSource.qml
+  modules/valora/ValoraBar{Styles,StyleCard,Winter}.qml
+  modules/valora/ValoraWinterSettings.qml
+  modules/valora/ValoraNewYear{Celebration,Scene}.qml
+  modules/valora/ValoraSeasonalEvents.qml
+  modules/valora/ValoraSeasonalCalendar.js
+  modules/valora/ValoraSnow.js
+  modules/valora/services/ValoraAppBackgrounds.qml
   modules/valora/ValoraDesktopEditGrid.qml
   modules/valora/ValoraDesktop{Vela,Timer,Calendar,Weather}Widget.qml
   modules/valora/ValoraWallpaperCinema.qml

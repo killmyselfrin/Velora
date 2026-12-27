@@ -5,7 +5,7 @@ import QtQuick.Layouts
 
 Item {
     id: root
-    property int subpage: 0
+    property int subpage: -1
 
     implicitHeight: shellColumn.implicitHeight
 
@@ -18,9 +18,11 @@ Item {
         width: parent.width
         spacing: 12
 
-        ValoraBarPreview {
+        Loader {
             Layout.fillWidth: true
-            orientation: editor.orientation
+            active: root.subpage === 1 || root.subpage === 2
+            visible: active
+            sourceComponent: ValoraBarPreview { orientation: editor.orientation }
         }
 
         ValoraBarStudio {

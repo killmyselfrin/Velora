@@ -171,3 +171,8 @@ ValoraOnScreenKeyboard 1.0 ValoraOnScreenKeyboard.qml
 ValoraAppearanceStudio 1.0 ValoraAppearanceStudio.qml
 ValoraSettingsTabs 1.0 ValoraSettingsTabs.qml
 ValoraAppTransparency 1.0 ValoraAppTransparency.qml
+ValoraBarStyles 1.0 ValoraBarStyles.qml
+ValoraBarStyleCard 1.0 ValoraBarStyleCard.qml
+ValoraWinterSettings 1.0 ValoraWinterSettings.qml
+ValoraBarWinter 1.0 ValoraBarWinter.qml
+ValoraNewYearScene 1.0 ValoraNewYearScene.qml

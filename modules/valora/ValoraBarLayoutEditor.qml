@@ -73,6 +73,7 @@ Item {
 
     function commit(next): void {
         const sanitized = ValoraBarModuleRegistry.sanitizeLayout(next, root.orientation)
+        ValoraConfig.barKeepLayout = true
         if (root.vertical)
             ValoraConfig.barVerticalModuleLayout = sanitized
         else

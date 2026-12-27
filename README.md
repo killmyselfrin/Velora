@@ -81,9 +81,9 @@ Open **Settings → Appearance → App transparency**. Select Kitty, foot, Ghost
 
 At the bottom of **Appearance → Shell style → Window material**, choose Solid, Blur, Liquid glass, Satin or Prism. Adjust blur and tint, then tune refraction and highlights for glass. The effect samples the current monitor’s wallpaper only. Game Mode turns it off. Software rendering and power saving use a softened background without refraction.
 
-Under **Bar & Dock → Bar Studio**, compare the layout thumbnails. Try **Silk** for a slim continuous panel, **Eclipse** for a bottom bar or **Prism** for separate tiles around the player. These presets change the module order.
+Open **Bar & Dock → Styles** and browse three collections with the arrow buttons. Nocturne places the clock between two floating groups. **Keep my layout** preserves the module order, clock and position. Editing modules enables it automatically. To restore the original layout, turn it off and choose **Mosaic**.
 
-Select **Mosaic** to restore the player, stacked clock with seconds and weather shortcut in the default order. Saved module layouts are preserved until you apply the preset.
+Under **Bar & Dock → New Year**, try the snow and greeting before enabling the winter theme. Brush the snow off with the pointer. Lights, snow and the greeting have individual switches. The greeting appears once on 1 January at local midnight or at the next available moment before 06:00. Previewing it does not use up the annual greeting. Click or press any key to dismiss.
 
 In **Wallpapers → Library**, choose a folder, a picker layout and up to eight grid columns. Smaller windows fit as many columns as space allows. **Super + W** opens the gallery. Select **Videos** beside search to browse local clips. Two bundled loops appear when the folder contains no videos. The sliders button opens favorites and collections.
 

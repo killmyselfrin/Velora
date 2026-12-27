@@ -80,6 +80,7 @@ Scope {
                 && barWindow.screen?.name === root.focusedScreen?.name && !effectiveFullscreen
             readonly property string surfaceStyle: ValoraConfig.barSurfaceStyle
             readonly property string groupStyle: ValoraConfig.barGroupStyle
+            readonly property bool nocturnePreset: ValoraConfig.barStylePreset === "nocturne"
             readonly property bool cinematicPreset: ValoraConfig.barStylePreset === "cinematic"
             readonly property bool haloPreset: ValoraConfig.barStylePreset === "halo" || ValoraConfig.barStylePreset === "orbit"
             readonly property bool compactPreset: ValoraConfig.barStylePreset === "compact"
@@ -90,7 +91,7 @@ Scope {
             // own maximum content widths for an intentional silhouette.
             readonly property real contentWidthLimit: ValoraConfig.barStylePreset === "mosaic" ? barWindow.width
                 : ValoraConfig.barStylePreset === "orbit" ? 1040 : haloPreset ? 1240
-                : cinematicPreset ? 1360
+                : nocturnePreset ? 1600 : cinematicPreset ? 1360
                 : compactPreset ? 1200
                 : islandsPreset ? 1320
                 : panelPreset || surfaceStyle === "hug" ? barWindow.width
@@ -247,7 +248,7 @@ Scope {
                     }
                     height: barWindow.podHeight
                     surfaceRadius: barWindow.effectiveRadius
-                    opacity: ValoraConfig.barOpacity
+                    materialOpacity: ValoraConfig.barOpacity
                     raised: ValoraConfig.barShadow
                     showSheen: barWindow.haloPreset && !barWindow.chromaticFlowEnabled
                     showInnerRim: barWindow.haloPreset && !barWindow.chromaticFlowEnabled
@@ -326,15 +327,20 @@ Scope {
                     height: visible ? barWindow.podHeight : 0
                     clip: true
                     surfaceRadius: barWindow.effectiveRadius
-                    opacity: barWindow.haloPreset ? 1 : Math.max(0.90, ValoraConfig.barOpacity)
+                    materialOpacity: ValoraConfig.barOpacity
                     raised: !barWindow.chromaticFlowEnabled
                         && !barWindow.haloPreset && ValoraConfig.barShadow
                     transparentIdle: barWindow.chromaticFlowEnabled
                         || barWindow.haloPreset || !barWindow.zoneBackgroundVisible
                     showSheen: !barWindow.chromaticFlowEnabled
                         && barWindow.cinematicPreset && ValoraConfig.barShowBackground
-                    showInnerRim: !barWindow.chromaticFlowEnabled
+                    showInnerRim: !barWindow.chromaticFlowEnabled && !barWindow.nocturnePreset
                     border.color: barWindow.zoneBackgroundVisible ? ValoraTheme.border : "transparent"
+                    // The two wings soften towards the centre of the screen.
+                    topLeftRadius: barWindow.nocturnePreset ? 9 : radius
+                    bottomLeftRadius: topLeftRadius
+                    topRightRadius: barWindow.nocturnePreset ? height / 2 : radius
+                    bottomRightRadius: topRightRadius
 
                     ValoraBarChromaticWash {
                         visible: barWindow.chromaticFlowEnabled && parent.visible
@@ -417,16 +423,16 @@ Scope {
                     height: visible ? barWindow.podHeight + launcherExtension : 0
                     clip: true
                     surfaceRadius: barWindow.effectiveRadius
-                    opacity: barWindow.haloPreset ? 1 : Math.max(0.90, ValoraConfig.barOpacity)
+                    materialOpacity: ValoraConfig.barOpacity
                     raised: !barWindow.chromaticFlowEnabled
                         && !barWindow.haloPreset && ValoraConfig.barShadow
                     transparentIdle: barWindow.chromaticFlowEnabled
                         || barWindow.haloPreset || !ownsBackdrop
                     showSheen: !barWindow.chromaticFlowEnabled
                         && barWindow.cinematicPreset && ValoraConfig.barShowBackground
-                    showInnerRim: !barWindow.chromaticFlowEnabled
+                    showInnerRim: !barWindow.chromaticFlowEnabled && !barWindow.nocturnePreset
                     border.color: ownsBackdrop
-                        ? (barWindow.cinematicPreset ? ValoraTheme.accentBorder : ValoraTheme.border)
+                        ? (barWindow.cinematicPreset || barWindow.nocturnePreset ? ValoraTheme.accentBorder : ValoraTheme.border)
                         : "transparent"
 
                     ValoraBarChromaticWash {
@@ -503,15 +509,20 @@ Scope {
                     height: visible ? barWindow.podHeight : 0
                     clip: true
                     surfaceRadius: barWindow.effectiveRadius
-                    opacity: barWindow.haloPreset ? 1 : Math.max(0.90, ValoraConfig.barOpacity)
+                    materialOpacity: ValoraConfig.barOpacity
                     raised: !barWindow.chromaticFlowEnabled
                         && !barWindow.haloPreset && ValoraConfig.barShadow
                     transparentIdle: barWindow.chromaticFlowEnabled
                         || barWindow.haloPreset || !barWindow.zoneBackgroundVisible
                     showSheen: !barWindow.chromaticFlowEnabled
                         && barWindow.cinematicPreset && ValoraConfig.barShowBackground
-                    showInnerRim: !barWindow.chromaticFlowEnabled
+                    showInnerRim: !barWindow.chromaticFlowEnabled && !barWindow.nocturnePreset
                     border.color: barWindow.zoneBackgroundVisible ? ValoraTheme.border : "transparent"
+                    // The two wings soften towards the centre of the screen.
+                    topLeftRadius: barWindow.nocturnePreset ? height / 2 : radius
+                    bottomLeftRadius: topLeftRadius
+                    topRightRadius: barWindow.nocturnePreset ? 9 : radius
+                    bottomRightRadius: topRightRadius
 
                     ValoraBarChromaticWash {
                         visible: barWindow.chromaticFlowEnabled && parent.visible
@@ -573,6 +584,22 @@ Scope {
                                 }
                             }
                         }
+                    }
+                }
+                Loader {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width
+                    height: barWindow.podHeight
+                    z: 50
+                    active: ValoraConfig.barWinter && (ValoraConfig.barSnow || ValoraConfig.barLights)
+                        && barWindow.visible && barWindow.contentShown && !ValoraPerformance.gameModeActive
+                    sourceComponent: ValoraBarWinter {
+                        spans: panelSurface.visible
+                            ? [[panelSurface.x + panelSurface.radius, panelSurface.x + panelSurface.width - panelSurface.radius]]
+                            : ValoraConfig.barStylePreset === "mosaic" && ValoraConfig.barShowBackground
+                                ? [[1, width - 1]]
+                                : [leftIsland, centerIsland, rightIsland].filter(zone => zone.visible)
+                                    .map(zone => [zone.x + zone.radius, zone.x + zone.width - zone.radius])
                     }
                 }
             }

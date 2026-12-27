@@ -12,12 +12,14 @@ QtObject {
             // Keep the editor source explicit as an architectural contract;
             // shellSource composes it with the native live preview.
             source: "ValoraBarStudio.qml",
-            tabs: [qsTr("Dock"), qsTr("Bar Studio"), qsTr("Bar modules")],
-            groupTabs: { modules: 2 },
+            tabs: [qsTr("Styles"), qsTr("Panel"), qsTr("Modules"), qsTr("Dock"), qsTr("New Year")],
+            baseTab: 3,
+            groupTabs: { presets: 0, modules: 2, winter: 4 },
             shellSource: "ValoraBarStudioShell.qml",
             previewSource: "ValoraDockPreview.qml",
             controlGroups: {
-                presets: ["barStylePreset"],
+                presets: ["barStylePreset", "barKeepLayout"],
+                winter: ["barWinter", "barSnow", "barLights", "barNewYearIntro"],
                 position: ["barBottom", "barVertical", "barRight", "barSurfaceStyle", "barGroupStyle"],
                 behavior: ["barShowBackground", "barShadow", "barAutoHide", "barAutoHidePushWindows",
                     "barShowOnSuper", "barShowDate"],

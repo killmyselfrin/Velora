@@ -158,7 +158,7 @@ Scope {
                         bottomMargin: 8
                     }
                     surfaceRadius: barWindow.surfaceRadius
-                    opacity: ValoraConfig.barOpacity
+                    materialOpacity: ValoraConfig.barOpacity
                     raised: ValoraConfig.barShadow
                     transparentIdle: !barWindow.surfaceVisible || barFlow.enabled
                     showInnerRim: !barFlow.enabled
@@ -262,6 +262,17 @@ Scope {
                                 }
                             }
                         }
+                    }
+                }
+                Loader {
+                    anchors.fill: verticalSurface
+                    z: 50
+                    active: ValoraConfig.barWinter && (ValoraConfig.barSnow || ValoraConfig.barLights)
+                        && barWindow.visible && barWindow.contentShown && !ValoraPerformance.gameModeActive
+                    sourceComponent: ValoraBarWinter {
+                        vertical: true
+                        rightEdge: ValoraConfig.barRight
+                        spans: [[verticalSurface.radius, length - verticalSurface.radius]]
                     }
                 }
             }

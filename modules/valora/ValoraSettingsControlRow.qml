@@ -104,6 +104,7 @@ ValoraSurface {
     }
 
     readonly property string rowIcon: {
+        if (entry?.icon) return entry.icon
         const key = String(entry?.key ?? "").toLowerCase()
         if (key.includes("volume")) return "volume_up"
         if (key.includes("mic")) return "mic"

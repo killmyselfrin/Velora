@@ -15,6 +15,7 @@ module_host='modules/valora/ValoraBarModule.qml'
 module_registry='modules/valora/ValoraBarModuleRegistry.qml'
 bar_studio='modules/valora/ValoraBarStudio.qml'
 bar_appearance='modules/valora/ValoraBarAppearanceSettings.qml'
+bar_styles='modules/valora/ValoraBarStyles.qml'
 bar_layout_editor='modules/valora/ValoraBarLayoutEditor.qml'
 context='modules/valora/ValoraContext.qml'
 config='modules/valora/config/ValoraConfig.qml'
@@ -25,7 +26,7 @@ status='modules/valora/ValoraSystemIcons.qml'
 clock='modules/valora/ValoraClock.qml'
 qmldir='modules/valora/qmldir'
 
-for path in "$bar" "$vertical" "$module_host" "$module_registry" "$bar_studio" "$bar_appearance" "$bar_layout_editor" "$context" "$config" "$defaults" "$workspaces" "$tray" "$status" "$clock" "$qmldir"; do
+for path in "$bar" "$vertical" "$module_host" "$module_registry" "$bar_studio" "$bar_styles" "$bar_appearance" "$bar_layout_editor" "$context" "$config" "$defaults" "$workspaces" "$tray" "$status" "$clock" "$qmldir"; do
   [[ -f "$path" ]] || fail "missing native bar path: $path"
 done
 
@@ -83,7 +84,7 @@ rg -q '"verticalModules"[[:space:]]*:' "$defaults" || fail 'native defaults do n
 
 # Cinematic is opt-in; module identity, configuration and existing layouts
 # must continue to use the shared native bar rather than a second panel.
-rg -Fq 'id: "cinematic", label: qsTr("Cinematic")' "$bar_appearance" \
+rg -Fq 'id: "cinematic", label: qsTr("Cinematic")' "$bar_styles" \
   || fail 'Cinematic preset missing from Bar Studio'
 rg -Fq 'ValoraConfig.barStylePreset === "cinematic"' "$bar" \
   || fail 'Cinematic visual treatment is not active in native bar'
@@ -95,19 +96,19 @@ rg -Fq 'ValoraTheme.accentBorder' "$bar" \
 # Halo stays an opt-in, single-surface variant of the existing horizontal Bar.
 # It must not fork module rendering, change the vertical Bar, or erase the
 # original Floating/Cinematic presets.
-rg -Fq 'id: "halo", label: qsTr("Halo")' "$bar_appearance" \
+rg -Fq 'id: "halo", label: qsTr("Halo")' "$bar_styles" \
   || fail 'Halo capsule is missing from Bar Studio'
 rg -Fq 'ValoraConfig.barStylePreset === "halo"' "$bar" \
   || fail 'Halo is not selectable on the real horizontal bar'
 rg -Fq '"cinematic", "halo", "orbit", "ribbon", "ink", "islands"' "$config" \
   || fail 'Halo preset is not restorable from native preferences'
-rg -Fq 'surface: "float", group: "transparent", height: 44, radius: 22' "$bar_appearance" \
+rg -Fq 'surface: "float", group: "transparent", height: 44, radius: 22' "$bar_styles" \
   || fail 'Halo lost its slender transparent capsule dimensions'
-rg -Fq 'ValoraConfig.barModuleLayout = {' "$bar_appearance" \
+rg -Fq 'ValoraConfig.barModuleLayout = {' "$bar_styles" \
   || fail 'Halo does not configure the existing native three-zone modules'
-rg -Fq 'center: ["clock", "context"]' "$bar_appearance" \
+rg -Fq 'center: ["clock", "context"]' "$bar_styles" \
   || fail 'Halo does not center the existing clock and context modules'
-rg -Fq 'right: ["tray", "system", "control"]' "$bar_appearance" \
+rg -Fq 'right: ["tray", "system", "control"]' "$bar_styles" \
   || fail 'Halo lost existing system/tray/control interactions'
 rg -Fq '(barWindow.surfaceStyle === "panel" || barWindow.haloPreset)' "$bar" \
   || fail 'Halo glass backing was lost'
@@ -268,7 +269,7 @@ PY
 
 # Existing saved layouts and service calls remain authoritative: no fresh
 # timers/Hyprland probes or separate Wayland layer are added for this preset.
-if rg -Fq 'Timer {' modules/valora/ValoraBarAppearanceSettings.qml; then
+if rg -Fq 'Timer {' "$bar_appearance" "$bar_styles"; then
   fail 'Halo Bar Studio gained an unnecessary background timer'
 fi
 
