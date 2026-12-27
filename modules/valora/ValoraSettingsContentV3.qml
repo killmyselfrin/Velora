@@ -13,6 +13,7 @@ Item {
     property string outputName: ""
     property string wallpaperPreviewUrl: ""
     property bool opening: false
+    property bool deferLoading: false
     property alias flyingHome: navigation.flyingHome
     readonly property alias homeMark: navigation.homeMark
     property real arrival: 1
@@ -235,7 +236,7 @@ Item {
 
                         Loader {
                             id: pageLoader
-                            asynchronous: root.opening
+                            asynchronous: root.deferLoading
                             anchors.fill: parent
                             anchors.leftMargin: 0
                             anchors.rightMargin: 0

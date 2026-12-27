@@ -214,9 +214,10 @@ Scope {
                 anchors.topMargin: 52
                 anchors.bottomMargin: 7
                 active: panelWindow.presented
-                asynchronous: transition.motion
+                asynchronous: transition.deferLoading
                 sourceComponent: ValoraSettingsContentV3 {
                     opening: transition.motion && !transition.revealed
+                    deferLoading: transition.deferLoading
                     flyingHome: openingVisual.active && transition.motion
                     arrival: workspace.arrival
                     gap: workspace.gutter

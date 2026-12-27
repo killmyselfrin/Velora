@@ -28,6 +28,11 @@ Item {
     property bool revealed: false
     property real distance: started && opened ? 1 : 0
     property real reveal: opened && revealed ? 1 : 0
+    // Incubate the page while the desktop moves. At full depth, finish any
+    // remaining items on this turn. Slow renderers can otherwise starve an
+    // asynchronous Loader indefinitely while the opening mark animates.
+    // The parent starts loading just before the layer becomes visible.
+    readonly property bool deferLoading: motion && !revealed && distance < 0.96
     readonly property bool showingLoader: opened && started && reveal < 0.6
     readonly property string path: ValoraConfig.wallpaperPathForScreen(output?.name ?? "") || ValoraPaths.defaultWallpaperPath
     readonly property string picture: ValoraWallpapers.isVideo(path)

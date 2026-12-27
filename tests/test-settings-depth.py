@@ -189,6 +189,7 @@ Item {
     assert get("held") and get("captures") == 1 and get("lastDisplay") == "DP-1"
     wait_for(lambda: get("distance") == 1)
     assert not get("held") and get("showingLoader") and not get("revealed")
+    assert not get("deferLoading")
     change(contentReady=True)
     wait_for(lambda: get("reveal") == 1)
     # Switching tabs must not replay the desktop or request another frame.
@@ -225,7 +226,7 @@ Item {
         change(**{option: value}, requested=True)
         wait_for(lambda: get("started"))
         if not get("motion"):
-            assert get("reveal") == 1 and not get("showingLoader"), option
+            assert get("reveal") == 1 and not get("showingLoader") and not get("deferLoading"), option
         wait_for(lambda: get("reveal") == 1)
         assert not get("held") and get("captures") == count, option
         close()
