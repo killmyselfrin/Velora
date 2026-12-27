@@ -32,7 +32,9 @@ Item {
     // remaining items on this turn. Slow renderers can otherwise starve an
     // asynchronous Loader indefinitely while the opening mark animates.
     // The parent starts loading just before the layer becomes visible.
-    readonly property bool deferLoading: motion && !revealed && distance < 0.96
+    // Completing a Loader can reveal the page synchronously. Its loading
+    // policy must depend only on travel, never on the result of that load.
+    readonly property bool deferLoading: motion && distance < 0.96
     readonly property bool showingLoader: opened && started && reveal < 0.6
     readonly property string path: ValoraConfig.wallpaperPathForScreen(output?.name ?? "") || ValoraPaths.defaultWallpaperPath
     readonly property string picture: ValoraWallpapers.isVideo(path)

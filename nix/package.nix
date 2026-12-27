@@ -18,6 +18,7 @@
   networkmanagerapplet,
   wireplumber,
   pipewire,
+  pulseaudio,
   bluez,
   blueman,
   upower,
@@ -59,7 +60,7 @@ let
   qtPluginPath = lib.concatMapStringsSep ":" (package: "${package}/lib/qt-6/plugins") qtDependencies;
   runtimeDependencies = [
     bash coreutils findutils gnugrep gnused gawk procps util-linux systemd
-    quickshell hyprland networkmanager networkmanagerapplet wireplumber pipewire
+    quickshell hyprland networkmanager networkmanagerapplet wireplumber pipewire pulseaudio
     bluez blueman upower polkit xdg-desktop-portal-hyprland brightnessctl ddcutil
     grim slurp cliphist ffmpeg imagemagick hyprsunset wf-recorder ydotool
     easyeffects fprintd libqalculate pciutils tesseract translate-shell ripgrep

@@ -47,7 +47,7 @@ Options:
   --no-deps         Skip automatic dependency installation.
   --no-login-theme  Skip automatic Valora SDDM login-theme installation.
   --migrate-legacy  Import the directly supported subset of an existing
-                    illogical-impulse config into Valora native schema v10.
+                    illogical-impulse config into Valora native settings.
   --no-start        Install files and systemd integration without starting Valora.
   -h, --help        Show this help.
 
@@ -242,7 +242,7 @@ if [[ ! -f "$VALORA_CONFIG_FILE" ]]; then
     printf '[Valora] Migrated supported settings from %s\n' "$migration_source"
   else
     cp -a "$ROOT/defaults/native.json" "$VALORA_CONFIG_FILE"
-    printf '[Valora] Seeded native schema v10 settings.\n'
+    printf '[Valora] Seeded Valora native settings.\n'
   fi
 fi
 

@@ -284,7 +284,7 @@ if rg -n 'ValoraNotifications\.silent[[:space:]]*=[[:space:]]*!ValoraNotificatio
   fail 'Control Center header regained duplicate notification-silent toggle'
 fi
 
-for signal in screenshotRequested translatorRequested oskRequested wallpaperRequested powerRequested; do
+for signal in screenshotRequested recordingRequested translatorRequested oskRequested wallpaperRequested powerRequested; do
   rg -q "signal ${signal}\\(\\)" "$control_actions" \
     || fail "Control Center action dock lost signal: ${signal}"
 done
@@ -296,16 +296,17 @@ if rg -q 'label:[[:space:]]*qsTr\("Performance"\)|label:[[:space:]]*qsTr\("DND"\
   fail 'Control Center reintroduced duplicate system toggles in the action dock'
 fi
 
-# The action dock must allocate room for all five actions at the current
+# The action dock must allocate room for all six actions at the current
 # spacing; a fixed short height used to clip the last row at 2-column widths.
 for contract in \
   'readonly property bool singleColumn: root.width < 224' \
-  'readonly property int actionRows: root.singleColumn ? 5 : 3' \
+  'readonly property int actionRows: root.singleColumn ? 6 : 3' \
   'readonly property int actionHeight: 40' \
   'implicitHeight: 2 * ValoraTheme.spacing + root.headerHeight' \
   '+ root.actionRows * root.actionHeight' \
   'columns: root.singleColumn ? 1 : 2' \
-  'Layout.columnSpan: root.singleColumn ? 1 : 2' \
+  'icon: root.recording ? "stop_circle" : "screen_record"' \
+  'onTriggered: root.recordingRequested()' \
   'required property int actionHeight' \
   'Layout.preferredHeight: action.actionHeight' \
   'showInnerRim: true' \
@@ -314,17 +315,17 @@ for contract in \
   rg -Fq "$contract" "$control_actions" \
     || fail "Control Center action dock lost adaptive layout/material: $contract"
 done
-[[ "$(rg -Fc 'Layout.minimumWidth: 0' "$control_actions")" == 5 ]] \
+[[ "$(rg -Fc 'Layout.minimumWidth: 0' "$control_actions")" == 6 ]] \
   || fail 'Control Center action dock can overflow its compact columns'
-[[ "$(rg -Fc 'actionHeight: root.actionHeight' "$control_actions")" == 5 ]] \
+[[ "$(rg -Fc 'actionHeight: root.actionHeight' "$control_actions")" == 6 ]] \
   || fail 'Action tiles lost their explicit shared height binding'
 python3 - "$control_actions" <<'PY'
 from pathlib import Path
 import sys
 source = Path(sys.argv[1]).read_text()
-assert source.count("ActionButton {") == 5, "action ownership has changed"
+assert source.count("ActionButton {") == 6, "action ownership has changed"
 for spacing in (4, 7, 10, 16):
-    for rows in (3, 5):
+    for rows in (3, 6):
         height = 2 * 10 + 24 + spacing + rows * 40 + (rows - 1) * spacing
         required = 2 * 10 + 24 + spacing + rows * 40 + (rows - 1) * spacing
         assert height >= required and height > 154

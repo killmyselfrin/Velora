@@ -129,8 +129,8 @@ QtObject {
             ]
         },
         screenshot: {
-            title: qsTr("Region capture"),
-            description: qsTr("Selected regions are always copied to the clipboard."),
+            title: qsTr("Screenshot"),
+            description: qsTr("Copy a selection or an entire display to the clipboard."),
             entries: [
                 { type: "toggle", key: "captureSave", label: qsTr("Save a PNG copy"), detail: qsTr("Store captures in the Screenshots folder under Pictures") },
                 { type: "toggle", key: "captureNotification", label: qsTr("Capture notification"), detail: qsTr("Notify when the image is copied") }

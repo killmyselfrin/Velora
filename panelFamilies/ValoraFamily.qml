@@ -17,6 +17,7 @@ Scope {
     // lazily creating it only after the About page is opened.
     readonly property bool updaterAutomatic: ValoraUpdater.automaticUpdates
     Binding { target: ValoraFocusTime; property: "locked"; value: ValoraState.screenLocked }
+    Binding { target: ValoraRecorder; property: "blocked"; value: ValoraState.screenLocked || ValoraState.authenticating }
 
     Binding { target: ValoraNotifications; property: "focusActive"; value: ValoraState.focusDeadline > 0 }
     Timer {

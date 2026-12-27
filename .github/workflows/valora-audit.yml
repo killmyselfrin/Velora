@@ -99,6 +99,7 @@ jobs:
           bash -n scripts/region-ocr.sh
           bash -n scripts/region-search.sh
           bash -n scripts/install-deps.sh
+          bash -n scripts/screenshot.sh
           bash -n scripts/videos/record.sh
           bash -n install.sh
           bash -n install-valora.sh
@@ -285,8 +286,8 @@ jobs:
             [[ -e "$path" ]] || { echo "Missing integration path: $path" >&2; exit 1; }
           done
 
-          jq -e '.schemaVersion == 18' defaults/native.json >/dev/null || {
-            echo 'defaults/native.json is not Valora schema v18.' >&2
+          jq -e '.schemaVersion == 19' defaults/native.json >/dev/null || {
+            echo 'defaults/native.json is not Valora schema v19.' >&2
             exit 1
           }
 

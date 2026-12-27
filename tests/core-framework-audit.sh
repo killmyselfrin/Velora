@@ -84,7 +84,7 @@ if rg -n '^import qs\.|\bDirectories\.' "$paths"; then
   fail 'ValoraPaths depends on inherited path framework'
 fi
 
-rg -q 'schemaVersion:[[:space:]]*18' "$config" || fail 'ValoraConfig schema is not v18'
+rg -q 'schemaVersion:[[:space:]]*19' "$config" || fail 'ValoraConfig schema is not v19'
 rg -q 'ValoraPaths\.nativeConfigFile' "$config" || fail 'ValoraConfig does not use ValoraPaths'
 if rg -n '\bStandardPaths\.|\bDirectories\.|^import qs$|^import qs\.modules\.common|\bConfig\.' "$config"; then
   fail 'ValoraConfig depends on inherited config/path framework'

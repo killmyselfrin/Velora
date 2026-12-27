@@ -13,9 +13,9 @@ import "ValoraPanelPlacement.js" as Placement
 Scope {
     id: root
 
-    readonly property var activeLayout: ValoraBarModuleRegistry.sanitizeLayout(
+    readonly property var activeLayout: ValoraBarModuleRegistry.sanitizeLayoutForBar(
         ValoraConfig.barVerticalModuleLayout,
-        "vertical"
+        "vertical", ValoraRecorder.ownedRecording
     )
     readonly property bool showDateConfigured: ValoraConfig.barShowDate
 
@@ -45,7 +45,7 @@ Scope {
 
             property bool superShow: false
             readonly property bool autoHide: ValoraConfig.barAutoHide
-            readonly property bool mustShow: !autoHide || hoverRegion.containsMouse || superShow
+            readonly property bool mustShow: !autoHide || hoverRegion.containsMouse || superShow || ValoraRecorder.ownedRecording
             readonly property var hyprMonitor: Hyprland.monitorFor(barWindow.screen)
             readonly property bool monitorHasFullscreen: hyprMonitor?.activeWorkspace?.hasFullscreen ?? false
             readonly property bool monitorHasSpecialOpen: (hyprMonitor?.lastIpcObject?.specialWorkspace?.name ?? "") !== ""

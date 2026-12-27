@@ -452,7 +452,7 @@ echo 'Interactive region capture exercise'
     bad 'wl-paste and sha256sum are required for capture verification'
   else
     before_hash="$(clipboard_image_hash || true)"
-    echo '  Select a region when slurp appears.'
+    echo '  Drag a region in the Valora toolbar or press Enter for the whole display.'
     if ipc region screenshot >/dev/null 2>&1; then
       changed=0
       for _ in $(seq 1 60); do

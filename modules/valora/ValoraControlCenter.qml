@@ -312,6 +312,13 @@ Scope {
 
                         drawer: !root.expanded
                         expanded: root.expanded
+                        recording: ValoraRecorder.ownedRecording
+                        onCaptureRequested: {
+                            if (ValoraRecorder.busy)
+                                ValoraRecorder.stop()
+                            else
+                                panelWindow.openTransient("regionSelector")
+                        }
                         onLayoutRequested: {
                             root.expanded = !root.expanded
                             panelScroll.contentY = 0
@@ -442,7 +449,17 @@ Scope {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: implicitHeight
 
+                                recording: ValoraRecorder.ownedRecording
+                                elapsed: ValoraRecorder.elapsedText
                                 onScreenshotRequested: panelWindow.openTransient("regionSelector")
+                                onRecordingRequested: {
+                                    if (ValoraRecorder.busy) {
+                                        ValoraRecorder.stop()
+                                    } else {
+                                        panelWindow.hide()
+                                        Qt.callLater(() => ValoraRecorder.startRegion(false))
+                                    }
+                                }
                                 onTranslatorRequested: panelWindow.openSurface("screenTranslator")
                                 onOskRequested: panelWindow.openTransient("osk")
                                 onWallpaperRequested: panelWindow.openSurface("wallpaper")

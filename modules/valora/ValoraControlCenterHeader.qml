@@ -12,6 +12,8 @@ Item {
     required property string dateText
 
     property bool expanded: false
+    property bool recording: false
+    signal captureRequested()
     signal layoutRequested()
     signal launcherRequested()
     signal settingsRequested()
@@ -189,6 +191,16 @@ Item {
                         event.accepted = true
                     }
                 }
+            }
+
+            HeaderButton {
+                objectName: "controlCenterCapture"
+                visible: root.drawer
+                icon: root.recording ? "stop_circle" : "screenshot_region"
+                emphasized: root.recording
+                emphasisColor: ValoraTheme.critical
+                Accessible.name: root.recording ? qsTr("Stop recording") : qsTr("Screenshot or recording")
+                onClicked: root.captureRequested()
             }
 
             HeaderButton {

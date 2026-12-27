@@ -284,6 +284,15 @@ QtObject {
         return result
     }
 
+    // Expose an immediate stop target even in a custom bar with no Island.
+    // The editor and the saved composition always keep their original zones.
+    function sanitizeLayoutForBar(value, orientation: string, recording: bool): var {
+        const layout = root.sanitizeLayout(value, orientation)
+        if (recording && !["left", "center", "right"].some(zone => layout[zone].includes("context")))
+            layout.center.unshift("context")
+        return layout
+    }
+
     function zone(layout, zone: string, orientation: string): var {
         const sanitized = root.sanitizeLayout(layout, orientation)
         return sanitized[zone] ?? []

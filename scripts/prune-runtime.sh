@@ -72,6 +72,24 @@ def merge(base, override):
     return override
 
 upgraded = merge(defaults, current)
+# Before v19 regionRecord shipped blank. Give existing installations the new
+# binding once, without stealing a custom shell or application shortcut. A
+# shortcut cleared on v19 or later stays cleared on subsequent upgrades.
+bindings = upgraded.get("keybinds")
+previous = current.get("keybinds", {})
+if (isinstance(current_schema, int) and current_schema < 19
+        and isinstance(bindings, dict) and isinstance(previous, dict)
+        and not str(previous.get("regionRecord", "")).strip()):
+    def keys(combo):
+        aliases = {"WIN": "SUPER", "META": "SUPER"}
+        parts = (part.strip().upper() for part in str(combo).split("+"))
+        return {aliases.get(part, part) for part in parts if part}
+
+    shortcut = defaults.get("keybinds", {}).get("regionRecord", "")
+    used = any(keys(value) == keys(shortcut) for key, value in previous.items()
+               if not key.endswith(("Name", "Command")))
+    bindings["regionRecord"] = "" if used else shortcut
+
 upgraded["schemaVersion"] = target_schema
 config_path.parent.mkdir(parents=True, exist_ok=True)
 temporary = config_path.with_suffix(config_path.suffix + ".tmp")

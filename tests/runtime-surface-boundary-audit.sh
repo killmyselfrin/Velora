@@ -145,7 +145,10 @@ for contract in \
   'name:[[:space:]]*"regionRecord"' \
   'region-search\.sh' \
   'region-ocr\.sh' \
-  'ValoraPaths.*videos/record\.sh'; do
+  'ValoraCaptureOverlay[[:space:]]*\{' \
+  'scripts/screenshot\.sh' \
+  'ValoraRecorder\.startSelected\(' \
+  'ValoraRecorder\.stop\('; do
   rg -q "$contract" modules/valora/ValoraRegionSelector.qml \
     || fail "native region capture lost contract: $contract"
 done

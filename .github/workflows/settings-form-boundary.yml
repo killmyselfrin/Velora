@@ -18,6 +18,14 @@ on:
       - 'modules/valora/ValoraWallpaperStudio.qml'
       - 'modules/valora/ValoraWallpaperSelector.qml'
       - 'modules/valora/ValoraFocusGrab.qml'
+      - 'modules/valora/ValoraRegionSelector.qml'
+      - 'modules/valora/ValoraCaptureOverlay.qml'
+      - 'modules/valora/services/ValoraRecorder.qml'
+      - 'scripts/screenshot.sh'
+      - 'scripts/videos/record.sh'
+      - 'scripts/prune-runtime.sh'
+      - 'tests/test-capture-overlay.py'
+      - 'tests/test-capture-backends.py'
       - 'tests/test-wallpaper-target.py'
       - 'modules/valora/ValoraMaterialYouEditor.qml'
       - 'modules/valora/ValoraTheme.qml'
@@ -109,6 +117,14 @@ on:
       - 'modules/valora/ValoraWallpaperStudio.qml'
       - 'modules/valora/ValoraWallpaperSelector.qml'
       - 'modules/valora/ValoraFocusGrab.qml'
+      - 'modules/valora/ValoraRegionSelector.qml'
+      - 'modules/valora/ValoraCaptureOverlay.qml'
+      - 'modules/valora/services/ValoraRecorder.qml'
+      - 'scripts/screenshot.sh'
+      - 'scripts/videos/record.sh'
+      - 'scripts/prune-runtime.sh'
+      - 'tests/test-capture-overlay.py'
+      - 'tests/test-capture-backends.py'
       - 'tests/test-wallpaper-target.py'
       - 'modules/valora/ValoraMaterialYouEditor.qml'
       - 'modules/valora/ValoraTheme.qml'
@@ -232,6 +248,8 @@ jobs:
           python tests/test-widget-karaoke.py
           python tests/test-media-hud.py
           python tests/test-control-radios.py
+          python tests/test-capture-overlay.py
+          python tests/test-capture-backends.py
           python tests/test-drawer.py
           python tests/test-launcher-results.py
           python tests/test-connection-orbit.py

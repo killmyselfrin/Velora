@@ -82,6 +82,29 @@ Singleton {
         NotificationTimer {}
     }
 
+    // Shell feedback uses the same popups and quiet hours as clients, but
+    // never persists file names, thumbnails or unread badges in history.
+    property int feedbackId: 0
+
+    function dismissFeedback(): void {
+        if (root.feedbackId > 0) root.discardNotification(root.feedbackId)
+        root.feedbackId = 0
+    }
+
+    function transientMessage(title: string, detail: string): void {
+        if (root.popupInhibited) return
+        root.dismissFeedback()
+        const id = ++root.nextId
+        root.feedbackId = id
+        const entry = entryComponent.createObject(root, {
+            notificationId: id, popup: true, isTransient: true,
+            appName: "Valora", summary: title, body: detail, time: Date.now(),
+            timer: timerComponent.createObject(root, { notificationId: id, interval: 3000 })
+        })
+        root.list = [...root.list, entry]
+        root.notify(entry)
+    }
+
     function urgencyName(notification): string {
         let value = "normal"
         if (notification && notification.urgency !== undefined && notification.urgency !== null)

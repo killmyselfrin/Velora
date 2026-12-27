@@ -136,11 +136,15 @@ for contract in \
   'function startFullscreen\(sound\): bool' \
   'function startRegion\(sound\): bool' \
   'function stop\(\): bool' \
+  'recordProcess\.signal\(15\)' \
   'function toggleFullscreen\(sound\): bool' \
   'running: root\.externalRecording && !root\.ownedRecording' \
   'target: "recorder"'; do
   rg -q "$contract" "$RECORDER" || fail "Recorder service lost contract: $contract"
 done
+if rg -n 'pkill|killall' "$RECORD_SCRIPT" "$RECORDER"; then
+  fail 'a screen recording can only stop its own process'
+fi
 rg -q 'exec wf-recorder' "$RECORD_SCRIPT" \
   || fail 'native recorder no longer delegates to the validated recording script'
 
@@ -215,7 +219,8 @@ fi
 for contract in \
   'target: ValoraScenes' \
   'target: ValoraRecorder' \
-  'gameplayRecording: ValoraRecorder\.recording' \
+  'gameplayRecording: ValoraRecorder\.ownedRecording' \
+  'recording: ValoraRecorder\.recording' \
   'sceneAutomatic: ValoraScenes\.autoSceneActive' \
   'sceneRule: ValoraScenes\.activeRule' \
   ': sceneActive \? "scene"' \

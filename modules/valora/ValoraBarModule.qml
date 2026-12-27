@@ -125,6 +125,12 @@ Item {
 
     function activateContextPrimary(): void {
         switch (ValoraContext.mode) {
+        case "recording":
+            if (ValoraRecorder.ownedRecording)
+                ValoraRecorder.stop()
+            else
+                root.requestControlCenter()
+            break
         case "media":
             root.requestTransient("mediaOverlay")
             break
@@ -310,7 +316,8 @@ Item {
                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                 cursorShape: Qt.PointingHandCursor
                 Accessible.role: Accessible.Button
-                Accessible.name: ValoraContext.mode === "idle" ? qsTr("Control Center") : ValoraContext.title
+                Accessible.name: ValoraRecorder.ownedRecording ? qsTr("Stop recording")
+                    : ValoraContext.mode === "idle" ? qsTr("Control Center") : ValoraContext.title
                 Accessible.onPressAction: root.activateContextPrimary()
 
                 onClicked: mouse => {
@@ -457,6 +464,7 @@ Item {
 
         VerticalButton {
             icon: ValoraContext.icon
+            Accessible.name: ValoraRecorder.ownedRecording ? qsTr("Stop recording") : ValoraContext.title
             emphasisColor: ValoraTheme.contextColor(ValoraContext.mode, ValoraContext.eventTone, ValoraScenes.activeSceneId)
             activeColor: Qt.rgba(emphasisColor.r, emphasisColor.g, emphasisColor.b, 0.16)
             activeBorderColor: Qt.rgba(emphasisColor.r, emphasisColor.g, emphasisColor.b, 0.42)

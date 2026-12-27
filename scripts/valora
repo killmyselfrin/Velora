@@ -321,6 +321,7 @@ print_command_report() {
   check_cmd grim grim optional
   check_cmd slurp slurp optional
   check_cmd wf-recorder wf-recorder optional
+  check_cmd pactl libpulse optional
   check_cmd wl-copy wl-clipboard optional
   check_cmd wl-paste wl-clipboard optional
   check_cmd cliphist cliphist optional

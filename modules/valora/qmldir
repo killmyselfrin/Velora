@@ -140,6 +140,7 @@ ValoraMediaLyricsViewport 1.0 ValoraMediaLyricsViewport.qml
 ValoraMediaLyricsStage 1.0 ValoraMediaLyricsStage.qml
 ValoraOverlay 1.0 ValoraOverlay.qml
 ValoraRegionSelector 1.0 ValoraRegionSelector.qml
+ValoraCaptureOverlay 1.0 ValoraCaptureOverlay.qml
 ValoraScreenTranslator 1.0 ValoraScreenTranslator.qml
 ValoraDropShelfPanel 1.0 ValoraDropShelfPanel.qml
 ValoraDropShelfItem 1.0 ValoraDropShelfItem.qml

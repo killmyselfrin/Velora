@@ -35,11 +35,11 @@ Item {
         { key: "taskManager", icon: "browse_activity", category: qsTr("SYSTEM"), label: qsTr("Task Manager"), detail: qsTr("Open the Valora process manager") },
         { key: "osk", icon: "keyboard", category: qsTr("TOOLS"), label: qsTr("On-screen keyboard"), detail: qsTr("Toggle the Valora on-screen keyboard") },
         { key: "screenTranslate", icon: "translate", category: qsTr("TOOLS"), label: qsTr("Screen Translator"), detail: qsTr("Select an area and translate recognized text") },
-        { key: "screenshot", icon: "screenshot_region", category: qsTr("CAPTURE"), label: qsTr("Region screenshot"), detail: qsTr("Select a region and copy the screenshot") },
+        { key: "screenshot", icon: "screenshot_region", category: qsTr("CAPTURE"), label: qsTr("Screenshot"), detail: qsTr("Select an area or copy a whole display") },
         { key: "regionSearch", icon: "image_search", category: qsTr("CAPTURE"), label: qsTr("Region image search"), detail: qsTr("Capture a region for image search") },
         { key: "regionOcr", icon: "document_scanner", category: qsTr("CAPTURE"), label: qsTr("Region OCR"), detail: qsTr("Recognize text inside a selected region") },
-        { key: "regionRecord", icon: "screen_record", category: qsTr("CAPTURE"), label: qsTr("Region recording"), detail: qsTr("Record a selected screen region") },
-        { key: "regionRecordWithSound", icon: "video_camera_back", category: qsTr("CAPTURE"), label: qsTr("Region recording with sound"), detail: qsTr("Record a selected region with audio") }
+        { key: "regionRecord", icon: "screen_record", category: qsTr("CAPTURE"), label: qsTr("Record screen"), detail: qsTr("Select a display or area. Press again to stop.") },
+        { key: "regionRecordWithSound", icon: "video_camera_back", category: qsTr("CAPTURE"), label: qsTr("Record with system audio"), detail: qsTr("Include the speaker output, without microphone input") }
     ]
 
     function copyObject(value): var {

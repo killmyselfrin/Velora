@@ -63,7 +63,7 @@ Visible hosts consume these registries instead of hard-coding product compositio
 
 ## Persistent state and product schema
 
-Valora owns native schema v18 in:
+Valora stores its v19 settings in the following file.
 
 ```text
 ~/.config/valora/native.json
@@ -71,7 +71,7 @@ Valora owns native schema v18 in:
 
 `ValoraConfig.qml` owns runtime serialization and reload behavior. The current persisted product contract covers wallpaper/lock wallpaper, Overview, Dock, horizontal/vertical Bar composition, Quick Controls composition, desktop widgets and widget layout, Theme Library selection, screen frame/corners, hot-corner behavior, OSK, OSD, display/night-light behavior, helper application commands, profile identity and current feature flags. Settings controls resolve into `ValoraConfig` properties rather than writing files directly from visible UI.
 
-The installer seeds `defaults/native.json`. During upgrades, `scripts/prune-runtime.sh` deep-merges an older native document with current defaults before Quickshell starts, preserving existing values and forward-compatible unknown keys while normalizing the document to schema v18.
+The installer seeds `defaults/native.json`. During upgrades, `scripts/prune-runtime.sh` deep-merges an older native document with current defaults before Quickshell starts, preserving existing values and forward-compatible unknown keys while normalizing the document to schema v19. For profiles from v18 or earlier, the installer assigns Super + Shift + R only when region recording was unbound and the combination is free in the Valora profile. Clearing the shortcut after upgrading persists.
 
 The optional `scripts/migrate-legacy-config.py` exists only as an install-time importer for users explicitly migrating supported values from an older shell configuration; it is removed from the installed runtime and is not a runtime dependency.
 
@@ -149,14 +149,26 @@ Privacy state is derived directly from the PipeWire graph in `ValoraPrivacy.qml`
 
 Visible QML should consume these service APIs rather than directly shelling out to compositor/network/audio commands.
 
-## Valora Core foundation (experimental)\n\n`core/` contains the first standalone Rust daemon foundation. It currently\nregisters `org.valora.Core1` on the user session bus and exposes only the\nManager health/version/capability contract. It is not yet installed or started\nby the main installer or Nix package. Existing QML services remain the active\nproduction providers until each replacement API is implemented, validated and\nmigrated independently.\n\nSee [Core architecture](CORE-ARCHITECTURE.md), [Core API](CORE-API.md) and\n[Core development notes](../core/README.md).\n\n## Capture and translation
+## Valora Core foundation (experimental)
 
-Valora-owned scripts provide:
+`core/` contains the first standalone Rust daemon foundation. It currently
+registers `org.valora.Core1` on the user session bus and exposes only the
+Manager health/version/capability contract. It is not yet installed or started
+by the main installer or Nix package. Existing QML services remain the active
+production providers until each replacement API is implemented, validated and
+migrated independently.
 
-- screenshots and region selection with `grim` / `slurp`;
-- region OCR with Tesseract (`eng+rus`) and clipboard output;
+See [Core architecture](CORE-ARCHITECTURE.md), [Core API](CORE-API.md) and
+[Core development notes](../core/README.md).
+
+## Capture and translation
+
+The Valora capture toolbar selects a region in logical screen coordinates or a whole output. Each monitor has its own transparent layer only while the toolbar is open. The shell hides the selection before handing the confirmed target to the local tools.
+
+- screenshot delivery with `grim` and `wl-copy`, with optional private PNG storage;
+- region OCR with `slurp`, Tesseract (`eng+rus`) and clipboard output;
 - image-search handoff through PNG clipboard + Google Lens;
-- recording with `wf-recorder`;
+- recording through `ValoraRecorder`, which owns a single `wf-recorder` helper, tracks elapsed time and waits for MP4 finalization. Optional speaker capture uses a verified `pactl` monitor source;
 - screen translation with Tesseract + `translate-shell`;
 - wallpaper thumbnails with system Python/Pillow, ffmpeg and ImageMagick fallback.
 

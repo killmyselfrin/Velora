@@ -225,7 +225,7 @@ ValoraSurface {
         ValoraIcon {
             anchors.centerIn: parent
             visible: !root.resting && (!root.albumArtAvailable || mediaCover.status !== Image.Ready)
-            text: ValoraContext.icon
+            text: root.showIndicators && root.gameplayRecording ? "screen_record" : ValoraContext.icon
             iconSize: root.priorityMode ? 16 : 15
             fill: root.mediaMode
                 || ValoraContext.mode === "recording"
@@ -251,7 +251,10 @@ ValoraSurface {
 
         Text {
             width: parent.width
-            text: ValoraContext.title
+            // A compact Island can fit the timer but not its translated
+            // prefix. Keep the seconds visible instead of eliding them.
+            text: root.gameplayRecording && parent.width < titleMetrics.advanceWidth
+                ? ValoraRecorder.elapsedText : ValoraContext.title
             textFormat: Text.PlainText
             font.family: ValoraTheme.interfaceFont
             color: ValoraTheme.text

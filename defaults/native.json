@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 18,
+  "schemaVersion": 19,
   "wallpaper": {
     "path": "",
     "directory": "",
@@ -258,7 +258,7 @@
     "screenshot": "SUPER + SHIFT + S",
     "regionSearch": "",
     "regionOcr": "",
-    "regionRecord": "",
+    "regionRecord": "SUPER + SHIFT + R",
     "regionRecordWithSound": "",
     "app1Name": "Application 1",
     "app1Keys": "",
