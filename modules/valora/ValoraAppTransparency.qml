@@ -17,27 +17,27 @@ Flickable {
     contentHeight: body.implicitHeight + 22
     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-    readonly property var rules: ValoraConfig.appTransparency
+    readonly property var rules: ValoraAppBackgrounds.rules
     readonly property var windows: ToplevelManager.toplevels.values.map(window => String(window.appId ?? ""))
         .filter(id => !!Apps.appId(id)).map(id => ({ runningId: id,
             entry: DesktopEntries.byId(id) ?? DesktopEntries.heuristicLookup(id) }))
     readonly property var catalog: Apps.catalog(windows, ValoraSearch.applications.map(entry => ({entry: entry})))
     readonly property var suggestions: Apps.matches(searching ? catalog
-        : catalog.filter(item => item.running && Apps.indexOf(rules, item.appId) < 0), query.text)
+        : catalog.filter(item => item.supported && Apps.indexOf(rules, item.appId) < 0), query.text)
     readonly property bool searching: query.text.trim().length > 0
     property string selected: ""
     property int highlight: 0
     property int initialPercent: 18
-    property bool edited: false
+    readonly property bool supported: !current || !!Apps.adapter(current.appId)
     readonly property var current: rules[Apps.indexOf(rules, selected)] ?? rules[0] ?? null
     readonly property var others: rules.filter(rule => rule.appId !== current?.appId)
     readonly property var app: current ? describe(current.appId) : null
     readonly property int preview: Math.round(slider.shownRatio * slider.to)
-    readonly property int status: ValoraConfig.hyprlandApplyStatus
+    readonly property bool legacy: !!current && !current.background
     readonly property bool full: rules.length >= 64
 
     function describe(id: string): var {
-        return catalog.find(item => item.appId.toLowerCase() === id.toLowerCase())
+        return catalog.find(item => Apps.identity(item.appId) === Apps.identity(id))
             ?? { appId: id, icon: "", name: id, running: false }
     }
 
@@ -49,32 +49,28 @@ Flickable {
 
     function select(id: string): void {
         if (!Apps.appId(id)) return
-        if (Apps.indexOf(rules, id) < 0) {
-            if (root.full) return
-            ValoraConfig.appTransparency = Apps.sanitize([{appId: id, percent: root.initialPercent}].concat(rules))
-            root.edited = true
+        const index = Apps.indexOf(rules, id)
+        if (index < 0) {
+            if (root.full || !Apps.adapter(id)) return
+            ValoraAppBackgrounds.request(id, initialPercent)
         }
         root.selected = id
         query.clear()
         root.contentY = 0
-        slider.forceActiveFocus()
+        Qt.callLater(() => {
+            if (root.supported) slider.forceActiveFocus()
+            else clearRule.forceActiveFocus()
+        })
     }
 
     function setPercent(value: int): void {
-        if (!current) {
-            initialPercent = value
-            return
-        }
-        if (current.percent === value) return
-        const id = current.appId
-        ValoraConfig.appTransparency = rules.map(rule => rule.appId === id
-            ? { appId: id, percent: value } : rule)
-        root.edited = true
+        if (!current) initialPercent = value
+        else if (supported && (legacy || current.percent !== value))
+            ValoraAppBackgrounds.request(current.appId, value)
     }
 
     function remove(id: string): void {
-        ValoraConfig.appTransparency = rules.filter(rule => rule.appId !== id)
-        root.edited = true
+        ValoraAppBackgrounds.request(id, -1)
         if (selected === id) selected = ""
         root.focusSearch()
     }
@@ -150,11 +146,20 @@ Flickable {
             }
         }
 
+        Caption {
+            visible: !!ValoraAppBackgrounds.error
+            text: ValoraAppBackgrounds.error
+        }
+        Caption {
+            visible: !root.current || root.searching
+            text: qsTr("Only the background fades. Selecting Kitty, foot, Ghostty or Alacritty updates its own configuration.")
+        }
+
         ValoraSurface {
             id: sample
             visible: !root.searching
             Layout.fillWidth: true
-            implicitHeight: Math.max(124, editor.implicitHeight + 28)
+            implicitHeight: Math.max(142, editor.implicitHeight + 28)
             showSheen: false
             showInnerRim: false
             border.color: ValoraTheme.borderFaint
@@ -166,10 +171,11 @@ Flickable {
                     id: previewTile
                     Layout.preferredWidth: Math.min(170, sample.width * 0.33)
                     Layout.fillHeight: true
-                    visible: sample.width > 450
+                    visible: sample.width > 450 && root.supported
                     clip: true
                     Image {
                         anchors.fill: parent
+                        id: previewWall
                         readonly property string wallpaper: ValoraConfig.wallpaperPath
                         source: previewTile.visible ? ValoraPaths.fileUrl(wallpaper && !ValoraWallpapers.isVideo(wallpaper)
                             ? wallpaper : ValoraPaths.defaultWallpaperPath) : ""
@@ -182,13 +188,13 @@ Flickable {
                         width: parent.width * 0.76
                         height: parent.height * 0.72
                         radius: ValoraTheme.radiusSmall
-                        opacity: 1 - root.preview / 100
-                        color: ValoraTheme.presetSurfaceDeep
+                        objectName: "backgroundPreview"
+                        color: Qt.alpha(ValoraTheme.presetSurfaceDeep, 1 - root.preview / 100)
                         border.color: ValoraTheme.borderStrong
                         Column {
-                            anchors.fill: parent
-                            anchors.margins: 10
-                            spacing: 7
+                            anchors.centerIn: parent
+                            width: parent.width - 18
+                            spacing: 5
                             Row {
                                 spacing: 4
                                 Repeater {
@@ -197,9 +203,24 @@ Flickable {
                                 }
                             }
                             Rectangle { width: parent.width; height: 1; color: ValoraTheme.borderStrong }
-                            Rectangle { width: parent.width * 0.65; height: 4; radius: 2; color: ValoraTheme.accent }
-                            Rectangle { width: parent.width * 0.86; height: 3; radius: 2; color: ValoraTheme.textMuted }
-                            Rectangle { width: parent.width * 0.48; height: 3; radius: 2; color: ValoraTheme.textFaint }
+                            Row {
+                                spacing: 6
+                                Image {
+                                    width: 26; height: 26
+                                    source: previewWall.source
+                                    fillMode: Image.PreserveAspectCrop
+                                    sourceSize: Qt.size(76, 76)
+                                    asynchronous: true
+                                }
+                                Text {
+                                    objectName: "opaquePreviewText"
+                                    text: "Aa"
+                                    font.family: ValoraTheme.interfaceFont
+                                    font.weight: Font.DemiBold
+                                    font.pixelSize: 20
+                                    color: ValoraTheme.text
+                                }
+                            }
                         }
                     }
                 }
@@ -229,11 +250,20 @@ Flickable {
                             color: ValoraTheme.text
                         }
                         Text {
+                            visible: root.supported
                             text: root.preview + "%"
                             color: ValoraTheme.accent
                             font.family: ValoraTheme.interfaceFont
                             font.weight: Font.DemiBold
                             font.pixelSize: 15
+                        }
+                        ValoraIconButton {
+                            id: activate
+                            icon: "check"
+                            visible: root.legacy && root.supported
+                            Accessible.name: qsTr("Apply to the background only")
+                            ValoraHint { visible: activate.hovered && activate.visible; text: activate.Accessible.name }
+                            onClicked: root.setPercent(root.current.percent)
                         }
                         ValoraIconButton {
                             id: clearRule
@@ -247,12 +277,15 @@ Flickable {
                         }
                     }
                     Caption {
-                        text: root.app ? (root.app.name.toLowerCase() !== root.app.appId.toLowerCase()
-                            ? root.app.appId : qsTr("All windows of this app"))
-                            : qsTr("Choose an app above to apply this transparency.")
+                        text: !root.supported ? qsTr("Inactive. This app has no separate background control in Valora.")
+                            : root.legacy ? qsTr("Old rule paused. Press the check mark to apply it to the background only.")
+                            : !root.app ? qsTr("Set the amount, then choose an app.")
+                            : ValoraAppBackgrounds.busy ? qsTr("Saving background…")
+                            : qsTr("Reopen the app to see changes. Removing this rule restores the previous setting.")
                     }
                     ValoraSlider {
                         id: slider
+                        visible: root.supported
                         objectName: "appTransparencySlider"
                         Layout.fillWidth: true
                         Layout.topMargin: 5
@@ -261,7 +294,7 @@ Flickable {
                         stepSize: 1
                         wheelEnabled: false
                         value: root.current?.percent ?? root.initialPercent
-                        Accessible.name: qsTr("App transparency")
+                        Accessible.name: qsTr("Background transparency")
                         onActiveFocusChanged: if (activeFocus) root.reveal(sample)
                         onCommitted: value => root.setPercent(value)
                     }
@@ -270,17 +303,8 @@ Flickable {
         }
 
         Caption {
-            visible: !root.searching && (root.rules.length || root.edited)
-                && (ValoraConfig.applyingHyprland || root.status !== 0)
-            text: ValoraConfig.applyingHyprland ? qsTr("Applying window rules…")
-                : root.status === 2 ? qsTr("Could not save the settings file.")
-                : root.status === 3 ? qsTr("Hyprland integration is missing. Run the Valora installer to enable it.")
-                : root.status === 4 ? qsTr("Saved. Rules take effect in your next Hyprland session.")
-                : qsTr("Hyprland could not apply the window rules.")
-        }
-        Caption {
             visible: !root.searching && root.suggestions.length > 0
-            text: qsTr("Open windows")
+            text: qsTr("Available backgrounds")
         }
         Repeater {
             id: offers
@@ -290,8 +314,8 @@ Flickable {
                 required property int index
                 app: modelData
                 highlighted: query.activeFocus && root.highlight === index
-                description: modelData.manual ? qsTr("Use this window class")
-                    : modelData.running ? qsTr("Open now") : modelData.appId
+                description: !modelData.supported ? qsTr("Background unavailable")
+                    : modelData.running ? qsTr("Open now") : qsTr("Background only")
                 onChosen: root.select(modelData.appId)
             }
         }
@@ -316,7 +340,7 @@ Flickable {
                 app: root.describe(rule?.appId ?? "")
                 saved: true
                 highlighted: false
-                description: app.name.toLowerCase() !== app.appId.toLowerCase() ? app.appId : ""
+                description: rule?.background ? qsTr("Background only") : qsTr("Paused")
                 onChosen: root.select(app.appId)
             }
         }
@@ -342,7 +366,7 @@ Flickable {
         Layout.fillWidth: true
         implicitHeight: 44
         active: highlighted
-        enabled: !!existing || !root.full
+        enabled: !!existing || (!root.full && !!Apps.adapter(app.appId))
         hovered: hit.containsMouse || activeFocus
         border.color: activeFocus ? ValoraTheme.accent : active ? ValoraTheme.accentBorder : "transparent"
         showSheen: false
@@ -404,7 +428,7 @@ Flickable {
             }
             ValoraIcon {
                 visible: !row.saved
-                text: row.existing ? "tune" : "add"
+                text: !row.enabled ? "info" : row.existing ? "tune" : "add"
                 color: ValoraTheme.accent
                 iconSize: 20
             }

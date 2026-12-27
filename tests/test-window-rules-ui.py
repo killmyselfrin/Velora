@@ -45,8 +45,29 @@ Item { property string iconSource; property int iconSize; property color fallbac
         function byId(id) { return null }
         function heuristicLookup(id) { return null }
     """)
-    single(folder, "ToplevelManager", 'property var toplevels: ({values: [{appId: "demo.Editor"}]})')
+    single(folder, "ToplevelManager", 'property var toplevels: ({values: [{appId: "demo.Editor"}, {appId: "foot"}]})')
     module = folder / "qs/modules/valora"
+    shutil.copy(source / "config/AppTransparency.js", module / "config")
+    # Keep the actual job queue, success/error handling and saved settings.
+    # Only replace the Quickshell process boundary.
+    service = (source / "services/ValoraAppBackgrounds.qml").read_text()
+    service = service.split("Singleton {", 1)[1].split("    Process {", 1)[0]
+    service = service.replace('Quickshell.shellPath("scripts/app_backgrounds.py")', '"helper"')
+    single(module / "services", "ValoraAppBackgrounds", service + """
+        property int writes: 0
+        property int outcome: 0
+        property bool hold: false
+        property QtObject worker: QtObject {
+            function exec(args) {
+                ++root.writes
+                if (!root.hold) root.finish(root.outcome)
+            }
+        }
+    """)
+    svc = module / "services/ValoraAppBackgrounds.qml"
+    svc.write_text(svc.read_text().replace("import QtQuick", """import QtQuick
+import qs.modules.valora.config
+import "../config/AppTransparency.js" as Apps"""))
     single(module / "services", "ValoraUiFeedback", "function play(name) {}")
     config = module / "config/ValoraConfig.qml"
     config.write_text(config.read_text().rstrip()[:-1] + """
@@ -56,15 +77,30 @@ Item { property string iconSource; property int iconSize; property color fallbac
         property string wallpaperPath: ""
     }""")
     single(module / "config", "ValoraPaths", 'property string defaultWallpaperPath: ""; function fileUrl(s) { return "" }')
-    single(module / "services", "ValoraSearch", 'property var applications: [{id:"f", name:"Firefox", startupClass:"firefox"}]')
+    single(module / "services", "ValoraSearch", 'property var applications: [{id:"f", name:"Firefox", startupClass:"firefox"}, {id:"kitty", name:"Kitty"}]')
     single(module / "services", "ValoraWallpapers", "function isVideo(path) { return false }")
     (folder / "Check.qml").write_text("""
 import QtQuick
 import qs.modules.valora.config
+import qs.modules.valora.services
 ValoraAppearanceStudio {
     width: 650
     height: 410
     property string snapshot: JSON.stringify(ValoraConfig.appTransparency)
+    property int writes: ValoraAppBackgrounds.writes
+    function exerciseQueue(): bool {
+        const jobs = ValoraAppBackgrounds
+        jobs.hold = true
+        jobs.request("kitty", 15)
+        jobs.request("kitty", 25)
+        jobs.request("kitty", 35)
+        if (!jobs.active || jobs.queue.length !== 1 || jobs.rules[0].percent !== 35) return false
+        jobs.finish(0)
+        jobs.startNext()
+        if (ValoraConfig.appTransparency[0].percent !== 15 || jobs.active.percent !== 35) return false
+        jobs.finish(2)
+        return !jobs.busy && !!jobs.error && jobs.rules[0].percent === 15
+    }
     Component.onCompleted: goTo("appTransparency")
 }
 """)
@@ -83,20 +119,32 @@ ValoraAppearanceStudio {
     for key in (Qt.Key_F, Qt.Key_I, Qt.Key_R, Qt.Key_Return):
         QTest.keyClick(view, key)
     QTest.qWait(80)
-    assert slider.hasActiveFocus() and page.property("snapshot") == '[{"appId":"firefox","percent":18}]'
+    assert field.hasActiveFocus() and page.property("snapshot") == "[]"
+    assert page.property("writes") == 0
+    field.setProperty("text", "kit")
+    QTest.keyClick(view, Qt.Key_Return)
+    QTest.qWait(70)
+    assert slider.hasActiveFocus() and page.property("snapshot") == '[{"appId":"kitty","percent":18,"background":true}]'
+    assert page.property("writes") == 1
     QTest.mousePress(view, Qt.LeftButton, Qt.NoModifier, pos(slider, 0.25))
     QTest.mouseMove(view, pos(slider, 0.74))
     QTest.qWait(40)
     assert slider.property("shownRatio") > 0.7 and slider.property("value") == 18
+    preview = page.findChild(QQuickItem, "backgroundPreview")
+    label = page.findChild(QQuickItem, "opaquePreviewText")
+    assert page.property("writes") == 1 and preview.opacity() == label.opacity() == 1
+    assert 0.45 < preview.property("color").alphaF() < 0.51
     QTest.mouseRelease(view, Qt.LeftButton, Qt.NoModifier, pos(slider, 0.74))
     value = slider.property("value")
-    assert 50 <= value <= 54, value
+    assert 50 <= value <= 54 and page.property("writes") == 2, value
     QTest.keyClick(view, Qt.Key_Right)
     assert slider.property("value") == value + 1
     QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, pos(page.findChild(QQuickItem, "removeCurrentRule")))
     assert page.property("snapshot") == "[]"
     QTest.keyClick(view, Qt.Key_Return)
-    assert "demo.Editor" in page.property("snapshot")
+    assert "foot" in page.property("snapshot")
+    QTest.qWait(20)
+    assert page.exerciseQueue()
     QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPointF(180, 26).toPoint())
     assert not page.property("showWindows")
     QTest.keyClick(view, Qt.Key_End)
@@ -105,4 +153,4 @@ ValoraAppearanceStudio {
     assert not page.property("showWindows")
     assert not warnings, warnings
     view.close()
-print("Appearance tabs, keyboard search and one opacity write on pointer release passed")
+print("Appearance tabs, keyboard search and background-only preview, error recovery and one write on pointer release passed")

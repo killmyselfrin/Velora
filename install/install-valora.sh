@@ -123,6 +123,7 @@ required_runtime=(
   "display-manager/sddm/valora/metadata.desktop"
   "scripts/valora"
   "scripts/uninstall.py"
+  "scripts/app_backgrounds.py"
   "scripts/lock-metrics.py"
   "tests/valora-audit.sh"
   "scripts/import-shell-profile.py"

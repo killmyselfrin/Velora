@@ -77,7 +77,7 @@ Open **Settings → Displays** and select a monitor. Choose **Resolution** and *
 
 Choose **Test changes** and **Keep** within 15 seconds. **Esc**, closing Settings or leaving Displays restores the previous mode. **Save profile** remembers the current mode without switching. **Forget profile** stops restoring it at login, reconnect and Hyprland reload. The profile stores the connector, make, model and settings locally in `~/.config/valora/monitors.json`.
 
-Open **Settings → Appearance → App transparency**. Type an app name, select a running window or enter its exact Hyprland class. Use the slider to preview 0–70% transparency over your wallpaper. Releasing it saves the value for every window of that class. The trash button removes Valora’s rule. If a launcher uses a different name, pick the running window.
+Open **Settings → Appearance → App transparency**. Select Kitty, foot, Ghostty or Alacritty and adjust the background from 0 to 70%. Text and images keep their own opacity. Valora writes the terminal’s local configuration when you select it or release the slider. Reopen the app to see changes. The trash button restores the previous setting. Old window rules are paused, and unsupported apps stay unchanged.
 
 At the bottom of **Appearance → Shell style → Window material**, choose Solid, Blur, Liquid glass, Satin or Prism. Adjust blur and tint, then tune refraction and highlights for glass. The effect samples the current monitor’s wallpaper only. Game Mode turns it off. Software rendering and power saving use a softened background without refraction.
 

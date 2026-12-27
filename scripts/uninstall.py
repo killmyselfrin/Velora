@@ -87,6 +87,18 @@ def main():
                     raise SystemExit(f'Remove the Valora include manually from the linked file: {path}')
                 changes[path] = updated
 
+    backgrounds = []
+    if runtime in files and Path(__file__).with_name('app_backgrounds.py').is_file():
+        from app_backgrounds import ADAPTERS, change
+        for app in ADAPTERS:
+            try:
+                path = change(app, None, dry_run=True)
+            except (OSError, ValueError):
+                print(f'Leaving custom or modified {app} settings untouched.')
+                continue
+            if path:
+                backgrounds.append(app)
+                print('Restore previous background:', path)
     print('Remove:', *files, sep='\n  ')
     for path in changes:
         print('Remove Valora include:', path)
@@ -99,6 +111,11 @@ def main():
         return
     if service in files:
         subprocess.run(['systemctl', '--user', 'disable', '--now', 'valora.service'], check=True)
+    for app in backgrounds:
+        try:
+            change(app, None)
+        except (OSError, ValueError):
+            print(f'Could not restore {app}, keeping its current settings.')
     for path, content in changes.items():
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
             tmp.write(content)

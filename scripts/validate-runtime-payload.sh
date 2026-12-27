@@ -81,6 +81,7 @@ required=(
   panelFamilies/ValoraFamily.qml
   scripts/autostart.sh
   scripts/uninstall.py
+  scripts/app_backgrounds.py
   scripts/fish-theme.sh
   scripts/valora-nocturne.fish
   scripts/cursor-theme.py

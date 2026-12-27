@@ -939,7 +939,6 @@ Singleton {
 
     function hyprlandSignature(): string {
         return JSON.stringify({
-            transparency: AppTransparency.sanitize(root.appTransparency),
             keybinds: root.sanitizeKeybinds(root.keybinds),
             animations: root.sanitizeAnimations(root.animations)
         })
@@ -1325,10 +1324,9 @@ Singleton {
     onBluetoothCommandChanged: scheduleSave()
     onTaskManagerCommandChanged: scheduleSave()
     onChangePasswordCommandChanged: scheduleSave()
-    onAppTransparencyChanged: {
-        scheduleSave()
-        scheduleHyprlandApply()
-    }
+    // App backgrounds are native app preferences. Never reload the
+    // compositor or reconcile monitor profiles for a background edit.
+    onAppTransparencyChanged: scheduleSave()
     onProfileDisplayNameChanged: scheduleSave()
     onProfileAvatarPathChanged: scheduleSave()
     onQuickSliderBrightnessChanged: scheduleSave()
