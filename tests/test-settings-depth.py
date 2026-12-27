@@ -108,6 +108,10 @@ ValoraSettingsDepth {
     property bool deliver: true
     property bool hardware: true
     property bool lowPower: false
+    // Completing an incubating Loader synchronously sets contentReady on
+    // the same stack that evaluates the asynchronous property.
+    property bool finishOnDeadline: false
+    onDeferLoadingChanged: if (finishOnDeadline && !deferLoading) contentReady = true
     Component.onCompleted: {
         ValoraConfig.style = Qt.binding(() => ({settingsTransition: preference}))
         ValoraConfig.ready = Qt.binding(() => available)
@@ -218,6 +222,11 @@ Item {
     assert not get("held") and not get("opened")
     close()
     change(locked=False)
+    change(finishOnDeadline=True, contentReady=False, requested=True)
+    wait_for(lambda: get("reveal") == 1)
+    assert get("contentReady") and not get("deferLoading")
+    close()
+    change(finishOnDeadline=False)
     count = get("captures")
     for option, value in (("animate", False), ("hardware", False), ("lowPower", True),
                           ("game", True), ("recorded", True), ("available", False), ("authenticating", True),
