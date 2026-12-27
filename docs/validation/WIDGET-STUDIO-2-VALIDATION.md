@@ -11,7 +11,7 @@
 5. A narrow toolbar above the desktop contains the widget-type icons, **Reset** for the selected widget, **Hide**, and **Done**. Selecting a hidden type enables it. Click **Done** or press **Escape** to leave edit mode.
 6. The edit grid and full-screen input area are unloaded/disarmed outside edit mode, so normal wallpaper right clicks and widget media controls are restored. Editing also exits on screen lock, fullscreen activation on the edited output, and removal of that monitor.
 
-Only the four existing native widget types (Clock, Media/Context, System, Motto) are currently supported. Settings → Widgets → Free layout continues to offer the older preview-based editor as an optional alternative.
+Test all seven widget types (Clock, Media, System, Vela, Calendar, Weather and Focus Timer). Settings → Widgets → Free layout continues to offer the older preview-based editor as an optional alternative.
 
 ## Test in a live Hyprland session
 
@@ -29,7 +29,7 @@ valora restart
 Then verify:
 
 1. Right-click the wallpaper → **Desktop widgets**. Confirm the popup **disappears** and the grid appears across the real desktop, showing actual widget content. No card gallery/secondary popup should appear.
-2. Drag Clock to a new location and release. Move it again, then resize with the lower-right handle. Test System/Motto/Media too. Confirm live position and scale persist after `valora restart`.
+2. Drag Clock to a new location and release. Move it again, then resize with the lower-right handle. Test System, Weather and Media too. Confirm live position and scale persist after `valora restart`.
 3. Click **Reset** and **Hide** for the selected widget. Click its icon in the toolbar to restore a hidden widget. The other widget positions must remain unchanged.
 4. Choose **Done**, then right-click an empty wallpaper area: the usual compact menu must work. Left-click playback/media controls must work again. Check Escape exit separately.
 5. Switch the saved layout back to **Balanced**, then to **Free**: the previous rail order and individually saved free positions must be preserved.

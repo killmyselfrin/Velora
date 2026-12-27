@@ -23,8 +23,7 @@ In **Settings → Widgets**, scroll to **Widget Library** and select
 Classic, Minimal, or Aurora for Clock, Music, or System independently.
 Changes are reflected in the existing desktop slot and survive shell restarts.
 The `Style` button in **right-click desktop → Desktop widgets** edit mode
-cycles Classic → Minimal → Aurora on the selected slot (disabled for Motto).
-The original Motto widget is unchanged.
+cycles Classic → Minimal → Aurora on the selected clock, player or system widget.
 
 The setting lives under `desktopWidgets.styles` in
 `~/.config/valora/native.json`. Schema **v15** adds the keys without

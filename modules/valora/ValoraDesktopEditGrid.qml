@@ -51,7 +51,7 @@ Item {
     property int category: -1
     readonly property var categories: [
         { title: qsTr("Time and date"), icon: "schedule", ids: ["clock", "calendar", "timer"] },
-        { title: qsTr("Personal"), icon: "spa", ids: ["vela", "motto", "context"] },
+        { title: qsTr("Personal"), icon: "spa", ids: ["vela", "context"] },
         { title: qsTr("System"), icon: "tune", ids: ["system", "weather"] }
     ]
 

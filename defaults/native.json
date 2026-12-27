@@ -193,7 +193,6 @@
     "showClock": true,
     "showContext": true,
     "showSystem": true,
-    "showMotto": true,
     "composition": {
       "primary": [
         "clock",
@@ -203,7 +202,6 @@
       ],
       "secondary": [
         "system",
-        "motto",
         "calendar",
         "weather"
       ]

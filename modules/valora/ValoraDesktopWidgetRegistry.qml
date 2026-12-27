@@ -7,12 +7,12 @@ import QtQuick
 QtObject {
     id: root
 
-    readonly property var widgetIds: ["clock", "context", "system", "motto", "vela", "calendar", "weather", "timer"]
+    readonly property var widgetIds: ["clock", "context", "system", "vela", "calendar", "weather", "timer"]
 
     // Reserve the largest face of each player. Shrinking a face around a
     // normalized position always keeps it inside the same reserved space.
     function faceHeight(id: string, compact: bool): real {
-        const heights = { clock: 154, context: 176, system: 122, motto: 40 }
+        const heights = { clock: 154, context: 176, system: 122 }
         return (compact ? heights[id] : undefined) ?? root.definition(id)?.freeHeight ?? 120
     }
 
@@ -33,10 +33,10 @@ QtObject {
         const bottom = Math.max(edge, config.barBottom ? bar : 0, config.dockEnabled ? config.dockHeight + 4 : 0)
         const room = height - top - bottom
         const columns = width >= 1000
-            ? [["clock", "context"], ["vela", "timer"], ["calendar", "weather", "system", "motto"]]
+            ? [["clock", "context"], ["vela", "timer"], ["calendar", "weather", "system"]]
             : config.desktopWidgetVela
-                ? [["clock", "context", "timer", "motto"], ["vela", "calendar", "weather", "system"]]
-                : [["clock", "context", "timer"], ["calendar", "weather", "system", "motto"]]
+                ? [["clock", "context", "timer"], ["vela", "calendar", "weather", "system"]]
+                : [["clock", "context", "timer"], ["calendar", "weather", "system"]]
         const stacks = columns.map(ids => {
             const faces = ids.map(id => root.definition(id)).filter(face => config[face.key])
             return {
@@ -138,17 +138,6 @@ QtObject {
             freeWidth: 264, freeHeight: 86, icon: "timer",
             title: qsTr("Focus timer"), detail: qsTr("Start or pause a 25-minute session"),
             preferredZone: "primary"
-        },
-        motto: {
-            id: "motto",
-            key: "desktopWidgetMotto",
-            source: "ValoraDesktopMottoWidget.qml",
-            freeWidth: 278,
-            freeHeight: 46,
-            icon: "spa",
-            title: qsTr("Quiet motto"),
-            detail: qsTr("A small ambient motto card"),
-            preferredZone: "secondary"
         }
     })
 

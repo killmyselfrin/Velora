@@ -72,6 +72,17 @@ Window {
             const hit = desktop.freeHitRect("context")
             switch (step++) {
             case 0:
+                const legacy = config.sanitizeDesktopWidgetComposition({
+                    primary: ["timer", "motto", "context"], secondary: ["motto", "vela", "timer", "clock"]
+                })
+                const positions = config.sanitizeDesktopWidgetFreePlacements({
+                    motto: {x: 0.7}, timer: {x: 0.1, y: 0.3, size: 0.8}
+                })
+                win.check(legacy.primary.join() === "timer,context"
+                    && legacy.secondary.join() === "vela,clock,system,calendar,weather"
+                    && positions.timer.x === 0.1 && positions.timer.size === 0.8
+                    && !positions.motto && Object.keys(positions).length === 7
+                    && !ValoraDesktopWidgetRegistry.definition("motto"), "old profile lost layout")
                 for (const [w,h] of [[800,540],[1280,720],[1920,1080]])
                     for (const mode of ["top", "bottom", "left", "right"])
                         for (const zoom of [0.8, 1, 1.25])
@@ -148,7 +159,8 @@ with tempfile.TemporaryDirectory() as directory:
     config = folder / "qs/modules/valora/config/ValoraConfig.qml"
     native = (source / "config/ValoraConfig.qml").read_text()
     placements = native[native.index("function defaultDesktopWidgetFreePlacements"):
-                        native.index("function sanitizeDesktopWidgetZone")]
+                        native.index("function defaultStyle")]
+    composition = native[native.index("function defaultDesktopWidgetComposition"):native.index("function defaultDesktopWidgetStyles")]
     clamp = native[native.index("function clampNumber"):native.index("function sanitizeMediaOverlayPosition")]
     config.write_text(config.read_text().rstrip()[:-1] + """
         id: root
@@ -167,9 +179,9 @@ with tempfile.TemporaryDirectory() as directory:
         property bool playing: false
         property var desktopWidgetFreeLayouts: ({})
         property var desktopWidgetComposition: ({ primary: ["context"], secondary: [] })
-        function sanitizeDesktopWidgetComposition(value) { return value }
+
         function desktopWidgetStyle(id) { return "classic" }
-    """ + placements + clamp + "\n}")
+    """ + composition + placements + clamp + "\n}")
     (folder / "ValoraDesktopContextWidget.qml").write_text("""
 import QtQuick
 import qs.modules.valora.config

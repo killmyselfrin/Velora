@@ -52,7 +52,6 @@ ValoraDesktopVelaWidget 1.0 ValoraDesktopVelaWidget.qml
 ValoraDesktopCalendarWidget 1.0 ValoraDesktopCalendarWidget.qml
 ValoraDesktopWeatherWidget 1.0 ValoraDesktopWeatherWidget.qml
 ValoraDesktopTimerWidget 1.0 ValoraDesktopTimerWidget.qml
-ValoraDesktopMottoWidget 1.0 ValoraDesktopMottoWidget.qml
 ValoraDesktopWidgetLayoutStudio 1.0 ValoraDesktopWidgetLayoutStudio.qml
 ValoraFreeWidgetStudio 1.0 ValoraFreeWidgetStudio.qml
 ValoraOverview 1.0 ValoraOverview.qml

@@ -179,7 +179,6 @@ Singleton {
     property bool desktopWidgetCalendar: false
     property bool desktopWidgetWeather: false
     property bool desktopWidgetTimer: false
-    property bool desktopWidgetMotto: true
     property var desktopWidgetComposition: root.defaultDesktopWidgetComposition()
     // Per-monitor positions are used only by the opt-in free layout.
     property var desktopWidgetFreeLayouts: ({})
@@ -374,7 +373,7 @@ Singleton {
     function defaultDesktopWidgetComposition(): var {
         return {
             primary: ["clock", "context", "vela", "timer"],
-            secondary: ["system", "motto", "calendar", "weather"]
+            secondary: ["system", "calendar", "weather"]
         }
     }
 
@@ -421,8 +420,7 @@ Singleton {
             vela: { x: 0.51, y: 0.19, size: 1.0 },
             calendar: { x: 0.96, y: 0.12, size: 1.0 },
             weather: { x: 0.96, y: 0.38, size: 1.0 },
-            timer: { x: 0.5, y: 0.63, size: 1.0 },
-            motto: { x: 0.97, y: 0.87, size: 1.0 }
+            timer: { x: 0.5, y: 0.63, size: 1.0 }
         }
     }
 
@@ -492,7 +490,7 @@ Singleton {
     }
 
     function sanitizeDesktopWidgetZone(value, used): var {
-        const validIds = ["clock", "context", "system", "motto", "vela", "calendar", "weather", "timer"]
+        const validIds = ["clock", "context", "system", "vela", "calendar", "weather", "timer"]
         const input = Array.isArray(value) ? value : []
         const result = []
         for (let i = 0; i < input.length && result.length < validIds.length; ++i) {
@@ -904,7 +902,6 @@ Singleton {
                 showCalendar: root.desktopWidgetCalendar,
                 showWeather: root.desktopWidgetWeather,
                 showTimer: root.desktopWidgetTimer,
-                showMotto: root.desktopWidgetMotto,
                 composition: root.sanitizeDesktopWidgetComposition(root.desktopWidgetComposition),
                 freeLayouts: root.sanitizeDesktopWidgetFreeLayouts(root.desktopWidgetFreeLayouts),
                 styles: root.sanitizeDesktopWidgetStyles(root.desktopWidgetStyles),
@@ -1133,7 +1130,6 @@ Singleton {
         root.assignIfPresent(desktopWidgets, "showCalendar", value => root.desktopWidgetCalendar = Boolean(value))
         root.assignIfPresent(desktopWidgets, "showWeather", value => root.desktopWidgetWeather = Boolean(value))
         root.assignIfPresent(desktopWidgets, "showTimer", value => root.desktopWidgetTimer = Boolean(value))
-        root.assignIfPresent(desktopWidgets, "showMotto", value => root.desktopWidgetMotto = Boolean(value))
         root.assignIfPresent(desktopWidgets, "composition", value => root.desktopWidgetComposition = root.sanitizeDesktopWidgetComposition(value))
         root.assignIfPresent(desktopWidgets, "freeLayouts", value => root.desktopWidgetFreeLayouts = root.sanitizeDesktopWidgetFreeLayouts(value))
         root.assignIfPresent(desktopWidgets, "styles", value => root.desktopWidgetStyles = root.sanitizeDesktopWidgetStyles(value))
@@ -1341,7 +1337,6 @@ Singleton {
     onDesktopWidgetCalendarChanged: scheduleSave()
     onDesktopWidgetWeatherChanged: scheduleSave()
     onDesktopWidgetTimerChanged: scheduleSave()
-    onDesktopWidgetMottoChanged: scheduleSave()
     onDesktopWidgetCompositionChanged: scheduleSave()
     onDesktopWidgetFreeLayoutsChanged: scheduleSave()
     onDesktopWidgetStylesChanged: scheduleSave()
