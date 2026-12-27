@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Shapes
 import Quickshell.Wayland
 import qs.modules.valora.config
 import qs.modules.valora.services
@@ -22,7 +21,7 @@ Item {
     readonly property bool canSample: motion && mode === "desktop" && ValoraConfig.ready
         && opened && !!output && !ValoraState.screenLocked
         && !ValoraContext.recording && !ValoraState.authenticating
-    readonly property int travel: Math.max(1, Math.round(ValoraMotion.relaxed * 2.8))
+    readonly property int travel: Math.max(1, Math.round(ValoraMotion.relaxed * 2.6))
     property var requestedOutput: null
     property bool waiting: false
     property bool started: false
@@ -99,8 +98,8 @@ Item {
     Behavior on reveal {
         enabled: root.motion && ValoraMotion.panelMotionEnabled
         NumberAnimation {
-            duration: root.opened ? Math.round(ValoraMotion.panelEnterDuration * 1.75) : ValoraMotion.panelExitDuration
-            easing.type: root.opened ? ValoraMotion.easeEmphasized : ValoraMotion.easeExit
+            duration: root.opened ? Math.round(ValoraMotion.panelEnterDuration * 2.65) : ValoraMotion.panelExitDuration
+            easing.type: root.opened ? Easing.InOutCubic : ValoraMotion.easeExit
         }
     }
 
@@ -155,7 +154,8 @@ Item {
     Item {
         anchors.fill: parent
         opacity: Math.min(1, root.distance * 8)
-        scale: root.motion ? 1 - 0.055 * root.distance : 1
+        // Make room at the edges, then settle behind the two panels.
+        scale: root.motion ? 1 - 0.108 * root.distance + 0.053 * root.reveal : 1
 
         ShaderEffect {
             id: backdrop
@@ -166,7 +166,7 @@ Item {
             readonly property real curve: ValoraTheme.radiusHero * 1.4
             readonly property real retreat: root.distance
             fragmentShader: Qt.resolvedUrl("shaders/settings-depth.frag.qsb")
-            opacity: 1 - 0.26 * root.distance
+            opacity: 1 - 0.46 * root.distance + 0.20 * root.reveal
         }
         Image {
             anchors.fill: parent
@@ -176,80 +176,6 @@ Item {
             smooth: true
             fillMode: Image.PreserveAspectCrop
             opacity: 0.65
-        }
-    }
-
-    // An indeterminate orbit follows the actual loader. A slow page holds
-    // this mark, while a warm page flows straight into the reveal.
-    Loader {
-        anchors.centerIn: parent
-        active: root.showingLoader
-        opacity: Math.min(1, root.distance * 12) * Math.max(0, 1 - root.reveal / 0.6)
-        scale: root.motion ? 0.9 + 0.1 * Math.min(1, root.distance * 4) + 0.09 * root.reveal : 1
-        sourceComponent: Item {
-            implicitWidth: statusPill.width
-            implicitHeight: 160
-            Accessible.role: Accessible.ProgressBar
-            Accessible.name: statusText.text
-            Rectangle {
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: 110
-                height: width
-                radius: width / 2
-                color: Qt.alpha(ValoraTheme.surfaceDeep, 0.93)
-                border.color: ValoraTheme.borderStrong
-
-                Shape {
-                    anchors.fill: parent
-                    visible: root.motion
-                    ShapePath {
-                        fillColor: "transparent"
-                        strokeColor: ValoraTheme.accent
-                        strokeWidth: 2.5
-                        capStyle: ShapePath.RoundCap
-                        PathAngleArc { centerX: 55; centerY: 55; radiusX: 54; radiusY: 54; startAngle: 198; sweepAngle: 108 }
-                    }
-                    ShapePath {
-                        fillColor: "transparent"
-                        strokeColor: ValoraTheme.accentBlue
-                        strokeWidth: 2.5
-                        capStyle: ShapePath.RoundCap
-                        PathAngleArc { centerX: 55; centerY: 55; radiusX: 54; radiusY: 54; startAngle: 48; sweepAngle: 48 }
-                    }
-                    RotationAnimation on rotation {
-                        running: root.motion && root.showingLoader
-                        from: 0; to: 360
-                        duration: 1080
-                        loops: Animation.Infinite
-                    }
-                }
-                ValoraDesktopVelaWidget {
-                    anchors.centerIn: parent
-                    width: 76
-                    height: 68
-                    flutter: root.motion && root.showingLoader
-                    enabled: false
-                }
-            }
-            Rectangle {
-                id: statusPill
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                width: statusText.implicitWidth + 34
-                height: 34
-                radius: height / 2
-                color: Qt.alpha(ValoraTheme.surfaceDeep, 0.93)
-                border.color: ValoraTheme.borderStrong
-                Text {
-                    id: statusText
-                    anchors.centerIn: parent
-                    text: qsTr("Opening settings…")
-                    font.family: ValoraTheme.interfaceFont
-                    font.pixelSize: 13
-                    font.weight: Font.DemiBold
-                    color: ValoraTheme.text
-                }
-            }
         }
     }
 }

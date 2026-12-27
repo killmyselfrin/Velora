@@ -71,6 +71,7 @@ required=(
   modules/valora/ValoraDesktopStyle.qml
   modules/valora/shaders/liquid.frag.qsb
   modules/valora/ValoraSettingsDepth.qml
+  modules/valora/ValoraSettingsOpening.qml
   modules/valora/shaders/settings-depth.frag.qsb
   modules/valora/ValoraDesktopClockStyles.qml
   modules/valora/ValoraDesktopMediaStyles.qml

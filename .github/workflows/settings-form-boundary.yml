@@ -7,6 +7,7 @@ on:
       - 'modules/valora/ValoraPreferencesHub.qml'
       - 'modules/valora/shaders/settings-depth.frag*'
       - 'tests/test-settings-depth.py'
+      - 'tests/test-settings-navigation.py'
       - 'modules/valora/ValoraDesktop*.qml'
       - 'modules/valora/ValoraFreeWidgetStudio.qml'
       - 'modules/valora/ValoraLyricTiming.js'
@@ -94,6 +95,7 @@ on:
       - 'modules/valora/ValoraPreferencesHub.qml'
       - 'modules/valora/shaders/settings-depth.frag*'
       - 'tests/test-settings-depth.py'
+      - 'tests/test-settings-navigation.py'
       - 'modules/valora/ValoraDesktop*.qml'
       - 'modules/valora/ValoraFreeWidgetStudio.qml'
       - 'modules/valora/ValoraLyricTiming.js'
@@ -205,6 +207,7 @@ jobs:
           export QML=pyside6-qml
           python tests/test-settings-routes.py
           python tests/test-settings-depth.py
+          python tests/test-settings-navigation.py
           python tests/test-time-source.py
           python tests/test-settings-policies.py
           python tests/test-display-settings.py

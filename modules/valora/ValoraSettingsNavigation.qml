@@ -13,6 +13,8 @@ Item {
     property var pages: []
     property int currentPage: 0
     property bool compact: false
+    property bool flyingHome: false
+    readonly property alias homeMark: mark
     readonly property int homeIndex: ValoraSettingsPageRegistry.resolvePageIndex("home")
     readonly property int profileIndex: ValoraSettingsPageRegistry.resolvePageIndex("profile")
 
@@ -108,6 +110,8 @@ Item {
                 anchors.leftMargin: root.compact ? 0 : ValoraTheme.spacing
                 spacing: ValoraTheme.spacing
                 Image {
+                    id: mark
+                    opacity: root.flyingHome ? 0 : 1
                     Layout.preferredWidth: 26
                     Layout.preferredHeight: 26
                     Layout.alignment: Qt.AlignCenter

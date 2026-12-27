@@ -7,7 +7,7 @@ import QtQuick.Layouts
 Item {
     id: root
 
-    property string query: ""
+    property alias query: searchInput.text
     signal dismissed()
     property int currentIndex: 0
     property real maximumResultsHeight: 340
@@ -40,10 +40,15 @@ Item {
         searchInput.selectAll()
     }
 
+    function beginSearch(text: string): void {
+        searchInput.forceActiveFocus()
+        searchInput.text = text
+        searchInput.cursorPosition = text.length
+    }
+
     function clear(): void {
         root.query = ""
         root.currentIndex = 0
-        searchInput.text = ""
     }
 
     function dismiss(): void {
@@ -104,13 +109,7 @@ Item {
                     clip: true
                     activeFocusOnTab: true
                     Accessible.name: qsTr("Search settings")
-                    text: root.query
-
-                    onTextChanged: {
-                        if (root.query !== text)
-                            root.query = text
-                        root.currentIndex = 0
-                    }
+                    onTextChanged: root.currentIndex = 0
 
                     Keys.onPressed: event => {
                         if (event.key === Qt.Key_Down && root.filteredEntries.length > 0) {

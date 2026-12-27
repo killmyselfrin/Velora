@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copy(source / "config/AppTransparency.js", folder / "config")
     (folder / "ValoraThemeCatalog.qml").write_text("""
 import QtQuick
-Item { property bool appearanceOnly; function showIntegration(key) {} }
+Item { objectName: "themeCatalog"; property bool appearanceOnly; function showIntegration(key) {} }
 """)
     (folder / "ValoraAdaptiveIcon.qml").write_text("""
 import QtQuick
@@ -86,6 +86,7 @@ import qs.modules.valora.services
 ValoraAppearanceStudio {
     width: 650
     height: 410
+    showWindows: true
     property string snapshot: JSON.stringify(ValoraConfig.appTransparency)
     property int writes: ValoraAppBackgrounds.writes
     function exerciseQueue(): bool {
@@ -113,6 +114,7 @@ ValoraAppearanceStudio {
     QTest.qWait(120)
     page = view.rootObject()
     assert page and page.property("showWindows"), warnings
+    assert page.findChild(QQuickItem, "themeCatalog") is None
     field = page.findChild(QQuickItem, "appTransparencySearch")
     slider = page.findChild(QQuickItem, "appTransparencySlider")
     assert field.hasActiveFocus()
@@ -147,6 +149,7 @@ ValoraAppearanceStudio {
     assert page.exerciseQueue()
     QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPointF(180, 26).toPoint())
     assert not page.property("showWindows")
+    assert page.findChild(QQuickItem, "themeCatalog")
     QTest.keyClick(view, Qt.Key_End)
     assert page.property("showWindows")
     QTest.keyClick(view, Qt.Key_Home)
