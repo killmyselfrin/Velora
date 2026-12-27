@@ -69,6 +69,7 @@ Item {
                 Text {
                     text: qsTr("Widget Layout")
                     color: ValoraTheme.text
+                    font.family: ValoraTheme.interfaceFont
                     font.pixelSize: 13
                     font.weight: Font.DemiBold
                 }
@@ -77,7 +78,8 @@ Item {
                     Layout.fillWidth: true
                     text: qsTr("Reorder widgets or move them between the primary and secondary desktop rails.")
                     color: ValoraTheme.textMuted
-                    font.pixelSize: 9
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeLabel
                     lineHeight: 1.15
                     wrapMode: Text.WordWrap
                 }
@@ -86,11 +88,18 @@ Item {
             ValoraSurface {
                 Layout.preferredWidth: resetRow.implicitWidth + 22
                 Layout.preferredHeight: 34
-                surfaceRadius: 10
+                surfaceRadius: ValoraTheme.radiusSmall
                 raised: false
                 transparentIdle: true
                 interactive: true
-                hovered: resetMouse.containsMouse
+                hovered: resetMouse.containsMouse || activeFocus
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Reset")
+                Accessible.onPressAction: root.resetLayout()
+                Keys.onReturnPressed: root.resetLayout()
+                Keys.onEnterPressed: root.resetLayout()
+                Keys.onSpacePressed: root.resetLayout()
                 pressed: resetMouse.pressed
                 hoverScale: 1
                 pressedScale: 1
@@ -111,7 +120,8 @@ Item {
                     Text {
                         text: qsTr("Reset")
                         color: resetMouse.containsMouse ? ValoraTheme.text : ValoraTheme.textMuted
-                        font.pixelSize: 9
+                        font.family: ValoraTheme.interfaceFont
+                        font.pixelSize: ValoraTheme.typeLabel
                         font.weight: Font.DemiBold
                     }
                 }
@@ -159,7 +169,7 @@ Item {
         required property var items
 
         Layout.preferredHeight: zoneColumn.implicitHeight + 24
-        surfaceRadius: 12
+        surfaceRadius: ValoraTheme.radius
         raised: false
         showSheen: false
         border.color: ValoraTheme.borderFaint
@@ -204,7 +214,8 @@ Item {
                     Layout.fillWidth: true
                     text: zoneCard.title
                     color: ValoraTheme.text
-                    font.pixelSize: 10
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeLabel
                     font.weight: Font.DemiBold
                 }
 
@@ -221,7 +232,8 @@ Item {
                         anchors.centerIn: parent
                         text: String(zoneCard.items.length)
                         color: ValoraTheme.textMuted
-                        font.pixelSize: 8
+                        font.family: ValoraTheme.interfaceFont
+                        font.pixelSize: ValoraTheme.typeLabel
                         font.weight: Font.DemiBold
                     }
                 }
@@ -231,8 +243,9 @@ Item {
                 visible: zoneCard.items.length === 0
                 Layout.fillWidth: true
                 text: qsTr("This rail is empty")
-                color: ValoraTheme.textFaint
-                font.pixelSize: 9
+                color: ValoraTheme.textMuted
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeLabel
             }
 
             Repeater {
@@ -249,7 +262,7 @@ Item {
 
                     Layout.fillWidth: true
                     Layout.preferredHeight: 50
-                    surfaceRadius: 10
+                    surfaceRadius: ValoraTheme.radiusSmall
                     raised: false
                     showSheen: false
                     border.color: ValoraTheme.borderFaint
@@ -274,7 +287,8 @@ Item {
                                 Layout.fillWidth: true
                                 text: widgetRow.definition?.title ?? widgetRow.widgetId
                                 color: ValoraTheme.text
-                                font.pixelSize: 9
+                                font.family: ValoraTheme.interfaceFont
+                                font.pixelSize: ValoraTheme.typeClock
                                 font.weight: Font.DemiBold
                                 elide: Text.ElideRight
                             }
@@ -282,8 +296,9 @@ Item {
                             Text {
                                 Layout.fillWidth: true
                                 text: widgetRow.definition?.detail ?? ""
-                                color: ValoraTheme.textFaint
-                                font.pixelSize: 8
+                                color: ValoraTheme.textMuted
+                                font.family: ValoraTheme.interfaceFont
+                                font.pixelSize: ValoraTheme.typeLabel
                                 elide: Text.ElideRight
                             }
                         }
@@ -294,6 +309,7 @@ Item {
                             buttonSize: 29
                             iconSize: 13
                             icon: "arrow_upward"
+                            Accessible.name: qsTr("Move %1 up").arg(widgetRow.definition?.title ?? "")
                             transparentIdle: true
                             showSheen: false
                             hoverScale: 1
@@ -307,6 +323,7 @@ Item {
                             buttonSize: 29
                             iconSize: 13
                             icon: "arrow_downward"
+                            Accessible.name: qsTr("Move %1 down").arg(widgetRow.definition?.title ?? "")
                             transparentIdle: true
                             showSheen: false
                             hoverScale: 1
@@ -318,6 +335,7 @@ Item {
                             buttonSize: 29
                             iconSize: 13
                             icon: zoneCard.zone === "primary" ? "arrow_forward" : "arrow_back"
+                            Accessible.name: qsTr("Move %1 to the other column").arg(widgetRow.definition?.title ?? "")
                             transparentIdle: true
                             showSheen: false
                             hoverScale: 1

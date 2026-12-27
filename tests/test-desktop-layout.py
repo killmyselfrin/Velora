@@ -33,6 +33,14 @@ Window {
         }
     }
 
+    function checkCard() {
+        const face = ValoraConfig.activeCard
+        win.check(face && face.materialOpacity === 0.45 && Math.abs(face.color.a - 0.45) < 0.006,
+                  "widget opacity was not applied to the material")
+        for (let item = face.label; item; item = item.parent)
+            win.check(item.opacity === 1, "an ancestor made the widget label transparent")
+    }
+
     function checkPacking(w, h, mode, zoom, vela) {
         const catalog = ValoraDesktopWidgetRegistry
         const options = {
@@ -92,8 +100,10 @@ Window {
                 win.check(!desktop.freeHitRect("missing").width && !desktop.freeHitRect("timer").height,
                           "hidden widget captured a click")
                 config.playing = true
+                config.desktopWidgetsOpacity = 0.45
                 break
             case 1:
+                win.checkCard()
                 win.check(hit.height === 176, "compact player did not acquire its entire hit area")
                 win.width = 1280
                 win.height = 720
@@ -130,6 +140,7 @@ Window {
                 config.playing = true
                 break
             case 7:
+                win.checkCard()
                 win.check(desktop.primaryHitRect.height === 360 && hit.height === 0, "rail not restored")
                 console.log("desktop layout and input checks passed")
                 Qt.quit()
@@ -143,7 +154,7 @@ with tempfile.TemporaryDirectory() as directory:
     folder = Path(directory)
     fixture["prepare"](folder)
     for name in ("ValoraDesktopWidgets.qml", "ValoraDesktopWidgetHost.qml",
-                 "ValoraDesktopWidgetRegistry.qml", "ValoraPanelPlacement.js"):
+                 "ValoraDesktopWidgetRegistry.qml", "ValoraWidgetSurface.qml", "ValoraPanelPlacement.js"):
         shutil.copy(source / name, folder)
     with (folder / "qmldir").open("a") as manifest:
         manifest.write("singleton ValoraDesktopWidgetRegistry 1.0 ValoraDesktopWidgetRegistry.qml\n")
@@ -155,7 +166,9 @@ with tempfile.TemporaryDirectory() as directory:
         property string mediaOverlayOutput: ""
     """)
     motion = folder / "ValoraMotion.qml"
-    motion.write_text(motion.read_text().rstrip()[:-1] + "property int standard: 0\n}")
+    motion.write_text(motion.read_text().rstrip()[:-1] + "property int standard: 0; property bool enabled: false\n}")
+    theme = folder / "ValoraTheme.qml"
+    theme.write_text(theme.read_text().rstrip()[:-1] + "property int radiusHero: 20\n}")
     config = folder / "qs/modules/valora/config/ValoraConfig.qml"
     native = (source / "config/ValoraConfig.qml").read_text()
     placements = native[native.index("function defaultDesktopWidgetFreePlacements"):
@@ -177,6 +190,7 @@ with tempfile.TemporaryDirectory() as directory:
         property bool dockEnabled: true
         property int dockHeight: 68
         property bool playing: false
+        property Item activeCard: null
         property var desktopWidgetFreeLayouts: ({})
         property var desktopWidgetComposition: ({ primary: ["context"], secondary: [] })
 
@@ -185,8 +199,10 @@ with tempfile.TemporaryDirectory() as directory:
     (folder / "ValoraDesktopContextWidget.qml").write_text("""
 import QtQuick
 import qs.modules.valora.config
-Item {
-    property bool compact: false
+ValoraWidgetSurface {
+    readonly property alias label: title
+    Component.onCompleted: ValoraConfig.activeCard = this
+    Text { id: title; text: "Media" }
     readonly property bool emptyFace: !ValoraConfig.playing
     implicitHeight: emptyFace ? 74 : compact ? 176 : 360
 }

@@ -81,7 +81,7 @@ Open **Settings → Appearance → App transparency**. Select Kitty, foot, Ghost
 
 At the bottom of **Appearance → Shell style → Window material**, choose Solid, Blur, Liquid glass, Satin or Prism. Adjust blur and tint, then tune refraction and highlights for glass. The effect samples the current monitor’s wallpaper only. Game Mode turns it off. Software rendering and power saving use a softened background without refraction.
 
-Open **Bar & Dock → Styles** and browse three collections with the arrow buttons. Nocturne places the clock between two floating groups. **Keep my layout** preserves the module order, clock and position. Editing modules enables it automatically. To restore the original layout, turn it off and choose **Mosaic**.
+Open **Bar & Dock → Styles** and browse three collections with the arrow buttons. Nocturne places the clock between two floating groups. **Keep my layout** preserves the module order, clock and position. Editing modules enables it automatically. To restore the original layout, turn it off and choose **Mosaic**. Under **Modules**, drag a row or focus it with **Tab** and use the arrow keys to reorder it or move it across groups.
 
 Under **Bar & Dock → New Year**, try the snow and greeting before enabling the winter theme. Brush the snow off with the pointer. Lights, snow and the greeting have individual switches. The greeting appears once on 1 January at local midnight or at the next available moment before 06:00. Previewing it does not use up the annual greeting. Click or press any key to dismiss.
 
@@ -114,7 +114,7 @@ Valora Nocturne highlights commands, shortens paths and shows Git status, failed
 
 ## Widget editor
 
-Choose the widgets to display in **Settings → Widgets**. Search for **Vela** to enable the butterfly.
+In **Settings → Widgets**, use **Library** to choose widgets, resize them and change the background opacity. Text and album covers stay clear. **Placement** controls the layout and order. **Styles** previews Classic, Minimal and Aurora for the clock, player and system status. Search for **Vela** to enable the butterfly.
 
 Right-click the desktop and choose **Edit widgets**. Pick a category at the bottom. A dot marks widgets already on the desktop. Select one to resize it or change its style where available. The grid button enables 32-pixel snapping. Choose **Done** or press **Esc** to finish.
 

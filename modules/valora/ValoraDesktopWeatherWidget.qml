@@ -3,10 +3,8 @@ import QtQuick
 import QtQuick.Layouts
 import qs.modules.valora.services
 
-ValoraSurface {
-    property bool compact: false
+ValoraWidgetSurface {
     implicitHeight: 88
-    idleColor: ValoraTheme.surfaceRaised
     hovered: mouse.containsMouse
     Accessible.name: qsTr("Weather")
     Accessible.role: Accessible.Button

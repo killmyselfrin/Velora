@@ -246,10 +246,12 @@ for setting in barChromaticFlow barChromaticIntensity barChromaticSeconds; do
   rg -Fq "property " "$config" || fail "config properties missing"
   rg -Fq "root.$setting" "$config" || fail "missing persisted Bar value $setting"
 done
-rg -Fq 'checked: ValoraConfig.barChromaticFlow' "$bar_appearance" \
+rg -Uq 'ValoraSettingsControlRow \{[^}]*type: "toggle", key: "barChromaticFlow"' "$bar_appearance" \
   || fail 'no opt-out toggle in Bar Studio'
-rg -Fq 'ValoraConfig.barChromaticFlow = value' "$bar_appearance" \
-  || fail 'Chromatic Flow toggle is not wired'
+for contract in 'Boolean(root.currentValue)' 'ValoraConfig[entry.key]' 'ValoraConfig[root.entry.key] = value'; do
+  rg -Fq "$contract" modules/valora/ValoraSettingsControlRow.qml \
+    || fail "Chromatic Flow lost the shared toggle contract: $contract"
+done
 rg -Fq 'ValoraConfig.barChromaticIntensity = value' "$bar_appearance" \
   || fail 'Chromatic Flow intensity is not user adjustable'
 rg -Fq 'ValoraConfig.barChromaticSeconds = Math.round(value)' "$bar_appearance" \

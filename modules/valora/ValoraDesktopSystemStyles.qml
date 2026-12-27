@@ -8,13 +8,11 @@ import qs.modules.valora.services
 // Two system-dashboard faces using already resident data sources only.
 // CPU/GPU labels and RAM snapshot are hardware information, not fabricated
 // usage percentages. Network connectivity and volume react to live services.
-ValoraSurface {
+ValoraWidgetSurface {
     id: root
 
-    property bool compact: false
-    property string faceStyle: "minimal"
+    faceStyle: "minimal"
 
-    readonly property bool aurora: faceStyle === "aurora"
     readonly property bool online: ValoraNetwork.wifiConnected || ValoraNetwork.ethernet
     readonly property string connectionName: ValoraNetwork.networkName
         || (ValoraNetwork.ethernet ? qsTr("Ethernet") : qsTr("Offline"))
@@ -22,18 +20,12 @@ ValoraSurface {
         ? qsTr("Muted") : Math.round(ValoraAudio.volume * 100) + "%"
 
     implicitHeight: compact ? 122 : 142
-    surfaceRadius: aurora ? 20 : 12
-    raised: aurora
-    showSheen: aurora
-    idleColor: aurora ? ValoraTheme.surfaceRaised : ValoraTheme.surfaceDeep
-    idleBorderColor: aurora ? ValoraTheme.accentBorder : ValoraTheme.borderFaint
-    clip: true
 
     Rectangle {
         anchors.fill: parent
         visible: root.aurora
         radius: root.surfaceRadius
-        opacity: 0.22
+        opacity: 0.22 * root.materialOpacity
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0; color: ValoraTheme.accentSoft }
@@ -59,7 +51,8 @@ ValoraSurface {
             Text {
                 text: root.aurora ? qsTr("AURORA SYSTEM") : qsTr("SYSTEM STATUS")
                 color: ValoraTheme.textMuted
-                font.pixelSize: 9
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeCaption
                 font.weight: Font.DemiBold
                 font.letterSpacing: 1
             }
@@ -76,7 +69,8 @@ ValoraSurface {
             Text {
                 text: root.online ? qsTr("Online") : qsTr("Offline")
                 color: root.online ? ValoraTheme.success : ValoraTheme.textFaint
-                font.pixelSize: 9
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeCaption
             }
         }
 
@@ -111,14 +105,16 @@ ValoraSurface {
                 Layout.minimumWidth: 0
                 text: ValoraSystemInfo.cpu || qsTr("CPU information unavailable")
                 color: ValoraTheme.textMuted
-                font.pixelSize: 9
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeCaption
                 elide: Text.ElideRight
             }
 
             Text {
                 text: ValoraSystemInfo.memory || qsTr("RAM —")
                 color: root.aurora ? ValoraTheme.accent : ValoraTheme.textFaint
-                font.pixelSize: 9
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeCaption
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
             }
@@ -134,7 +130,7 @@ ValoraSurface {
 
         Layout.fillHeight: true
         Layout.minimumWidth: 0
-        surfaceRadius: 10
+        surfaceRadius: ValoraTheme.radiusSmall
         raised: false
         showSheen: false
         idleColor: ValoraTheme.surfaceSubtle
@@ -157,7 +153,8 @@ ValoraSurface {
                 Text {
                     Layout.fillWidth: true
                     text: tile.title
-                    font.pixelSize: 8
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeCaption
                     color: ValoraTheme.textFaint
                     elide: Text.ElideRight
                 }
@@ -169,6 +166,7 @@ ValoraSurface {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 text: tile.info
+                font.family: ValoraTheme.interfaceFont
                 font.pixelSize: 11
                 font.weight: Font.DemiBold
                 color: ValoraTheme.text

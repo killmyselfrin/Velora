@@ -46,6 +46,7 @@ Item {
                     Layout.leftMargin: 5
                     text: qsTr("Editing layout")
                     color: ValoraTheme.textFaint
+                    font.family: ValoraTheme.interfaceFont
                     font.pixelSize: 12
                     font.weight: Font.Medium
                 }
@@ -104,6 +105,7 @@ Item {
                             Text {
                                 text: modeButton.modelData.label
                                 color: modeButton.selected ? ValoraTheme.text : ValoraTheme.textMuted
+                                font.family: ValoraTheme.interfaceFont
                                 font.pixelSize: 12
                                 font.weight: modeButton.selected ? Font.DemiBold : Font.Medium
                             }

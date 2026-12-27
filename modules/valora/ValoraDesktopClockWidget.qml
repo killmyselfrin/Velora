@@ -5,19 +5,12 @@ import QtQuick.Layouts
 import qs.modules.valora.config
 
 // One minute source drives both faces. No second hand or continuous animation.
-ValoraSurface {
+ValoraWidgetSurface {
     id: root
-    property bool compact: false
     readonly property date now: timeSource.now
     readonly property bool narrow: width < 282
 
     implicitHeight: root.compact ? 154 : 190
-    surfaceRadius: ValoraTheme.radiusHero
-    idleColor: Qt.alpha(ValoraTheme.surfaceDeep, 0.90)
-    idleBorderColor: ValoraTheme.borderFaint
-    showSheen: false
-    showInnerRim: false
-    clip: true
     interactive: true
     hovered: calendarTarget.containsMouse
     pressed: calendarTarget.pressed

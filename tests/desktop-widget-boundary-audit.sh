@@ -353,12 +353,23 @@ if rg -n '^import qs\.services$|^import qs\.modules\.common|AbstractBackgroundWi
   fail 'desktop widgets depend on retired inherited APIs'
 fi
 
-# Validate the actual modern Valora widget face architecture. The visual
-# composition has evolved; do not require obsolete hero labels or sizing.
+# Classic cards have neither a sheen nor an inner rim. Only the Aurora
+# alternatives can enable either treatment, through the shared material.
+material='modules/valora/ValoraWidgetSurface.qml'
+for file in "$clock" "$system" "$context" "$clock_faces" "$music_faces" "$system_faces" \
+            modules/valora/ValoraDesktop{Weather,Calendar,Timer}Widget.qml; do
+  rg -q '^ValoraWidgetSurface \{' "$file" || fail "No shared material on $file"
+  if rg -q '^    (showSheen|showInnerRim):' "$file"; then
+    fail "Widget bypassed shared rim and sheen policy: $file"
+  fi
+done
+for contract in 'property string faceStyle: "classic"' 'readonly property bool aurora: faceStyle === "aurora"' \
+                'showSheen: aurora' 'showInnerRim: aurora'; do
+  rg -Fq "$contract" "$material" || fail "Desktop cards lost material policy: $contract"
+done
+rg -Fq 'property: "materialOpacity"' "$host" || fail 'Widget tint must not fade its contents'
 for contract in \
   'implicitHeight: root.compact ? 154 : 190' \
-  'showSheen: false' \
-  'showInnerRim: false' \
   'readonly property date now: timeSource.now' \
   'running: root.visible' \
   'rotation: root.now.getMinutes() * 6'; do

@@ -153,6 +153,7 @@ ColumnLayout {
             Layout.preferredHeight: 56
             objectName: modelData.key
             entry: modelData
+            standalone: true
             enabled: index === 0 || ValoraConfig.barWinter
             opacity: enabled ? 1 : 0.62
             lastRow: true

@@ -292,7 +292,7 @@ Item {
             height: 28
             color: ValoraTheme.background
             radius: 9
-            Text { id: caption; anchors.centerIn: parent; text: action.label; color: ValoraTheme.text; font.pixelSize: 12 }
+            Text { id: caption; anchors.centerIn: parent; text: action.label; color: ValoraTheme.text; font.family: ValoraTheme.interfaceFont; font.pixelSize: 12 }
         }
     }
 }

@@ -51,6 +51,8 @@ required=(
   modules/valora/ValoraDesktopLyrics.qml
   modules/valora/ValoraLyricTiming.js
   modules/valora/ValoraDesktopWidgets.qml
+  modules/valora/ValoraWidgetSurface.qml
+  modules/valora/ValoraStyleCard.qml
   modules/valora/ValoraDayPanel.qml
   modules/valora/ValoraTimeSource.qml
   modules/valora/ValoraBar{Styles,StyleCard,Winter}.qml

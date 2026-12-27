@@ -211,10 +211,10 @@ QtObject {
         widgets: {
             title: qsTr("Desktop composition"),
             entries: [
-                { type: "toggle", key: "desktopWidgetsEnabled", label: qsTr("Desktop widgets"), detail: qsTr("Show the native widget layer on the wallpaper") },
-                { type: "toggle", key: "desktopWidgetsCompact", label: qsTr("Compact layout"), detail: qsTr("Reduce spacing and card sizes on smaller screens") },
-                { type: "number", key: "desktopWidgetsScale", label: qsTr("Widget scale"), detail: qsTr("Resize the complete desktop composition"), min: 0.75, max: 1.25, step: 0.05 },
-                { type: "number", key: "desktopWidgetsOpacity", label: qsTr("Surface opacity"), detail: qsTr("Blend widgets softly into the wallpaper"), min: 0.45, max: 1.0, step: 0.05 }
+                { type: "toggle", key: "desktopWidgetsEnabled", icon: "widgets", label: qsTr("Desktop widgets"), detail: qsTr("Show all enabled widgets above the wallpaper") },
+                { type: "toggle", key: "desktopWidgetsCompact", icon: "compress", label: qsTr("Compact layout"), detail: qsTr("Reduce spacing and card sizes on smaller screens") },
+                { type: "number", key: "desktopWidgetsScale", label: qsTr("Widget scale"), detail: qsTr("Resize the complete desktop composition"), min: 0.75, max: 1.25, step: 0.05, unit: "percent" },
+                { type: "number", key: "desktopWidgetsOpacity", label: qsTr("Background opacity"), detail: qsTr("Keep text and artwork at full strength"), min: 0.45, max: 1.0, step: 0.05, unit: "percent" }
             ]
         },
         interface: {
@@ -300,6 +300,7 @@ QtObject {
         { section: "general", key: "mediaOverlayGamingAutoHideSeconds", label: qsTr("Gaming auto-hide"), detail: qsTr("Media overlay") },
         { section: "widgets", key: "desktopWidgetsLayout", label: qsTr("Composition preset"), detail: qsTr("Desktop Widgets") },
         { section: "widgets", key: "desktopWidgetComposition", label: qsTr("Widget positions"), detail: qsTr("Desktop Widgets") },
+        { section: "widgets", key: "desktopWidgetStyles", label: qsTr("Widget styles"), detail: qsTr("Desktop Widgets") },
         { section: "preferences", key: "keybinds", label: qsTr("Keyboard shortcuts"), detail: qsTr("Keyboard & Motion") },
         { section: "preferences", key: "motion", label: qsTr("Motion & animations"), detail: qsTr("Keyboard & Motion") },
         { section: "preferences", key: "settingsTransition", label: qsTr("Opening settings"), detail: qsTr("Keyboard & Motion"),

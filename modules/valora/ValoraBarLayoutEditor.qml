@@ -16,7 +16,9 @@ Item {
         ? ValoraConfig.barVerticalModuleLayout
         : ValoraConfig.barModuleLayout
     readonly property var layout: ValoraBarModuleRegistry.sanitizeLayout(sourceLayout, orientation)
-    readonly property int rowHeight: 52
+    readonly property bool sideBySide: width >= 632
+    readonly property int rowHeight: sideBySide ? 44 : 52
+    readonly property int moduleCount: layout.left.length + layout.center.length + layout.right.length
     readonly property int rowGap: 6
     readonly property int pitch: rowHeight + rowGap
     readonly property string availableZone: "__available__"
@@ -29,7 +31,7 @@ Item {
     property var dragInfo: null
     property string dropZone: ""
     property int dropIndex: -1
-    readonly property bool dragging: dragInfo !== null
+    readonly property bool dragging: dragInfo?.area?.drag.active === true
 
     implicitHeight: editorColumn.implicitHeight
 
@@ -90,7 +92,7 @@ Item {
 
     function removeAt(zone: string, index: int): void {
         const next = root.mutableLayout()
-        if (!next[zone] || index < 0 || index >= next[zone].length)
+        if (root.moduleCount <= 1 || !next[zone] || index < 0 || index >= next[zone].length)
             return
         next[zone].splice(index, 1)
         root.commit(next)
@@ -104,6 +106,7 @@ Item {
 
         const next = root.mutableLayout()
         const target = root.zones.includes(zone) ? zone : ValoraBarModuleRegistry.preferredZone(id)
+        if (next[target].length >= 16) return
         const at = index < 0 ? next[target].length : Math.max(0, Math.min(index, next[target].length))
         next[target].splice(at, 0, id)
         root.commit(next)
@@ -118,19 +121,42 @@ Item {
         const next = root.mutableLayout()
         if (!next[sourceZone] || !next[targetZone])
             return
-        if (sourceIndex < 0 || sourceIndex >= next[sourceZone].length)
+        if (sourceIndex < 0 || sourceIndex >= next[sourceZone].length || next[sourceZone][sourceIndex] !== id)
             return
-
-        if (sourceZone === targetZone) {
-            const item = next[sourceZone].splice(sourceIndex, 1)[0]
-            const at = Math.max(0, Math.min(targetIndex, next[sourceZone].length))
-            next[sourceZone].splice(at, 0, item)
-        } else {
-            const item = next[sourceZone].splice(sourceIndex, 1)[0]
-            const at = Math.max(0, Math.min(targetIndex, next[targetZone].length))
-            next[targetZone].splice(at, 0, item)
-        }
+        if (sourceZone !== targetZone && next[targetZone].length >= 16) return
+        next[sourceZone].splice(sourceIndex, 1)
+        const at = Math.max(0, Math.min(targetIndex, next[targetZone].length))
+        if (sourceZone === targetZone && sourceIndex === at) return
+        next[targetZone].splice(at, 0, id)
         root.commit(next)
+    }
+
+    function moveByKey(zone: string, index: int, step: int, across: int): void {
+        const targetNumber = root.zones.indexOf(zone) + across
+        const target = root.zones[targetNumber]
+        if (!target || (target !== zone && root.zoneItems(target).length >= 16)) return
+        const destination = across ? root.zoneItems(target).length : index + step
+        if (destination < 0 || (!across && destination >= root.zoneItems(zone).length)) return
+        root.moveModule(zone, index, root.zoneItems(zone)[index], target, destination)
+        Qt.callLater(() => zoneCards.itemAt(targetNumber)?.focusModule(destination))
+    }
+
+    // Keep the real row in its layout. Moving a row or chip itself used to
+    // leave it displaced after a cancelled drag or a drop outside a zone.
+    function arm(area: Item, mouse, zone: string, index: int, id: string): void {
+        const origin = area.mapToItem(root, mouse.x, mouse.y)
+        dragPreview.x = origin.x - dragPreview.width / 2
+        dragPreview.y = origin.y - dragPreview.height / 2
+        root.dragInfo = { area, zone, index, id }
+    }
+
+    function release(): void {
+        if (!root.dragInfo) return
+        if (root.dragging)
+            dragPreview.Drag.drop()
+        else if (root.dragInfo.zone === root.availableZone)
+            root.addModule(root.dragInfo.id, ValoraBarModuleRegistry.preferredZone(root.dragInfo.id), -1)
+        root.endDrag()
     }
 
     function indexFromPosition(position: real, count: int): int {
@@ -138,14 +164,12 @@ Item {
     }
 
     function commitDrop(targetZone: string): void {
-        if (root.dragInfo && root.dropIndex >= 0)
-            root.moveModule(
-                String(root.dragInfo.zone),
-                Number(root.dragInfo.index),
-                String(root.dragInfo.id),
-                targetZone,
-                root.dropIndex
-            )
+        if (root.dragInfo && root.dropIndex >= 0 && targetZone === root.dropZone) {
+            const { zone, index, id } = root.dragInfo
+            // The insertion line is measured before removing the source.
+            const before = zone === targetZone && index < root.dropIndex
+            root.moveModule(zone, index, id, targetZone, root.dropIndex - (before ? 1 : 0))
+        }
         root.endDrag()
     }
 
@@ -157,6 +181,31 @@ Item {
 
     function resetLayout(): void {
         root.commit(ValoraBarModuleRegistry.defaultLayoutFor(root.orientation))
+    }
+
+    ValoraSurface {
+        id: dragPreview
+        z: 300
+        width: Math.min(196, root.width)
+        height: 40
+        visible: root.dragging
+        showInnerRim: false
+        showSheen: false
+        idleColor: Qt.alpha(ValoraTheme.surfaceRaised, 0.96)
+        idleBorderColor: ValoraTheme.accent
+        Drag.active: root.dragging
+        Drag.hotSpot.x: width / 2
+        Drag.hotSpot.y: height / 2
+        Text {
+            anchors.centerIn: parent
+            width: parent.width - 22
+            text: ValoraBarModuleRegistry.label(root.dragInfo?.id ?? "")
+            font.family: ValoraTheme.interfaceFont
+            font.pixelSize: ValoraTheme.typeBody
+            horizontalAlignment: Text.AlignHCenter
+            color: ValoraTheme.text
+            elide: Text.ElideRight
+        }
     }
 
     ColumnLayout {
@@ -175,15 +224,17 @@ Item {
                 Text {
                     text: qsTr("Module layout")
                     color: ValoraTheme.text
+                    font.family: ValoraTheme.interfaceFont
                     font.pixelSize: 12
                     font.weight: Font.DemiBold
                 }
 
                 Text {
                     Layout.fillWidth: true
-                    text: qsTr("Drag modules between zones or drag an available module into the exact position you want.")
-                    color: ValoraTheme.textFaint
-                    font.pixelSize: 8
+                    text: qsTr("Drag a module or focus it and use the arrow keys to move it.")
+                    color: ValoraTheme.textMuted
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeLabel
                     wrapMode: Text.WordWrap
                 }
             }
@@ -192,155 +243,171 @@ Item {
                 buttonSize: 32
                 iconSize: 15
                 icon: "restart_alt"
+                Accessible.name: qsTr("Reset module layout")
                 transparentIdle: true
                 showSheen: false
                 onClicked: root.resetLayout()
             }
         }
 
-        Repeater {
-            model: root.zones
+        GridLayout {
+            Layout.fillWidth: true
+            columns: root.sideBySide ? 3 : 1
+            columnSpacing: ValoraTheme.spacingSmall
+            rowSpacing: ValoraTheme.spacingSmall
+            Repeater {
+                id: zoneCards
+                model: root.zones
 
-            delegate: ValoraSurface {
-                id: zoneCard
-                required property var modelData
-                required property int index
+                delegate: ValoraSurface {
+                    id: zoneCard
+                    required property var modelData
+                    required property int index
 
-                readonly property string zoneId: String(modelData)
-                readonly property var items: root.zoneItems(zoneId)
-                readonly property bool dropActive: root.dragging && root.dropZone === zoneId
+                    readonly property string zoneId: String(modelData)
+                    readonly property var items: root.zoneItems(zoneId)
+                    readonly property bool dropActive: root.dragging && root.dropZone === zoneId
 
-                Layout.fillWidth: true
-                implicitHeight: zoneColumn.implicitHeight + 20
-                surfaceRadius: ValoraTheme.radiusLarge
-                raised: false
-                showSheen: false
-                border.color: dropActive ? ValoraTheme.accentBorder : ValoraTheme.borderFaint
-                idleColor: dropActive ? ValoraTheme.accentSoft : ValoraTheme.surface
-
-                ColumnLayout {
-                    id: zoneColumn
-                    anchors {
-                        left: parent.left
-                        right: parent.right
-                        top: parent.top
-                        margins: 10
+                    function focusModule(index: int): void {
+                        entries.itemAt(index)?.forceActiveFocus(Qt.TabFocusReason)
                     }
-                    spacing: 7
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.minimumWidth: 0
+                    Layout.alignment: Qt.AlignTop
+                    implicitHeight: zoneColumn.implicitHeight + 20
+                    surfaceRadius: ValoraTheme.radiusLarge
+                    raised: false
+                    showSheen: false
+                    border.color: dropActive ? ValoraTheme.accentBorder : ValoraTheme.borderFaint
+                    idleColor: dropActive ? ValoraTheme.accentSoft : ValoraTheme.surface
 
-                        ValoraIcon {
-                            text: root.zoneIcon(zoneCard.zoneId)
-                            iconSize: 16
-                            color: zoneCard.dropActive ? ValoraTheme.accent : ValoraTheme.textMuted
+                    ColumnLayout {
+                        id: zoneColumn
+                        anchors {
+                            left: parent.left
+                            right: parent.right
+                            top: parent.top
+                            margins: 10
                         }
+                        spacing: 7
 
-                        Text {
+                        RowLayout {
                             Layout.fillWidth: true
-                            text: root.zoneLabel(zoneCard.zoneId)
-                            color: ValoraTheme.text
-                            font.pixelSize: 10
-                            font.weight: Font.DemiBold
-                        }
+                            spacing: 8
 
-                        Text {
-                            text: String(zoneCard.items.length)
-                            color: ValoraTheme.textFaint
-                            font.pixelSize: 8
-                        }
-                    }
-
-                    DropArea {
-                        id: zoneDrop
-                        Layout.fillWidth: true
-                        implicitHeight: Math.max(rows.implicitHeight, root.rowHeight)
-
-                        readonly property int liveCount: zoneCard.items.length
-                            - ((root.dragInfo && root.dragInfo.zone === zoneCard.zoneId) ? 1 : 0)
-
-                        function updateDrop(yPos): void {
-                            root.dropZone = zoneCard.zoneId
-                            root.dropIndex = root.indexFromPosition(yPos, zoneDrop.liveCount)
-                        }
-
-                        onEntered: drag => zoneDrop.updateDrop(drag.y)
-                        onPositionChanged: drag => zoneDrop.updateDrop(drag.y)
-                        onExited: {
-                            if (root.dropZone === zoneCard.zoneId) {
-                                root.dropZone = ""
-                                root.dropIndex = -1
+                            ValoraIcon {
+                                text: root.zoneIcon(zoneCard.zoneId)
+                                iconSize: 16
+                                color: zoneCard.dropActive ? ValoraTheme.accent : ValoraTheme.textMuted
                             }
-                        }
-                        onDropped: root.commitDrop(zoneCard.zoneId)
 
-                        Rectangle {
-                            visible: zoneDrop.liveCount === 0
-                            anchors.fill: parent
-                            radius: 10
-                            color: zoneCard.dropActive ? ValoraTheme.accentSoft : "transparent"
-                            border.width: 1
-                            border.color: zoneCard.dropActive ? ValoraTheme.accentBorder : ValoraTheme.borderFaint
+                            Text {
+                                Layout.fillWidth: true
+                                text: root.zoneLabel(zoneCard.zoneId)
+                                color: ValoraTheme.text
+                                font.family: ValoraTheme.interfaceFont
+                                font.pixelSize: 12
+                                font.weight: Font.DemiBold
+                            }
 
-                            RowLayout {
-                                anchors.centerIn: parent
-                                spacing: 6
-
-                                ValoraIcon {
-                                    text: zoneCard.dropActive ? "download" : "drag_handle"
-                                    iconSize: 15
-                                    color: zoneCard.dropActive ? ValoraTheme.accent : ValoraTheme.textFaint
-                                }
-
-                                Text {
-                                    text: zoneCard.dropActive ? qsTr("Release to drop") : qsTr("Drop modules here")
-                                    color: zoneCard.dropActive ? ValoraTheme.accent : ValoraTheme.textFaint
-                                    font.pixelSize: 8
-                                }
+                            Text {
+                                text: String(zoneCard.items.length)
+                                color: ValoraTheme.textMuted
+                                font.family: ValoraTheme.interfaceFont
+                                font.pixelSize: ValoraTheme.typeLabel
                             }
                         }
 
-                        Column {
-                            id: rows
-                            width: parent.width
-                            spacing: root.rowGap
+                        DropArea {
+                            id: zoneDrop
+                            Layout.fillWidth: true
+                            implicitHeight: Math.max(rows.implicitHeight, root.rowHeight)
 
-                            Repeater {
-                                model: zoneCard.items
+                            readonly property int liveCount: zoneCard.items.length
 
-                                delegate: ModuleRow {
-                                    required property var modelData
-                                    required property int index
+                            function updateDrop(yPos): void {
+                                root.dropZone = zoneCard.zoneId
+                                root.dropIndex = root.indexFromPosition(yPos, zoneDrop.liveCount)
+                            }
 
-                                    moduleId: String(modelData)
-                                    zone: zoneCard.zoneId
-                                    rowIndex: index
+                            onEntered: drag => zoneDrop.updateDrop(drag.y)
+                            onPositionChanged: drag => zoneDrop.updateDrop(drag.y)
+                            onExited: {
+                                if (root.dropZone === zoneCard.zoneId) {
+                                    root.dropZone = ""
+                                    root.dropIndex = -1
+                                }
+                            }
+                            onDropped: drop => {
+                                drop.acceptProposedAction()
+                                root.commitDrop(zoneCard.zoneId)
+                            }
+
+                            Rectangle {
+                                visible: zoneDrop.liveCount === 0
+                                anchors.fill: parent
+                                radius: 10
+                                color: zoneCard.dropActive ? ValoraTheme.accentSoft : "transparent"
+                                border.width: 1
+                                border.color: zoneCard.dropActive ? ValoraTheme.accentBorder : ValoraTheme.borderFaint
+
+                                RowLayout {
+                                    anchors.centerIn: parent
+                                    spacing: 6
+
+                                    ValoraIcon {
+                                        text: zoneCard.dropActive ? "download" : "drag_handle"
+                                        iconSize: 15
+                                        color: zoneCard.dropActive ? ValoraTheme.accent : ValoraTheme.textFaint
+                                    }
+
+                                    Text {
+                                        text: zoneCard.dropActive ? qsTr("Release to drop") : qsTr("Drop modules here")
+                                        color: zoneCard.dropActive ? ValoraTheme.accent : ValoraTheme.textFaint
+                                        font.family: ValoraTheme.interfaceFont
+                                        font.pixelSize: ValoraTheme.typeLabel
+                                    }
                                 }
                             }
 
-                            Item {
-                                visible: root.dragInfo && root.dragInfo.zone === zoneCard.zoneId
+                            Column {
+                                id: rows
                                 width: parent.width
-                                height: visible ? root.rowHeight : 0
+                                spacing: root.rowGap
+
+                                Repeater {
+                                    id: entries
+                                    model: zoneCard.items
+
+                                    delegate: ModuleRow {
+                                        required property var modelData
+                                        required property int index
+
+                                        moduleId: String(modelData)
+                                        zone: zoneCard.zoneId
+                                        rowIndex: index
+                                    }
+                                }
+
                             }
-                        }
 
-                        Rectangle {
-                            visible: zoneCard.dropActive && root.dropIndex >= 0 && zoneDrop.liveCount > 0
-                            x: 7
-                            width: parent.width - 14
-                            height: 3
-                            radius: 2
-                            color: ValoraTheme.accent
-                            y: Math.min(root.dropIndex, zoneDrop.liveCount) * root.pitch - root.rowGap / 2 - height / 2
-                            z: 100
+                            Rectangle {
+                                visible: zoneCard.dropActive && root.dropIndex >= 0 && zoneDrop.liveCount > 0
+                                x: 7
+                                width: parent.width - 14
+                                height: 3
+                                radius: 2
+                                color: ValoraTheme.accent
+                                y: Math.min(root.dropIndex, zoneDrop.liveCount) * root.pitch - root.rowGap / 2 - height / 2
+                                z: 100
 
-                            Behavior on y {
-                                NumberAnimation {
-                                    duration: ValoraMotion.micro
-                                    easing.type: ValoraMotion.easeStandard
+                                Behavior on y {
+                                    NumberAnimation {
+                                        duration: ValoraMotion.micro
+                                        easing.type: ValoraMotion.easeStandard
+                                    }
                                 }
                             }
                         }
@@ -381,14 +448,16 @@ Item {
                         Layout.fillWidth: true
                         text: qsTr("Available modules")
                         color: ValoraTheme.text
-                        font.pixelSize: 10
+                        font.family: ValoraTheme.interfaceFont
+                        font.pixelSize: 12
                         font.weight: Font.DemiBold
                     }
 
                     Text {
                         text: qsTr("drag or click to add")
-                        color: ValoraTheme.textFaint
-                        font.pixelSize: 8
+                        color: ValoraTheme.textMuted
+                        font.family: ValoraTheme.interfaceFont
+                        font.pixelSize: ValoraTheme.typeLabel
                     }
                 }
 
@@ -416,32 +485,34 @@ Item {
         required property string zone
         required property int rowIndex
 
-        readonly property bool beingDragged: root.dragInfo
+        readonly property bool beingDragged: root.dragging
             && root.dragInfo.zone === row.zone
             && root.dragInfo.index === row.rowIndex
 
+        objectName: "module-" + zone + "-" + rowIndex
         width: parent ? parent.width : implicitWidth
         height: root.rowHeight
-        surfaceRadius: 11
+        activeFocusOnTab: true
+        Accessible.role: Accessible.ListItem
+        Accessible.name: ValoraBarModuleRegistry.label(moduleId)
+        Accessible.description: root.zoneLabel(zone) + " · " + ValoraBarModuleRegistry.description(moduleId)
+        Keys.onUpPressed: root.moveByKey(zone, rowIndex, -1, 0)
+        Keys.onDownPressed: root.moveByKey(zone, rowIndex, 1, 0)
+        Keys.onLeftPressed: root.moveByKey(zone, rowIndex, 0, -1)
+        Keys.onRightPressed: root.moveByKey(zone, rowIndex, 0, 1)
+        Keys.onDeletePressed: root.removeAt(zone, rowIndex)
+        border.color: activeFocus ? ValoraTheme.accent : ValoraTheme.borderFaint
+        showInnerRim: false
+        surfaceRadius: ValoraTheme.radiusSmall
         raised: false
         interactive: true
-        hovered: dragMouse.containsMouse
+        hovered: dragMouse.containsMouse || activeFocus
         pressed: dragMouse.pressed
         active: beingDragged
         showSheen: false
-        scale: beingDragged ? 1.02 : 1
-        z: beingDragged ? 200 : 1
-
-        Drag.active: dragMouse.drag.active
-        Drag.source: row
-        Drag.hotSpot.x: width / 2
-        Drag.hotSpot.y: height / 2
-
-        Behavior on scale {
-            NumberAnimation {
-                duration: ValoraMotion.micro
-                easing.type: ValoraMotion.easeEmphasized
-            }
+        ValoraHint {
+            visible: (row.activeFocus || dragMouse.containsMouse) && root.sideBySide && !root.dragging
+            text: row.Accessible.name + " · " + ValoraBarModuleRegistry.description(row.moduleId)
         }
 
         RowLayout {
@@ -451,9 +522,10 @@ Item {
             spacing: 8
 
             ValoraIcon {
+                visible: !root.sideBySide || row.width > 224
                 text: "drag_indicator"
                 iconSize: 16
-                color: ValoraTheme.textFaint
+                color: ValoraTheme.textMuted
             }
 
             ValoraIcon {
@@ -470,16 +542,19 @@ Item {
                     Layout.fillWidth: true
                     text: ValoraBarModuleRegistry.label(row.moduleId)
                     color: ValoraTheme.text
-                    font.pixelSize: 9
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: 12
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
 
                 Text {
                     Layout.fillWidth: true
+                    visible: !root.sideBySide
                     text: ValoraBarModuleRegistry.description(row.moduleId)
-                    color: ValoraTheme.textFaint
-                    font.pixelSize: 7
+                    color: ValoraTheme.textMuted
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeLabel
                     elide: Text.ElideRight
                 }
             }
@@ -488,6 +563,8 @@ Item {
                 buttonSize: 28
                 iconSize: 13
                 icon: "close"
+                enabled: root.moduleCount > 1
+                Accessible.name: qsTr("Remove %1").arg(ValoraBarModuleRegistry.label(row.moduleId))
                 transparentIdle: true
                 showSheen: false
                 onClicked: root.removeAt(row.zone, row.rowIndex)
@@ -505,15 +582,13 @@ Item {
             }
             hoverEnabled: true
             cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-            drag.target: row
+            drag.target: dragPreview
             drag.axis: Drag.XAndYAxis
-            onPressed: root.dragInfo = ({ zone: row.zone, index: row.rowIndex, id: row.moduleId })
-            onReleased: {
-                if (row.Drag.target)
-                    row.Drag.drop()
-                else
-                    root.endDrag()
+            onPressed: mouse => {
+                row.forceActiveFocus(Qt.MouseFocusReason)
+                root.arm(dragMouse, mouse, row.zone, row.rowIndex, row.moduleId)
             }
+            onReleased: root.release()
             onCanceled: root.endDrag()
         }
     }
@@ -523,25 +598,32 @@ Item {
 
         required property string moduleId
 
-        readonly property bool beingDragged: root.dragInfo
+        readonly property bool beingDragged: root.dragging
             && root.dragInfo.zone === root.availableZone
             && root.dragInfo.id === chip.moduleId
 
         implicitWidth: chipRow.implicitWidth + 18
         implicitHeight: 34
-        surfaceRadius: 11
+        surfaceRadius: ValoraTheme.radiusSmall
         raised: false
         interactive: true
-        hovered: chipMouse.containsMouse
+        hovered: chipMouse.containsMouse || activeFocus
         pressed: chipMouse.pressed
         active: beingDragged
         showSheen: false
-        z: beingDragged ? 200 : 1
-
-        Drag.active: chipMouse.drag.active
-        Drag.source: chip
-        Drag.hotSpot.x: width / 2
-        Drag.hotSpot.y: height / 2
+        objectName: "add-" + moduleId
+        activeFocusOnTab: true
+        border.color: activeFocus ? ValoraTheme.accent : ValoraTheme.borderFaint
+        Accessible.role: Accessible.Button
+        Accessible.name: qsTr("Add %1").arg(ValoraBarModuleRegistry.label(moduleId))
+        Accessible.description: ValoraBarModuleRegistry.description(moduleId)
+        Accessible.onPressAction: add()
+        Keys.onSpacePressed: add()
+        Keys.onReturnPressed: add()
+        Keys.onEnterPressed: add()
+        function add(): void {
+            root.addModule(moduleId, ValoraBarModuleRegistry.preferredZone(moduleId), -1)
+        }
 
         RowLayout {
             id: chipRow
@@ -557,7 +639,8 @@ Item {
             Text {
                 text: ValoraBarModuleRegistry.label(chip.moduleId)
                 color: ValoraTheme.textMuted
-                font.pixelSize: 8
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeLabel
                 font.weight: Font.Medium
             }
         }
@@ -567,28 +650,10 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-            drag.target: chip
+            drag.target: dragPreview
             drag.axis: Drag.XAndYAxis
-
-            property bool moved: false
-
-            onPressed: {
-                moved = false
-                root.dragInfo = ({ zone: root.availableZone, index: -1, id: chip.moduleId })
-            }
-            onPositionChanged: {
-                if (pressed)
-                    moved = true
-            }
-            onReleased: {
-                if (chip.Drag.target) {
-                    chip.Drag.drop()
-                    return
-                }
-                if (!moved)
-                    root.addModule(chip.moduleId, ValoraBarModuleRegistry.preferredZone(chip.moduleId), -1)
-                root.endDrag()
-            }
+            onPressed: mouse => root.arm(chipMouse, mouse, root.availableZone, -1, chip.moduleId)
+            onReleased: root.release()
             onCanceled: root.endDrag()
         }
     }

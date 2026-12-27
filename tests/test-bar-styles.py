@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     fx["prepare"](folder)
     module = folder / "qs/modules/valora"
-    for name in ("ValoraBarStyleCard", "ValoraBarModuleRegistry", "ValoraSwitch"):
+    for name in ("ValoraStyleCard", "ValoraBarStyleCard", "ValoraBarModuleRegistry", "ValoraSwitch"):
         shutil.copy(source / f"{name}.qml", folder)
     with (folder / "qmldir").open("a") as out:
         out.write("singleton ValoraBarModuleRegistry 1.0 ValoraBarModuleRegistry.qml\n")

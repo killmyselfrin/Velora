@@ -38,6 +38,7 @@ ValoraBackground 1.0 ValoraBackground.qml
 ValoraDesktopCanvas 1.0 ValoraDesktopCanvas.qml
 ValoraDesktopWidgets 1.0 ValoraDesktopWidgets.qml
 ValoraDesktopWidgetHost 1.0 ValoraDesktopWidgetHost.qml
+ValoraWidgetSurface 1.0 ValoraWidgetSurface.qml
 ValoraDesktopEditGrid 1.0 ValoraDesktopEditGrid.qml
 ValoraDesktopClockWidget 1.0 ValoraDesktopClockWidget.qml
 ValoraDesktopClockStyles 1.0 ValoraDesktopClockStyles.qml
@@ -173,6 +174,7 @@ ValoraAppearanceStudio 1.0 ValoraAppearanceStudio.qml
 ValoraSettingsTabs 1.0 ValoraSettingsTabs.qml
 ValoraAppTransparency 1.0 ValoraAppTransparency.qml
 ValoraBarStyles 1.0 ValoraBarStyles.qml
+ValoraStyleCard 1.0 ValoraStyleCard.qml
 ValoraBarStyleCard 1.0 ValoraBarStyleCard.qml
 ValoraWinterSettings 1.0 ValoraWinterSettings.qml
 ValoraBarWinter 1.0 ValoraBarWinter.qml
