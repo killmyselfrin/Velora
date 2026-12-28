@@ -109,6 +109,7 @@ jobs:
           python3 tests/hyprland-motion-audit.py
           node tests/test-seasonal-calendar.cjs
           node tests/test-color-contrast.cjs
+          node tests/brightness-test.cjs
           python3 tests/matugen-palette-test.py
           python3 -m py_compile scripts/matugen-palette.py tests/matugen-palette-test.py
 

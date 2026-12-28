@@ -22,6 +22,7 @@ Item {
     property int currentPage: 0
     property int transitionDirection: 1
     property string pendingControl: ""
+    property bool waitingForGeometry: false
     property bool initialPageLoaded: false
     readonly property bool compactNav: width < 900
     readonly property var pages: ValoraSettingsPageRegistry.pages
@@ -34,7 +35,7 @@ Item {
     // scroller, leaving the sidebar, search popup and nested lists alone.
     function revealFocus(): void {
         const control = root.focusedControl
-        if (!control || !control.visible || pageExit.running)
+        if (!control || !control.visible)
             return
         let current = control.parent
         let viewport = null
@@ -88,8 +89,13 @@ Item {
 
     function configureLoadedPage(): void {
         const page = root.currentPageInfo
-        if (!page || pageExit.running || !root.isLoaded(page.source))
+        if (!page || !root.isLoaded(page.source))
             return
+        // A cold asynchronous loader can signal Ready before its parent
+        // receives the first compositor size. Keep the requested control
+        // until its scroll area can measure and reveal it.
+        root.waitingForGeometry = pageLoader.width <= 0 || pageLoader.height <= 0
+        if (root.waitingForGeometry) return
         if (pageLoader.item.hasOwnProperty("outputName"))
             pageLoader.item.outputName = Qt.binding(() => root.outputName)
         if (pageLoader.item.hasOwnProperty("wallpaperPreviewUrl"))
@@ -107,8 +113,8 @@ Item {
     }
 
     function setPageSource(nextSource: string): void {
-        if (root.currentPageInfo?.key === "interface" && root.pendingControl === "appTransparency")
-            pageLoader.setSource(nextSource, { showWindows: true })
+        if (root.currentPageInfo?.key === "interface" && root.pendingControl !== "")
+            pageLoader.setSource(nextSource, { initialControl: root.pendingControl })
         else
             pageLoader.source = nextSource
     }
@@ -121,33 +127,41 @@ Item {
     }
 
     function preparePageEnter(): void {
-        pageFrame.opacity = 0
-        pageTranslate.x = ValoraMotion.transformMotionEnabled ? root.transitionDirection * 14 : 0
-        pageEnter.restart()
+        pageEnter.stop()
+        if (root.opening || !root.initialPageLoaded || !ValoraMotion.transformMotionEnabled) {
+            pageFrame.opacity = 1
+            pageTranslate.x = 0
+            return
+        }
+        pageFrame.opacity = 0.72
+        pageTranslate.x = root.transitionDirection * 8
+        pageEnter.start()
     }
 
     function loadCurrentPage(animated: bool): void {
-        pageExit.stop()
+        // A single loader owns the current route. Repeated navigation never
+        // queues exit timers or leaves the old controls accepting input.
         pageEnter.stop()
-
+        pageFrame.opacity = 1
+        pageTranslate.x = 0
         const nextSource = String(root.currentPageInfo?.source ?? "")
-        const sameSource = root.isLoaded(nextSource)
-
-        if (!animated || !ValoraMotion.enabled || String(pageLoader.source) === "") {
-            pageFrame.opacity = 1
-            pageTranslate.x = 0
-            if (sameSource && pageLoader.item)
-                Qt.callLater(root.configureLoadedPage)
-            else
-                root.setPageSource(nextSource)
-            return
+        if (!root.isLoaded(nextSource)) {
+            root.setPageSource(nextSource)
+        } else {
+            root.configureLoadedPage()
+            if (animated) root.preparePageEnter()
         }
-
-        pageExit.restart()
     }
 
-    // The index changes before the descriptor binding is refreshed. With
-    // motion off there is no exit animation to defer reading its source.
+    function stepPage(step: int): void {
+        const count = root.pages.length
+        if (!count) return
+        const index = (root.currentPage + count + step) % count
+        ValoraSettingsRouter.request(root.pages[index].key, "")
+        navigation.focusPage(index)
+    }
+
+    // Only the descriptor change observes the correct source with motion off.
     onCurrentPageInfoChanged: {
         if (root.currentPageInfo?.key === "about" && ValoraSystemInfo.cpu === "")
             ValoraSystemInfo.refresh()
@@ -219,7 +233,6 @@ Item {
                         id: pageFrame
                         anchors.fill: parent
                         opacity: 1
-                        enabled: !pageExit.running
 
                         transform: Translate {
                             id: pageTranslate
@@ -237,6 +250,8 @@ Item {
                         Loader {
                             id: pageLoader
                             asynchronous: root.deferLoading
+                            onWidthChanged: if (root.waitingForGeometry && width > 0) Qt.callLater(root.configureLoadedPage)
+                            onHeightChanged: if (root.waitingForGeometry && height > 0) Qt.callLater(root.configureLoadedPage)
                             anchors.fill: parent
                             anchors.leftMargin: 0
                             anchors.rightMargin: 0
@@ -246,50 +261,8 @@ Item {
                                 if (status === Loader.Error) pageFrame.opacity = 1
                             }
                             onLoaded: {
-                                Qt.callLater(root.configureLoadedPage)
-                                if (root.opening || !root.initialPageLoaded || !ValoraMotion.enabled) {
-                                    pageFrame.opacity = 1
-                                    pageTranslate.x = 0
-                                    return
-                                }
-                                root.preparePageEnter()
-                            }
-                        }
-                    }
-
-                    ParallelAnimation {
-                        id: pageExit
-
-                        NumberAnimation {
-                            target: pageFrame
-                            property: "opacity"
-                            to: 0
-                            duration: ValoraMotion.micro
-                            easing.type: ValoraMotion.easeExit
-                        }
-
-                        NumberAnimation {
-                            target: pageTranslate
-                            property: "x"
-                            to: ValoraMotion.transformMotionEnabled ? -root.transitionDirection * 8 : 0
-                            duration: ValoraMotion.micro
-                            easing.type: ValoraMotion.easeExit
-                        }
-
-                        onFinished: {
-                            const nextSource = String(root.currentPageInfo?.source ?? "")
-                            if (nextSource === "") {
-                                pageLoader.source = ""
-                                pageTranslate.x = 0
-                                pageFrame.opacity = 1
-                                return
-                            }
-
-                            if (root.isLoaded(nextSource) && pageLoader.item) {
                                 root.configureLoadedPage()
                                 root.preparePageEnter()
-                            } else {
-                                root.setPageSource(nextSource)
                             }
                         }
                     }
@@ -300,18 +273,16 @@ Item {
                         NumberAnimation {
                             target: pageFrame
                             property: "opacity"
-                            from: 0
                             to: 1
-                            duration: ValoraMotion.standard
+                            duration: Math.min(140, ValoraMotion.standard)
                             easing.type: ValoraMotion.easeStandard
                         }
 
                         NumberAnimation {
                             target: pageTranslate
                             property: "x"
-                            from: ValoraMotion.transformMotionEnabled ? root.transitionDirection * 14 : 0
                             to: 0
-                            duration: ValoraMotion.relaxed
+                            duration: Math.min(170, ValoraMotion.standard)
                             easing.type: ValoraMotion.easeEmphasized
                         }
                     }

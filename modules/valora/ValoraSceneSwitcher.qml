@@ -8,12 +8,14 @@ import qs.modules.valora.services
 Item {
     id: root
 
-    readonly property var scenes: [
-        { id: "balanced", label: qsTr("Balance"), icon: "tune" },
-        { id: "gaming", label: qsTr("Gaming"), icon: "sports_esports" },
-        { id: "focus", label: qsTr("Focus"), icon: "center_focus_strong" },
-        { id: "work", label: qsTr("Work"), icon: "work" }
-    ]
+    property string activationSource: "control-center"
+    property bool showAutoSwitch: true
+    signal chosen(string sceneId)
+
+    function choose(sceneId: string): void {
+        ValoraScenes.activate(sceneId, root.activationSource)
+        root.chosen(sceneId)
+    }
 
     implicitHeight: 54
 
@@ -37,7 +39,7 @@ Item {
             spacing: Math.max(2, ValoraTheme.spacingSmall - 1)
 
             Repeater {
-                model: root.scenes
+                model: ValoraScenes.catalog
 
                 delegate: ValoraSurface {
                     id: sceneButton
@@ -52,7 +54,7 @@ Item {
                     Accessible.role: Accessible.RadioButton
                     Accessible.name: modelData.label
                     Accessible.checked: selected
-                    Accessible.onPressAction: ValoraScenes.activate(sceneButton.modelData.id, "control-center")
+                    Accessible.onPressAction: root.choose(sceneButton.modelData.id)
                     ValoraHint {
                         visible: sceneButton.visible && sceneLabel.truncated && sceneButton.hovered
                         text: sceneButton.modelData.label
@@ -73,6 +75,7 @@ Item {
                     hoverBorderColor: ValoraTheme.borderStrong
                     activeColor: ValoraTheme.accent
                     activeBorderColor: activeFocus ? ValoraTheme.text : ValoraTheme.accent
+                    border.width: activeFocus ? 2 : 1
                     pressedColor: selected ? ValoraTheme.accent : ValoraTheme.surfacePressed
 
                     Column {
@@ -108,12 +111,13 @@ Item {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onPressed: sceneButton.forceActiveFocus()
-                        onClicked: ValoraScenes.activate(sceneButton.modelData.id, "control-center")
+                        onClicked: root.choose(sceneButton.modelData.id)
                     }
 
                     Keys.onPressed: event => {
+                        if (event.isAutoRepeat) return
                         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
-                            ValoraScenes.activate(sceneButton.modelData.id, "control-center")
+                            root.choose(sceneButton.modelData.id)
                             event.accepted = true
                         }
                     }
@@ -122,6 +126,7 @@ Item {
 
             ValoraIconButton {
                 id: autoSwitch
+                visible: root.showAutoSwitch
                 Layout.preferredWidth: 34
                 Layout.preferredHeight: 34
                 buttonSize: 34

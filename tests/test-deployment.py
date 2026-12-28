@@ -1,0 +1,166 @@
+"""Real runtime payload and profile. Fake only the unit manager, IPC and package sources."""
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import runtime_transaction as deploy
+
+spec = importlib.util.spec_from_file_location("update_valora", ROOT / "scripts/update-valora.py")
+updater = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(updater)
+
+
+def write(path, data, executable=False):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(data)
+    if executable:
+        path.chmod(0o755)
+
+
+def fail_on(*errors):
+    import contextlib
+
+    @contextlib.contextmanager
+    def expect():
+        try:
+            yield
+        except errors:
+            return
+        raise AssertionError(f"expected {errors}")
+    return expect()
+
+
+def exercise(home):
+    assert updater._version_key("2.0.0-dev") < updater._version_key("2.0.0-rc.1")
+    assert updater._version_key("2.0.0-rc.2") < updater._version_key("2.0.0-rc.10") < updater._version_key("2.0.0")
+    assert updater._version_key("2.0.0") < updater._version_key("2.0.1-dev")
+    config = home / "Desktop settings"
+    profile = config / "valora"
+    state = home / "state"
+    tools = home / "tools"
+    os.environ.update(HOME=str(home), XDG_CONFIG_HOME=str(config), XDG_STATE_HOME=str(state),
+                      XDG_DATA_HOME=str(home / "data"), PATH=f"{tools}:{os.environ['PATH']}")
+    os.environ.pop("HYPRLAND_INSTANCE_SIGNATURE", None)
+    os.environ.pop("VALORA_RUNTIME", None)
+    write(tools / "systemctl", """#!/bin/sh
+echo "$*" >> "$HOME/units"
+case "$*" in
+  *is-active*) test -f "$HOME/running";;
+  *" stop "*) rm -f "$HOME/running";;
+  *" start "*) test ! -f "$HOME/reject" || { rm -f "$HOME/reject"; exit 1; }
+    touch "$HOME/running";;
+esac
+""", True)
+    write(tools / "qs", """#!/bin/sh
+test "$*" = "-c valora ipc call runtime phase4" || exit 1
+echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
+""", True)
+    write(tools / "hyprctl", '#!/bin/sh\ntest "$1" = version && echo "Hyprland 0.57.2"\n', True)
+    runtime, cli = deploy.runtime_path(), deploy.cli_path()
+    user_lua = config / "hypr/hyprland.lua"
+    write(user_lua, '-- existing shortcuts\nhl.bind("SUPER + K", function() end)\n')
+    # Fresh stage and setup. This helper never installs an OS package or a greeter.
+    setup = ["bash", ROOT / "install/install-valora.sh", "--no-deps", "--no-login-theme", "--no-start"]
+    result = subprocess.run(setup, capture_output=True, text=True)
+    if result.returncode:
+        raise AssertionError(result.stdout[-700:] + result.stderr[-900:])
+    assert (runtime / "shell.qml").exists() and cli.stat().st_mode & 0o111
+    assert (runtime / "DEPENDENCY_PROFILE").read_text().strip() == "full"
+    assert not (runtime / "scripts/valora").exists()
+    assert not any((runtime / f).exists() for f in ("docs", "tests", ".git", "site", "install.sh", "assets/showcase", "assets/screenshots"))
+    assert not deploy.recovery_path().exists() and not (home / "running").exists()
+    managed_lua = config / "hypr/valora.lua"
+    assert not (config / "hypr/valora.conf").exists()
+    assert "SUPER + SHIFT + S" in managed_lua.read_text()
+    assert user_lua.read_text().count('require("valora")') == 1
+    assert 'SUPER + K' in user_lua.read_text()
+    (runtime / "VERSION").write_text("2.0.0-dev\n")
+    (runtime / "REVISION").write_text("a" * 40 + "\n")
+    with cli.open("a") as stream:
+        stream.write("# old command\n")
+    native = profile / "native.json"
+    initial = json.loads(native.read_text())
+    initial.update(schemaVersion=18, themePreset="paper", unknown={"x": 1},
+                   wallpaperPath="/tmp/Пейзаж #1.jpg", captureSave=True,
+                   wallpaperByScreen={"DP-1": "/tmp/Пейзаж #1.jpg"},
+                   desktopWidgetFreeLayouts={"DP-1": {"clock": {"x": 18, "y": 181}}})
+    initial["keybinds"].update(screenshot="SUPER+SHIFT+C", regionRecord="SUPER+SHIFT+D")
+    write(native, json.dumps(initial))
+    personal = {"themes.json": '{"presets":[{"name":"Sunset"}]}',
+                "language": "ru_RU", "monitors.json": '{"DP-1":{"refreshRate":164.958}}',
+                "autostart.conf": "# user command", "wallpapers/Природа.jpg": "unchanged"}
+    for path, data in personal.items():
+        write(profile / path, data)
+    mode = state / "quickshell/valora/updater-mode.state"
+    write(mode, "automatic\n")
+    (home / "running").touch()
+    with deploy.transaction() as work:
+        with fail_on(RuntimeError):
+            with deploy.transaction():
+                pass
+        stage = deploy.build(ROOT, work, "b" * 40, "minimal")
+        assert json.loads(native.read_text()) == initial and (home / "running").exists()
+        (home / "reject").touch()
+        with fail_on(subprocess.CalledProcessError):
+            deploy.activate(work, stage, ROOT / "scripts/valora")
+        assert (home / "running").exists() and "old command" in cli.read_text()
+        assert (runtime / "VERSION").read_text().strip() == "2.0.0-dev"
+        assert json.loads(native.read_text()) == initial and mode.read_text().strip() == "manual"
+    with deploy.transaction() as work:
+        stage = deploy.build(ROOT, work, "b" * 40, "minimal")
+        deploy.activate(work, stage, ROOT / "scripts/valora")
+    assert updater._profile() == "minimal" and updater._installed_revision() == "b" * 40
+    assert "old command" not in cli.read_text() and (home / "running").exists()
+    assert deploy.is_recovery(deploy.recovery_path())
+    upgraded = json.loads(native.read_text())
+    assert upgraded["schemaVersion"] == json.loads((ROOT / "defaults/native.json").read_text())["schemaVersion"]
+    for key in ("themePreset", "wallpaperPath", "wallpaperByScreen", "desktopWidgetFreeLayouts", "unknown", "captureSave"):
+        assert upgraded[key] == initial[key], key
+    for name in ("screenshot", "regionRecord"):
+        assert upgraded["keybinds"][name] == initial["keybinds"][name]
+    for path, data in personal.items():
+        assert (profile / path).read_text() == data
+    # Roll back through the installed command, with the old launcher and its
+    # matching runtime restored as a pair. Personal settings remain untouched.
+    subprocess.run(["bash", cli, "rollback"], check=True)
+    assert updater._installed_revision() == "a" * 40 and "old command" in cli.read_text()
+    assert updater._profile() == "full" and json.loads(native.read_text()) == upgraded
+    assert (home / "running").exists() and deploy.is_recovery(deploy.recovery_path())
+    assert not list(runtime.parent.glob(".valora-stage-*"))
+    assert all((profile / path).read_text() == data for path, data in personal.items())
+    data = native.read_bytes()
+    write(native, "{bad json")
+    with deploy.transaction() as work, fail_on(RuntimeError):
+        deploy.activate(work, work / "incoming", ROOT / "scripts/valora")
+    assert (home / "running").exists() and native.read_text() == "{bad json"
+    native.write_bytes(data)
+    with patch.object(updater, "_run", return_value=subprocess.CompletedProcess([], 0, "grim\nwf-recorder\n")) as run:
+        assert updater._missing_dependencies(ROOT) == ["grim", "wf-recorder"]
+        assert "--full" in run.call_args.args[0]
+    with patch.object(updater, "_run", return_value=subprocess.CompletedProcess([], 0, "--overwrite\n")):
+        with fail_on(RuntimeError):
+            updater._missing_dependencies(ROOT)
+    with patch.object(updater, "_latest_revision", return_value="b" * 40), patch.object(updater, "_download_archive") as download:
+        assert updater.apply("c" * 40) == 1 and not download.called
+    with patch.object(updater.shutil, "which", side_effect=lambda command: "/usr/bin/" + command), \
+            patch.object(updater, "_run") as run:
+        updater._install_dependencies(["grim", "wf-recorder"])
+        assert run.call_args.args[0] == ["/usr/bin/pkexec", "/usr/bin/pacman", "-S", "--needed", "--noconfirm", "--", "grim", "wf-recorder"]
+    # A user-created checkout must not be deleted on reinstall.
+    (runtime / ".git").mkdir()
+    with fail_on(RuntimeError):
+        with deploy.transaction():
+            pass
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ):
+        exercise(Path(temp))
+    print("Fresh install, migrations, dependency repair, failed start, rollback and user files passed.")

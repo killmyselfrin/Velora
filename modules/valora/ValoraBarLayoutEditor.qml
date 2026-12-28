@@ -75,11 +75,9 @@ Item {
 
     function commit(next): void {
         const sanitized = ValoraBarModuleRegistry.sanitizeLayout(next, root.orientation)
-        ValoraConfig.barKeepLayout = true
-        if (root.vertical)
-            ValoraConfig.barVerticalModuleLayout = sanitized
-        else
-            ValoraConfig.barModuleLayout = sanitized
+        ValoraConfig.editGroup(root.vertical
+            ? { barKeepLayout: true, barVerticalModuleLayout: sanitized }
+            : { barKeepLayout: true, barModuleLayout: sanitized })
     }
 
     function containsModule(id: string): bool {

@@ -5,10 +5,19 @@ import QtQuick
 import "ClipboardPrivacy.js" as ClipboardPrivacy
 import Quickshell
 import Quickshell.Io
+import qs.modules.valora.config
 
 Singleton {
     id: root
 
+    readonly property var pinnedApps: {
+        if (!ValoraConfig.launcherPinned) return []
+        const pinnedIds = Array.from(ValoraConfig.dockPinnedApps ?? []).slice(0, 6)
+        const entries = pinnedIds
+            .map(id => DesktopEntries.byId(String(id)) ?? DesktopEntries.heuristicLookup(String(id)))
+            .filter(entry => !!entry)
+        return entries.length > 0 ? entries : root.applications.slice(0, 6)
+    }
     property string query: ""
     property string mathResult: ""
     property list<string> clipboardEntries: []
@@ -129,15 +138,6 @@ Singleton {
         return String(value ?? "").toLowerCase().trim()
     }
 
-    function sceneDisplayName(sceneId): string {
-        switch (String(sceneId ?? "")) {
-        case "gaming": return qsTr("Gaming")
-        case "focus": return qsTr("Focus")
-        case "work": return qsTr("Work")
-        default: return qsTr("Balanced")
-        }
-    }
-
     function applicationText(entry): string {
         return root.normalized([
             entry.name,
@@ -247,7 +247,9 @@ Singleton {
                 type: qsTr("Gaming action"),
                 comment: ValoraRecorder.ownedRecording
                     ? qsTr("Recording · %1").arg(ValoraRecorder.elapsedText)
-                    : (ValoraRecorder.available ? qsTr("Focused monitor with audio") : qsTr("wf-recorder unavailable")),
+                    : !ValoraRecorder.available ? qsTr("wf-recorder unavailable")
+                    : ValoraRecorder.soundAvailable ? qsTr("Focused monitor with audio")
+                    : qsTr("Install libpulse (pactl) for system audio."),
                 execute: () => ValoraRecorder.toggleFullscreen(true)
             },
             {
@@ -322,7 +324,7 @@ Singleton {
         if (appId.length > 0) {
             for (const sceneId of ValoraScenes.sceneIds) {
                 actions.push({
-                    name: qsTr("Assign %1 to %2").arg(appId).arg(root.sceneDisplayName(sceneId)),
+                    name: qsTr("Assign %1 to %2").arg(appId).arg(ValoraScenes.describe(sceneId).label),
                     iconName: sceneId === "gaming" ? "sports_esports"
                         : sceneId === "focus" ? "center_focus_strong"
                         : sceneId === "work" ? "work" : "tune",

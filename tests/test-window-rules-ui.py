@@ -26,6 +26,10 @@ with tempfile.TemporaryDirectory() as tmp:
     fixture["prepare"](folder)
     for name in ("AppearanceStudio", "SettingsTabs", "Slider"):
         shutil.copy(source / f"Valora{name}.qml", folder)
+    (folder / "ValoraToolkitSettings.qml").write_text("""
+import QtQuick
+Item { implicitHeight: 140; function focusFirst() { forceActiveFocus() } }
+""")
     editor = (source / "ValoraAppTransparency.qml").read_text()
     (folder / "ValoraAppTransparency.qml").write_text(
         editor.replace("import Quickshell\n", "").replace("import Quickshell.Wayland\n", ""))
@@ -33,7 +37,7 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copy(source / "config/AppTransparency.js", folder / "config")
     (folder / "ValoraThemeCatalog.qml").write_text("""
 import QtQuick
-Item { objectName: "themeCatalog"; property bool appearanceOnly; function showIntegration(key) {} }
+Item { objectName: "themeCatalog"; property real contentY: 0 }
 """)
     (folder / "ValoraAdaptiveIcon.qml").write_text("""
 import QtQuick
@@ -86,7 +90,7 @@ import qs.modules.valora.services
 ValoraAppearanceStudio {
     width: 650
     height: 410
-    showWindows: true
+    initialControl: "appTransparency"
     property string snapshot: JSON.stringify(ValoraConfig.appTransparency)
     property int writes: ValoraAppBackgrounds.writes
     function exerciseQueue(): bool {
@@ -113,7 +117,7 @@ ValoraAppearanceStudio {
     view.show()
     QTest.qWait(120)
     page = view.rootObject()
-    assert page and page.property("showWindows"), warnings
+    assert page and page.property("currentIndex") == 3, warnings
     assert page.findChild(QQuickItem, "themeCatalog") is None
     field = page.findChild(QQuickItem, "appTransparencySearch")
     slider = page.findChild(QQuickItem, "appTransparencySlider")
@@ -148,12 +152,12 @@ ValoraAppearanceStudio {
     QTest.qWait(20)
     assert page.exerciseQueue()
     QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPointF(180, 26).toPoint())
-    assert not page.property("showWindows")
+    assert page.property("currentIndex") == 0
     assert page.findChild(QQuickItem, "themeCatalog")
     QTest.keyClick(view, Qt.Key_End)
-    assert page.property("showWindows")
+    assert page.property("currentIndex") == 3
     QTest.keyClick(view, Qt.Key_Home)
-    assert not page.property("showWindows")
+    assert page.property("currentIndex") == 0
     assert not warnings, warnings
     view.close()
 print("Appearance tabs, keyboard search and background-only preview, error recovery and one write on pointer release passed")

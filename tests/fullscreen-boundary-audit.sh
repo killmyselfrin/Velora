@@ -52,7 +52,9 @@ for file in "$bar" "$vertical"; do
     || fail "$file input mask does not collapse during fullscreen"
   rg -q 'exclusiveZone: fullscreenSuppressed' "$file" \
     || fail "$file can keep reserving compositor space during fullscreen"
-  rg -q 'hostActive: barWindow\.visible && !barWindow\.fullscreenSuppressed' "$file" \
+  rg -Fq 'contentShown: !fullscreenSuppressed && mustShow' "$file" \
+    && rg -Fq 'liveContent: visible && contentShown' "$file" \
+    && rg -Fq 'hostActive: barWindow.liveContent'  "$file" \
     || fail "$file modules can keep active work running while fullscreen-suppressed"
 done
 

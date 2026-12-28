@@ -95,7 +95,9 @@ for contract in \
   'ValoraDiagnostics\.lastOutput' \
   'ValoraDiagnostics\.runSmoke\(\)' \
   'valora validate smoke' \
-  'ValoraSwitch[[:space:]]*\{'; do
+  'ValoraSettingsControlRow[[:space:]]*\{' \
+  'ValoraUpdater\.setAutomaticUpdates\(checked\)' \
+  'ValoraUpdater\.setExperimental\(checked\)'; do
   grep -Eq "$contract" "$about" || fail "Settings About lost runtime diagnostics UX contract: $contract"
 done
 

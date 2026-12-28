@@ -108,7 +108,7 @@ def prepare_hero(folder):
     source = Path(__file__).resolve().parents[1]
     fixture = runpy.run_path(str(source / "tests/test-control-radios.py"))
     fixture["prepare"](folder)
-    for name in ("ValoraWallpaperHero", "ValoraShellColors"):
+    for name in ("ValoraWallpaperHero", "ValoraShellColors", "ValoraSettingsAction"):
         shutil.copy(source / "modules/valora" / f"{name}.qml", folder)
     services = folder / "qs/modules/valora/services"
     config_path = services.parent / "config/ValoraConfig.qml"

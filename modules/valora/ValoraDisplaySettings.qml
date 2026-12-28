@@ -30,7 +30,10 @@ Item {
     readonly property bool busy: manager.busy
     readonly property bool canApply: !busy && !manager.pending && !!requested && !manager.errorMessage && manager.profilesReady
     readonly property string problem: manager.errorMessage || manager.profileError || manager.actionError
-    readonly property bool shortPage: height < 360
+    property bool colors: false
+    readonly property bool shortPage: height < 406
+    readonly property real inset: (width - ValoraTheme.settingsWidth(width)) / 2
+    readonly property var layout: Modes.arrangement(outputs, selectedName, draft, timing)
     readonly property int gap: shortPage ? 7 : ValoraTheme.spacing
     property string focusTarget: ""
 
@@ -70,15 +73,25 @@ Item {
     }
 
     function goTo(key: string): void {
+        root.colors = !root.manager.pending && ["displayBrightness", "nightLightEnabled", "colorTemperature", "nightLightAutomatic"].includes(key)
         root.focusTarget = key
         Qt.callLater(root.focusRequestedControl)
     }
 
     function focusRequestedControl(): void {
-        if (!root.focusTarget || !root.screenInfo || !root.enabled) return
-        form.contentY = 0
-        if (root.focusTarget === "refreshRate") rateField.focusEditor()
-        if (root.focusTarget === "resolution") sizeField.focusEditor()
+        if (!root.focusTarget || !root.enabled) return
+        if (root.colors) {
+            if (!lighting.item) return
+            lighting.item.goTo(root.focusTarget)
+        } else {
+            if (!root.screenInfo) return
+            const target = ({ refreshRate: rateField, resolution: sizeField, displayScale: scaleField,
+                rotation: rotationField, adaptiveSync: syncField, colorDepth: depthField })[root.focusTarget]
+            if (target) {
+                form.contentY = Math.max(0, Math.min(form.contentHeight - form.height, target.y - 6))
+                target.focusEditor()
+            }
+        }
         root.focusTarget = ""
     }
 
@@ -108,15 +121,39 @@ Item {
 
     Connections {
         target: ValoraMonitorManager
+        function onPendingChanged(): void { if (root.manager.pending) root.colors = false }
         function onMonitorsChanged(): void { root.refreshSelection() }
         function onConfigurationConfirmed(name): void { root.reset(name) }
         function onConfigurationReverted(name): void { root.reset(name) }
     }
 
+    ValoraSettingsTabs {
+        id: categories
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(parent.width - 24, 510)
+        y: 6
+        enabled: !root.manager.pending
+        labels: [qsTr("Monitor layout"), qsTr("Brightness & color")]
+        currentIndex: root.colors ? 1 : 0
+        onChosen: index => {
+            root.focusTarget = ""
+            root.colors = index === 1
+        }
+    }
+
+    Loader {
+        id: lighting
+        anchors.fill: parent
+        anchors.topMargin: 50
+        active: root.colors
+        source: Qt.resolvedUrl("ValoraDisplayColorSettings.qml")
+        onLoaded: Qt.callLater(root.focusRequestedControl)
+    }
+
     ColumnLayout {
         anchors.centerIn: parent
-        width: Math.max(0, root.width - 2 * ValoraTheme.panelPadding)
-        visible: !root.screenInfo
+        width: ValoraTheme.settingsWidth(root.width)
+        visible: !root.screenInfo && !root.colors
         spacing: ValoraTheme.spacing
         ValoraIcon {
             Layout.alignment: Qt.AlignHCenter
@@ -130,22 +167,22 @@ Item {
             wrapMode: Text.Wrap
             text: root.problem || (root.busy ? qsTr("Detecting displays…") : qsTr("No active displays found."))
         }
-        Action {
+        ValoraSettingsAction {
             Layout.alignment: Qt.AlignHCenter
-            text: qsTr("Refresh")
+            label: qsTr("Refresh")
             enabled: !root.busy
-            onClicked: root.manager.refresh()
+            onTriggered: root.manager.refresh()
         }
     }
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.leftMargin: ValoraTheme.panelPadding
-        anchors.rightMargin: ValoraTheme.panelPadding
-        anchors.topMargin: root.gap
+        anchors.leftMargin: root.inset
+        anchors.rightMargin: root.inset
+        anchors.topMargin: 43 + root.gap
         anchors.bottomMargin: root.gap
         spacing: root.gap
-        visible: !!root.screenInfo
+        visible: !!root.screenInfo && !root.colors
 
         RowLayout {
             Layout.fillWidth: true
@@ -244,7 +281,7 @@ Item {
                                 Layout.fillWidth: true
                                 text: outputCard.status
                                 color: ValoraTheme.textMuted
-                                font.pixelSize: 12
+                                font.pixelSize: ValoraTheme.typeClock
                             }
                         }
                     }
@@ -309,8 +346,87 @@ Item {
                 width: form.width - (form.contentHeight > form.height ? 8 : 0)
                 columnSpacing: ValoraTheme.spacingLarge
                 rowSpacing: root.shortPage ? 7 : ValoraTheme.spacingLarge
-                columns: width < 414 ? 1 : (root.shortPage && width >= 565 ? 3 : 2)
+                columns: width < 390 ? 1 : (width >= 706 || (root.shortPage && width >= 550) ? 3 : 2)
                 uniformCellWidths: true
+
+                Rectangle {
+                    id: arrangement
+                    Layout.fillWidth: true
+                    Layout.columnSpan: fields.columns
+                    Layout.preferredHeight: Math.min(138, Math.max(80, form.height - 222))
+                    visible: root.height >= 440 && fields.width >= 706 && root.layout.items.length > 0
+                    radius: ValoraTheme.radiusLarge
+                    color: ValoraTheme.surfaceDeep
+                    border.color: ValoraTheme.borderFaint
+                    clip: true
+
+                    Column {
+                        id: extent
+                        anchors.left: parent.left
+                        anchors.leftMargin: 18
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 5
+                        LabelText {
+                            text: qsTr("Desktop size")
+                            color: ValoraTheme.textMuted
+                            font.pixelSize: ValoraTheme.typeClock
+                        }
+                        LabelText {
+                            text: root.layout.width + " × " + root.layout.height
+                            color: ValoraTheme.text
+                            font.pixelSize: ValoraTheme.typeTitle
+                            font.weight: Font.DemiBold
+                        }
+                    }
+
+                    Item {
+                        id: diagram
+                        anchors.left: extent.right
+                        anchors.leftMargin: 16
+                        anchors.right: parent.right
+                        anchors.rightMargin: 16
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: parent.height - 20
+                        readonly property real unit: Math.min(width / Math.max(1, root.layout.width),
+                            height / Math.max(1, root.layout.height))
+                        Repeater {
+                            model: arrangement.visible ? root.layout.items : []
+                            delegate: Rectangle {
+                                id: tile
+                                required property int index
+                                required property var modelData
+                                readonly property bool selected: modelData.name === root.selectedName
+                                objectName: "display-tile-" + modelData.name
+                                x: (diagram.width - root.layout.width * diagram.unit) / 2
+                                    + (modelData.x - root.layout.x) * diagram.unit + 1
+                                y: (diagram.height - root.layout.height * diagram.unit) / 2
+                                    + (modelData.y - root.layout.y) * diagram.unit + 1
+                                width: Math.max(1, modelData.width * diagram.unit - 2)
+                                height: Math.max(1, modelData.height * diagram.unit - 2)
+                                radius: Math.min(ValoraTheme.radiusSmall, width / 4, height / 4)
+                                color: selected ? ValoraTheme.accentSoft : over.hovered ? ValoraTheme.surfaceHover : ValoraTheme.surfaceRaised
+                                border.color: selected ? ValoraTheme.accent : ValoraTheme.borderStrong
+                                clip: true
+                                Accessible.role: Accessible.RadioButton
+                                Accessible.name: modelData.name
+                                Accessible.checked: selected
+                                Accessible.onPressAction: root.choose(index)
+                                HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: root.choose(tile.index) }
+                                LabelText {
+                                    anchors.centerIn: parent
+                                    width: Math.max(1, parent.width - 4)
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: tile.width > 84 ? tile.modelData.name : String(tile.index + 1)
+                                    color: tile.selected ? ValoraTheme.accent : ValoraTheme.text
+                                    font.weight: Font.DemiBold
+                                    font.pixelSize: ValoraTheme.typeClock
+                                    elide: Text.ElideRight
+                                }
+                            }
+                        }
+                    }
+                }
 
                 Setting {
                     id: sizeField
@@ -331,6 +447,8 @@ Item {
                     onPicked: value => root.edit({ targetRate: value })
                 }
                 Setting {
+                    id: scaleField
+                    editorId: "displayScale"
                     title: qsTr("Scale")
                     labelIcon: "zoom_in"
                     options: root.scales()
@@ -338,6 +456,8 @@ Item {
                     onPicked: value => root.edit({ scale: value })
                 }
                 Setting {
+                    id: rotationField
+                    editorId: "displayRotation"
                     title: qsTr("Rotation")
                     labelIcon: "screen_rotation"
                     options: root.choices([0, 1, 2, 3, 4, 5, 6, 7], [
@@ -347,6 +467,8 @@ Item {
                     onPicked: value => root.edit({ transform: value })
                 }
                 Setting {
+                    id: syncField
+                    editorId: "displaySync"
                     title: qsTr("Adaptive sync (VRR)")
                     labelIcon: "sync"
                     options: root.choices([-1, 0, 1, 2, 3], [qsTr("Global setting"), qsTr("Off"), qsTr("Always on"),
@@ -355,6 +477,8 @@ Item {
                     onPicked: value => root.edit({ vrr: value })
                 }
                 Setting {
+                    id: depthField
+                    editorId: "displayDepth"
                     title: qsTr("Color depth")
                     labelIcon: "palette"
                     options: root.choices([8, 10], [qsTr("8 bit"), qsTr("10 bit")])
@@ -380,7 +504,7 @@ Item {
                             Layout.fillWidth: true
                             text: qsTr("Automatic position")
                             wrapMode: Text.Wrap
-                            font.pixelSize: 12
+                            font.pixelSize: ValoraTheme.typeClock
                         }
                         ValoraSwitch {
                             checked: !!root.draft?.automatic
@@ -434,7 +558,7 @@ Item {
             LabelText {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                font.pixelSize: 12
+                font.pixelSize: ValoraTheme.typeClock
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 color: root.manager.pending ? ValoraTheme.accent : root.problem ? ValoraTheme.error
@@ -457,22 +581,23 @@ Item {
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 spacing: root.gap
-                Action {
-                    text: root.manager.pending ? qsTr("Revert") : qsTr("Preferred mode")
+                ValoraSettingsAction {
+                    label: root.manager.pending ? qsTr("Revert") : qsTr("Preferred mode")
                     enabled: root.manager.pending || root.canApply
-                    onClicked: {
+                    onTriggered: {
                         if (root.manager.pending) root.manager.revertTemporary()
                         else root.manager.resetToPreferred(root.selectedName)
                     }
                 }
-                Action {
+                ValoraSettingsAction {
                     id: applyButton
+                    Layout.minimumWidth: 108
                     objectName: "displayApply"
-                    primary: !root.stored || root.manager.pending || root.changed
-                    text: root.manager.pending ? (root.manager.pendingVerified ? qsTr("Keep") : qsTr("Checking…"))
+                    emphasized: !root.stored || root.manager.pending || root.changed
+                    label: root.manager.pending ? (root.manager.pendingVerified ? qsTr("Keep") : qsTr("Checking…"))
                         : root.changed ? qsTr("Test changes") : root.stored ? qsTr("Forget profile") : qsTr("Save profile")
                     enabled: root.manager.pending ? root.manager.pendingVerified : root.canApply
-                    onClicked: {
+                    onTriggered: {
                         if (root.manager.pending) root.manager.confirmTemporary()
                         else if (root.changed) root.manager.applyTemporary(root.requested)
                         else if (root.stored) root.manager.removeProfile(root.selectedName)
@@ -485,7 +610,7 @@ Item {
 
     component LabelText: Text {
         font.family: ValoraTheme.interfaceFont
-        font.pixelSize: 13
+        font.pixelSize: ValoraTheme.typeBody
         color: ValoraTheme.text
         elide: Text.ElideRight
         textFormat: Text.PlainText
@@ -530,7 +655,7 @@ Item {
                 Layout.fillWidth: true
                 text: field.title
                 color: combo.activeFocus ? ValoraTheme.accent : ValoraTheme.text
-                font.pixelSize: 12
+                font.pixelSize: ValoraTheme.typeClock
                 font.weight: Font.Medium
             }
         }
@@ -568,7 +693,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: position.axis
             color: ValoraTheme.textMuted
-            font.pixelSize: 12
+            font.pixelSize: ValoraTheme.typeClock
         }
         TextInput {
             id: input
@@ -578,7 +703,7 @@ Item {
             activeFocusOnTab: true
             clip: true
             font.family: ValoraTheme.interfaceFont
-            font.pixelSize: 13
+            font.pixelSize: ValoraTheme.typeBody
             color: ValoraTheme.text
             selectionColor: ValoraTheme.accent
             selectedTextColor: ValoraTheme.onAccent
@@ -596,32 +721,6 @@ Item {
             }
             Keys.onUpPressed: position.edited(Math.min(999999, position.value + 1))
             Keys.onDownPressed: position.edited(Math.max(-999999, position.value - 1))
-        }
-    }
-
-    component Action: Controls.Button {
-        id: action
-        property bool primary: false
-        implicitWidth: Math.max(84, contentItem.implicitWidth + 26)
-        implicitHeight: 36
-        hoverEnabled: true
-        opacity: enabled ? 1 : ValoraMotion.disabledOpacity
-        background: ValoraSurface {
-            surfaceRadius: ValoraTheme.radiusSmall
-            hovered: action.hovered
-            pressed: action.down
-            active: action.primary && action.enabled
-            activeColor: ValoraTheme.accent
-            border.color: action.activeFocus ? ValoraTheme.text : action.hovered ? ValoraTheme.accentBorder : ValoraTheme.border
-            border.width: action.activeFocus ? 2 : 1
-        }
-        contentItem: LabelText {
-            text: action.text
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            color: action.primary && action.enabled ? ValoraTheme.onAccent : ValoraTheme.text
-            font.pixelSize: 12
-            font.weight: Font.DemiBold
         }
     }
 }

@@ -10,28 +10,29 @@ ValoraSurface {
     id: root
 
     readonly property bool opaqueFallback: ValoraPerformance.gameModeActive
-    readonly property color pigment: ValoraTheme.accent
+    readonly property color pigment: ValoraTheme.materialLight
+    readonly property real lightStrength: ValoraTheme.materialGloss
     readonly property color matte: ValoraTheme.background
 
     raised: true
     surfaceRadius: ValoraTheme.radiusHero
     idleColor: opaqueFallback ? Qt.rgba(matte.r, matte.g, matte.b, 1) : ValoraTheme.surface
     idleBorderColor: ValoraTheme.borderFaint
-    showSheen: true
+    showSheen: !opaqueFallback && ValoraTheme.sheenEnabled
     showInnerRim: true
     clip: true
 
     Rectangle {
         anchors.fill: parent
         radius: root.surfaceRadius
-        visible: !ValoraTheme.mattePreset && !root.opaqueFallback && ValoraTheme.sheenEnabled
+        visible: root.lightStrength > 0 && !root.opaqueFallback && ValoraTheme.sheenEnabled
         gradient: Gradient {
             GradientStop {
                 position: 0
-                color: Qt.rgba(root.pigment.r, root.pigment.g, root.pigment.b, 0.085)
+                color: Qt.rgba(root.pigment.r, root.pigment.g, root.pigment.b, 0.12 * root.lightStrength)
             }
             GradientStop {
-                position: 0.38
+                position: ValoraTheme.material === "satin" ? 0.67 : 0.38
                 color: Qt.rgba(root.pigment.r, root.pigment.g, root.pigment.b, 0)
             }
             GradientStop {

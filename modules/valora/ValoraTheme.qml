@@ -291,7 +291,12 @@ QtObject {
     // remain authoritative and no new persisted fields are required.
     readonly property int barHeight: Math.round(42 * densityScale)
     readonly property int islandHeight: Math.round(42 * densityScale)
-    readonly property bool mattePreset: activePreset.id === "valora-dark" && !wallpaperAdaptiveThemeActive
+    readonly property string material: !styleValue("frostedWallpaper", false) ? "off"
+        : !styleValue("liquidGlass", false) ? "blur" : String(styleValue("glassFinish", "clear"))
+    readonly property bool mattePreset: activePreset.id === "valora-dark" && !wallpaperAdaptiveThemeActive && material === "off"
+    readonly property real materialGloss: material === "off" ? 0 : material === "blur" ? 0.18
+        : Number(styleValue("glassGloss", 0.7)) * (material === "satin" ? 0.5 : 1)
+    readonly property color materialLight: material === "prism" ? accentBlue : accent
     readonly property int radiusTiny: Math.max(3, Math.round((mattePreset ? 4 : 6) * radiusScale))
     readonly property int radiusSmall: Math.max(4, Math.round((mattePreset ? 6 : 10) * radiusScale))
     readonly property int radius: Math.max(5, Math.round((mattePreset ? 7 : 12) * radiusScale))
@@ -313,6 +318,15 @@ QtObject {
     readonly property int typeClock: 12
     readonly property int typeBody: 13
     readonly property int typeTitle: 16
+    readonly property int settingsMeasure: 1040
+
+    function settingsInset(width: real): int {
+        return width < 700 ? root.panelPadding : 22
+    }
+
+    function settingsWidth(width: real): real {
+        return Math.max(1, Math.min(root.settingsMeasure, width - 2 * root.settingsInset(width)))
+    }
     readonly property int typeDisplay: 20
 
     readonly property int animationFast: Math.max(0, Math.round(100 * motionScale))

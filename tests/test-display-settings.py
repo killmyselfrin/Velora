@@ -31,7 +31,7 @@ second = dict(name="HDMI-A-1", make="DELL", model="Office", width=3840, height=2
 
 def prepare(folder):
     helpers["prepare"](folder)
-    for name in ("SettingsChoice", "DisplaySettings", "Switch"):
+    for name in ("SettingsChoice", "SettingsTabs", "SettingsAction", "DisplaySettings", "Switch"):
         shutil.copy(source / f"Valora{name}.qml", folder)
     (folder / "services").mkdir()
     services = folder / "qs/modules/valora/services"
@@ -76,6 +76,11 @@ ValoraDisplaySettings {
     width: 660
     height: 292
     readonly property string requestJson: JSON.stringify(requested)
+    readonly property string layoutJson: JSON.stringify(layout)
+    function rotateFirst(): string {
+        const projected = Modes.arrangement(outputs, "DP-1", Object.assign({}, draft, { transform: 1 }), timing)
+        return JSON.stringify(projected)
+    }
     readonly property string commands: JSON.stringify(manager.commands)
     readonly property int rateCount: group?.rates.length ?? 0
     function apply() { manager.applyTemporary(requested) }
@@ -132,6 +137,11 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not warnings, warnings
     assert request()["mode"] == "2560x1440@164.96"
     assert request()["position"] == "-2048x0"
+    layout = json.loads(page.property("layoutJson"))
+    assert (layout["x"], layout["width"], layout["height"]) == (-2048, 3968, 1152)
+    portrait = json.loads(page.rotateFirst())
+    assert portrait["items"][0]["width"] == 1152 and portrait["items"][0]["height"] == 2048
+    assert portrait["height"] == 2048 and not commands()
     assert not page.property("changed")
     assert page.property("rateCount") == 4  # 60 and 59.94 are distinct.
     page.goTo("resolution")
@@ -167,7 +177,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert form.height() >= 80, (width, height, form.height())
         for name in ("displayRate", "displayResolution", "displayApply"):
             field = item(name)
-            assert field.isVisible() and field.height() >= 30 and field.width() > 96
+            assert field.isVisible() and field.height() >= 30 and field.width() > 96, (name, width, height, field.isVisible(), field.height(), field.width())
             rect = field.mapToScene(QPointF(0, 0))
             assert 0 <= rect.x() < width and 0 <= rect.y() < height, (name, rect)
             assert rect.x() + field.width() <= width and rect.y() + field.height() <= height

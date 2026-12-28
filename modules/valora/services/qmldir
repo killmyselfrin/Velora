@@ -5,6 +5,7 @@ singleton ValoraCoverAccent 1.0 ValoraCoverAccent.qml
 singleton ValoraUpdater 1.0 ValoraUpdater.qml
 singleton ValoraBluetooth 1.0 ValoraBluetooth.qml
 singleton ValoraAudio 1.0 ValoraAudio.qml
+singleton ValoraTools 1.0 ValoraTools.qml
 singleton ValoraNetwork 1.0 ValoraNetwork.qml
 singleton ValoraDisplay 1.0 ValoraDisplay.qml
 singleton ValoraMonitorManager 1.0 ValoraMonitorManager.qml

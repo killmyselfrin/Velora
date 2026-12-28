@@ -311,18 +311,13 @@ for probe in \
   'check_cmd pw-mon pipewire' \
   'check_cmd bluetoothctl bluez-utils optional' \
   'check_cmd blueman-manager blueman optional' \
-  'check_cmd nm-connection-editor network-manager-applet optional' \
+  'check_cmd nm-connection-editor nm-connection-editor optional' \
   'check_cmd brightnessctl brightnessctl optional' \
   'check_cmd ddcutil ddcutil optional' \
   'check_cmd hyprsunset hyprsunset optional' \
-  'check_cmd grim grim optional' \
-  'check_cmd slurp slurp optional' \
-  'check_cmd wf-recorder wf-recorder optional' \
-  'check_cmd wl-copy wl-clipboard optional' \
   'check_cmd cliphist cliphist optional' \
-  'check_cmd ffmpeg ffmpeg optional' \
   'check_cmd magick imagemagick optional' \
-  'check_cmd notify-send libnotify optional' \
+  'check_cmd notify-send libnotify ||' \
   'check_cmd tesseract tesseract optional' \
   'check_cmd trans translate-shell optional' \
   'check_cmd ydotool ydotool optional' \
@@ -332,8 +327,13 @@ for probe in \
   'check_cmd fprintd-list fprintd optional'; do
   rg -Fq "$probe" "$CLI" || fail "doctor deps lost native backend probe: $probe"
 done
-if rg -n 'check_cmd (cava|ffplay|btop)\b' "$CLI"; then
-  fail 'doctor deps still advertises retired/non-runtime cava, ffplay or btop probes'
+rg -q 'python3 "\$script" "\$@"' "$CLI" && rg -q 'runtime-tools.py' "$CLI" || fail 'CLI must call shared capture probes'
+for probe in 'grim", "grim' 'slurp", "slurp' 'wf-recorder", "wf-recorder' 'pactl", "libpulse' 'wl-copy", "wl-clipboard' 'ffmpeg", "ffmpeg' 'ffprobe", "ffmpeg'; do
+  rg -Fq "$probe" scripts/runtime-tools.py || fail "doctor capture lost tool mapping: $probe"
+done
+rg -q 'exec cava -p' modules/valora/ValoraSpectrum.qml && rg -q '^cava$' "$FEATURES" && rg -q 'check_cmd cava cava optional' "$CLI" || fail 'spectrum backend and doctor must agree on cava'
+if rg -n 'check_cmd (ffplay|btop)\b' "$CLI"; then
+  fail 'doctor deps still advertises retired/non-runtime ffplay or btop probes'
 fi
 
 for service in ValoraSession.qml ValoraDisplay.qml ValoraWallpapers.qml; do
@@ -371,9 +371,10 @@ for contract in \
   rg -q "$contract" "$RECORDER" \
     || fail "native recorder lost runtime contract: $contract"
 done
-for package in wf-recorder slurp libpulse; do
-  rg -q "^${package}$" "$FEATURES" \
-    || fail "recorder backend package missing from feature manifest: $package"
+rg -q '^slurp$' "$FEATURES" || fail 'CLI capture requires slurp'
+for package in wf-recorder ffmpeg libpulse; do
+  rg -q "^${package}$" "$REQUIRED" \
+    || fail "recorder backend package missing from core manifest: $package"
 done
 rg -q '^xdg-user-dirs$' "$REQUIRED" \
   || fail 'recorder XDG Videos fallback requires xdg-user-dirs'

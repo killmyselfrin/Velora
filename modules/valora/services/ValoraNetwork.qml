@@ -9,6 +9,11 @@ import "NetworkSnapshot.js" as NetworkSnapshot
 Singleton {
     id: root
 
+    readonly property bool available: ValoraTools.has("nmcli")
+    property bool managerRunning: true
+    readonly property bool canManage: available && managerRunning
+    readonly property string unavailableMessage: !available ? qsTr("Install NetworkManager (nmcli) to manage connections.")
+        : !managerRunning ? qsTr("NetworkManager is not responding. Check its service.") : ""
     property bool wifiEnabled: false
     property bool wifiConnected: false
     property bool ethernet: false
@@ -101,6 +106,7 @@ Singleton {
 
     // Keep the optional force flag untyped for deployed Quickshell compatibility.
     function refresh(force) {
+        if (!root.available) return
         const forced = force === true
         if (root.probesRunning()) {
             if (forced)
@@ -122,7 +128,7 @@ Singleton {
     }
 
     function scanNetworks(): void {
-        if (!root.wifiEnabled || networkScan.running)
+        if (!root.canManage || !root.wifiEnabled || networkScan.running)
             return
         root.lastActionError = ""
         root.scanning = true
@@ -132,7 +138,7 @@ Singleton {
 
     function connectNetwork(ssid: string, password: string): void {
         const cleanSsid = String(ssid ?? "").trim()
-        if (!cleanSsid.length || networkConnect.running)
+        if (!root.canManage || !cleanSsid.length || networkConnect.running)
             return
 
         root.lastActionError = ""
@@ -158,6 +164,10 @@ Singleton {
     }
 
     function setWifiEnabled(enabled: bool): void {
+        if (!root.canManage) {
+            root.wifiToggleError = root.unavailableMessage
+            return
+        }
         const requested = Boolean(enabled)
         if (root.wifiBusy || root.wifiEnabled === requested)
             return
@@ -176,7 +186,23 @@ Singleton {
         root.setWifiEnabled(!root.wifiEnabled)
     }
 
-    Component.onCompleted: root.refresh(true)
+    function syncTools(): void {
+        if (root.available) {
+            if (root.wifiToggleError === root.unavailableMessage) root.wifiToggleError = ""
+            if (!monitor.running) monitor.running = true
+            root.refresh(true)
+        } else {
+            monitorRestart.stop()
+            monitor.running = false
+            root.wifiBusy = root.scanning = root.wifiEnabled = root.wifiConnected = root.ethernet = false
+            root.activeRadios = []
+            root.availableNetworks = []
+            root.connectionName = ""
+        }
+    }
+
+    Component.onCompleted: Qt.callLater(root.syncTools)
+    onAvailableChanged: Qt.callLater(root.syncTools)
 
     Process {
         id: radioProbe
@@ -199,7 +225,13 @@ Singleton {
                 root.finishWifiVerification()
             }
         }
-        onExited: root.finishProbeCycle()
+        onExited: code => {
+            const previousError = root.unavailableMessage
+            root.managerRunning = code === 0
+            if (root.canManage && previousError && root.wifiToggleError === previousError)
+                root.wifiToggleError = ""
+            root.finishProbeCycle()
+        }
     }
 
     Process {
@@ -344,7 +376,6 @@ Singleton {
     // Collapse the whole burst before launching any nmcli snapshots.
     Process {
         id: monitor
-        running: true
         command: ["nmcli", "monitor"]
         environment: ({ LANG: "C", LC_ALL: "C" })
 
@@ -355,7 +386,7 @@ Singleton {
             }
         }
 
-        onExited: monitorRestart.restart()
+        onExited: if (root.available) monitorRestart.restart()
     }
 
     Timer {
@@ -381,9 +412,12 @@ Singleton {
 
     Timer {
         id: monitorRestart
-        interval: 3500
+        interval: root.managerRunning ? 3500 : 30000
         repeat: false
-        onTriggered: monitor.running = true
+        onTriggered: if (root.available) {
+            monitor.running = true
+            if (!root.managerRunning) root.refresh(true)
+        }
     }
 
     // nmcli monitor drives normal updates. Keep a slow fallback snapshot only
@@ -392,7 +426,7 @@ Singleton {
     Timer {
         interval: 120000
         repeat: true
-        running: true
+        running: root.available
         onTriggered: root.refresh(true)
     }
 }

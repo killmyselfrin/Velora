@@ -56,6 +56,7 @@ ValoraDesktopTimerWidget 1.0 ValoraDesktopTimerWidget.qml
 ValoraDesktopWidgetLayoutStudio 1.0 ValoraDesktopWidgetLayoutStudio.qml
 ValoraFreeWidgetStudio 1.0 ValoraFreeWidgetStudio.qml
 ValoraOverview 1.0 ValoraOverview.qml
+ValoraOverviewGroup 1.0 ValoraOverviewGroup.qml
 ValoraOverviewWorkspaceCard 1.0 ValoraOverviewWorkspaceCard.qml
 ValoraOverviewWindowRow 1.0 ValoraOverviewWindowRow.qml
 ValoraDock 1.0 ValoraDock.qml
@@ -92,13 +93,19 @@ ValoraSettings 1.0 ValoraSettings.qml
 ValoraSettingsDepth 1.0 ValoraSettingsDepth.qml
 ValoraSettingsOpening 1.0 ValoraSettingsOpening.qml
 ValoraDisplaySettings 1.0 ValoraDisplaySettings.qml
+ValoraDisplayColorSettings 1.0 ValoraDisplayColorSettings.qml
 ValoraIntro 1.0 ValoraIntro.qml
 ValoraNewYearCelebration 1.0 ValoraNewYearCelebration.qml
 ValoraLanguageWelcome 1.0 ValoraLanguageWelcome.qml
+ValoraSettingsFilter 1.0 ValoraSettingsFilter.qml
 ValoraSettingsSearch 1.0 ValoraSettingsSearch.qml
 ValoraSettingsContentV3 1.0 ValoraSettingsContentV3.qml
 ValoraSettingsNavigation 1.0 ValoraSettingsNavigation.qml
 ValoraSettingsPageHeader 1.0 ValoraSettingsPageHeader.qml
+ValoraSettingsAction 1.0 ValoraSettingsAction.qml
+ValoraSettingsSummary 1.0 ValoraSettingsSummary.qml
+ValoraSettingsDevices 1.0 ValoraSettingsDevices.qml
+ValoraCaptureSettings 1.0 ValoraCaptureSettings.qml
 ValoraSettingsPreview 1.0 ValoraSettingsPreview.qml
 ValoraSettingsSectionPage 1.0 ValoraSettingsSectionPage.qml
 ValoraDesktopPreview 1.0 ValoraDesktopPreview.qml
@@ -116,6 +123,9 @@ ValoraBarLayoutEditor 1.0 ValoraBarLayoutEditor.qml
 ValoraBarPreview 1.0 ValoraBarPreview.qml
 ValoraDockPreview 1.0 ValoraDockPreview.qml
 ValoraBarStudioShell 1.0 ValoraBarStudioShell.qml
+ValoraInterfaceSettings 1.0 ValoraInterfaceSettings.qml
+ValoraToolkitSettings 1.0 ValoraToolkitSettings.qml
+ValoraMaterialsEditor 1.0 ValoraMaterialsEditor.qml
 ValoraThemeCatalog 1.0 ValoraThemeCatalog.qml
 ValoraCursorPicker 1.0 ValoraCursorPicker.qml
 ValoraFishTheme 1.0 ValoraFishTheme.qml
@@ -156,6 +166,7 @@ ValoraNotificationPopup 1.0 ValoraNotificationPopup.qml
 ValoraDayPanel 1.0 ValoraDayPanel.qml
 ValoraWallpaperSelector 1.0 ValoraWallpaperSelector.qml
 ValoraWallpaperTransitionEffect 1.0 ValoraWallpaperTransitionEffect.qml
+ValoraWallpaperTransitions 1.0 ValoraWallpaperTransitions.qml
 ValoraWallpaperStudio 1.0 ValoraWallpaperStudio.qml
 ValoraWallpaperHero 1.0 ValoraWallpaperHero.qml
 ValoraWallpaperCinema 1.0 ValoraWallpaperCinema.qml
@@ -175,6 +186,7 @@ ValoraAppearanceStudio 1.0 ValoraAppearanceStudio.qml
 ValoraSettingsTabs 1.0 ValoraSettingsTabs.qml
 ValoraAppTransparency 1.0 ValoraAppTransparency.qml
 ValoraBarStyles 1.0 ValoraBarStyles.qml
+ValoraPreviewFrame 1.0 ValoraPreviewFrame.qml
 ValoraStyleCard 1.0 ValoraStyleCard.qml
 ValoraBarStyleCard 1.0 ValoraBarStyleCard.qml
 ValoraWinterSettings 1.0 ValoraWinterSettings.qml

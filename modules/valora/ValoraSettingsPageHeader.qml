@@ -11,7 +11,7 @@ Item {
     property bool compact: false
     property int direction: 1
 
-    implicitHeight: 56
+    implicitHeight: compact ? 54 : 62
 
     function syncImmediately(): void {
         headerSwap.stop()
@@ -21,13 +21,10 @@ Item {
     }
 
     onPageInfoChanged: {
-        if (!root.displayedPageInfo || !ValoraMotion.enabled) {
-            root.syncImmediately()
-            return
-        }
-        headerSwap.restart()
+        const animate = root.displayedPageInfo && ValoraMotion.transformMotionEnabled
+        root.syncImmediately()
+        if (animate) headerSwap.start()
     }
-
     Component.onCompleted: root.syncImmediately()
 
     Item {
@@ -42,17 +39,17 @@ Item {
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: ValoraTheme.panelPadding + 2
-            anchors.rightMargin: ValoraTheme.panelPadding + 2
-            spacing: ValoraTheme.spacing
+            anchors.leftMargin: root.compact ? ValoraTheme.panelPadding : 22
+            anchors.rightMargin: root.compact ? ValoraTheme.panelPadding : 22
+            spacing: ValoraTheme.spacing + 2
 
             ValoraSurface {
-                Layout.preferredWidth: 26
-                Layout.preferredHeight: 26
-                surfaceRadius: ValoraTheme.radiusLarge
+                Layout.preferredWidth: root.compact ? 32 : 38
+                Layout.preferredHeight: root.compact ? 32 : 38
+                surfaceRadius: ValoraTheme.radius
                 active: false
                 raised: false
-                transparentIdle: true
+                idleColor: ValoraTheme.accentSoft
                 showSheen: false
                 showInnerRim: false
                 idleBorderColor: "transparent"
@@ -60,7 +57,7 @@ Item {
                 ValoraIcon {
                     anchors.centerIn: parent
                     text: root.displayedPageInfo?.icon ?? "settings"
-                    iconSize: 16
+                    iconSize: root.compact ? 18 : 21
                     fill: 1
                     symbolWeight: 550
                     grade: 30
@@ -71,14 +68,14 @@ Item {
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                spacing: ValoraTheme.spacingTiny / 3
+                spacing: 2
 
                 Text {
                     font.family: ValoraTheme.interfaceFont
                     Layout.fillWidth: true
                     text: root.displayedPageInfo?.name ?? qsTr("Settings")
                     color: ValoraTheme.text
-                    font.pixelSize: 16
+                    font.pixelSize: root.compact ? ValoraTheme.typeTitle : ValoraTheme.typeDisplay
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
@@ -88,7 +85,7 @@ Item {
                     Layout.fillWidth: true
                     text: root.displayedPageInfo?.subtitle ?? ""
                     color: ValoraTheme.textMuted
-                    font.pixelSize: ValoraTheme.typeLabel
+                    font.pixelSize: ValoraTheme.typeClock
                     elide: Text.ElideRight
                 }
             }
@@ -101,55 +98,30 @@ Item {
             left: parent.left
             right: parent.right
             bottom: parent.bottom
+            leftMargin: root.compact ? ValoraTheme.panelPadding : 22
+            rightMargin: root.compact ? ValoraTheme.panelPadding : 22
         }
         height: 1
         color: ValoraTheme.borderFaint
     }
 
-    SequentialAnimation {
+    ParallelAnimation {
         id: headerSwap
-
-        ParallelAnimation {
-            NumberAnimation {
-                target: headerContent
-                property: "opacity"
-                to: 0
-                duration: ValoraMotion.micro
-                easing.type: ValoraMotion.easeExit
-            }
-            NumberAnimation {
-                target: headerTranslate
-                property: "x"
-                to: ValoraMotion.transformMotionEnabled ? -root.direction * 5 : 0
-                duration: ValoraMotion.micro
-                easing.type: ValoraMotion.easeExit
-            }
+        NumberAnimation {
+            target: headerContent
+            property: "opacity"
+            from: 0.75
+            to: 1
+            duration: ValoraMotion.micro
+            easing.type: ValoraMotion.easeStandard
         }
-
-        ScriptAction {
-            script: {
-                root.displayedPageInfo = root.pageInfo
-                headerTranslate.x = ValoraMotion.transformMotionEnabled ? root.direction * 7 : 0
-            }
-        }
-
-        ParallelAnimation {
-            NumberAnimation {
-                target: headerContent
-                property: "opacity"
-                to: 1
-                duration: ValoraMotion.standard
-                easing.type: ValoraMotion.easeStandard
-            }
-            NumberAnimation {
-                target: headerTranslate
-                property: "x"
-                to: 0
-                duration: ValoraMotion.standard
-                easing.type: ValoraMotion.easeEmphasized
-            }
+        NumberAnimation {
+            target: headerTranslate
+            property: "x"
+            from: root.direction * 6
+            to: 0
+            duration: Math.min(170, ValoraMotion.standard)
+            easing.type: ValoraMotion.easeEmphasized
         }
     }
-
-
 }

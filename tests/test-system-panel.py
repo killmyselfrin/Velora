@@ -101,6 +101,11 @@ def prepare_chrome(folder):
         current_theme = current_theme[:-1] + "property int radiusHero: 20\n}"
     if "property color background:" not in current_theme:
         current_theme = current_theme[:-1] + 'property color background: "#10131a"\n}'
+    current_theme = current_theme[:-1] + """
+        property color materialLight: accent
+        property real materialGloss: 0.6
+        property string material: "prism"
+    }"""
     theme.write_text(current_theme + "\n")
 
 

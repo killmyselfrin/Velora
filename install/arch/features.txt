@@ -4,20 +4,18 @@
 bluez
 bluez-utils
 blueman
-network-manager-applet
+nm-connection-editor
 brightnessctl
 ddcutil
-grim
+# Additional CLI selection, history and image tools
 slurp
 cliphist
-ffmpeg
 imagemagick
 hyprsunset
-wf-recorder
 ydotool
 easyeffects
 fprintd
-libpulse
+cava
 libqalculate
 pciutils
 pacman-contrib
@@ -26,7 +24,6 @@ tesseract
 tesseract-data-eng
 tesseract-data-rus
 translate-shell
-sddm
 
 # Interface font selection
 inter-font

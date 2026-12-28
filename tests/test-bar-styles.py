@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     fx["prepare"](folder)
     module = folder / "qs/modules/valora"
-    for name in ("ValoraStyleCard", "ValoraBarStyleCard", "ValoraBarModuleRegistry", "ValoraSwitch"):
+    for name in ("ValoraPreviewFrame", "ValoraStyleCard", "ValoraBarStyleCard", "ValoraBarModuleRegistry", "ValoraSwitch"):
         shutil.copy(source / f"{name}.qml", folder)
     with (folder / "qmldir").open("a") as out:
         out.write("singleton ValoraBarModuleRegistry 1.0 ValoraBarModuleRegistry.qml\n")
@@ -42,6 +42,7 @@ with tempfile.TemporaryDirectory() as tmp:
     default_layout = native[native.index("function defaultBarModuleLayout"):native.index("function defaultVerticalBarModuleLayout")]
     extend(module / "config/ValoraConfig.qml", """
         id: root
+        property var lastControlEdit: null
         property bool barKeepLayout: false
         property bool barVertical: true
         property bool barBottom: false
@@ -60,7 +61,7 @@ with tempfile.TemporaryDirectory() as tmp:
         property int barHorizontalPadding: 8
         property string wallpaperPath: ""
         property var barModuleLayout: defaultBarModuleLayout()
-    """ + default_layout)
+    """ + native[native.index("property int dockHeight"):native.index("property bool barBottom")] + default_layout + native[native.index("function editGroup"):native.index("property bool ready:")])
     single(module / "config", "ValoraPaths", 'property string defaultWallpaperPath: ""; function fileUrl(s) { return "" }')
     single(module / "services", "ValoraUiFeedback", "function play(name) {}")
     single(module / "services", "ValoraWallpapers", "function isVideo(path) { return false }")
@@ -73,6 +74,51 @@ ValoraBarStyles {
     property string selectedName: ValoraConfig.barStylePreset
     property bool lower: ValoraConfig.barBottom
     property int total: presets.length
+    function undoAll(): bool {
+        const c = ValoraConfig
+        function state() {
+            return JSON.stringify([c.barStylePreset, c.barSurfaceStyle, c.barGroupStyle, c.barHeight,
+                c.barRadius, c.barOpacity, c.barEdgeMargin, c.barModuleSpacing, c.barHorizontalPadding,
+                c.barShowBackground, c.barShadow, c.barClockShowSeconds, c.barClockDateFormat,
+                c.barVertical, c.barBottom, c.barModuleLayout])
+        }
+        c.barStylePreset = "custom"
+        c.barHeight = 55
+        c.barVertical = true
+        for (const style of presets) {
+            const before = state()
+            applyPreset(style)
+            c.undoControlEdit()
+            if (state() !== before || c.lastControlEdit !== null) return false
+        }
+        applyPreset(presets[0])
+        c.barHeight = 57
+        const external = state()
+        c.undoControlEdit()
+        return state() === external
+    }
+    function monitors(): bool {
+        const r = ValoraBarModuleRegistry
+        const names = ["left", "right"]
+        return r.toggleScreen(names, ["offline"], "right").join() === "offline,right"
+            && r.toggleScreen(names, ["left"], "right").length === 0
+            && r.toggleScreen(names, [], "left").join() === "right"
+            && r.selectBarScreens(names.map(name => ({ name })), ["offline"], "right")[0].name === "right"
+    }
+    function dock(): bool {
+        const c = ValoraConfig
+        c.dockHeight = 48
+        c.dockIconSize = 72
+        if (c.dockEffectiveIconSize !== 26 || c.dockIconSize !== 72) return false
+        c.dockHeight = 104
+        if (c.dockEffectiveIconSize !== 72) return false
+        c.toggleDockApp("kitty")
+        c.toggleDockApp("XTerm")
+        c.toggleDockApp("KITTY")
+        if (c.dockPinnedApps.join() !== "XTerm") return false
+        c.undoControlEdit()
+        return c.dockPinnedApps.join() === "kitty,XTerm"
+    }
     function preserve(): bool {
         const c = ValoraConfig
         c.barKeepLayout = true
@@ -128,6 +174,7 @@ ValoraBarStyles {
             for tile in tiles:
                 assert tile.width() >= 188 and tile.x() + tile.width() <= width + 1
     assert len(seen) == page.property("total") == 18
+    assert page.undoAll() and page.monitors() and page.dock()
     assert page.preserve()
     assert not warnings, warnings[:6]
     view.close()

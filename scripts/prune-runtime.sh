@@ -57,7 +57,7 @@ if not isinstance(current, dict) or not isinstance(defaults, dict):
 
 target_schema = defaults.get("schemaVersion")
 current_schema = current.get("schemaVersion")
-if not isinstance(target_schema, int) or current_schema == target_schema:
+if not isinstance(target_schema, int) or (isinstance(current_schema, int) and current_schema >= target_schema):
     raise SystemExit(0)
 
 
@@ -92,9 +92,12 @@ if (isinstance(current_schema, int) and current_schema < 19
 
 upgraded["schemaVersion"] = target_schema
 config_path.parent.mkdir(parents=True, exist_ok=True)
-temporary = config_path.with_suffix(config_path.suffix + ".tmp")
-temporary.write_text(json.dumps(upgraded, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-temporary.replace(config_path)
+import tempfile
+config_path = config_path.resolve()
+with tempfile.NamedTemporaryFile(mode="w", dir=config_path.parent, delete=False, encoding="utf-8") as file:
+    json.dump(upgraded, file, ensure_ascii=False, indent=2)
+    file.write("\n")
+pathlib.Path(file.name).replace(config_path)
 print(f"[Valora] Upgraded native config schema v{current_schema} -> v{target_schema}.")
 PY
 fi

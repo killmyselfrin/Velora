@@ -78,7 +78,7 @@ import QtQuick
 Item {
     objectName: "%s"
     property string control: ""
-    property bool showWindows: false
+    property string initialControl: ""
     %s
 }
 """ % (title, body))
@@ -114,11 +114,18 @@ ValoraSettingsContentV3 {
                 if title == "Section":
                     assert body.property("sectionKey") == key
                 if title == "Appearance":
-                    assert body.property("showWindows")
+                    assert body.property("initialControl") == target
                 return
         raise AssertionError((header.property("route"), title, target, warnings))
 
     verify("home", "Home")
+    page.setHeight(0)
+    page.request("services", "terminal")
+    QTest.qWait(40)
+    assert page.property("waitingForGeometry") and page.property("pendingControl") == "terminal"
+    page.setHeight(600)
+    verify("services", "Section", "terminal")
+    assert not page.property("waitingForGeometry")
     for animate in (False, True):
         page.setProperty("animate", animate)
         for key, title, target in [

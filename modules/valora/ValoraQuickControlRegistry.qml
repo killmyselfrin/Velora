@@ -65,6 +65,12 @@ QtObject {
         return root.definition(tileId)?.description ?? ""
     }
 
+    // Only the leading Wi-Fi/Bluetooth pair can occupy a wide first row.
+    // The drawer and its editor must preserve a custom reading order.
+    function groupedRadios(items): bool {
+        return items.length >= 5 && items.slice(0, 2).every(id => id === "network" || id === "bluetooth")
+    }
+
     function sanitizeLayout(value): var {
         const input = Array.isArray(value) ? value : root.defaultLayout
         const result = []

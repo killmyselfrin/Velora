@@ -13,7 +13,7 @@ Item {
     implicitHeight: studioColumn.implicitHeight
 
     function commit(next): void {
-        ValoraConfig.desktopWidgetComposition = ValoraConfig.sanitizeDesktopWidgetComposition(next)
+        ValoraConfig.editGroup({ desktopWidgetComposition: ValoraConfig.sanitizeDesktopWidgetComposition(next) })
     }
 
     function moveWithin(zone: string, index: int, delta: int): void {
@@ -29,6 +29,7 @@ Item {
         }
         next[zone] = source
         root.commit(next)
+        Qt.callLater(root.focusRow, zone, target)
     }
 
     function moveAcross(zone: string, index: int): void {
@@ -46,6 +47,12 @@ Item {
         next[zone] = source
         next[otherZone] = destination
         root.commit(next)
+        Qt.callLater(root.focusRow, otherZone, destination.length - 1)
+    }
+
+    function focusRow(zone: string, index: int): void {
+        const card = zone === "primary" ? primary : secondary
+        card.rowAt(index)?.forceActiveFocus(Qt.OtherFocusReason)
     }
 
     function resetLayout(): void {
@@ -58,91 +65,27 @@ Item {
         width: parent.width
         spacing: 10
 
-        RowLayout {
+        ValoraSettingsSummary {
             Layout.fillWidth: true
-            spacing: 10
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 2
-
-                Text {
-                    text: qsTr("Widget Layout")
-                    color: ValoraTheme.text
-                    font.family: ValoraTheme.interfaceFont
-                    font.pixelSize: 13
-                    font.weight: Font.DemiBold
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: qsTr("Reorder widgets or move them between the primary and secondary desktop rails.")
-                    color: ValoraTheme.textMuted
-                    font.family: ValoraTheme.interfaceFont
-                    font.pixelSize: ValoraTheme.typeLabel
-                    lineHeight: 1.15
-                    wrapMode: Text.WordWrap
-                }
-            }
-
-            ValoraSurface {
-                Layout.preferredWidth: resetRow.implicitWidth + 22
-                Layout.preferredHeight: 34
-                surfaceRadius: ValoraTheme.radiusSmall
-                raised: false
-                transparentIdle: true
-                interactive: true
-                hovered: resetMouse.containsMouse || activeFocus
-                activeFocusOnTab: true
-                Accessible.role: Accessible.Button
-                Accessible.name: qsTr("Reset")
-                Accessible.onPressAction: root.resetLayout()
-                Keys.onReturnPressed: root.resetLayout()
-                Keys.onEnterPressed: root.resetLayout()
-                Keys.onSpacePressed: root.resetLayout()
-                pressed: resetMouse.pressed
-                hoverScale: 1
-                pressedScale: 1
-                showSheen: false
-                border.color: resetMouse.containsMouse ? ValoraTheme.borderStrong : ValoraTheme.borderFaint
-
-                RowLayout {
-                    id: resetRow
-                    anchors.centerIn: parent
-                    spacing: 6
-
-                    ValoraIcon {
-                        text: "restart_alt"
-                        iconSize: 14
-                        color: resetMouse.containsMouse ? ValoraTheme.accent : ValoraTheme.textMuted
-                    }
-
-                    Text {
-                        text: qsTr("Reset")
-                        color: resetMouse.containsMouse ? ValoraTheme.text : ValoraTheme.textMuted
-                        font.family: ValoraTheme.interfaceFont
-                        font.pixelSize: ValoraTheme.typeLabel
-                        font.weight: Font.DemiBold
-                    }
-                }
-
-                MouseArea {
-                    id: resetMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.resetLayout()
-                }
+            title: qsTr("Widget Layout")
+            detail: qsTr("Move widgets between groups or change their order. Hidden widgets keep their place.")
+            icon: "view_agenda"
+            actions: ValoraSettingsAction {
+                label: qsTr("Reset")
+                icon: "restart_alt"
+                onTriggered: root.resetLayout()
             }
         }
 
         GridLayout {
+            id: zones
             Layout.fillWidth: true
-            columns: width < 680 ? 1 : 2
+            columns: width < 618 ? 1 : 2
             columnSpacing: 10
             rowSpacing: 10
 
             ZoneCard {
+                id: primary
                 Layout.fillWidth: true
                 zone: "primary"
                 title: qsTr("Primary rail")
@@ -151,6 +94,7 @@ Item {
             }
 
             ZoneCard {
+                id: secondary
                 Layout.fillWidth: true
                 zone: "secondary"
                 title: qsTr("Secondary rail")
@@ -168,25 +112,19 @@ Item {
         required property string icon
         required property var items
 
+        function rowAt(index: int): var { return rows.itemAt(index) }
+
+        Layout.alignment: Qt.AlignTop
+        Layout.preferredWidth: 1
+        Layout.minimumWidth: 0
         Layout.preferredHeight: zoneColumn.implicitHeight + 24
         surfaceRadius: ValoraTheme.radius
         raised: false
         showSheen: false
         border.color: ValoraTheme.borderFaint
 
-        Rectangle {
-            anchors {
-                left: parent.left
-                top: parent.top
-                bottom: parent.bottom
-                topMargin: 12
-                bottomMargin: 12
-            }
-            width: 3
-            radius: 2
-            color: ValoraTheme.accent
-            opacity: 0.58
-        }
+        idleColor: ValoraTheme.surfaceDeep
+        showInnerRim: false
 
         ColumnLayout {
             id: zoneColumn
@@ -249,6 +187,7 @@ Item {
             }
 
             Repeater {
+                id: rows
                 model: zoneCard.items
 
                 delegate: ValoraSurface {
@@ -258,14 +197,29 @@ Item {
                     required property int index
 
                     readonly property string widgetId: String(modelData)
+                    readonly property bool shown: !!definition && ValoraConfig[definition.key]
                     readonly property var definition: ValoraDesktopWidgetRegistry.definition(widgetId)
 
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 50
+                    Layout.preferredHeight: 46
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: definition?.title ?? widgetId
+                    Accessible.description: qsTr("Up and down to reorder, left and right to move between groups")
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                            event.accepted = true
+                            root.moveWithin(zoneCard.zone, index, event.key === Qt.Key_Up ? -1 : 1)
+                        } else if ((event.key === Qt.Key_Right && zoneCard.zone === "primary")
+                                || (event.key === Qt.Key_Left && zoneCard.zone === "secondary")) {
+                            event.accepted = true
+                            root.moveAcross(zoneCard.zone, index)
+                        }
+                    }
                     surfaceRadius: ValoraTheme.radiusSmall
                     raised: false
                     showSheen: false
-                    border.color: ValoraTheme.borderFaint
+                    border.color: activeFocus ? ValoraTheme.accent : ValoraTheme.borderFaint
 
                     RowLayout {
                         anchors.fill: parent
@@ -274,9 +228,9 @@ Item {
                         spacing: 8
 
                         ValoraIcon {
-                            text: widgetRow.definition?.icon ?? "widgets"
+                            text: widgetRow.shown ? (widgetRow.definition?.icon ?? "widgets") : "visibility_off"
                             iconSize: 16
-                            color: ValoraTheme.accent
+                            color: widgetRow.shown ? ValoraTheme.accent : ValoraTheme.textMuted
                         }
 
                         ColumnLayout {
@@ -295,7 +249,7 @@ Item {
 
                             Text {
                                 Layout.fillWidth: true
-                                text: widgetRow.definition?.detail ?? ""
+                                text: widgetRow.shown ? (widgetRow.definition?.detail ?? "") : qsTr("Hidden")
                                 color: ValoraTheme.textMuted
                                 font.family: ValoraTheme.interfaceFont
                                 font.pixelSize: ValoraTheme.typeLabel
@@ -334,7 +288,8 @@ Item {
                         ValoraIconButton {
                             buttonSize: 29
                             iconSize: 13
-                            icon: zoneCard.zone === "primary" ? "arrow_forward" : "arrow_back"
+                            icon: zones.columns === 1 ? "swap_vert"
+                                : zoneCard.zone === "primary" ? "arrow_forward" : "arrow_back"
                             Accessible.name: qsTr("Move %1 to the other column").arg(widgetRow.definition?.title ?? "")
                             transparentIdle: true
                             showSheen: false

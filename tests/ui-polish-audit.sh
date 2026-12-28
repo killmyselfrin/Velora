@@ -61,8 +61,10 @@ rg -q 'function loadCurrentPage\(animated: bool\)' "$settings_v3" \
   || fail 'Settings coordinator lost animated page loading'
 rg -q 'pageLoader\.source[[:space:]]*=' "$settings_v3" \
   || fail 'Settings coordinator lost programmatic page switching'
-rg -q 'id:[[:space:]]*pageExit' "$settings_v3" \
-  || fail 'Settings coordinator lost page exit motion'
+if rg -q 'pageExit|enabled: !pageEnter.running' "$settings_v3"; then
+  fail 'Page exit or entry motion must never block the next settings input'
+fi
+rg -q 'root\.setPageSource\(nextSource\)' "$settings_v3" || fail 'Settings must swap the requested page immediately'
 rg -q 'id:[[:space:]]*pageEnter' "$settings_v3" \
   || fail 'Settings coordinator lost page enter motion'
 rg -q 'ValoraSettingsPageHeader[[:space:]]*\{' "$settings_v3" \
@@ -81,7 +83,10 @@ fi
 # Settings Home has one keyboard-operable route per overview row. Its
 # shared cards must not crowd long machine names or animate in Gaming Mode.
 for contract in \
-  'width: Math.max(1, Math.min(flick.width - ValoraTheme.spacingLarge * 2, 900))' \
+  'width: ValoraTheme.settingsWidth(flick.width)' \
+  'ValoraSettingsPageRegistry.pinnableSettings()' \
+  'root.addPin(pinPicker.selection.key)' \
+  'root.removePin(pin.modelData.key)' \
   'activeFocusOnTab: true' \
   'border.width: row.activeFocus ? 1 : 0' \
   'enabled: ValoraMotion.panelMotionEnabled && root.visible' \
@@ -127,38 +132,24 @@ done
 
 
 # Read-only hardware metadata can be much longer than its left-hand label.
-# Both specialized pages reserve label space on compact logical outputs and
-# use the same subtle Valora Flow glass material as Settings Home.
-for page in "$settings_about"; do
-  for contract in \
-    'Layout.minimumWidth: 0' \
-    'width < 600' \
-    'Math.min(180,' \
-    'showSheen: true' \
-    'showInnerRim: true' \
-    'font.pixelSize: 10'; do
-    rg -Fq "$contract" "$page" \
-      || fail "Settings hardware rows lost readable layout/material: $page / $contract"
-  done
-done
-rg -Fq 'Layout.preferredWidth: systemRow.width < 600' "$settings_about" \
-  || fail 'About hardware values can crowd their labels'
-
-
-# Multiline diagnostics and graphics update descriptions must not be
-# cropped or compete with update buttons at compact Settings widths.
+# Long hardware names must wrap in the available column. Action groups
+# use the same adaptive summary as the other Settings destinations.
 for contract in \
-  'Layout.preferredHeight: Math.max(secondary.length > 0 ? 82 : 70,' \
-  'railContents.implicitHeight + ValoraTheme.spacingSmall * 2)' \
-  'id: railContents' \
-  'showInnerRim: true' \
   'Layout.minimumWidth: 0' \
-  'font.pixelSize: 9'; do
+  'Math.min(140, systemRow.width * 0.32)' \
+  'wrapMode: Text.Wrap' \
+  'textFormat: Text.PlainText' \
+  'ValoraSettingsSummary {' \
+  'ValoraMotion.transformMotionEnabled' \
+  'ValoraTools.has("Qt/labs/lottieqt")' \
+  'visible: !player.item?.ready'; do
   rg -Fq "$contract" "$settings_about" \
-    || fail "About information rail lost adaptive content height: $contract"
+    || fail "About layout or optional Vela fallback missing: $contract"
 done
-
-
+for contract in 'columns: root.stacked ? 1 : 2' 'body.implicitHeight' 'buttons.implicitWidth'; do
+  rg -Fq "$contract" modules/valora/ValoraSettingsSummary.qml \
+    || fail "Settings summary lost responsive content layout: $contract"
+done
 
 # Control Center is a wide glass dashboard with one Quick Controls path,
 # dedicated media/activity panes and one action dock/device-picker owner.
@@ -632,26 +623,17 @@ if rg -n 'property bool active:[[:space:]]*false' \
   fail 'reusable system surfaces reintroduced an active-property collision'
 fi
 
-# Wallpaper Studio and Selector must use the shared typography scale.
-for wallpaper_ui in "$wallpaper_studio" "$wallpaper_selector"; do
-  if rg -n 'font\\.pixelSize:[[:space:]]*[0-9]+' "$wallpaper_ui"; then
+# Require the shared typography scale and legible text in both editors.
+for wallpaper_ui in "$wallpaper_studio" "$wallpaper_selector" modules/valora/ValoraWallpaperTransitions.qml; do
+  if rg -n 'font\.pixelSize:[[:space:]]*[0-9]+' "$wallpaper_ui"; then
     fail "Wallpaper UI reintroduced hard-coded font sizes: $wallpaper_ui"
   fi
-  for role in typeTiny typeMicro typeCaption; do
+  roles=(typeBody typeClock)
+  if [[ $wallpaper_ui == "$wallpaper_selector" ]]; then roles=(typeTiny typeMicro typeCaption typeTitle); fi
+  for role in "${roles[@]}"; do
     rg -Fq "ValoraTheme.$role" "$wallpaper_ui" \
       || fail "Wallpaper UI no longer consumes shared typography role $role: $wallpaper_ui"
   done
-done
-rg -Fq 'ValoraTheme.typeTitle' "$wallpaper_selector" \
-  || fail 'Wallpaper Selector lost its shared page-title role'
-
-
-if rg -n 'font\\.pixelSize:[[:space:]]*[0-9]+' "$wallpaper_studio"; then
-  fail 'Wallpaper Studio reintroduced hard-coded font sizes'
-fi
-for role in typeTiny typeMicro typeCaption; do
-  rg -Fq "ValoraTheme.$role" "$wallpaper_studio" \
-    || fail "Wallpaper Studio no longer consumes shared typography role: $role"
 done
 
 # Device Picker and quick-control state semantics.

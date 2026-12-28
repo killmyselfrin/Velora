@@ -15,7 +15,8 @@ Item {
     required property size viewport
     readonly property var style: ValoraConfig.style
     readonly property bool liquid: style.liquidGlass === true
-    readonly property bool accelerated: GraphicsInfo.api !== GraphicsInfo.Software && !ValoraMotion.conserving
+    readonly property bool accelerated: root.visible && GraphicsInfo.api !== GraphicsInfo.Software
+        && !ValoraMotion.conserving && !ValoraPerformance.gameModeActive
     readonly property string path: ValoraConfig.wallpaperPathForScreen(outputName) || ValoraPaths.defaultWallpaperPath
     readonly property bool video: ValoraWallpapers.isVideo(path)
     readonly property string picture: video ? ValoraWallpapers.generatedVideoPosterUrl(path) : ValoraPaths.fileUrl(path)
@@ -27,6 +28,8 @@ Item {
     readonly property bool prism: liquid && style.glassFinish === "prism"
     readonly property bool satin: liquid && style.glassFinish === "satin"
 
+    readonly property bool sand: liquid && style.glassFinish === "grain"
+    readonly property bool filtered: accelerated && strength > 0 && !fallback
     readonly property bool fallback: !accelerated || lens.status === ShaderEffect.Error
     clip: fallback
 
@@ -40,14 +43,15 @@ Item {
         opacity: root.fallback ? 1 - root.tint : 1
         width: root.fallback ? root.viewport.width : Math.min(960, root.viewport.width)
         height: Math.max(1, Math.round(width * root.viewport.height / Math.max(1, root.viewport.width)))
-        layer.enabled: root.accelerated
+        layer.enabled: !root.fallback
         layer.smooth: true
         Image {
             id: image
             anchors.fill: parent
-            source: root.picture
+            source: root.visible ? root.picture : ""
             // Software rendering softens the wallpaper by upscaling a thumbnail.
-            sourceSize.width: root.fallback ? Math.round(1280 / (1 + root.strength * 64)) : 1280
+            sourceSize.width: root.fallback ? Math.round(1280 / (1 + root.strength * 64))
+                : Math.max(1, Math.min(1280, Math.ceil(root.viewport.width)))
             smooth: true
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
@@ -55,7 +59,7 @@ Item {
         Loader {
             id: still
             anchors.fill: parent
-            active: root.video && !root.picture
+            active: root.visible && root.video && !root.picture
             sourceComponent: VideoOutput {
                 id: frame
                 property bool ready: false
@@ -83,12 +87,12 @@ Item {
         visible: false
         width: wallpaper.width
         height: wallpaper.height
-        source: wallpaper
+        source: root.filtered ? wallpaper : null
         autoPaddingEnabled: false
-        blurEnabled: root.accelerated && root.strength > 0
+        blurEnabled: root.filtered
         blurMax: 48
-        blur: root.strength * (root.satin || !root.liquid ? 1 : 0.46)
-        layer.enabled: root.accelerated
+        blur: root.strength * (root.satin || !root.liquid ? 1 : root.sand ? 0.68 : 0.46)
+        layer.enabled: root.filtered
         layer.smooth: true
     }
 
@@ -98,15 +102,17 @@ Item {
         id: lens
         anchors.fill: parent
         visible: !root.fallback && root.ready
-        readonly property variant source: frost
+        readonly property variant source: root.filtered ? frost : wallpaper
         readonly property vector2d paneSize: Qt.vector2d(width, height)
         readonly property vector2d screenSize: Qt.vector2d(Math.max(1, root.viewport.width), Math.max(1, root.viewport.height))
         readonly property vector2d origin: Qt.vector2d(root.offset.x, root.offset.y)
         readonly property vector2d light: pointer.hovered
             ? Qt.vector2d(pointer.point.position.x, pointer.point.position.y) : Qt.vector2d(width * 0.15, -height * 0.3)
         readonly property real curve: root.paneRadius
-        readonly property real depth: root.depth * (root.satin ? 0.45 : 1)
-        readonly property real gloss: root.gloss
+        readonly property real depth: root.depth * (root.satin ? 0.45 : root.sand ? 0.3 : 1)
+        readonly property real gloss: root.gloss * (root.sand ? 0.48 : 1)
+        readonly property real grain: (root.sand ? 1 : root.satin ? 0.32 : 0) * Number(root.style.glassGrain ?? 0.28)
+        readonly property real silk: root.satin ? 1 : 0
         readonly property real dispersion: root.prism ? 1 : 0
         readonly property real saturation: root.satin ? 0.65 : root.liquid ? 1.25 : 1
         readonly property real density: 1 - root.tint

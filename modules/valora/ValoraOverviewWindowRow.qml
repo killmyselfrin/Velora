@@ -81,9 +81,10 @@ ValoraSurface {
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: root.toplevel?.title ?? qsTr("Window")
             color: root.activeWindow ? ValoraTheme.text : ValoraTheme.textMuted
-            font.pixelSize: 8
+            font.pixelSize: ValoraTheme.typeLabel
             font.weight: root.activeWindow ? Font.DemiBold : Font.Medium
             elide: Text.ElideRight
         }

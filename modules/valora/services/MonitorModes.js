@@ -63,6 +63,32 @@ function position(monitor) {
     return Math.round(monitor.x) + "x" + Math.round(monitor.y)
 }
 
+// Work in compositor logical pixels. A rotated output changes the extent
+// of the arrangement, and connectors to the left of the origin have negative x.
+function arrangement(monitors, selected, draft, timing) {
+    const items = monitors.map(monitor => {
+        const editing = monitor.name === selected && draft && timing
+        const current = editing ? draft : monitor
+        const width = editing ? timing.width : monitor.width
+        const height = editing ? timing.height : monitor.height
+        const rotated = Number(current.transform) % 2 === 1
+        const scale = Number(current.scale) || 1
+        return {
+            name: monitor.name,
+            x: Number(editing && !current.automatic ? current.x : monitor.x) || 0,
+            y: Number(editing && !current.automatic ? current.y : monitor.y) || 0,
+            width: Math.round((rotated ? height : width) / scale),
+            height: Math.round((rotated ? width : height) / scale)
+        }
+    })
+    if (!items.length) return { x: 0, y: 0, width: 1, height: 1, items }
+    const x = Math.min(...items.map(item => item.x))
+    const y = Math.min(...items.map(item => item.y))
+    return { x, y, items,
+        width: Math.max(...items.map(item => item.x + item.width)) - x,
+        height: Math.max(...items.map(item => item.y + item.height)) - y }
+}
+
 function isOutput(name) {
     return typeof name === "string" && /^[A-Za-z0-9_.:-]{1,80}$/.test(name)
         && !["__proto__", "constructor", "prototype"].includes(name)

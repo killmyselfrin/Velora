@@ -19,16 +19,8 @@ QtObject {
             previewSource: "ValoraDockPreview.qml",
             controlGroups: {
                 presets: ["barStylePreset", "barKeepLayout"],
-                winter: ["barWinter", "barSnow", "barLights", "barNewYearIntro"],
-                position: ["barBottom", "barVertical", "barRight", "barSurfaceStyle", "barGroupStyle"],
-                behavior: ["barShowBackground", "barShadow", "barAutoHide", "barAutoHidePushWindows",
-                    "barShowOnSuper", "barShowDate"],
-                workspaces: ["barWorkspaceCount", "barWorkspaceStyle"],
-                clock: ["barClock24Hour", "barClockShowSeconds", "barClockDateFormat"],
-                colors: ["barChromaticFlow", "barChromaticIntensity", "barChromaticSeconds"],
-                geometry: ["barHeight", "barRadius", "barOpacity", "barEdgeMargin", "barModuleSpacing",
-                    "barHorizontalPadding", "barShowOnSuperDelay"],
-                divider: ["barDividerStyle", "barDividerSpacing"],
+                winter: ["barWinter", "barSnow", "barLights", "barNewYearIntro", "barCanvasPainter"],
+                position: ["barBottom", "barVertical", "barRight"],
                 screens: ["barScreenList"],
                 modules: ["barModuleLayout", "barVerticalModuleLayout"]
             }
@@ -47,6 +39,37 @@ QtObject {
         }
     })
 
+    // A preview owns no settings. It reflects the current model or opens a
+    // service which already owns the corresponding operation.
+    readonly property var previews: ({
+        profile: "ValoraSettingsPreview.qml",
+        launcher: "ValoraSettingsPreview.qml",
+        notifications: "ValoraSettingsPreview.qml",
+        lockscreen: "ValoraSettingsPreview.qml",
+        weather: "ValoraSettingsPreview.qml",
+        wellbeing: "ValoraSettingsPreview.qml",
+        hyprland: "ValoraSettingsPreview.qml",
+        desktop: "ValoraDesktopPreview.qml",
+        services: "ValoraSettingsDevices.qml",
+        general: "ValoraSettingsDevices.qml",
+        screenshot: "ValoraCaptureSettings.qml"
+    })
+
+    readonly property var previewKeys: ({
+        bar: ["dockPinned", "dockPinnedApps"],
+        services: ["connections", "bluetooth"],
+        general: ["systemAudio", "microphone"],
+        screenshot: ["recording", "captureTools"]
+    })
+
+    function previewOwns(sectionKey: string, key: string): bool {
+        return root.previewKeys[sectionKey]?.includes(key) ?? false
+    }
+
+    function preview(sectionKey: string): string {
+        return root.previews[sectionKey] ?? root.extension(sectionKey)?.previewSource ?? ""
+    }
+
     function extension(sectionKey: string): var {
         const normalized = String(sectionKey ?? "").trim().toLowerCase()
         return root.extensions[normalized] ?? null
@@ -58,6 +81,10 @@ QtObject {
     }
 
     function controlGroup(sectionKey: string, key: string): string {
+        if (sectionKey === "bar") {
+            const panel = ValoraSettingsPageRegistry.panelGroups.find(group => group.entries.some(row => row.key === key))
+            if (panel) return panel.id
+        }
         const groups = root.extension(sectionKey)?.controlGroups ?? {}
         return Object.keys(groups).find(name => groups[name].includes(key)) ?? ""
     }
@@ -67,6 +94,6 @@ QtObject {
         if (key === "")
             return false
         const keys = root.extension(sectionKey)?.controlKeys ?? []
-        return keys.includes(key) || root.controlGroup(sectionKey, key) !== ""
+        return root.previewOwns(sectionKey, key) || keys.includes(key) || root.controlGroup(sectionKey, key) !== ""
     }
 }

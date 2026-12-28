@@ -152,4 +152,10 @@ signal.pause()
     assert "--audio=speaker.0.monitor" in sound and "--audio" not in sound
     assert mp4.parent == home / "My videos" and "--geometry" not in sound
     exercise(["--output", "DP-2", "--sound"], 25, MUTE="true")
+    # xdg-user-dir is present but no user-dirs.dirs was created at login.
+    executable("xdg-user-dir", 'echo "$HOME/"')
+    run(screenshot, 0, "save", "--region", crop)
+    assert len(list((home / "Pictures/Screenshots").glob("*.png"))) == 1
+    _, default_mp4 = exercise(["--fullscreen", "--output", "DP-2"])
+    assert default_mp4.parent == home / "Videos"
 print("Capture bindings, migration, clipboard safety, private storage, monitor audio and graceful stop passed")

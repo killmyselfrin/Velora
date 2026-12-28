@@ -19,6 +19,7 @@ Item {
     readonly property bool recording: ValoraRecorder.recording || ValoraPrivacy.recordingActive
     readonly property bool microphone: ValoraPrivacy.microphoneActive
     readonly property bool camera: ValoraPrivacy.cameraActive
+    readonly property bool privacyActive: gameplayRecording || recording || camera || microphone
 
     // The Context Island is the compact media surface. Once the dedicated
     // overlay is open, do not repeat the same track in two places; fall
@@ -55,7 +56,7 @@ Item {
         : microphone ? "mic"
         : eventTitle.length > 0 ? eventIcon
         : mediaActive ? "music_note"
-        : sceneActive ? root.sceneIcon(root.sceneId)
+        : sceneActive ? ValoraScenes.describe(root.sceneId).icon
         : windowTitle.length > 0 ? "web_asset"
         : "circle"
 
@@ -126,24 +127,6 @@ Item {
         case "focus": return qsTr("Focus scene")
         case "work": return qsTr("Work scene")
         default: return qsTr("Balanced scene")
-        }
-    }
-
-    function sceneDetail(sceneId: string): string {
-        switch (sceneId) {
-        case "gaming": return qsTr("DND, Keep Awake and Game Mode enabled")
-        case "focus": return qsTr("Distractions reduced for focused work")
-        case "work": return qsTr("Keep Awake enabled for a work session")
-        default: return qsTr("Previous runtime state restored")
-        }
-    }
-
-    function sceneIcon(sceneId: string): string {
-        switch (sceneId) {
-        case "gaming": return "sports_esports"
-        case "focus": return "center_focus_strong"
-        case "work": return "work"
-        default: return "tune"
         }
     }
 
@@ -295,8 +278,8 @@ Item {
             sceneTransitionTimer.restart()
             root.showEvent(
                 root.sceneLabel(sceneId),
-                root.sceneDetail(sceneId),
-                root.sceneIcon(sceneId),
+                ValoraScenes.policySummary(sceneId),
+                ValoraScenes.describe(sceneId).icon,
                 sceneId === "balanced" ? "success" : "accent",
                 -1,
                 2800

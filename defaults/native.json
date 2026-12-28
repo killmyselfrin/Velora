@@ -103,6 +103,7 @@
     "clockDateFormat": "compact",
     "keepLayout": false,
     "winter": false,
+    "canvasPainter": false,
     "snow": true,
     "lights": true,
     "newYearIntro": true,
@@ -140,6 +141,9 @@
     "results": 8,
     "pinned": true
   },
+  "settings": {
+    "pins": ["contextIslandEnabled", "dockAutoHide"]
+  },
   "screenshot": {
     "notify": true,
     "save": false
@@ -166,6 +170,7 @@
   },
   "display": {
     "colorTemperature": 5000,
+    "nightEnabled": false,
     "nightAutomatic": true
   },
   "apps": {
@@ -229,6 +234,7 @@
   "features": {
     "contextIsland": true,
     "mediaOverlay": true,
+    "onlineLyrics": false,
     "mediaOverlayPosition": "bottom-right",
     "mediaOverlayGamingPosition": "bottom-right",
     "mediaOverlayGamingAutoHideSeconds": 8,
@@ -289,6 +295,7 @@
     "glassTint": 0.44,
     "glassDepth": 0.64,
     "glassGloss": 0.7,
+    "glassGrain": 0.28,
     "glassFinish": "clear",
     "glassOpacity": 1,
     "borderStrength": 1,

@@ -112,6 +112,9 @@ rg -q '^ +visible: !selector\.cinematicMode$' "$selector" || fail 'missing stand
 rg -Fq 'thumbnailsReady = ValoraWallpapers.useSamples' modules/valora/ValoraWallpaperCinema.qml || fail 'bundled video posters must not wait for local thumbnails'
 rg -Fq 'ValoraWallpapers.generatedVideoPosterUrl(cell.filePath)' "$selector" || fail 'grid lost video posters'
 
+[[ $(rg -c 'ValoraWallpaperTransitionEffect \{' modules/valora/ValoraWallpaperTransitions.qml) -eq 1 ]] || fail 'one shared transition sample expected'
+rg -q 'sourceComponent: root.transitions' "$studio" || fail 'inactive wallpaper page must unload'
+if rg -q 'Animation.Infinite' modules/valora/ValoraWallpaperTransitions.qml; then fail 'preview should play once'; fi
 for effect_name in fade wipe circle dissolve wave lens blinds zoom swipe paint clock hex ink spiral curtain diamond tide petals prism ripple shutter rain; do
   rg -Fq "id: \"$effect_name\"" "$studio" || fail "transition preview missing: $effect_name"
 done
@@ -314,7 +317,7 @@ fi
 printf 'wallpaper-studio-audit: native library, scoped monitors, opt-in scheduler, palette and video preview contracts verified\n'
 for key in wallpaperPickerStyle wallpaperTransitionStrength; do
   rg -Fq "on${key^}Changed: scheduleSave()" "$config" || fail "missing persistence for $key"
-  rg -Fq "ValoraConfig.$key" "$studio" || fail "missing studio control for $key"
+  rg -Fq "ValoraConfig.$key" "$studio" modules/valora/ValoraWallpaperTransitions.qml || fail "missing studio control for $key"
 done
 test -s modules/valora/shaders/reveal.frag.qsb || fail 'missing compiled transition shader'
 rg -Fq 'GraphicsInfo.Software' "$effect" || fail 'software renderer needs a shader fallback'

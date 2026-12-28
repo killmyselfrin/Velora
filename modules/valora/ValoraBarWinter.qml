@@ -7,7 +7,7 @@ import "ValoraSnow.js" as Snow
 
 // A decoration inside the existing bar surface. Never enlarge the input
 // mask or exclusive zone. Spans are the real visible pods, in local pixels.
-Canvas {
+Item {
     id: root
     property bool vertical: false
     property bool rightEdge: false
@@ -23,6 +23,46 @@ Canvas {
         ValoraTheme.accent, ValoraTheme.winterGold, ValoraTheme.accentBlue]
     property var field: length > 0 && depth > 0 ? Snow.field(length, depth) : null
     property double lastFrame: 0
+
+    readonly property bool active: visible && (lights || snow) && width > 0 && height > 0
+    readonly property bool usePainter: active && animated && !painterFailed && ValoraConfig.barCanvasPainter
+        && GraphicsInfo.api !== GraphicsInfo.Software && ValoraTools.has("QtCanvas2D")
+    readonly property bool accelerated: usePainter && acceleratedCanvas.item?.rendered === true
+    property bool painterFailed: false
+
+    function requestPaint(): void {
+        if (!active) return
+        if (acceleratedCanvas.item) acceleratedCanvas.item.requestPaint()
+        if (standardCanvas.item) standardCanvas.item.requestPaint()
+    }
+
+    Loader {
+        id: acceleratedCanvas
+        anchors.fill: parent
+        active: root.usePainter
+        source: active ? Qt.resolvedUrl("optional/ValoraCanvas2D.qml") : ""
+        onLoaded: {
+            item.draw = root.draw
+            item.requestPaint()
+        }
+        onStatusChanged: if (status === Loader.Error) root.painterFailed = true
+        Connections {
+            target: acceleratedCanvas.item
+            ignoreUnknownSignals: true
+            function onFailedChanged() {
+                if (acceleratedCanvas.item?.failed) Qt.callLater(() => root.painterFailed = true)
+            }
+        }
+    }
+
+    Loader {
+        id: standardCanvas
+        anchors.fill: parent
+        active: root.active && !root.accelerated
+        sourceComponent: Canvas {
+            onPaint: root.draw(getContext("2d"))
+        }
+    }
 
     onFieldChanged: requestPaint()
     onBulbsChanged: requestPaint()
@@ -49,7 +89,7 @@ Canvas {
 
     Timer {
         interval: root.snow ? 40 : 100
-        running: root.animated && !!root.field
+        running: root.active && root.animated && !!root.field
         repeat: true
         onTriggered: {
             const now = Date.now()
@@ -107,8 +147,7 @@ Canvas {
         ctx.fill()
     }
 
-    onPaint: {
-        const ctx = getContext("2d")
+    function draw(ctx): void {
         ctx.reset()
         ctx.clearRect(0, 0, width, height)
         if (!field) return

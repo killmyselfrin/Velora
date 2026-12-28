@@ -1,0 +1,3 @@
+# The runtime ships compiled QSB assets.
+qt6-shadertools
+qt6-quickeffectmaker

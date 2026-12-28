@@ -187,6 +187,8 @@ def prepare(folder):
         property int networkStrength: 82
         property var availableNetworks: []
         property bool ethernet: true
+        property bool canManage: true
+        property string unavailableMessage: "nmcli"
         property bool wifiEnabled: false
         property bool wifiConnected: false
         property bool wifiBusy: false
@@ -221,9 +223,11 @@ def prepare(folder):
               "surfaceContainerHigh background backgroundElevated text textMuted textFaint")
     sizes = "typeClock typeCaption radiusSmall radius radiusLarge spacing spacingSmall spacingTiny typeLabel typeBody typeTitle typeDisplay"
     singleton(folder, "ValoraTheme", """
+        function settingsWidth(w) { return Math.min(w - 28, 1040) }
         property string interfaceFont: "Sans Serif"
         property bool sheenEnabled: false
         property bool mattePreset: true
+        readonly property color accentInk: onAccent
         readonly property color onAccent: Qt.rgba(0,0,0,1)
         readonly property color onAccentSecondary: Qt.rgba(1,1,1,1)
     """ + "\n".join(f'property color {key}: "gray"' for key in colors.split())

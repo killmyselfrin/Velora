@@ -169,7 +169,7 @@ Item {
                             : qsTr("Export backup")
                         emphasized: true
                         enabled: !ValoraBackup.busy
-                        onTriggered: exportDialog.open()
+                        onTriggered: ValoraSettingsRouter.showDialog(exportDialog)
                     }
                 }
 
@@ -189,7 +189,7 @@ Item {
                             label: qsTr("Choose backup")
                             emphasized: root.selectedRestorePath.length === 0
                             enabled: !ValoraBackup.busy
-                            onTriggered: restoreDialog.open()
+                            onTriggered: ValoraSettingsRouter.showDialog(restoreDialog)
                         }
 
                         ActionButton {

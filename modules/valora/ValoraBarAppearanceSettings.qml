@@ -6,882 +6,205 @@ import Quickshell
 
 import qs.modules.valora.config
 
-Item {
+// Only instantiate the rows being edited. The live preview stays directly
+// above the active controls, including when Settings opened from search.
+ColumnLayout {
     id: root
+    spacing: 10
+    property int current: 0
+    property string target: ""
+    readonly property var groups: ValoraSettingsPageRegistry.panelGroups
+    readonly property var group: groups[current]
+    readonly property bool wide: width >= 758
+    readonly property var names: Quickshell.screens.map(screen => String(screen.name))
+    readonly property var saved: ValoraConfig.barScreenList ?? []
+    readonly property var offline: saved.filter(name => !names.includes(name))
 
-    implicitHeight: column.implicitHeight
-
-    function controlTarget(group: string): var {
-        return column.children.find(card => card.controlGroup === group) ?? null
+    function controlTarget(group: string, key: string): var {
+        current = Math.max(0, groups.findIndex(item => item.id === group))
+        const index = root.group.entries.findIndex(entry => entry.key === key)
+        return index >= 0 ? rows.itemAt(index) : null
     }
 
-    readonly property var positionOptions: [
-        { id: "top", label: qsTr("Top"), icon: "arrow_upward" },
-        { id: "left", label: qsTr("Left"), icon: "arrow_back" },
-        { id: "bottom", label: qsTr("Bottom"), icon: "arrow_downward" },
-        { id: "right", label: qsTr("Right"), icon: "arrow_forward" }
-    ]
-
-    readonly property var surfaceOptions: [
-        { id: "hug", label: qsTr("Hug"), icon: "line_curve" },
-        { id: "float", label: qsTr("Float"), icon: "view_day" },
-        { id: "islands", label: qsTr("Islands"), icon: "view_week" },
-        { id: "panel", label: qsTr("Panel"), icon: "toolbar" }
-    ]
-
-    readonly property var groupOptions: [
-        { id: "transparent", label: qsTr("Transparent"), icon: "opacity" },
-        { id: "pills", label: qsTr("Pills"), icon: "pill" },
-        { id: "separated", label: qsTr("Separated"), icon: "view_column_2" },
-        { id: "segmented", label: qsTr("Segmented"), icon: "table_rows" }
-    ]
-
-    readonly property var dividerOptions: [
-        { id: "line", label: qsTr("Line"), icon: "remove" },
-        { id: "dot", label: qsTr("Dot"), icon: "fiber_manual_record" },
-        { id: "space", label: qsTr("Space"), icon: "space_bar" }
-    ]
-
-    readonly property var workspaceStyleOptions: [
-        { id: "numbers", label: qsTr("Numbers"), icon: "123" },
-        { id: "dots", label: qsTr("Dots"), icon: "more_horiz" },
-        { id: "minimal", label: qsTr("Minimal"), icon: "drag_handle" }
-    ]
-
-    readonly property var dateFormatOptions: [
-        { id: "short", label: qsTr("Weekday"), detail: qsTr("Mon 20 Sep"), icon: "calendar_view_week" },
-        { id: "compact", label: qsTr("Compact"), detail: qsTr("20 Sep"), icon: "calendar_view_day" },
-        { id: "numeric", label: qsTr("Numeric"), detail: qsTr("20.09"), icon: "calendar_month" }
-    ]
-
-    function positionId(): string {
-        if (ValoraConfig.barVertical)
-            return ValoraConfig.barRight ? "right" : "left"
-        return ValoraConfig.barBottom ? "bottom" : "top"
+    function choose(index: int, focus: bool): void {
+        current = (index + groups.length) % groups.length
+        if (focus)
+            topics.itemAt(current)?.forceActiveFocus(Qt.TabFocusReason)
     }
 
-    function setPosition(position: string): void {
-        const value = String(position)
-        if (value === "left" || value === "right") {
-            ValoraConfig.barVertical = true
-            ValoraConfig.barRight = value === "right"
-            ValoraConfig.barBottom = false
-        } else {
-            ValoraConfig.barVertical = false
-            ValoraConfig.barRight = false
-            ValoraConfig.barBottom = value === "bottom"
-        }
-    }
-
-    function markCustom(): void {
-        ValoraConfig.barStylePreset = "custom"
-    }
-
-    function monitorEnabled(name: string): bool {
-        const configured = ValoraConfig.barScreenList
-        return !configured || configured.length === 0 || configured.includes(name)
+    function setEdge(index: int): void {
+        const vertical = index === 1 || index === 3
+        if (edge.currentIndex === index) return
+        ValoraConfig.editGroup({
+            barRight: index === 3, barBottom: index === 2, barVertical: vertical, barStylePreset: "custom"
+        })
     }
 
     function toggleMonitor(name: string): void {
-        const screens = Quickshell.screens
-        const allNames = screens.map(screen => String(screen.name))
-        let next = (!ValoraConfig.barScreenList || ValoraConfig.barScreenList.length === 0)
-            ? allNames.slice()
-            : ValoraConfig.barScreenList.slice()
-
-        if (next.includes(name))
-            next = next.filter(item => item !== name)
-        else
-            next.push(name)
-
-        ValoraConfig.barScreenList = next.length === allNames.length ? [] : next
+        const next = ValoraBarModuleRegistry.toggleScreen(names, saved, name)
+        ValoraConfig.editGroup({ barScreenList: next })
     }
 
-    ColumnLayout {
-        id: column
-        width: parent.width
-        spacing: 12
-
-        SectionCard {
-            controlGroup: "position"
-            icon: "dashboard_customize"
-            title: qsTr("Position & surface")
-            subtitle: qsTr("Choose where the bar sits and how its surfaces are grouped.")
-
-            Text {
-                Layout.fillWidth: true
-                text: qsTr("Position")
-                color: ValoraTheme.textMuted
-                font.family: ValoraTheme.interfaceFont
-                font.pixelSize: 12
-                font.weight: Font.DemiBold
-            }
-
-            Flow {
-                Layout.fillWidth: true
-                spacing: 8
-
-                Repeater {
-                    model: root.positionOptions
-
-                    delegate: ChoiceChip {
-                        required property var modelData
-                        width: 132
-                        option: modelData
-                        selected: root.positionId() === String(modelData.id)
-                        onChosen: {
-                            root.markCustom()
-                            root.setPosition(String(modelData.id))
-                        }
-                    }
-                }
-            }
-
-            Text {
-                Layout.fillWidth: true
-                Layout.topMargin: 4
-                text: qsTr("Bar style")
-                color: ValoraTheme.textMuted
-                font.family: ValoraTheme.interfaceFont
-                font.pixelSize: 12
-                font.weight: Font.DemiBold
-            }
-
-            Flow {
-                Layout.fillWidth: true
-                spacing: 8
-
-                Repeater {
-                    model: root.surfaceOptions
-
-                    delegate: ChoiceChip {
-                        required property var modelData
-                        width: 132
-                        option: modelData
-                        selected: ValoraConfig.barSurfaceStyle === String(modelData.id)
-                        onChosen: {
-                            root.markCustom()
-                            ValoraConfig.barSurfaceStyle = String(modelData.id)
-                        }
-                    }
-                }
-            }
-
-            Text {
-                Layout.fillWidth: true
-                Layout.topMargin: 4
-                text: qsTr("Group style")
-                color: ValoraTheme.textMuted
-                font.family: ValoraTheme.interfaceFont
-                font.pixelSize: 12
-                font.weight: Font.DemiBold
-            }
-
-            Flow {
-                Layout.fillWidth: true
-                spacing: 8
-
-                Repeater {
-                    model: root.groupOptions
-
-                    delegate: ChoiceChip {
-                        required property var modelData
-                        width: 132
-                        option: modelData
-                        selected: ValoraConfig.barGroupStyle === String(modelData.id)
-                        onChosen: {
-                            root.markCustom()
-                            ValoraConfig.barGroupStyle = String(modelData.id)
-                        }
-                    }
-                }
-            }
-        }
-
-        SectionCard {
-            controlGroup: "behavior"
-            icon: "tune"
-            title: qsTr("Behavior")
-            subtitle: qsTr("Control visibility, fullscreen interaction and the panel background.")
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 0
-
-                ValoraSettingsControlRow {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 58
-                    entry: ({ type: "toggle", key: "barShowBackground", icon: "variable_insert",
-                        label: qsTr("Show background"), detail: qsTr("Draw panel and group surfaces") })
-                    onEdited: root.markCustom()
-                }
-
-                ValoraSettingsControlRow {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 58
-                    entry: ({ type: "toggle", key: "barShadow", icon: "filter_vintage",
-                        label: qsTr("Surface depth"), detail: qsTr("Use the raised surface treatment") })
-                    onEdited: root.markCustom()
-                }
-
-                ValoraSettingsControlRow {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 58
-                    entry: ({ type: "toggle", key: "barAutoHide", icon: "preview_off",
-                        label: qsTr("Auto-hide"), detail: qsTr("Hide the bar until interaction requires it") })
-                }
-
-                ValoraSettingsControlRow {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 58
-                    entry: ({ type: "toggle", key: "barAutoHidePushWindows", icon: "open_in_full",
-                        label: qsTr("Push windows"), detail: qsTr("Reserve space while the auto-hidden bar is visible") })
-                    enabled: ValoraConfig.barAutoHide
-                    opacity: enabled ? 1 : 0.6
-                }
-
-                ValoraSettingsControlRow {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 58
-                    entry: ({ type: "toggle", key: "barShowOnSuper", icon: "keyboard_command_key",
-                        label: qsTr("Reveal on Super"), detail: qsTr("Temporarily reveal the bar while Super is held") })
-                }
-
-                ValoraSettingsControlRow {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 58
-                    entry: ({ type: "toggle", key: "barShowDate", icon: "calendar_today",
-                        label: qsTr("Show date"), detail: qsTr("Display the date alongside the clock") })
-                }
-
-            }
-        }
-
-        SectionCard {
-            controlGroup: "workspaces"
-            icon: "space_dashboard"
-            title: qsTr("Workspaces")
-            subtitle: qsTr("Control how workspace navigation is represented in the bar.")
-
-            BarSlider {
-                Layout.fillWidth: true
-                title: qsTr("Visible workspaces")
-                detail: qsTr("Number of workspace buttons shown around the active workspace group")
-                value: ValoraConfig.barWorkspaceCount
-                minimum: 2
-                maximum: 10
-                step: 1
-                suffix: ""
-                onUserChanged: value => ValoraConfig.barWorkspaceCount = Math.round(value)
-            }
-
-            Text {
-                Layout.fillWidth: true
-                text: qsTr("Indicator style")
-                color: ValoraTheme.textMuted
-                font.family: ValoraTheme.interfaceFont
-                font.pixelSize: 12
-                font.weight: Font.DemiBold
-            }
-
-            Flow {
-                Layout.fillWidth: true
-                spacing: 8
-
-                Repeater {
-                    model: root.workspaceStyleOptions
-                    delegate: ChoiceChip {
-                        required property var modelData
-                        width: 142
-                        option: modelData
-                        selected: ValoraConfig.barWorkspaceStyle === String(modelData.id)
-                        onChosen: ValoraConfig.barWorkspaceStyle = String(modelData.id)
-                    }
-                }
-            }
-        }
-
-        SectionCard {
-            controlGroup: "clock"
-            icon: "schedule"
-            title: qsTr("Clock")
-            subtitle: qsTr("Time and date formatting for the bar clock module.")
-
-            GridLayout {
-                Layout.fillWidth: true
-                columns: width >= 720 ? 2 : 1
-                columnSpacing: 8
-                rowSpacing: 8
-
-                ValoraSettingsControlRow {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 58
-                    entry: ({ type: "toggle", key: "barClock24Hour", icon: "schedule",
-                        label: qsTr("24-hour time"), detail: qsTr("Use 24-hour time instead of AM/PM") })
-                }
-
-                ValoraSettingsControlRow {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 58
-                    entry: ({ type: "toggle", key: "barClockShowSeconds", icon: "timer",
-                        label: qsTr("Show seconds"), detail: qsTr("Update the clock every second") })
-                }
-            }
-
-            Text {
-                Layout.fillWidth: true
-                text: qsTr("Date format")
-                color: ValoraTheme.textMuted
-                font.family: ValoraTheme.interfaceFont
-                font.pixelSize: 12
-                font.weight: Font.DemiBold
-                opacity: ValoraConfig.barShowDate ? 1 : 0.45
-            }
-
-            Flow {
-                Layout.fillWidth: true
-                spacing: 8
-                opacity: ValoraConfig.barShowDate ? 1 : 0.45
-                enabled: ValoraConfig.barShowDate
-
-                Repeater {
-                    model: root.dateFormatOptions
-                    delegate: ChoiceChip {
-                        required property var modelData
-                        width: 150
-                        option: modelData
-                        selected: ValoraConfig.barClockDateFormat === String(modelData.id)
-                        onChosen: ValoraConfig.barClockDateFormat = String(modelData.id)
-                    }
-                }
-            }
-        }
-
-        SectionCard {
-            controlGroup: "colors"
-            icon: "gradient"
-            title: qsTr("Chromatic Flow")
-            subtitle: qsTr("Two wallpaper colors quietly flow across the glass bar.")
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 0
-
-                ValoraSettingsControlRow {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 58
-                    entry: ({ type: "toggle", key: "barChromaticFlow", icon: "auto_awesome",
-                        label: qsTr("Wallpaper gradient"), detail: qsTr("Gently exchange two prominent wallpaper colors") })
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: ValoraConfig.barChromaticFlow
-                    spacing: 9
-                    Layout.leftMargin: 12
-                    Layout.rightMargin: 12
-                    Layout.bottomMargin: 4
-
-                    Rectangle {
-                        width: 22
-                        height: 22
-                        radius: 11
-                        color: ValoraConfig.wallpaperFlowColorA
-                        border.width: 1
-                        border.color: ValoraTheme.borderStrong
-                    }
-                    Rectangle {
-                        width: 22
-                        height: 22
-                        radius: 11
-                        color: ValoraConfig.wallpaperFlowColorB
-                        border.width: 1
-                        border.color: ValoraTheme.borderStrong
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: qsTr("Colors extracted from the currently applied wallpaper")
-                        color: ValoraTheme.textMuted
-                        font.family: ValoraTheme.interfaceFont
-                        font.pixelSize: 12
-                        wrapMode: Text.WordWrap
-                    }
-                }
-
-                BarSlider {
-                    Layout.fillWidth: true
-                    title: qsTr("Color richness")
-                    detail: qsTr("Make both wallpaper tones clearer without increasing opacity")
-                    enabled: ValoraConfig.barChromaticFlow
-                    value: ValoraConfig.barChromaticIntensity
-                    minimum: 0.05
-                    maximum: 0.45
-                    step: 0.01
-                    multiplier: 100
-                    suffix: "%"
-                    onUserChanged: value => ValoraConfig.barChromaticIntensity = value
-                }
-
-                BarSlider {
-                    Layout.fillWidth: true
-                    title: qsTr("Flow duration")
-                    detail: qsTr("Time for a complete, gentle color exchange")
-                    enabled: ValoraConfig.barChromaticFlow
-                    value: ValoraConfig.barChromaticSeconds
-                    minimum: 12
-                    maximum: 60
-                    step: 2
-                    suffix: " s"
-                    showDivider: false
-                    onUserChanged: value => ValoraConfig.barChromaticSeconds = Math.round(value)
-                }
-            }
-        }
-
-        SectionCard {
-            controlGroup: "geometry"
-            icon: "straighten"
-            title: qsTr("Geometry")
-            subtitle: qsTr("Tune panel dimensions independently from the global interface scale.")
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 0
-
-                BarSlider {
-                    Layout.fillWidth: true
-                    title: qsTr("Bar height")
-                    detail: qsTr("Thickness of horizontal pods and vertical bar")
-                    value: ValoraConfig.barHeight
-                    minimum: 34
-                    maximum: 58
-                    step: 1
-                    suffix: " px"
-                    onUserChanged: value => {
-                        root.markCustom()
-                        ValoraConfig.barHeight = Math.round(value)
-                    }
-                }
-
-                BarSlider {
-                    Layout.fillWidth: true
-                    title: qsTr("Corner radius")
-                    detail: qsTr("Roundness of bar surfaces")
-                    value: ValoraConfig.barRadius
-                    minimum: 0
-                    maximum: 30
-                    step: 1
-                    suffix: " px"
-                    onUserChanged: value => {
-                        root.markCustom()
-                        ValoraConfig.barRadius = Math.round(value)
-                    }
-                }
-
-                BarSlider {
-                    Layout.fillWidth: true
-                    title: qsTr("Opacity")
-                    detail: qsTr("Transparency of panel surfaces")
-                    value: ValoraConfig.barOpacity
-                    minimum: 0.35
-                    maximum: 1.0
-                    step: 0.01
-                    multiplier: 100
-                    suffix: "%"
-                    onUserChanged: value => {
-                        root.markCustom()
-                        ValoraConfig.barOpacity = value
-                    }
-                }
-
-                BarSlider {
-                    Layout.fillWidth: true
-                    title: qsTr("Outer gap")
-                    detail: qsTr("Distance between a floating bar and the screen edge")
-                    value: ValoraConfig.barEdgeMargin
-                    minimum: 0
-                    maximum: 48
-                    step: 1
-                    suffix: " px"
-                    onUserChanged: value => {
-                        root.markCustom()
-                        ValoraConfig.barEdgeMargin = Math.round(value)
-                    }
-                }
-
-                BarSlider {
-                    Layout.fillWidth: true
-                    title: qsTr("Module spacing")
-                    detail: qsTr("Gap between modules inside a group")
-                    value: ValoraConfig.barModuleSpacing
-                    minimum: 0
-                    maximum: 20
-                    step: 1
-                    suffix: " px"
-                    onUserChanged: value => {
-                        root.markCustom()
-                        ValoraConfig.barModuleSpacing = Math.round(value)
-                    }
-                }
-
-                BarSlider {
-                    Layout.fillWidth: true
-                    title: qsTr("Group padding")
-                    detail: qsTr("Space inside grouped bar surfaces")
-                    value: ValoraConfig.barHorizontalPadding
-                    minimum: 2
-                    maximum: 24
-                    step: 1
-                    suffix: " px"
-                    onUserChanged: value => {
-                        root.markCustom()
-                        ValoraConfig.barHorizontalPadding = Math.round(value)
-                    }
-                }
-
-                BarSlider {
-                    Layout.fillWidth: true
-                    title: qsTr("Super reveal delay")
-                    detail: qsTr("Delay before Super reveals the bar")
-                    value: ValoraConfig.barShowOnSuperDelay
-                    minimum: 0
-                    maximum: 1000
-                    step: 20
-                    suffix: " ms"
-                    showDivider: false
-                    enabled: ValoraConfig.barShowOnSuper
-                    onUserChanged: value => ValoraConfig.barShowOnSuperDelay = Math.round(value)
-                }
-
-            }
-        }
-
-        SectionCard {
-            controlGroup: "divider"
-            icon: "horizontal_rule"
-            title: qsTr("Divider")
-            subtitle: qsTr("Choose how separator modules look inside the panel.")
-
-            Flow {
-                Layout.fillWidth: true
-                spacing: 8
-
-                Repeater {
-                    model: root.dividerOptions
-
-                    delegate: ChoiceChip {
-                        required property var modelData
-                        width: 132
-                        option: modelData
-                        selected: ValoraConfig.barDividerStyle === String(modelData.id)
-                        onChosen: ValoraConfig.barDividerStyle = String(modelData.id)
-                    }
-                }
-            }
-
-            BarSlider {
-                Layout.fillWidth: true
-                visible: ValoraConfig.barDividerStyle === "space"
-                title: qsTr("Space width")
-                detail: qsTr("Width of an invisible spacing divider")
-                value: ValoraConfig.barDividerSpacing
-                minimum: 4
-                maximum: 48
-                step: 1
-                suffix: " px"
-                onUserChanged: value => ValoraConfig.barDividerSpacing = Math.round(value)
-            }
-        }
-
-        SectionCard {
-            controlGroup: "screens"
-            icon: "monitor"
-            title: qsTr("Displays")
-            subtitle: qsTr("Choose which monitors show the bar. No selection means all displays.")
-
-            Flow {
-                Layout.fillWidth: true
-                spacing: 8
-
-                ChoiceChip {
-                    width: 142
-                    option: ({ id: "all", label: qsTr("All displays"), icon: "tv_displays" })
-                    selected: !ValoraConfig.barScreenList || ValoraConfig.barScreenList.length === 0
-                    onChosen: ValoraConfig.barScreenList = []
-                }
-
-                Repeater {
-                    model: Quickshell.screens
-
-                    delegate: ChoiceChip {
-                        required property var modelData
-                        width: 142
-                        option: ({
-                            id: String(modelData.name),
-                            label: String(modelData.name),
-                            icon: "monitor"
-                        })
-                        selected: root.monitorEnabled(String(modelData.name))
-                        onChosen: root.toggleMonitor(String(modelData.name))
-                    }
-                }
-            }
-        }
-    }
-
-    component SectionCard: ValoraSurface {
-        id: section
-
-        required property string controlGroup
-        property string icon: "tune"
-        property string title: ""
-        property string subtitle: ""
-        default property alias content: body.data
-
+    RowLayout {
         Layout.fillWidth: true
-        implicitHeight: sectionColumn.implicitHeight + 24
-        surfaceRadius: ValoraTheme.radiusLarge
-        raised: false
-        showSheen: false
-        showInnerRim: false
-        idleColor: ValoraTheme.surfaceRaised
-        border.color: ValoraTheme.borderFaint
+        visible: !root.wide
+        spacing: 8
+
+        ValoraSettingsChoice {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            model: root.groups
+            Accessible.name: qsTr("Panel")
+            currentIndex: root.current
+            onActivated: index => root.choose(index, false)
+        }
+        ValoraIconButton {
+            icon: "chevron_left"
+            Accessible.name: qsTr("Previous group")
+            onClicked: root.choose(root.current - 1, false)
+        }
+        ValoraIconButton {
+            icon: "chevron_right"
+            Accessible.name: qsTr("Next group")
+            onClicked: root.choose(root.current + 1, false)
+        }
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 14
 
         ColumnLayout {
-            id: sectionColumn
-            anchors {
-                left: parent.left
-                right: parent.right
-                top: parent.top
-                margins: 12
-            }
-            spacing: 10
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 9
-
-                ValoraIcon {
-                    Layout.alignment: Qt.AlignTop
-                    Layout.topMargin: 1
-                    text: section.icon
-                    iconSize: 17
-                    fill: 0.8
-                    color: ValoraTheme.accent
-                }
-
-                ColumnLayout {
+            visible: root.wide
+            Layout.alignment: Qt.AlignTop
+            Layout.fillWidth: false
+            Layout.minimumWidth: Math.min(216, Math.round(root.width * 0.24))
+            Layout.maximumWidth: Layout.minimumWidth
+            Layout.preferredWidth: Layout.minimumWidth
+            spacing: 5
+            Repeater {
+                id: topics
+                model: root.wide ? root.groups : []
+                delegate: ValoraSettingsAction {
+                    required property int index
+                    required property var modelData
                     Layout.fillWidth: true
-                    spacing: 1
-
-                    Text {
-                        text: section.title
-                        color: ValoraTheme.text
-                        font.family: ValoraTheme.interfaceFont
-                        font.pixelSize: 13
-                        font.weight: Font.DemiBold
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: section.subtitle
-                        color: ValoraTheme.textMuted
-                        font.family: ValoraTheme.interfaceFont
-                        font.pixelSize: 11
-                        wrapMode: Text.WordWrap
-                    }
+                    Layout.minimumWidth: 0
+                    alignLeft: true
+                    icon: modelData.icon
+                    label: modelData.label
+                    selected: index === root.current
+                    activeFocusOnTab: selected
+                    Accessible.role: Accessible.PageTab
+                    Accessible.selected: selected
+                    Keys.onUpPressed: root.choose(index - 1, true)
+                    Keys.onDownPressed: root.choose(index + 1, true)
+                    onTriggered: root.choose(index, true)
                 }
             }
-
-            ColumnLayout {
-                id: body
-                Layout.fillWidth: true
-                spacing: 0
-            }
         }
-    }
-
-    component ChoiceChip: ValoraSurface {
-        id: chip
-
-        required property var option
-        property bool selected: false
-        signal chosen()
-
-        implicitHeight: 42
-        surfaceRadius: ValoraTheme.radius
-        raised: false
-        active: selected
-        interactive: true
-        hovered: chipMouse.containsMouse || activeFocus
-        activeFocusOnTab: true
-        Accessible.role: Accessible.RadioButton
-        Accessible.name: String(option.label ?? option.id)
-        Accessible.checked: selected
-        Accessible.onPressAction: chosen()
-        Keys.onReturnPressed: chosen()
-        Keys.onEnterPressed: chosen()
-        Keys.onSpacePressed: chosen()
-        pressed: chipMouse.pressed
-        showSheen: false
-        showInnerRim: false
-        transparentIdle: !selected
-        idleBorderColor: "transparent"
-        hoverBorderColor: "transparent"
-        activeBorderColor: "transparent"
-        activeColor: ValoraTheme.accentSoft
-        hoverColor: ValoraTheme.surfaceHover
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            spacing: 7
-
-            ValoraIcon {
-                text: String(chip.option.icon ?? "tune")
-                iconSize: 15
-                fill: chip.selected ? 1 : 0
-                color: chip.selected ? ValoraTheme.accent : ValoraTheme.textMuted
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 0
-
-                Text {
-                    Layout.fillWidth: true
-                    text: String(chip.option.label ?? chip.option.id ?? "")
-                    color: chip.selected ? ValoraTheme.text : ValoraTheme.textMuted
-                    font.family: ValoraTheme.interfaceFont
-                    font.pixelSize: 12
-                    font.weight: chip.selected ? Font.DemiBold : Font.Medium
-                    elide: Text.ElideRight
-                }
-
-            }
-
-            ValoraIcon {
-                visible: chip.selected
-                text: "check"
-                iconSize: 13
-                color: ValoraTheme.accent
-            }
-        }
-
-        MouseArea {
-            id: chipMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: chip.chosen()
-        }
-    }
-
-    component BarSlider: Item {
-        id: sliderRow
-
-        property string title: ""
-        property string detail: ""
-        property real value: 0
-        property real minimum: 0
-        property real maximum: 1
-        property real step: 0.1
-        property real multiplier: 1
-        property string suffix: ""
-        property bool showDivider: true
-        signal userChanged(real value)
-
-        Layout.fillWidth: true
-        Layout.preferredHeight: 84
-        opacity: enabled ? 1 : 0.42
 
         ColumnLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 4
-            anchors.rightMargin: 4
-            anchors.topMargin: 7
-            anchors.bottomMargin: 7
-            spacing: 4
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 1
+            Layout.alignment: Qt.AlignTop
+            spacing: 9
 
-            RowLayout {
+            ValoraSettingsTabs {
+                id: edge
                 Layout.fillWidth: true
-                spacing: 10
+                visible: root.group.id === "position"
+                labels: [qsTr("Top"), qsTr("Left"), qsTr("Bottom"), qsTr("Right")]
+                Accessible.name: qsTr("Position")
+                currentIndex: ValoraConfig.barVertical ? (ValoraConfig.barRight ? 3 : 1)
+                    : ValoraConfig.barBottom ? 2 : 0
+                onChosen: index => root.setEdge(index)
+            }
 
-                ColumnLayout {
+            Rectangle {
+                visible: root.group.id === "colors"
+                Layout.fillWidth: true
+                implicitHeight: 28
+                radius: ValoraTheme.radiusSmall
+                Accessible.name: qsTr("Colors extracted from the currently applied wallpaper")
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: ValoraConfig.wallpaperFlowColorA }
+                    GradientStop { position: 1; color: ValoraConfig.wallpaperFlowColorB }
+                }
+            }
+
+            ValoraSurface {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                visible: root.group.entries.length > 0
+                implicitHeight: form.implicitHeight
+                surfaceRadius: ValoraTheme.radiusLarge
+                idleColor: ValoraTheme.surfaceDeep
+                idleBorderColor: ValoraTheme.borderFaint
+                raised: false
+                showSheen: false
+                showInnerRim: false
+
+                Column {
+                    id: form
+                    width: parent.width
+                    Repeater {
+                        id: rows
+                        model: root.group.entries
+                        delegate: ValoraSettingsControlRow {
+                            required property int index
+                            required property var modelData
+                            width: form.width
+                            entry: modelData
+                            highlighted: root.target === modelData.key
+                            lastRow: index === rows.count - 1
+                        }
+                    }
+                }
+            }
+
+            ColumnLayout {
+                visible: root.group.id === "screens"
+                Layout.fillWidth: true
+                spacing: 8
+
+                ValoraSettingsSummary {
                     Layout.fillWidth: true
-                    spacing: 0
+                    icon: "monitor"
+                    title: qsTr("Show panel on")
+                    detail: root.saved.length && root.saved.length === root.offline.length
+                        ? qsTr("Selected displays are offline. The panel follows the active display until they reconnect.")
+                        : qsTr("Choose which monitors show the bar. No selection means all displays.")
+                }
 
-                    Text {
-                        text: sliderRow.title
-                        color: ValoraTheme.text
-                        font.family: ValoraTheme.interfaceFont
-                        font.pixelSize: 12
-                        font.weight: Font.Medium
-                    }
+                ValoraSettingsAction {
+                    Layout.fillWidth: true
+                    alignLeft: true
+                    icon: "tv_displays"
+                    label: qsTr("All displays")
+                    selected: root.saved.length === 0
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.checked: selected
+                    onTriggered: ValoraConfig.editGroup({ barScreenList: [] })
+                }
 
-                    Text {
+                Repeater {
+                    model: root.group.id === "screens" ? root.names.concat(root.offline) : []
+                    delegate: ValoraSettingsAction {
+                        required property string modelData
                         Layout.fillWidth: true
-                        text: sliderRow.detail
-                        wrapMode: Text.WordWrap
-                        maximumLineCount: 2
-                        color: ValoraTheme.textMuted
-                        font.family: ValoraTheme.interfaceFont
-                        font.pixelSize: 11
-                        elide: Text.ElideRight
-                    }
-                }
-
-                ValoraSurface {
-                    Layout.preferredWidth: Math.max(48, valueText.implicitWidth + 16)
-                    Layout.preferredHeight: 24
-                    surfaceRadius: ValoraTheme.radiusSmall
-                    raised: false
-                    showSheen: false
-                    showInnerRim: false
-                    idleColor: ValoraTheme.surfaceDeep
-                    idleBorderColor: "transparent"
-
-                    Text {
-                        id: valueText
-                        anchors.centerIn: parent
-                        text: Math.round(sliderRow.value * sliderRow.multiplier) + sliderRow.suffix
-                        color: ValoraTheme.textMuted
-                        font.family: ValoraTheme.interfaceFont
-                        font.pixelSize: 11
-                        font.weight: Font.DemiBold
+                        alignLeft: true
+                        icon: selected ? "check_box" : "check_box_outline_blank"
+                        label: root.offline.includes(modelData) ? qsTr("%1 · Offline").arg(modelData) : modelData
+                        selected: !root.saved.length || root.saved.includes(modelData)
+                        Accessible.role: Accessible.CheckBox
+                        Accessible.checked: selected
+                        onTriggered: root.toggleMonitor(modelData)
                     }
                 }
             }
-
-            ValoraSlider {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 24
-                Accessible.name: sliderRow.title
-                enabled: sliderRow.enabled
-                from: sliderRow.minimum
-                to: sliderRow.maximum
-                stepSize: sliderRow.step
-                value: sliderRow.value
-                trackHeight: 8
-                showHandle: true
-                onMoved: value => sliderRow.userChanged(value)
-            }
-        }
-
-        ValoraDivider {
-            visible: sliderRow.showDivider
-            anchors {
-                left: parent.left
-                right: parent.right
-                bottom: parent.bottom
-                leftMargin: 4
-                rightMargin: 4
-            }
-            height: 1
-            color: ValoraTheme.borderFaint
-            opacity: 0.55
         }
     }
-
 }

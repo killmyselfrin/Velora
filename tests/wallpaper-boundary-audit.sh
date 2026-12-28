@@ -260,7 +260,8 @@ for contract in \
   rg -q "$contract" "$thumb_generator" || fail "thumbnail generator lost contract: $contract"
 done
 
-for package in python-pillow ffmpeg imagemagick; do
+rg -q '^ffmpeg$' install/arch/required.txt || fail 'core manifest lost video thumbnail support'
+for package in python-pillow imagemagick; do
   rg -q "^${package}$" "$features" || fail "wallpaper thumbnail package manifest lost ${package}"
 done
 

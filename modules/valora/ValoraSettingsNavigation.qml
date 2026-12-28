@@ -20,7 +20,8 @@ Item {
 
     signal pageRequested(int index)
 
-    implicitWidth: compact ? 62 : 252
+    implicitWidth: compact ? 58 : 244
+    readonly property int rowHeight: compact ? 38 : 36
 
     property var collapsed: ({})
 
@@ -146,6 +147,7 @@ Item {
             contentHeight: navContent.height
             clip: true
             boundsBehavior: Flickable.StopAtBounds
+            onHeightChanged: Qt.callLater(() => root.revealPage(root.currentPage))
             flickDeceleration: 2600
 
             ScrollBar.vertical: ScrollBar {
@@ -166,7 +168,7 @@ Item {
 
                 readonly property var selectedDelegate: navRepeater.count ? navRepeater.itemAt(root.currentPage) : null
                 readonly property real selectedY: selectedDelegate
-                    ? selectedDelegate.y + selectedDelegate.height - 34
+                    ? selectedDelegate.y + selectedDelegate.height - root.rowHeight
                     : 0
 
                 ValoraSurface {
@@ -175,7 +177,7 @@ Item {
                     x: 0
                     y: navContent.selectedY
                     width: navContent.width
-                    height: 34
+                    height: root.rowHeight
                     visible: navContent.selectedDelegate !== null && !navContent.selectedDelegate.folded
                     opacity: visible ? 1 : 0
                     surfaceRadius: ValoraTheme.radius
@@ -185,7 +187,10 @@ Item {
                     showInnerRim: false
                     activeColor: ValoraTheme.accentSoft
                     activeBorderColor: "transparent"
-                    showStateRail: false
+                    showStateRail: !root.compact
+                    stateRailWidth: 3
+                    stateRailLength: 16
+                    stateRailInset: 2
 
                     Behavior on y {
                         enabled: ValoraMotion.transformMotionEnabled
@@ -219,16 +224,23 @@ Item {
 
                             function focusControl(): void { navItem.forceActiveFocus(Qt.TabFocusReason) }
 
+                            function edgeOpacity(row: Item): real {
+                                const top = navDelegate.y + row.y - navigation.contentY
+                                const fraction = Math.min(row.height + top, navigation.height - top) / row.height
+                                return Math.min(1, Math.max(0, (fraction - 0.42) * 2))
+                            }
+
                             width: navColumn.width
                             readonly property bool pinned: index === root.homeIndex || index === root.profileIndex
                             readonly property bool folded: pinned || (!root.compact && Boolean(root.collapsed[modelData.group]))
                             readonly property bool heading: !pinned && !root.compact && firstInGroup
                             visible: heading || !folded
-                            height: (heading ? 34 : 0) + (folded ? 0 : 34)
+                            height: (heading ? 34 : 0) + (folded ? 0 : root.rowHeight)
 
                             Item {
                                 id: section
                                 visible: navDelegate.heading
+                                opacity: navDelegate.edgeOpacity(section)
                                 width: parent.width
                                 height: 34
                                 activeFocusOnTab: visible
@@ -244,21 +256,11 @@ Item {
                                 Keys.onEnterPressed: toggle()
                                 Keys.onRightPressed: root.setCollapsed(navDelegate.modelData.group, false)
                                 Keys.onLeftPressed: root.setCollapsed(navDelegate.modelData.group, true)
-                                ValoraIcon {
-                                    anchors.left: parent.left
-                                    anchors.leftMargin: 8
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: navDelegate.modelData.group === qsTr("PERSONALIZE") ? "palette"
-                                        : navDelegate.modelData.group === qsTr("SYSTEM") ? "memory"
-                                        : navDelegate.modelData.group === qsTr("DESKTOP") ? "desktop_windows"
-                                        : navDelegate.modelData.group === qsTr("SHELL") ? "widgets" : "settings"
-                                    color: navDelegate.folded ? ValoraTheme.textMuted : ValoraTheme.accent
-                                    iconSize: 17
-                                }
                                 Text {
                                     font.family: ValoraTheme.interfaceFont
                                     anchors.left: parent.left
-                                    anchors.leftMargin: 34
+                                    anchors.leftMargin: ValoraTheme.spacing + 2
+                                    font.letterSpacing: 0.65
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: navDelegate.modelData.group
                                     color: section.activeFocus || groupMouse.containsMouse ? ValoraTheme.accent : ValoraTheme.textMuted
@@ -290,12 +292,13 @@ Item {
                             ValoraSurface {
                                 id: navItem
                                 visible: !navDelegate.folded
+                                opacity: navDelegate.edgeOpacity(navItem)
                                 anchors {
                                     left: parent.left
                                     right: parent.right
                                     bottom: parent.bottom
                                 }
-                                height: 34
+                                height: root.rowHeight
                                 surfaceRadius: ValoraTheme.radiusSmall
                                 active: false
                                 transparentIdle: true
@@ -312,11 +315,13 @@ Item {
                                 Accessible.name: navDelegate.modelData.name
                                 Accessible.onPressAction: root.pageRequested(navDelegate.index)
                                 onActiveFocusChanged: { if (activeFocus) root.revealPage(navDelegate.index) }
-                                ToolTip.visible: (root.compact || navLabel.truncated) && (navMouse.containsMouse || activeFocus)
+                                ToolTip.visible: visible && (root.compact || navLabel.truncated) && (navMouse.containsMouse || activeFocus)
                                 ToolTip.text: navDelegate.modelData.name
                                 ToolTip.delay: 500
                                 hoverColor: ValoraTheme.surfaceSubtle
                                 hoverBorderColor: "transparent"
+                                border.width: activeFocus ? 1 : 0
+                                border.color: activeFocus ? ValoraTheme.accent : "transparent"
 
                                 RowLayout {
                                     id: navRow
@@ -338,7 +343,7 @@ Item {
                                     ValoraIcon {
                                         Layout.alignment: root.compact ? Qt.AlignCenter : Qt.AlignVCenter
                                         text: navDelegate.modelData.icon
-                                        iconSize: 15
+                                        iconSize: root.compact ? 19 : 17
                                         fill: navDelegate.selected ? 1 : navItem.hovered ? 0.30 : 0
                                         symbolWeight: navDelegate.selected ? 550 : navItem.hovered ? 490 : 420
                                         color: navDelegate.selected ? ValoraTheme.accent : ValoraTheme.textMuted
@@ -357,7 +362,7 @@ Item {
                                         id: navLabel
                                         visible: !root.compact
                                         text: navDelegate.modelData.name
-                                        color: navDelegate.selected ? ValoraTheme.text : ValoraTheme.textMuted
+                                        color: navDelegate.selected || navItem.activeFocus ? ValoraTheme.text : ValoraTheme.textMuted
                                         font.pixelSize: ValoraTheme.typeBody
                                         font.weight: navDelegate.selected ? Font.DemiBold : Font.Normal
                                         elide: Text.ElideRight

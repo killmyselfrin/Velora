@@ -12,6 +12,12 @@ Singleton {
     property double since: 0
     property var totals: ({})
     readonly property var ranking: Object.keys(totals).sort((a,b) => totals[b] - totals[a]).slice(0, 8)
+    function clearSession(): void {
+        totals = ({})
+        since = Date.now()
+        previous = foreground
+    }
+
     function checkpoint(): void {
         const now = Date.now()
         if (!enabled) {

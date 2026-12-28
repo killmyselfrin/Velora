@@ -9,9 +9,30 @@ import qs.modules.valora.config
 ColumnLayout {
     id: root
     property string wallpaperPreviewUrl: ""
-    readonly property var kinds: ["clock", "context", "system"]
+    readonly property var kinds: Object.keys(ValoraConfig.defaultDesktopWidgetStyles())
+    readonly property var styles: ValoraDesktopWidgetRegistry.faceStyles
+    readonly property string sharedStyle: kinds.every(id => ValoraConfig.desktopWidgetStyle(id)
+        === ValoraConfig.desktopWidgetStyle(kinds[0])) ? ValoraConfig.desktopWidgetStyle(kinds[0]) : ""
     readonly property bool narrow: width < 448
     spacing: ValoraTheme.spacing
+
+    ValoraSettingsSummary {
+        Layout.fillWidth: true
+        title: qsTr("Match widget styles")
+        detail: qsTr("Choose one look for the clock, player and system status or adjust each below.")
+        icon: "style"
+        actions: ValoraSettingsChoice {
+            Accessible.name: qsTr("Match widget styles")
+            model: root.styles.map(style => ({ label: style.title, value: style.key }))
+            currentIndex: model.findIndex(option => option.value === root.sharedStyle)
+            displayText: currentIndex < 0 ? qsTr("Custom") : currentText
+            onActivated: index => {
+                const next = ValoraConfig.defaultDesktopWidgetStyles()
+                for (const id of root.kinds) next[id] = model[index].value
+                ValoraConfig.editGroup({ desktopWidgetStyles: next })
+            }
+        }
+    }
 
     Repeater {
         model: root.kinds
@@ -43,7 +64,7 @@ ColumnLayout {
                 columnSpacing: ValoraTheme.spacingSmall
                 rowSpacing: ValoraTheme.spacingSmall
                 Repeater {
-                    model: ValoraDesktopWidgetRegistry.faceStyles
+                    model: root.styles
                     delegate: ValoraStyleCard {
                         id: card
                         required property var modelData

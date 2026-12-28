@@ -5,6 +5,7 @@ import QtQuick
 import "../ValoraLyricTiming.js" as Timing
 import Quickshell
 import Quickshell.Io
+import qs.modules.valora.config
 
 Singleton {
     id: root
@@ -14,7 +15,16 @@ Singleton {
     property string plainLyrics: ""
     property var lines: []
     property string errorText: ""
-    property string providerName: "LRCLIB"
+    readonly property bool online: ValoraConfig.ready && ValoraConfig.onlineLyrics
+    property string providerName: qsTr("Local file")
+    property bool initialized: false
+    onOnlineChanged: {
+        if (!initialized) return
+        root.cache = ({})
+        root.cacheOrder = []
+        root.scheduledKey = ""
+        root.scheduleLookup()
+    }
     property string debugStatus: "idle"
     property int requestSerial: 0
     // Successful lyric payloads are retained only for the 64 most recently
@@ -74,7 +84,7 @@ Singleton {
             root.comparable(meta.artist),
             root.comparable(meta.title),
             root.comparable(meta.album),
-            meta.duration
+            meta.duration, root.online ? "online" : "local"
         ].join("|")
     }
 
@@ -114,6 +124,7 @@ Singleton {
         root.plainLyrics = ""
         root.lines = []
         root.errorText = ""
+        root.providerName = root.online ? "LRCLIB" : qsTr("Local file")
         root.debugStatus = "idle"
     }
 
@@ -169,15 +180,12 @@ Singleton {
         resolver.serialToken = serial
         resolver.keyToken = key
         resolver.metaToken = meta
-        resolver.command = [
-            "python3",
-            Quickshell.shellPath("scripts/lyrics-resolve.py"),
-            meta.artist,
-            meta.title,
-            meta.album,
-            String(meta.duration)
-        ]
-        resolver.running = true
+        // A track title can identify a private video or local document.
+        // Never expose metadata via ps, even when the network is disabled.
+        resolver.stdinEnabled = true
+        resolver.exec(["python3", Quickshell.shellPath("scripts/lyrics-resolve.py"), "--stdin"])
+        resolver.write(JSON.stringify({ track: meta, online: root.online }) + "\n")
+        resolver.stdinEnabled = false
         requestWatchdog.restart()
     }
 
@@ -236,7 +244,9 @@ Singleton {
             root.instrumental = false
             root.plainLyrics = ""
             root.lines = []
-            root.errorText = root.debugStatus === "network-error"
+            root.errorText = root.debugStatus === "local-miss"
+                ? qsTr("No local lyrics. Enable online lookup in Sound & media to search LRCLIB.")
+                : root.debugStatus === "network-error"
                 ? qsTr("Lyrics service could not be reached. Try refresh.")
                 : qsTr(String(result?.error ?? "Lyrics were not found for this track"))
             return
@@ -362,5 +372,8 @@ Singleton {
         }
     }
 
-    Component.onCompleted: root.scheduleLookup()
+    Component.onCompleted: {
+        root.initialized = true
+        root.scheduleLookup()
+    }
 }

@@ -16,11 +16,13 @@ import time
 import urllib.error
 import urllib.request
 
+import runtime_transaction as deploy
+
 REPOSITORY = "killmyselfrin/Velora"
 BRANCH = "main"
 GIT_REMOTE_URL = f"https://github.com/{REPOSITORY}.git"
 ARCHIVE_URL = f"https://codeload.github.com/{REPOSITORY}/tar.gz"
-MAX_ARCHIVE_BYTES = 96 * 1024 * 1024
+MAX_ARCHIVE_BYTES = 128 * 1024 * 1024
 DOWNLOAD_ATTEMPTS = 3
 DOWNLOAD_TIMEOUT = 35
 REVISION_ATTEMPTS = 2
@@ -155,21 +157,35 @@ def _installed_revision() -> str:
     return value if SHA_RE.fullmatch(value) else ""
 
 
+def _version_key(version: str) -> tuple:
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:-(dev|rc)(?:\.(\d+))?)?", version.strip())
+    if not match:
+        raise RuntimeError("The selected channel has an unsupported VERSION")
+    major, minor, patch, label, build = match.groups()
+    return int(major), int(minor), int(patch), {"dev": 0, "rc": 1, None: 2}[label], int(build or 0)
+
+
+def _can_upgrade(version: str) -> bool:
+    current = _runtime() / "VERSION"
+    return not current.is_file() or _version_key(version) >= _version_key(current.read_text())
+
+
+def _channel_version(revision: str) -> str:
+    url = f"https://raw.githubusercontent.com/{REPOSITORY}/{revision}/VERSION"
+    with urllib.request.urlopen(_request(url), timeout=12) as result:
+        return result.read(128).decode("ascii").strip()
+
+
 def check() -> int:
+    current = _installed_revision()
     try:
         latest = _latest_revision()
+        available = current != latest and _can_upgrade(_channel_version(latest))
     except Exception as exc:
         _emit({"ok": False, "error": str(exc)})
         return 1
 
-    current = _installed_revision()
     state = _read_state()
-    if not current:
-        current = latest
-        state["current_revision"] = current
-        state["baseline_initialized"] = True
-        _write_state(state)
-
     _emit(
         {
             "ok": True,
@@ -177,7 +193,8 @@ def check() -> int:
             "channel": BRANCH,
             "current": current,
             "latest": latest,
-            "available": current != latest,
+            "available": available,
+            "older": current != latest and not available,
             "last_error": str(state.get("last_error", "")),
         }
     )
@@ -223,6 +240,8 @@ def _safe_extract(archive: pathlib.Path, destination: pathlib.Path) -> pathlib.P
         members = tar.getmembers()
         if not members:
             raise RuntimeError("update archive is empty")
+        if len(members) > 20000 or sum(item.size for item in members) > 384 * 1024 * 1024:
+            raise RuntimeError("update contents exceed the safety limit")
         for member in members:
             name = pathlib.PurePosixPath(member.name)
             if name.is_absolute() or ".." in name.parts:
@@ -252,6 +271,7 @@ def _validate_source(root: pathlib.Path) -> None:
         "defaults/themes",
         "install/arch",
         "scripts/install-deps.sh",
+        "scripts/runtime_transaction.py",
         "scripts/prune-runtime.sh",
         "scripts/validate-runtime-payload.sh",
         "scripts/valora",
@@ -278,9 +298,17 @@ def _run(command: list[str], *, cwd: pathlib.Path | None = None) -> subprocess.C
     return result
 
 
+def _profile() -> str:
+    marker = _runtime() / "DEPENDENCY_PROFILE"
+    return "minimal" if marker.is_file() and marker.read_text().strip() == "minimal" else "full"
+
+
 def _missing_dependencies(root: pathlib.Path) -> list[str]:
-    result = _run(["bash", str(root / "scripts/install-deps.sh"), "--minimal", "--missing"])
-    return [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    result = _run(["bash", str(root / "scripts/install-deps.sh"), "--" + _profile(), "--missing"])
+    packages = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    if any(not re.fullmatch(r"[a-z0-9][a-z0-9@._+-]*", name) for name in packages):
+        raise RuntimeError("Unexpected package name in dependency manifest")
+    return packages
 
 
 def _install_dependencies(packages: list[str]) -> None:
@@ -289,78 +317,9 @@ def _install_dependencies(packages: list[str]) -> None:
     pkexec = shutil.which("pkexec")
     pacman = shutil.which("pacman")
     if not pkexec or not pacman:
-        raise RuntimeError("new core dependencies require pacman and Polkit authorization")
-    _log("Installing missing core dependencies: " + ", ".join(packages))
+        raise RuntimeError("dependency repair requires pacman and Polkit authorization")
+    _log("Installing missing desktop dependencies: " + ", ".join(packages))
     _run([pkexec, pacman, "-S", "--needed", "--noconfirm", "--", *packages])
-
-
-def _copy_entry(source: pathlib.Path, destination: pathlib.Path) -> None:
-    if source.is_dir():
-        shutil.copytree(source, destination, symlinks=True)
-    else:
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, destination)
-
-
-def _build_runtime(source_root: pathlib.Path, revision: str) -> pathlib.Path:
-    runtime = _runtime()
-    runtime_parent = runtime.parent
-    runtime_parent.mkdir(parents=True, exist_ok=True)
-    stage = runtime_parent / f".valora-update-{revision[:12]}-{os.getpid()}"
-    shutil.rmtree(stage, ignore_errors=True)
-    stage.mkdir(parents=True)
-
-    entries = [
-        "shell.qml",
-        "qmldir",
-        "VERSION",
-        "assets",
-        "translations",
-        "modules/valora",
-        "panelFamilies",
-        "defaults/native.json",
-        "defaults/themes",
-        "install/arch",
-        "scripts",
-    ]
-    for entry in entries:
-        source = source_root / entry
-        destination = stage / entry
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        _copy_entry(source, destination)
-
-    _run(["bash", str(source_root / "scripts/prune-runtime.sh"), str(stage)])
-    (stage / "REVISION").write_text(revision + "\n", encoding="utf-8")
-    _run(["bash", str(source_root / "scripts/validate-runtime-payload.sh"), str(stage)])
-    return stage
-
-
-def _install_cli(source_root: pathlib.Path) -> None:
-    target = _home() / ".local/bin/valora"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_suffix(".new")
-    shutil.copy2(source_root / "scripts/valora", temporary)
-    temporary.chmod(0o755)
-    temporary.replace(target)
-
-
-def _activate_runtime(stage: pathlib.Path, revision: str) -> None:
-    runtime = _runtime()
-    backup = runtime.parent / f".valora-backup-{revision[:12]}"
-    shutil.rmtree(backup, ignore_errors=True)
-
-    had_runtime = runtime.exists()
-    if had_runtime:
-        runtime.rename(backup)
-
-    try:
-        stage.rename(runtime)
-    except Exception:
-        if had_runtime and backup.exists() and not runtime.exists():
-            backup.rename(runtime)
-        raise
-    else:
-        shutil.rmtree(backup, ignore_errors=True)
 
 
 def apply(revision: str) -> int:
@@ -369,15 +328,14 @@ def apply(revision: str) -> int:
         _emit({"ok": False, "error": "invalid requested revision"})
         return 2
 
-    stage: pathlib.Path | None = None
     try:
         latest = _latest_revision()
         if revision != latest:
-            revision = latest
+            raise RuntimeError("The channel changed. Check for updates again before installing.")
         _reset_log(revision)
         _log("Resolving official Valora archive.")
 
-        with tempfile.TemporaryDirectory(prefix="valora-update-source-") as temp_raw:
+        with deploy.transaction() as work, tempfile.TemporaryDirectory(prefix="valora-update-source-") as temp_raw:
             temp = pathlib.Path(temp_raw)
             archive = temp / "valora.tar.gz"
             extracted = temp / "source"
@@ -386,16 +344,22 @@ def apply(revision: str) -> int:
             _download_archive(revision, archive)
             source_root = _safe_extract(archive, extracted)
             _validate_source(source_root)
+            if not _can_upgrade((source_root / "VERSION").read_text()):
+                raise RuntimeError("The channel is older than this installation. Use valora rollback for recovery.")
 
             missing = _missing_dependencies(source_root)
-            _install_dependencies(missing)
-
-            _log("Building validated runtime staging tree.")
-            stage = _build_runtime(source_root, revision)
-            _install_cli(source_root)
-            _log("Activating validated runtime.")
-            _activate_runtime(stage, revision)
-            stage = None
+            if missing:
+                _run(["bash", str(source_root / "scripts/install-deps.sh"), "--" + _profile(), "--preflight"])
+                _install_dependencies(missing)
+                unresolved = _missing_dependencies(source_root)
+                if unresolved:
+                    raise RuntimeError("Packages are still missing: " + ", ".join(unresolved))
+            capture_args = ["--core"] if _profile() == "minimal" else []
+            _run(["python3", str(source_root / "scripts/runtime-tools.py"), *capture_args])
+            _log("Building and verifying the new runtime.")
+            stage = deploy.build(source_root, work, revision, _profile())
+            _log("Activating the new runtime and waiting for Quickshell IPC.")
+            deploy.activate(work, stage, source_root / "scripts/valora")
 
         state = _read_state()
         state.update({"current_revision": revision, "last_error": ""})
@@ -403,11 +367,8 @@ def apply(revision: str) -> int:
         _log("Update installed successfully.")
         _emit({"ok": True, "revision": revision, "restart": True})
 
-        subprocess.run(["systemctl", "--user", "restart", "valora.service"], check=False)
         return 0
     except Exception as exc:
-        if stage is not None:
-            shutil.rmtree(stage, ignore_errors=True)
         message = str(exc)
         _log("ERROR: " + message)
         state = _read_state()

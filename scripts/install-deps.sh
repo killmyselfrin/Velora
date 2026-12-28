@@ -6,17 +6,24 @@ MANIFEST_DIR="$ROOT/install/arch"
 MODE="full"
 ACTION="install"
 ASSUME_YES=0
+LOGIN_THEME=0
 
 usage() {
   cat <<'EOF'
 Valora dependency installer
 
 Usage:
-  scripts/install-deps.sh [--minimal|--full] [--check|--print|--missing] [--yes]
+  scripts/install-deps.sh [--minimal|--full|--capture|--appearance|--effects|--development] [--check|--print|--missing] [--yes]
 
 Modes:
-  --minimal   Install only packages required to start the shell.
+  --minimal   Core shell and its default shortcuts, including screen capture.
   --full      Install required packages plus Valora desktop features (default).
+
+  --capture   Only screen capture, clipboard, selection and recording tools.
+  --appearance  Optional Qt and GTK theme providers.
+  --effects   Optional Qt Lottie and Canvas Painter modules.
+  --development  Shader compiler and editor, never installed by default.
+  --login-theme  Include SDDM when requested by the installer.
 
 Actions:
   --check     Report missing requirements without installing anything.
@@ -42,7 +49,9 @@ EOF
 while (($#)); do
   case "$1" in
     --minimal) MODE="minimal" ;;
-    --full) MODE="full" ;;
+    --full|--capture|--appearance|--effects|--development) MODE="${1#--}" ;;
+    --login-theme) LOGIN_THEME=1 ;;
+    --preflight) ACTION="preflight" ;;
     --check) ACTION="check" ;;
     --print) ACTION="print" ;;
     --missing) ACTION="missing" ;;
@@ -103,13 +112,37 @@ requirement_label() {
   printf '%s\n' "${requirement//|/ or }"
 }
 
-requirements=()
-while IFS= read -r requirement; do requirements+=("$requirement"); done < <(read_manifest "$MANIFEST_DIR/required.txt")
-if [[ "$MODE" == "full" ]]; then
-  while IFS= read -r requirement; do requirements+=("$requirement"); done < <(read_manifest "$MANIFEST_DIR/features.txt")
-fi
+# Resolve a profile in a checked subshell. A missing manifest must not be
+# mistaken for an empty list (mapfile with process substitution masks errors).
+profile() {
+  case "$MODE" in
+    minimal) read_manifest "$MANIFEST_DIR/required.txt" ;;
+    full) read_manifest "$MANIFEST_DIR/required.txt"; read_manifest "$MANIFEST_DIR/features.txt" ;;
+    capture) python3 "$ROOT/scripts/runtime-tools.py" --packages ;;
+    appearance|effects|development) read_manifest "$MANIFEST_DIR/$MODE.txt" ;;
+  esac
+  if ((LOGIN_THEME)); then printf '%s\n' sddm; fi
+}
+resolved="$(profile | awk '!seen[$0]++')"
+[[ -n "$resolved" ]] || { echo "[Valora] Empty dependency profile: $MODE" >&2; exit 1; }
+mapfile -t requirements <<< "$resolved"
 
-mapfile -t requirements < <(printf '%s\n' "${requirements[@]}" | awk '!seen[$0]++')
+# Inspect the actual transaction (including providers pulled in by pacman).
+# Never refresh the database, perform a system upgrade or change GPU drivers.
+check_transaction() {
+  local plan name
+  plan="$(pacman -Sp --needed --print-format '%n' -- "$@")" || {
+    echo '[Valora] Could not resolve the package transaction. Check the Arch mirrors and installed package versions.' >&2
+    return 1
+  }
+  while read -r name; do
+    case "${name#lib32-}" in
+      mesa|mesa-*|nvidia|nvidia-*|nvidia[0-9]*|vulkan-radeon|vulkan-intel|vulkan-nouveau|xf86-video-*)
+        printf '[Valora] Would change a GPU package (%s). No packages installed. Review this separately.\n' "$name" >&2
+        return 1 ;;
+    esac
+  done <<< "$plan"
+}
 
 case "$ACTION" in
   print)
@@ -148,7 +181,7 @@ case "$ACTION" in
     exit 1
     ;;
 
-  install)
+  install|preflight)
     missing=()
     install_packages=()
 
@@ -159,6 +192,10 @@ case "$ACTION" in
       fi
     done
 
+    if ((${#install_packages[@]})); then
+      check_transaction "${install_packages[@]}"
+    fi
+    if [[ "$ACTION" == preflight ]]; then exit 0; fi
     echo "[Valora] Resolving standalone $MODE dependency set (${#requirements[@]} requirements)."
     echo '[Valora] Source: install/arch/*.txt in this repository.'
     echo '[Valora] Existing compatible providers are preserved.'
@@ -192,5 +229,10 @@ case "$ACTION" in
     echo
     echo '[Valora] Dependency installation complete.'
     echo '[Valora] Run: valora doctor deps'
+    if [[ "$MODE" == capture || "$MODE" == full ]]; then
+      python3 "$ROOT/scripts/runtime-tools.py"
+    elif [[ "$MODE" == minimal ]]; then
+      python3 "$ROOT/scripts/runtime-tools.py" --core
+    fi
     ;;
 esac

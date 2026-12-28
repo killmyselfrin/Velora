@@ -110,7 +110,7 @@ for key in \
   rg -q "\"${key}\"" "$defaults" || fail "native style defaults missing: $key"
 done
 for key in dockHoverScale contextIslandScale contextIslandDetail contextIslandIndicators; do
-  rg -q "${key}" "$catalog" || fail "Advanced Surfaces UI missing: $key"
+  rg -q "style: true, key: \"$key\"" modules/valora/ValoraSettingsPageRegistry.qml || fail "Advanced Surfaces UI missing: $key"
 done
 for key in notificationScale notificationCompact notificationBodyLines; do
   rg -q "style: true, key: \"$key\"" modules/valora/ValoraSettingsPageRegistry.qml || fail "notification editor missing: $key"
@@ -142,8 +142,9 @@ rg -q 'ValoraMotion\.' "$switch" || fail 'shared switch lost tactile motion'
 rg -q 'ValoraSlider[[:space:]]*\{' "$quick" || fail 'Quick Controls regressed from the shared slider'
 rg -q 'ValoraMediaPlayerHud[[:space:]]*\{' "$media" || fail 'Media Overlay lost the extracted player HUD'
 rg -q 'ValoraSlider[[:space:]]*\{' "$media_hud" || fail 'Media Player HUD regressed from the shared slider'
-rg -q 'ValoraSlider[[:space:]]*\{' "$catalog" || fail 'Style Studio regressed from the shared slider'
-rg -q 'ValoraSwitch[[:space:]]*\{' "$catalog" || fail 'Style Studio regressed from the shared switch'
+for editor in ValoraMaterialsEditor ValoraInterfaceSettings; do
+  rg -q 'ValoraSettingsControlRow[[:space:]]*\{' "modules/valora/$editor.qml" || fail "$editor bypasses shared controls"
+done
 rg -q 'ValoraSwitch[[:space:]]*\{' "$settings_control" || fail 'Settings control rows regressed from the shared switch'
 rg -q 'ValoraSlider[[:space:]]*\{' "$settings_control" || fail 'Settings numeric controls regressed from the shared slider'
 rg -q 'ValoraSettingsChoice[[:space:]]*\{' "$settings_control" || fail 'Settings choice controls lost the styled dropdown'

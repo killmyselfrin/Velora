@@ -8,6 +8,7 @@ import qs.modules.valora.config
 
 ColumnLayout {
     id: root
+    property string wallpaperPreviewUrl: ""
     spacing: 10
 
     readonly property var presets: [
@@ -125,31 +126,27 @@ ColumnLayout {
 
     function applyPreset(preset): void {
         const layout = root.composedLayouts[preset.id]
+        const changes = {
+            barStylePreset: preset.id, barSurfaceStyle: preset.surface, barGroupStyle: preset.group,
+            barHeight: preset.height, barRadius: preset.radius, barOpacity: preset.opacity,
+            barEdgeMargin: preset.margin, barModuleSpacing: preset.spacing, barHorizontalPadding: preset.padding,
+            barShowBackground: preset.background, barShadow: preset.shadow
+        }
         if (!ValoraConfig.barKeepLayout && ValoraConfig.barStylePreset === "eclipse")
-            ValoraConfig.barBottom = false
-        ValoraConfig.barStylePreset = String(preset.id)
-        ValoraConfig.barSurfaceStyle = String(preset.surface)
-        ValoraConfig.barGroupStyle = String(preset.group)
-        ValoraConfig.barHeight = Number(preset.height)
-        ValoraConfig.barRadius = Number(preset.radius)
-        ValoraConfig.barOpacity = Number(preset.opacity)
-        ValoraConfig.barEdgeMargin = Number(preset.margin)
-        ValoraConfig.barModuleSpacing = Number(preset.spacing)
-        ValoraConfig.barHorizontalPadding = Number(preset.padding)
-        ValoraConfig.barShowBackground = Boolean(preset.background)
-        ValoraConfig.barShadow = Boolean(preset.shadow)
+            changes.barBottom = false
         if (layout && !ValoraConfig.barKeepLayout) {
-            ValoraConfig.barVertical = false
+            changes.barVertical = false
             if (layout !== root.centeredLayout)
-                ValoraConfig.barBottom = preset.id === "eclipse"
-            ValoraConfig.barModuleLayout = {
+                changes.barBottom = preset.id === "eclipse"
+            changes.barModuleLayout = {
                 left: layout.left.slice(), center: layout.center.slice(), right: layout.right.slice()
             }
         }
         if (!ValoraConfig.barKeepLayout && ["nocturne", "silk", "eclipse", "prism", "mosaic"].includes(preset.id)) {
-            ValoraConfig.barClockShowSeconds = preset.id === "mosaic"
-            ValoraConfig.barClockDateFormat = "compact"
+            changes.barClockShowSeconds = preset.id === "mosaic"
+            changes.barClockDateFormat = "compact"
         }
+        ValoraConfig.editGroup(changes)
     }
 
     readonly property var collections: [
@@ -208,7 +205,7 @@ ColumnLayout {
             checked: root.keepLayout
             Accessible.name: qsTr("Keep my layout")
             Accessible.description: qsTr("Keep module order, clock settings and panel position.")
-            onToggled: value => ValoraConfig.barKeepLayout = value
+            onToggled: value => ValoraConfig.editGroup({ barKeepLayout: value })
         }
     }
 
@@ -227,6 +224,7 @@ ColumnLayout {
                 Layout.preferredWidth: 1
                 Layout.minimumWidth: 0
                 Layout.preferredHeight: root.compact ? 123 : 138
+                wallpaper: root.wallpaperPreviewUrl
                 preset: root.presets.find(p => p.id === modelData)
                 layout: root.keepLayout || !root.composedLayouts[modelData]
                     ? ValoraConfig.barModuleLayout : root.composedLayouts[modelData]

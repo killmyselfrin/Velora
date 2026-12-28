@@ -46,7 +46,11 @@
   wl-clipboard,
   xdg-utils,
   xdg-user-dirs,
-  rsync,
+  matugen,
+  cava,
+  dbus,
+  xdg-desktop-portal,
+  xdg-desktop-portal-gtk,
   git,
   python3,
 }:
@@ -55,7 +59,7 @@ let
   pname = "valora";
   version = lib.strings.trim (builtins.readFile ../VERSION);
   pythonEnv = python3.withPackages (packages: [ packages.pillow ]);
-  qtDependencies = [ quickshell qt6.qt5compat qt6.qtmultimedia qt6.qtwayland ];
+  qtDependencies = [ quickshell qt6.qt5compat qt6.qtmultimedia qt6.qtwayland qt6.qtsvg qt6.qtdeclarative ];
   qmlImportPath = lib.concatMapStringsSep ":" (package: "${package}/lib/qt-6/qml") qtDependencies;
   qtPluginPath = lib.concatMapStringsSep ":" (package: "${package}/lib/qt-6/plugins") qtDependencies;
   runtimeDependencies = [
@@ -64,7 +68,8 @@ let
     bluez blueman upower polkit xdg-desktop-portal-hyprland brightnessctl ddcutil
     grim slurp cliphist ffmpeg imagemagick hyprsunset wf-recorder ydotool
     easyeffects fprintd libqalculate pciutils tesseract translate-shell ripgrep
-    jq libnotify wl-clipboard xdg-utils xdg-user-dirs rsync git pythonEnv
+    jq libnotify wl-clipboard xdg-utils xdg-user-dirs git pythonEnv
+    matugen cava dbus xdg-desktop-portal xdg-desktop-portal-gtk
   ];
 in
 stdenvNoCC.mkDerivation {
@@ -83,7 +88,9 @@ stdenvNoCC.mkDerivation {
     cp panelFamilies/ValoraFamily.qml "$runtime/panelFamilies/"
     cp -r defaults/native.json defaults/themes "$runtime/defaults/"
     cp -r install/arch "$runtime/install/"
-    cp -r assets translations scripts "$runtime/"
+    mkdir -p "$runtime/assets"
+    cp -r assets/{icons,images,wallpapers,cursors} "$runtime/assets/"
+    cp -r translations scripts "$runtime/"
     find "$runtime/scripts" -type f \( -name '*.sh' -o -name '*.py' -o -name valora \) -exec chmod +x {} +
     install -m 0755 scripts/valora "$out/libexec/valora-cli"
     bash scripts/prune-runtime.sh "$runtime"

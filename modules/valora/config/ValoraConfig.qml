@@ -15,10 +15,31 @@ Singleton {
 
     // Keep only one edit in memory. Never undo over a later external change.
     property var lastControlEdit: null
+    property var settingsPins: ["contextIslandEnabled", "dockAutoHide"]
+    // A style or edge can change several keys in one click. Track that click
+    // as one edit and check every value again before restoring any of them.
+    function editGroup(values): void {
+        const changes = []
+        for (const key of Object.keys(values)) {
+            const before = root[key]
+            if (JSON.stringify(before) === JSON.stringify(values[key])) continue
+            root[key] = values[key]
+            changes.push({ key, before, after: JSON.stringify(root[key]) })
+        }
+        if (changes.length) lastControlEdit = { changes }
+    }
+
     function undoControlEdit(): void {
         const edit = lastControlEdit
         lastControlEdit = null
         if (!edit) return
+        if (edit.changes) {
+            if (edit.changes.some(change => JSON.stringify(root[change.key]) !== change.after))
+                return
+            for (const change of edit.changes) root[change.key] = change.before
+            return
+        }
+        if (edit.preset !== undefined && root.barStylePreset !== "custom") return
         const current = edit.style ? root.style[edit.key] : root[edit.key]
         if (current !== edit.after) return
         if (edit.style) {
@@ -27,6 +48,7 @@ Singleton {
             root.style = root.sanitizeStyle(next)
         } else {
             root[edit.key] = edit.before
+            if (edit.preset !== undefined) root.barStylePreset = edit.preset
         }
     }
 
@@ -80,6 +102,19 @@ Singleton {
     property int dockIconSize: 42
     property int dockBottomMargin: 9
     property var dockPinnedApps: []
+    // Keep the requested value intact when the height is temporarily reduced.
+    readonly property int dockEffectiveIconSize: Math.min(dockIconSize, Math.max(26, dockHeight - 22))
+
+    function toggleDockApp(appId: string): void {
+        if (!appId) return
+        const current = Array.from(root.dockPinnedApps ?? [])
+        const index = current.findIndex(id => String(id).toLowerCase() === appId.toLowerCase())
+        if (index >= 0)
+            current.splice(index, 1)
+        else
+            current.push(appId)
+        root.editGroup({ dockPinnedApps: current })
+    }
 
     property bool barBottom: false
     property bool barVertical: false
@@ -98,6 +133,7 @@ Singleton {
     property bool barShowBackground: true
     property bool barKeepLayout: false
     property bool barWinter: false
+    property bool barCanvasPainter: false
     property bool barSnow: true
     property bool barLights: true
     property bool barNewYearIntro: true
@@ -159,6 +195,7 @@ Singleton {
     property int osdTimeout: 1000
 
     property int colorTemperature: 5000
+    property bool nightLightEnabled: false
     property bool nightLightAutomatic: true
 
     property string networkCommand: "nm-connection-editor"
@@ -195,6 +232,7 @@ Singleton {
 
     property bool contextIslandEnabled: true
     property bool mediaOverlayEnabled: true
+    property bool onlineLyrics: false
     property string mediaOverlayPosition: "bottom-right"
     property string mediaOverlayGamingPosition: "bottom-right"
     property int mediaOverlayGamingAutoHideSeconds: 8
@@ -218,6 +256,7 @@ Singleton {
         glassTint: 0.44,
         glassDepth: 0.64,
         glassGloss: 0.7,
+        glassGrain: 0.28,
         glassFinish: "clear",
         glassOpacity: 1.0,
         borderStrength: 1.0,
@@ -414,7 +453,7 @@ Singleton {
         if (next[key] === requested)
             return
         next[key] = requested
-        root.desktopWidgetStyles = next
+        root.editGroup({ desktopWidgetStyles: next })
     }
 
     function defaultDesktopWidgetFreePlacements(): var {
@@ -482,7 +521,7 @@ Singleton {
             size: root.clampNumber(size, 0.65, 1.4, data[id].size)
         }
         next[name] = data
-        root.desktopWidgetFreeLayouts = next
+        root.editGroup({ desktopWidgetFreeLayouts: next })
     }
 
     function resetDesktopWidgetFreeLayout(monitor): void {
@@ -491,7 +530,7 @@ Singleton {
         if (!Object.prototype.hasOwnProperty.call(next, name))
             return
         delete next[name]
-        root.desktopWidgetFreeLayouts = next
+        root.editGroup({ desktopWidgetFreeLayouts: next })
     }
 
     function sanitizeDesktopWidgetZone(value, used): var {
@@ -544,6 +583,7 @@ Singleton {
             glassTint: 0.44,
             glassDepth: 0.64,
             glassGloss: 0.7,
+            glassGrain: 0.28,
             glassFinish: "clear",
             glassOpacity: 1.0,
             borderStrength: 1.0,
@@ -606,11 +646,12 @@ Singleton {
         return {
             interfaceFont: typeof input.interfaceFont === "string" ? input.interfaceFont.slice(0, 4096) : "",
             liquidGlass: input.liquidGlass === true,
-            glassFinish: ["prism", "satin"].includes(input.glassFinish) ? input.glassFinish : "clear",
+            glassFinish: ["prism", "satin", "grain"].includes(input.glassFinish) ? input.glassFinish : "clear",
             glassBlur: root.clampNumber(input.glassBlur, 0, 1, 0.56),
             glassTint: root.clampNumber(input.glassTint, 0.2, 0.88, 0.44),
             glassDepth: root.clampNumber(input.glassDepth, 0, 1, 0.64),
             glassGloss: root.clampNumber(input.glassGloss, 0, 1, 0.7),
+            glassGrain: root.clampNumber(input.glassGrain, 0, 1, 0.28),
             frostedWallpaper: input.frostedWallpaper === true,
             glassOpacity: root.clampNumber(input.glassOpacity, 0.55, 1.0, 1.0),
             borderStrength: root.clampNumber(input.borderStrength, 0.45, 1.5, 1.0),
@@ -806,6 +847,7 @@ Singleton {
                 showBackground: root.barShowBackground,
                 keepLayout: root.barKeepLayout,
                 winter: root.barWinter,
+                canvasPainter: root.barCanvasPainter,
                 snow: root.barSnow,
                 lights: root.barLights,
                 newYearIntro: root.barNewYearIntro,
@@ -857,6 +899,7 @@ Singleton {
                 results: root.launcherResults,
                 pinned: root.launcherPinned
             },
+            settings: { pins: root.settingsPins },
             screenshot: {
                 notify: root.captureNotification,
                 save: root.captureSave
@@ -883,6 +926,7 @@ Singleton {
             },
             display: {
                 colorTemperature: root.colorTemperature,
+                nightEnabled: root.nightLightEnabled,
                 nightAutomatic: root.nightLightAutomatic
             },
             apps: {
@@ -923,6 +967,7 @@ Singleton {
             features: {
                 contextIsland: root.contextIslandEnabled,
                 mediaOverlay: root.mediaOverlayEnabled,
+                onlineLyrics: root.onlineLyrics,
                 mediaOverlayPosition: root.sanitizeMediaOverlayPosition(root.mediaOverlayPosition),
                 mediaOverlayGamingPosition: root.sanitizeMediaOverlayPosition(root.mediaOverlayGamingPosition),
                 mediaOverlayGamingAutoHideSeconds: root.sanitizeMediaOverlayGamingAutoHideSeconds(root.mediaOverlayGamingAutoHideSeconds),
@@ -1049,6 +1094,7 @@ Singleton {
         root.assignIfPresent(bar, "showBackground", value => root.barShowBackground = Boolean(value))
         root.assignIfPresent(bar, "keepLayout", value => root.barKeepLayout = value === true)
         root.assignIfPresent(bar, "winter", value => root.barWinter = value === true)
+        root.assignIfPresent(bar, "canvasPainter", value => root.barCanvasPainter = value === true)
         root.assignIfPresent(bar, "snow", value => root.barSnow = value === true)
         root.assignIfPresent(bar, "lights", value => root.barLights = value === true)
         root.assignIfPresent(bar, "newYearIntro", value => root.barNewYearIntro = value === true)
@@ -1106,6 +1152,10 @@ Singleton {
         root.assignIfPresent(document?.launcher ?? {}, "width", value => root.launcherWidth = Math.round(root.clampNumber(value, 520, 920, 680)))
         root.assignIfPresent(document?.launcher ?? {}, "results", value => root.launcherResults = Math.round(root.clampNumber(value, 3, 12, 8)))
         root.assignIfPresent(document?.launcher ?? {}, "pinned", value => root.launcherPinned = value === true)
+        root.assignIfPresent(document?.settings ?? {}, "pins", value => {
+            if (Array.isArray(value))
+                root.settingsPins = Array.from(new Set(value.filter(id => typeof id === "string" && id.length <= 80)))
+        })
         root.assignIfPresent(document?.screenshot ?? {}, "notify", value => root.captureNotification = value === true)
         root.assignIfPresent(document?.screenshot ?? {}, "save", value => root.captureSave = value === true)
         root.assignIfPresent(document?.idle ?? {}, "media", value => root.awakeDuringMedia = value === true)
@@ -1120,6 +1170,7 @@ Singleton {
         root.assignIfPresent(osd, "timeout", value => root.osdTimeout = Math.max(250, Math.min(10000, Number(value) || 1000)))
 
         root.assignIfPresent(display, "colorTemperature", value => root.colorTemperature = Math.max(1000, Math.min(10000, Number(value) || 5000)))
+        root.assignIfPresent(display, "nightEnabled", value => root.nightLightEnabled = value === true)
         root.assignIfPresent(display, "nightAutomatic", value => root.nightLightAutomatic = Boolean(value))
 
         root.appTransparency = AppTransparency.sanitize(apps.transparency)
@@ -1157,6 +1208,7 @@ Singleton {
         root.assignIfPresent(desktopWidgets, "opacity", value => root.desktopWidgetsOpacity = root.clampNumber(value, 0.45, 1.0, 0.94))
 
         root.assignIfPresent(features, "contextIsland", value => root.contextIslandEnabled = Boolean(value))
+        root.onlineLyrics = features.onlineLyrics === true
         root.assignIfPresent(features, "mediaOverlay", value => root.mediaOverlayEnabled = Boolean(value))
         root.assignIfPresent(features, "mediaOverlayPosition", value => root.mediaOverlayPosition = root.sanitizeMediaOverlayPosition(value))
         root.assignIfPresent(features, "mediaOverlayGamingPosition", value => root.mediaOverlayGamingPosition = root.sanitizeMediaOverlayPosition(value))
@@ -1279,6 +1331,7 @@ Singleton {
     onBarShowBackgroundChanged: scheduleSave()
     onBarKeepLayoutChanged: scheduleSave()
     onBarWinterChanged: scheduleSave()
+    onBarCanvasPainterChanged: scheduleSave()
     onBarSnowChanged: scheduleSave()
     onBarLightsChanged: scheduleSave()
     onBarNewYearIntroChanged: scheduleSave()
@@ -1321,6 +1374,7 @@ Singleton {
     onLauncherWidthChanged: scheduleSave()
     onLauncherResultsChanged: scheduleSave()
     onLauncherPinnedChanged: scheduleSave()
+    onSettingsPinsChanged: scheduleSave()
     onCaptureNotificationChanged: scheduleSave()
     onCaptureSaveChanged: scheduleSave()
     onAwakeDuringMediaChanged: scheduleSave()
@@ -1334,6 +1388,7 @@ Singleton {
     onUiSoundVolumeChanged: scheduleSave()
     onOsdTimeoutChanged: scheduleSave()
     onColorTemperatureChanged: scheduleSave()
+    onNightLightEnabledChanged: scheduleSave()
     onNightLightAutomaticChanged: scheduleSave()
     onNetworkCommandChanged: scheduleSave()
     onNetworkEthernetCommandChanged: scheduleSave()
@@ -1365,6 +1420,7 @@ Singleton {
     onDesktopWidgetsScaleChanged: scheduleSave()
     onDesktopWidgetsOpacityChanged: scheduleSave()
     onContextIslandEnabledChanged: scheduleSave()
+    onOnlineLyricsChanged: scheduleSave()
     onMediaOverlayEnabledChanged: scheduleSave()
     onMediaOverlayPositionChanged: scheduleSave()
     onMediaOverlayGamingPositionChanged: scheduleSave()

@@ -9,8 +9,8 @@ Item {
 
     property string sectionKey: ""
     property bool sectionReady: false
-    property bool settingsEntered: false
-    property bool extensionEntered: false
+    property string outputName: ""
+    property string wallpaperPreviewUrl: ""
     property string highlightedControl: ""
 
     readonly property var pageInfo: ValoraSettingsPageRegistry.page(root.sectionKey)
@@ -18,7 +18,6 @@ Item {
     readonly property string sectionTitle: ValoraSettingsPageRegistry.sectionTitle(root.sectionKey)
     readonly property string sectionDescription: ValoraSettingsPageRegistry.sectionDescription(root.sectionKey)
     readonly property string extensionSource: ValoraSettingsSectionRegistry.source(root.sectionKey)
-    readonly property bool compactLayout: width < 700
 
     readonly property var extension: ValoraSettingsSectionRegistry.extension(sectionKey)
     readonly property var tabs: extension?.tabs ?? []
@@ -39,11 +38,10 @@ Item {
         else if (changed)
             root.selectTab(0)
         root.sectionReady = true
-        if (changed)
-            root.replayEntrance()
     }
 
     function selectTab(index: int): void {
+        highlightTimer.stop()
         subpage = index
         settingsFlick.contentY = 0
         highlightedControl = ""
@@ -54,21 +52,27 @@ Item {
             return
         sectionColumn.forceLayout()
         const top = item.mapToItem(sectionColumn, 0, 0).y + sectionColumn.y
+        if (top >= settingsFlick.contentY && top + item.height <= settingsFlick.contentY + settingsFlick.height)
+            return
         settingsFlick.contentY = Math.max(0, Math.min(settingsFlick.contentHeight - settingsFlick.height,
             top - ValoraTheme.spacingLarge))
-    }
-
-    function replayEntrance(): void {
-        settingsEntered = false
-        extensionEntered = false
-        settingsTimer.restart()
-        extensionTimer.restart()
     }
 
     function goTo(search: string): void {
         const needle = String(search ?? "").trim()
         if (needle === "")
             return
+        if (ValoraSettingsSectionRegistry.previewOwns(root.sectionKey, needle)) {
+            root.selectTab(root.baseTab)
+            root.highlightedControl = needle
+            Qt.callLater(() => {
+                if (root.highlightedControl !== needle) return
+                const item = previewLoader.item
+                root.reveal(typeof item?.controlTarget === "function" ? item.controlTarget(needle) : previewLoader)
+                highlightTimer.restart()
+            })
+            return
+        }
         if (ValoraSettingsSectionRegistry.ownsControl(root.sectionKey, needle)) {
             const group = ValoraSettingsSectionRegistry.controlGroup(root.sectionKey, needle)
             root.selectTab(root.extension?.groupTabs?.[group] ?? (root.tabs.length ? 1 : 0))
@@ -77,7 +81,7 @@ Item {
                 if (root.highlightedControl !== needle)
                     return
                 const editor = extensionLoader.item
-                const target = typeof editor?.controlTarget === "function" ? editor.controlTarget(group) : null
+                const target = typeof editor?.controlTarget === "function" ? editor.controlTarget(group, needle) : null
                 root.reveal(target ?? extensionHost)
                 highlightTimer.restart()
             })
@@ -110,20 +114,6 @@ Item {
         onTriggered: root.highlightedControl = ""
     }
 
-    Timer {
-        id: settingsTimer
-        interval: Math.max(1, ValoraMotion.staggerStep)
-        repeat: false
-        onTriggered: root.settingsEntered = true
-    }
-
-    Timer {
-        id: extensionTimer
-        interval: Math.max(1, ValoraMotion.staggerStep * 2)
-        repeat: false
-        onTriggered: root.extensionEntered = true
-    }
-
     component SectionIntro: Column {
         id: heading
         required property string title
@@ -132,21 +122,21 @@ Item {
 
         Text {
             visible: text !== ""
-            width: parent.width
+            width: parent.width - heading.leftPadding - heading.rightPadding
             text: heading.title
             color: ValoraTheme.text
             font.family: ValoraTheme.interfaceFont
-            font.pixelSize: 13
+            font.pixelSize: ValoraTheme.typeBody
             font.weight: Font.DemiBold
             wrapMode: Text.WordWrap
         }
         Text {
             visible: text !== ""
-            width: parent.width
+            width: parent.width - heading.leftPadding - heading.rightPadding
             text: heading.note
             color: ValoraTheme.textMuted
             font.family: ValoraTheme.interfaceFont
-            font.pixelSize: 11
+            font.pixelSize: ValoraTheme.typeClock
             wrapMode: Text.WordWrap
         }
     }
@@ -167,7 +157,7 @@ Item {
         anchors.fill: parent
         anchors.topMargin: tabBar.visible ? 52 : 0
         contentWidth: width
-        contentHeight: sectionColumn.implicitHeight + ValoraTheme.panelPadding * 3
+        contentHeight: sectionColumn.y + sectionColumn.implicitHeight + ValoraTheme.spacingLarge
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         flickDeceleration: 2600
@@ -187,11 +177,8 @@ Item {
 
         Column {
             id: sectionColumn
-            y: ValoraTheme.spacing
-            width: Math.min(
-                Math.max(0, settingsFlick.width - (root.compactLayout ? ValoraTheme.panelPadding * 2 : 52)),
-                root.compactLayout ? 680 : 1080
-            )
+            y: ValoraTheme.spacing + 2
+            width: ValoraTheme.settingsWidth(settingsFlick.width)
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: ValoraTheme.spacing
 
@@ -204,20 +191,28 @@ Item {
             }
 
             Loader {
-                width: parent.width
-                active: ["notifications", "lockscreen", "weather", "wellbeing"].includes(root.sectionKey)
-                visible: active
-                sourceComponent: ValoraSettingsPreview { sectionKey: root.sectionKey }
-            }
-
-            Loader {
-                readonly property string preview: root.sectionKey === "desktop" ? "ValoraDesktopPreview.qml"
-                    : root.extension?.previewSource ?? ""
+                id: previewLoader
+                readonly property string preview: ValoraSettingsSectionRegistry.preview(root.sectionKey)
                 width: parent.width
                 active: root.sectionReady && root.inBaseTab && preview !== ""
                 source: active ? Qt.resolvedUrl(preview) : ""
-                visible: active
-                height: item ? item.implicitHeight : 0
+                visible: active && height > 0
+                height: item?.implicitHeight ?? 0
+                onLoaded: {
+                    for (const key of ["sectionKey", "outputName", "wallpaperPreviewUrl", "highlightedControl"]) {
+                        if (item.hasOwnProperty(key))
+                            item[key] = Qt.binding(() => root[key])
+                    }
+                }
+                Connections {
+                    target: previewLoader.item
+                    ignoreUnknownSignals: true
+                    function onEditRequested(key, value) {
+                        const index = root.entries.findIndex(entry => entry.key === key)
+                        if (index >= 0)
+                            settingsRows.itemAt(index)?.row.writeValue(value)
+                    }
+                }
             }
 
             ValoraSurface {
@@ -228,33 +223,14 @@ Item {
                 surfaceRadius: ValoraTheme.radiusLarge
                 raised: false
                 showSheen: false
-                transparentIdle: true
+                idleColor: ValoraTheme.surfaceDeep
                 showInnerRim: false
-                border.color: "transparent"
+                idleBorderColor: ValoraTheme.borderFaint
                 clip: true
-                opacity: root.settingsEntered ? 1 : 0
-
-                transform: Translate {
-                    y: root.settingsEntered || !ValoraMotion.transformMotionEnabled ? 0 : 10
-                    Behavior on y {
-                        NumberAnimation {
-                            duration: ValoraMotion.relaxed
-                            easing.type: ValoraMotion.easeEmphasized
-                        }
-                    }
-                }
-
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: ValoraMotion.standard
-                        easing.type: ValoraMotion.easeStandard
-                    }
-                }
-
                 Column {
                     id: settingsList
                     width: parent.width
-                    spacing: 5
+                    spacing: 0
 
                     Repeater {
                         id: settingsRows
@@ -264,6 +240,7 @@ Item {
                             id: setting
                             required property var modelData
                             required property int index
+                            readonly property alias row: control
 
                             width: settingsList.width
                             spacing: ValoraTheme.spacingSmall
@@ -272,12 +249,15 @@ Item {
                                 active: Boolean(setting.modelData.heading)
                                 visible: active
                                 sourceComponent: SectionIntro {
-                                    topPadding: ValoraTheme.spacing
+                                    topPadding: ValoraTheme.spacingLarge
+                                    leftPadding: 14
+                                    rightPadding: 14
                                     title: setting.modelData.heading
                                     note: setting.modelData.note
                                 }
                             }
                             ValoraSettingsControlRow {
+                                id: control
                                 width: parent.width
                                 entry: setting.modelData
                                 lastRow: setting.index >= root.entries.length - 1
@@ -294,25 +274,6 @@ Item {
                 width: parent.width
                 height: extensionLoader.active ? extensionLoader.implicitHeight : 0
                 visible: extensionLoader.active
-                opacity: root.extensionEntered ? 1 : 0
-
-                transform: Translate {
-                    y: root.extensionEntered || !ValoraMotion.transformMotionEnabled ? 0 : 10
-                    Behavior on y {
-                        NumberAnimation {
-                            duration: ValoraMotion.relaxed
-                            easing.type: ValoraMotion.easeEmphasized
-                        }
-                    }
-                }
-
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: ValoraMotion.standard
-                        easing.type: ValoraMotion.easeStandard
-                    }
-                }
-
                 Loader {
                     id: extensionLoader
                     width: parent.width
@@ -322,6 +283,12 @@ Item {
                     onLoaded: {
                         if (item && item.hasOwnProperty("subpage"))
                             item.subpage = Qt.binding(() => root.subpage)
+                        if (item && item.hasOwnProperty("wallpaperPreviewUrl"))
+                            item.wallpaperPreviewUrl = Qt.binding(() => root.wallpaperPreviewUrl)
+                        if (item && item.hasOwnProperty("viewport"))
+                            item.viewport = settingsFlick
+                        if (item && item.hasOwnProperty("highlightedControl"))
+                            item.highlightedControl = Qt.binding(() => root.highlightedControl)
                     }
                 }
             }

@@ -20,6 +20,7 @@ ValoraSurface {
     // absent, so the user can distinguish "unavailable" from "not configured".
     readonly property bool available: root.definition !== null
     readonly property bool serviceAvailable: root.tileId === "bluetooth" ? ValoraBluetooth.available
+        : root.tileId === "nightLight" ? ValoraDisplay.nightLightAvailable
         : root.tileId === "easyEffects" ? ValoraEasyEffects.available
         : root.tileId === "gameMode" ? !ValoraPerformance.probeError
         : true
@@ -35,10 +36,12 @@ ValoraSurface {
         : root.tileId === "easyEffects" ? ValoraEasyEffects.active
         : false
     readonly property bool tileBusy: (root.tileId === "network" && ValoraNetwork.wifiBusy)
+        || (root.tileId === "nightLight" && ValoraDisplay.temperatureBusy)
         || (root.tileId === "gameMode" && ValoraPerformance.busy)
         || (root.tileId === "bluetooth" && ValoraBluetooth.busy)
         || (root.tileId === "easyEffects" && ValoraEasyEffects.busy)
     readonly property bool tileError: (root.tileId === "network" && ValoraNetwork.wifiToggleError.length > 0)
+        || (root.tileId === "nightLight" && !!ValoraDisplay.temperatureError)
         || (root.tileId === "gameMode" && ValoraPerformance.lastError.length > 0)
         || (root.tileId === "bluetooth" && ValoraBluetooth.lastError.length > 0)
         || (root.tileId === "easyEffects" && ValoraEasyEffects.lastError.length > 0)
@@ -70,7 +73,10 @@ ValoraSurface {
                     : ValoraBluetooth.firstConnectedName.length > 0
                         ? ValoraBluetooth.firstConnectedName
                         : (ValoraBluetooth.enabled ? qsTr("On") : qsTr("Off")))
-        : root.tileId === "nightLight" ? (ValoraConfig.nightLightAutomatic ? qsTr("Automatic") : qsTr("Manual"))
+        : root.tileId === "nightLight" ? (!root.serviceAvailable ? qsTr("Install hyprsunset")
+            : root.tileBusy ? qsTr("Applying…") : root.tileError ? qsTr("Unavailable")
+            : root.tileActive && ValoraDisplay.activeKelvin > 0 ? ValoraDisplay.activeKelvin + " K"
+            : ValoraConfig.nightLightAutomatic ? qsTr("Automatic") : qsTr("Manual"))
         : root.tileId === "gameMode" ? (root.tileBusy
             ? qsTr("Applying…")
             : ValoraPerformance.probeError ? ValoraPerformance.probeError

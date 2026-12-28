@@ -2,538 +2,250 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-
 import qs.modules.valora.config
 
-Item {
+// The visible grid is the editor. Its tiles never issue radio, power or
+// network commands. Changes go to the same sanitized order as the drawer.
+ColumnLayout {
     id: root
-
     readonly property var layout: ValoraQuickControlRegistry.sanitizeLayout(ValoraConfig.quickControlTiles)
-    readonly property var availableTiles: ValoraQuickControlRegistry.tileIds.filter(id => root.layout.indexOf(id) < 0)
-    readonly property int sliderCount: Number(ValoraConfig.quickSliderBrightness)
-        + Number(ValoraConfig.quickSliderVolume)
-        + Number(ValoraConfig.quickSliderMic)
+    readonly property var availableTiles: ValoraQuickControlRegistry.tileIds.filter(id => !root.layout.includes(id))
+    readonly property bool grouped: width >= 600 && ValoraQuickControlRegistry.groupedRadios(layout)
+    readonly property int utilities: layout.length - 2
+    readonly property bool defaultOrder: layout.join() === ValoraQuickControlRegistry.defaultLayout.join()
+    property string selectedId: ""
+    readonly property int selection: Math.max(0, layout.indexOf(selectedId))
+    property int sourceIndex: -1
+    property int dropIndex: -1
+    spacing: 10
 
-    implicitHeight: studioColumn.implicitHeight
+    function focusTile(index: int): void {
+        const bounded = Math.min(layout.length - 1, Math.max(0, index))
+        selectedId = layout[bounded]
+        Qt.callLater(() => tiles.itemAt(root.selection)?.forceActiveFocus(Qt.TabFocusReason))
+    }
 
-    function commit(items): void {
-        const sanitized = ValoraQuickControlRegistry.sanitizeLayout(items)
-        ValoraConfig.quickControlTiles = sanitized.slice()
+    function commit(items, index: int): void {
+        ValoraConfig.editGroup({ quickControlTiles: ValoraQuickControlRegistry.sanitizeLayout(items) })
+        focusTile(index)
     }
 
     function addTile(id: string): void {
-        if (!ValoraQuickControlRegistry.isKnown(id) || root.layout.indexOf(id) >= 0)
-            return
-        const next = root.layout.slice()
-        next.push(id)
-        root.commit(next)
+        if (!ValoraQuickControlRegistry.isKnown(id) || layout.includes(id)) return
+        commit(layout.concat([id]), layout.length)
     }
 
     function removeAt(index: int): void {
-        if (index < 0 || index >= root.layout.length)
-            return
-        const next = root.layout.slice()
+        if (layout.length <= 1 || index < 0 || index >= layout.length) return
+        const next = layout.slice()
         next.splice(index, 1)
-        root.commit(next)
+        commit(next, index)
     }
 
     function move(index: int, delta: int): void {
         const target = index + delta
-        if (index < 0 || index >= root.layout.length || target < 0 || target >= root.layout.length)
-            return
-        const next = root.layout.slice()
-        const item = next.splice(index, 1)[0]
-        next.splice(target, 0, item)
-        root.commit(next)
+        if (!delta || index < 0 || index >= layout.length || target < 0 || target >= layout.length) return
+        const next = layout.slice()
+        next.splice(target, 0, next.splice(index, 1)[0])
+        commit(next, target)
     }
 
     function resetLayout(): void {
-        root.commit(ValoraQuickControlRegistry.defaultLayout)
+        commit(ValoraQuickControlRegistry.defaultLayout, 0)
     }
 
-    ColumnLayout {
-        id: studioColumn
-        width: parent.width
-        spacing: 12
+    function endDrag(): void {
+        sourceIndex = -1
+        dropIndex = -1
+    }
 
-        ValoraSurface {
-            Layout.fillWidth: true
-            Layout.preferredHeight: previewColumn.implicitHeight + 28
-            surfaceRadius: ValoraTheme.radiusLarge
-            raised: false
-            showSheen: false
-            showInnerRim: false
-            idleColor: ValoraTheme.surfaceSubtle
-            border.color: "transparent"
-            clip: true
+    function targetAt(x: real, y: real): int {
+        for (let i = 0; i < tiles.count; ++i) {
+            const item = tiles.itemAt(i)
+            if (item && x >= item.x && y >= item.y && x < item.x + item.width && y < item.y + item.height)
+                return i
+        }
+        return -1
+    }
 
-            ColumnLayout {
-                id: previewColumn
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                    top: parent.top
-                    margins: 14
-                }
-                spacing: 10
+    ValoraSettingsSummary {
+        Layout.fillWidth: true
+        title: qsTr("Active tiles") + "  ·  " + root.layout.length
+        detail: qsTr("Drag a tile or use the arrow keys to move it. Delete removes it.")
+        icon: "dashboard_customize"
+        actions: Row {
+            spacing: 6
+            ValoraIconButton {
+                anchors.verticalCenter: parent.verticalCenter
+                objectName: "reset-tiles"
+                enabled: !root.defaultOrder
+                icon: "restart_alt"
+                Accessible.name: qsTr("Reset layout")
+                onClicked: root.resetLayout()
+            }
+            ValoraSettingsAction {
+                icon: "tune"
+                label: qsTr("Open Control Center")
+                onTriggered: ValoraState.setPrimaryOpen("controlCenter", true)
+            }
+        }
+    }
+
+    GridLayout {
+        id: grid
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        columns: root.grouped ? 2 * root.utilities : root.width < 356 ? 1 : 2
+        uniformCellWidths: true
+        rowSpacing: 8
+        columnSpacing: 8
+        Repeater {
+            id: tiles
+            model: root.layout
+            delegate: ValoraSurface {
+                id: tile
+                required property int index
+                required property string modelData
+                readonly property bool selected: root.selection === index
+                readonly property bool destination: root.dropIndex === index
+                readonly property var definition: ValoraQuickControlRegistry.definition(modelData)
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: 1
+                Layout.columnSpan: root.grouped ? (index < 2 ? root.utilities : 2) : 1
+                implicitHeight: Math.max(58, caption.implicitHeight + 20)
+                objectName: "tile-" + modelData
+                activeFocusOnTab: true
+                interactive: true
+                showSheen: false
+                showInnerRim: false
+                pressedScale: 1
+                hoverScale: 1
+                active: selected || destination
+                hovered: gesture.containsMouse
+                pressed: gesture.pressed
+                idleColor: ValoraTheme.surfaceDeep
+                activeColor: ValoraTheme.accentSoft
+                border.width: destination || activeFocus ? 2 : 1
+                border.color: active ? ValoraTheme.accent : ValoraTheme.borderFaint
+                surfaceRadius: ValoraTheme.radius
+                Accessible.role: Accessible.ListItem
+                Accessible.name: definition.label
+                Accessible.description: definition.description
+                Accessible.selected: selected
+                Accessible.onPressAction: root.focusTile(index)
+                onActiveFocusChanged: if (activeFocus) root.selectedId = modelData
+                Keys.onLeftPressed: root.move(index, -1)
+                Keys.onRightPressed: root.move(index, 1)
+                Keys.onUpPressed: root.move(index, -1)
+                Keys.onDownPressed: root.move(index, 1)
+                Keys.onDeletePressed: root.removeAt(index)
+                Keys.onSpacePressed: root.focusTile(index)
+                Keys.onReturnPressed: root.focusTile(index)
 
                 RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 9
-
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    spacing: 6
                     ValoraIcon {
-                        text: "dashboard_customize"
-                        iconSize: 17
-                        fill: 1
-                        color: ValoraTheme.accent
+                        text: tile.definition.icon
+                        iconSize: 18
+                        color: tile.active ? ValoraTheme.accent : ValoraTheme.textMuted
                     }
-
                     Text {
+                        id: caption
                         Layout.fillWidth: true
-                        text: qsTr("Live preview")
+                        Layout.minimumWidth: 0
+                        text: tile.definition.label
                         color: ValoraTheme.text
-                        font.pixelSize: 10
+                        font.family: ValoraTheme.interfaceFont
+                        font.pixelSize: ValoraTheme.typeClock
                         font.weight: Font.DemiBold
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
                     }
-
-                    ValoraSurface {
-                        Layout.preferredWidth: previewCount.implicitWidth + 18
-                        Layout.preferredHeight: 26
-                        surfaceRadius: ValoraTheme.radiusSmall
-                        raised: false
-                        showSheen: false
-                        showInnerRim: false
-                        idleColor: ValoraTheme.surfaceDeep
-                        idleBorderColor: "transparent"
-
-                        Text {
-                            id: previewCount
-                            anchors.centerIn: parent
-                            text: qsTr("%1 tiles").arg(root.layout.length)
-                            color: ValoraTheme.accent
-                            font.pixelSize: 8
-                            font.weight: Font.DemiBold
-                        }
+                    ValoraIcon {
+                        text: "drag_indicator"
+                        iconSize: 15
+                        color: ValoraTheme.textMuted
                     }
                 }
-
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: 2
-                    columnSpacing: 8
-                    rowSpacing: 8
-
-                    Repeater {
-                        model: root.layout
-
-                        delegate: ValoraSurface {
-                            id: previewTile
-                            required property var modelData
-
-                            readonly property string tileId: String(modelData)
-
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 46
-                            surfaceRadius: ValoraTheme.radius
-                            raised: false
-                            showSheen: false
-                            showInnerRim: false
-                            idleColor: ValoraTheme.surfaceDeep
-                            idleBorderColor: "transparent"
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 11
-                                anchors.rightMargin: 11
-                                spacing: 8
-
-                                ValoraIcon {
-                                    text: ValoraQuickControlRegistry.definition(previewTile.tileId)?.icon ?? "toggle_on"
-                                    iconSize: 16
-                                    fill: 0.25
-                                    color: ValoraTheme.accent
-                                }
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: ValoraQuickControlRegistry.label(previewTile.tileId)
-                                    color: ValoraTheme.text
-                                    font.pixelSize: 9
-                                    font.weight: Font.DemiBold
-                                    elide: Text.ElideRight
-                                }
-
-                                Rectangle {
-                                    Layout.preferredWidth: 6
-                                    Layout.preferredHeight: 6
-                                    radius: 3
-                                    color: ValoraTheme.accent
-                                    opacity: 0.58
-                                }
-                            }
-                        }
+                MouseArea {
+                    id: gesture
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    preventStealing: true
+                    cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    onPressed: {
+                        tile.forceActiveFocus(Qt.MouseFocusReason)
+                        root.sourceIndex = tile.index
+                        root.dropIndex = -1
                     }
-                }
-
-                ValoraSurface {
-                    visible: root.sliderCount > 0
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: visible ? sliderPreviewRow.implicitHeight + 12 : 0
-                    surfaceRadius: ValoraTheme.radius
-                    raised: false
-                    showSheen: false
-                    showInnerRim: false
-                    idleColor: ValoraTheme.surfaceDeep
-                    idleBorderColor: "transparent"
-
-                    RowLayout {
-                        id: sliderPreviewRow
-                        anchors {
-                            left: parent.left
-                            right: parent.right
-                            verticalCenter: parent.verticalCenter
-                            leftMargin: 10
-                            rightMargin: 10
-                        }
-                        spacing: 10
-
-                        SliderPreview {
-                            visible: ValoraConfig.quickSliderBrightness
-                            Layout.fillWidth: true
-                            icon: "brightness_medium"
-                            label: qsTr("Brightness")
-                            value: 0.72
-                        }
-
-                        SliderPreview {
-                            visible: ValoraConfig.quickSliderVolume
-                            Layout.fillWidth: true
-                            icon: "volume_up"
-                            label: qsTr("Volume")
-                            value: 0.58
-                        }
-
-                        SliderPreview {
-                            visible: ValoraConfig.quickSliderMic
-                            Layout.fillWidth: true
-                            icon: "mic"
-                            label: qsTr("Microphone")
-                            value: 0.44
-                        }
+                    onPositionChanged: mouse => {
+                        if (!pressed || root.sourceIndex !== tile.index) return
+                        const point = tile.mapToItem(grid, mouse.x, mouse.y)
+                        root.dropIndex = root.targetAt(point.x, point.y)
                     }
-                }
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignTop
-            spacing: 12
-
-            ValoraSurface {
-                Layout.fillWidth: true
-                Layout.alignment: Qt.AlignTop
-                Layout.preferredHeight: activeColumn.implicitHeight + 26
-                surfaceRadius: ValoraTheme.radiusLarge
-                raised: false
-                showSheen: false
-                showInnerRim: false
-                idleColor: ValoraTheme.surfaceSubtle
-                border.color: "transparent"
-
-                ColumnLayout {
-                    id: activeColumn
-                    anchors {
-                        left: parent.left
-                        right: parent.right
-                        top: parent.top
-                        margins: 13
-                    }
-                    spacing: 9
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 9
-
-                        ValoraIcon {
-                            text: "view_agenda"
-                            iconSize: 17
-                            color: ValoraTheme.accent
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: qsTr("Active tiles")
-                            color: ValoraTheme.text
-                            font.pixelSize: 10
-                            font.weight: Font.DemiBold
-                        }
-
-                        ValoraIconButton {
-                            buttonSize: 28
-                            iconSize: 13
-                            icon: "restart_alt"
-                            transparentIdle: true
-                            showSheen: false
-                            hoverScale: 1
-                            pressedScale: 1
-                            onClicked: root.resetLayout()
-                        }
-                    }
-
-                    Repeater {
-                        model: root.layout
-
-                        delegate: ValoraSurface {
-                            id: activeRow
-                            required property var modelData
-                            required property int index
-
-                            readonly property string tileId: String(modelData)
-
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 50
-                            surfaceRadius: ValoraTheme.radius
-                            raised: false
-                            showSheen: false
-                            showInnerRim: false
-                            transparentIdle: true
-                            interactive: true
-                            hovered: activeRowHover.hovered
-                            pressed: false
-                            hoverColor: ValoraTheme.surfaceHover
-                            idleBorderColor: "transparent"
-                            hoverBorderColor: "transparent"
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 11
-                                anchors.rightMargin: 6
-                                spacing: 8
-
-                                ValoraIcon {
-                                    text: ValoraQuickControlRegistry.definition(activeRow.tileId)?.icon ?? "toggle_on"
-                                    iconSize: 16
-                                    color: ValoraTheme.accent
-                                }
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: ValoraQuickControlRegistry.label(activeRow.tileId)
-                                    color: ValoraTheme.text
-                                    font.pixelSize: 9
-                                    font.weight: Font.DemiBold
-                                    elide: Text.ElideRight
-                                }
-
-                                ValoraIconButton {
-                                    enabled: activeRow.index > 0
-                                    opacity: enabled ? 1 : 0.28
-                                    buttonSize: 29
-                                    iconSize: 13
-                                    icon: "arrow_upward"
-                                    transparentIdle: true
-                                    showSheen: false
-                                    hoverScale: 1
-                                    pressedScale: 1
-                                    onClicked: root.move(activeRow.index, -1)
-                                }
-
-                                ValoraIconButton {
-                                    enabled: activeRow.index < root.layout.length - 1
-                                    opacity: enabled ? 1 : 0.28
-                                    buttonSize: 29
-                                    iconSize: 13
-                                    icon: "arrow_downward"
-                                    transparentIdle: true
-                                    showSheen: false
-                                    hoverScale: 1
-                                    pressedScale: 1
-                                    onClicked: root.move(activeRow.index, 1)
-                                }
-
-                                ValoraIconButton {
-                                    enabled: root.layout.length > 1
-                                    opacity: enabled ? 1 : 0.28
-                                    buttonSize: 29
-                                    iconSize: 13
-                                    icon: "close"
-                                    transparentIdle: true
-                                    showSheen: false
-                                    hoverScale: 1
-                                    pressedScale: 1
-                                    onClicked: root.removeAt(activeRow.index)
-                                }
-                            }
-
-                            HoverHandler {
-                                id: activeRowHover
-                            }
-                        }
-                    }
-                }
-            }
-
-            ValoraSurface {
-                Layout.fillWidth: true
-                Layout.alignment: Qt.AlignTop
-                Layout.preferredHeight: Math.max(82, availableColumn.implicitHeight + 26)
-                surfaceRadius: ValoraTheme.radiusLarge
-                raised: false
-                showSheen: false
-                showInnerRim: false
-                idleColor: ValoraTheme.surfaceSubtle
-                border.color: "transparent"
-
-                ColumnLayout {
-                    id: availableColumn
-                    anchors {
-                        left: parent.left
-                        right: parent.right
-                        top: parent.top
-                        margins: 13
-                    }
-                    spacing: 9
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 9
-
-                        ValoraIcon {
-                            text: "add_circle"
-                            iconSize: 17
-                            color: ValoraTheme.textMuted
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: qsTr("Available tiles")
-                            color: ValoraTheme.text
-                            font.pixelSize: 10
-                            font.weight: Font.DemiBold
-                        }
-                    }
-
-                    Text {
-                        visible: root.availableTiles.length === 0
-                        Layout.fillWidth: true
-                        text: qsTr("All Quick Control tiles are active.")
-                        color: ValoraTheme.textFaint
-                        font.pixelSize: 9
-                        wrapMode: Text.WordWrap
-                    }
-
-                    Repeater {
-                        model: root.availableTiles
-
-                        delegate: ValoraSurface {
-                            id: availableRow
-                            required property var modelData
-
-                            readonly property string tileId: String(modelData)
-
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 50
-                            surfaceRadius: ValoraTheme.radius
-                            raised: false
-                            showSheen: false
-                            showInnerRim: false
-                            transparentIdle: true
-                            interactive: true
-                            hovered: availableRowHover.hovered
-                            pressed: false
-                            hoverColor: ValoraTheme.surfaceHover
-                            idleBorderColor: "transparent"
-                            hoverBorderColor: "transparent"
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 11
-                                anchors.rightMargin: 7
-                                spacing: 8
-
-                                ValoraIcon {
-                                    text: ValoraQuickControlRegistry.definition(availableRow.tileId)?.icon ?? "toggle_on"
-                                    iconSize: 16
-                                    color: ValoraTheme.textMuted
-                                }
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: ValoraQuickControlRegistry.label(availableRow.tileId)
-                                    color: ValoraTheme.text
-                                    font.pixelSize: 9
-                                    font.weight: Font.DemiBold
-                                    elide: Text.ElideRight
-                                }
-
-                                ValoraIconButton {
-                                    buttonSize: 29
-                                    iconSize: 13
-                                    icon: "add"
-                                    transparentIdle: true
-                                    showSheen: false
-                                    hoverScale: 1
-                                    pressedScale: 1
-                                    onClicked: root.addTile(availableRow.tileId)
-                                }
-                            }
-
-                            HoverHandler {
-                                id: availableRowHover
-                            }
-                        }
+                    onCanceled: root.endDrag()
+                    onReleased: mouse => {
+                        const point = tile.mapToItem(grid, mouse.x, mouse.y)
+                        const next = root.targetAt(point.x, point.y)
+                        const from = root.sourceIndex
+                        root.endDrag()
+                        if (next >= 0) root.move(from, next - from)
                     }
                 }
             }
         }
     }
 
-    component SliderPreview: Item {
-        id: sliderPreview
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 6
+        Text {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            text: ValoraQuickControlRegistry.description(root.layout[root.selection])
+            color: ValoraTheme.textMuted
+            font.family: ValoraTheme.interfaceFont
+            font.pixelSize: ValoraTheme.typeClock
+            wrapMode: Text.Wrap
+        }
+        ValoraIconButton {
+            icon: "arrow_back"
+            enabled: root.selection > 0
+            Accessible.name: qsTr("Move earlier")
+            onClicked: root.move(root.selection, -1)
+        }
+        ValoraIconButton {
+            icon: "arrow_forward"
+            enabled: root.selection < root.layout.length - 1
+            Accessible.name: qsTr("Move later")
+            onClicked: root.move(root.selection, 1)
+        }
+        ValoraIconButton {
+            icon: "remove"
+            enabled: root.layout.length > 1
+            objectName: "remove-tile"
+            Accessible.name: qsTr("Remove %1").arg(ValoraQuickControlRegistry.label(root.layout[root.selection]))
+            onClicked: root.removeAt(root.selection)
+        }
+    }
 
-        required property string icon
-        required property string label
-        required property real value
-
-        implicitHeight: 34
-
-        RowLayout {
-            anchors.fill: parent
-            spacing: 6
-
-            ValoraIcon {
-                text: sliderPreview.icon
-                iconSize: 13
-                color: ValoraTheme.textMuted
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 3
-
-                Text {
-                    Layout.fillWidth: true
-                    text: sliderPreview.label
-                    color: ValoraTheme.textMuted
-                    font.pixelSize: 7
-                    font.weight: Font.Medium
-                    elide: Text.ElideRight
-                }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 4
-                    radius: 2
-                    color: ValoraTheme.borderStrong
-
-                    Rectangle {
-                        width: parent.width * sliderPreview.value
-                        height: parent.height
-                        radius: parent.radius
-                        color: ValoraTheme.accent
-                    }
-                }
+    Flow {
+        Layout.fillWidth: true
+        visible: root.availableTiles.length > 0
+        spacing: 8
+        Repeater {
+            model: root.availableTiles
+            delegate: ValoraSettingsAction {
+                required property string modelData
+                objectName: "add-" + modelData
+                icon: "add"
+                label: ValoraQuickControlRegistry.label(modelData)
+                Accessible.name: qsTr("Add %1").arg(label)
+                onTriggered: root.addTile(modelData)
             }
         }
     }

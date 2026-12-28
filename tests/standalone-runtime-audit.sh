@@ -102,33 +102,21 @@ fi
 
 # Fresh installation must stage an explicit standalone payload. Never copy the
 # source checkout wholesale into ~/.config/quickshell/valora and prune it later.
-if rg -n 'cp[[:space:]]+-a[[:space:]]+"\$ROOT"/\.[[:space:]]+"\$RUNTIME"/?' install/install-valora.sh; then
-  fail 'installer regressed to copying the whole source checkout into runtime'
-fi
-
-staged_contracts=(
-  'cp -a "\$ROOT/shell\.qml" "\$ROOT/qmldir" "\$ROOT/VERSION" "\$RUNTIME/"'
-  'cp -a "\$ROOT/modules/valora" "\$RUNTIME/modules/"'
-  'cp -a "\$ROOT/panelFamilies/ValoraFamily\.qml" "\$RUNTIME/panelFamilies/"'
-  'cp -a "\$ROOT/defaults/native\.json" "\$RUNTIME/defaults/"'
-  'cp -a "\$ROOT/install/arch" "\$RUNTIME/install/"'
-  'cp -a "\$ROOT/assets" "\$RUNTIME/"'
-  'cp -a "\$ROOT/translations" "\$RUNTIME/"'
-  'cp -a "\$ROOT/scripts" "\$RUNTIME/"'
-)
-for contract in "${staged_contracts[@]}"; do
-  rg -q "$contract" install/install-valora.sh || fail "installer lost explicit runtime staging contract: $contract"
-done
-
-for source_only in docs tests patches .github AGENTS.md ARCHITECTURE.md INDEPENDENCE-PLAN.md; do
-  if rg -n "cp[[:space:]]+-a.*\\\$ROOT/${source_only}([[:space:]]|\\\")" install/install-valora.sh; then
-    fail "installer stages source-only path into runtime: $source_only"
-  fi
-done
-
+rg -q 'runtime_transaction.py" install' install/install-valora.sh || fail 'installer bypasses validated staging'
+rg -q 'deploy.build\(' scripts/update-valora.py || fail 'online updater bypasses shared staging'
+rg -q 'deploy.activate\(' scripts/update-valora.py || fail 'online updater bypasses shared recovery'
+python3 - <<'PY' || fail 'installer lost explicit standalone runtime staging'
+import runpy
+module = runpy.run_path('scripts/runtime_transaction.py')
+assert set(module['PAYLOAD']) == {
+    "shell.qml", "qmldir", "VERSION", "assets", "translations",
+    "modules/valora", "panelFamilies/ValoraFamily.qml", "defaults/native.json",
+    "defaults/themes", "install/arch", "scripts"
+}
+PY
 rg -q '"scripts/prune-runtime\.sh"' install/install-valora.sh || fail 'installer does not require the runtime pruner'
-rg -q 'bash "\$ROOT/scripts/prune-runtime\.sh" "\$RUNTIME"' install/install-valora.sh || fail 'installer does not prune/normalize the staged runtime before startup'
-rg -q 'bash "\$ROOT/scripts/validate-runtime-payload\.sh" "\$RUNTIME"' install/install-valora.sh || fail 'installer does not validate the final staged runtime before startup'
+rg -q 'for script in \("prune-runtime\.sh", "validate-runtime-payload\.sh"\)' scripts/runtime_transaction.py || fail 'installer bypasses pruning or validation'
+
 rg -q '^prune_runtime_if_needed\(\)' scripts/valora || fail 'Valora CLI does not define installed-runtime pruning'
 rg -q '^[[:space:]]*prune_runtime_if_needed$' scripts/valora || fail 'valora run does not maintain runtime before qs starts'
 rg -q 'bash "\$pruner" "\$RUNTIME"' scripts/valora || fail 'Valora CLI does not route pruning through the dedicated script'

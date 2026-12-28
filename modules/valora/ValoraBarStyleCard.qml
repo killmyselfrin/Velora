@@ -1,8 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import qs.modules.valora.config
-import qs.modules.valora.services
 
 ValoraStyleCard {
     id: tile
@@ -15,12 +13,9 @@ ValoraStyleCard {
     readonly property bool segments: preset.group === "segmented" || preset.group === "separated"
     readonly property color ink: ValoraTheme.text
     readonly property color material: Qt.alpha(ValoraTheme.background, preset.opacity)
-    readonly property string wall: ValoraConfig.wallpaperPath || ValoraPaths.defaultWallpaperPath
     objectName: "bar-style-" + preset.id
     title: tile.preset.label
     detail: tile.preset.detail
-    wallpaper: ValoraWallpapers.isVideo(tile.wall) ? ValoraWallpapers.generatedVideoPosterUrl(tile.wall)
-        : ValoraPaths.fileUrl(tile.wall)
 
     Rectangle {
         id: miniatureBar

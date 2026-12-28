@@ -75,6 +75,7 @@ checksum="$archive.sha256"
 rm -f -- "$archive" "$checksum"
 
 git archive \
+  --add-virtual-file="Valora-${version}/REVISION:$(git rev-parse HEAD)" \
   --format=tar.gz \
   --prefix="Valora-${version}/" \
   --output="$archive" \

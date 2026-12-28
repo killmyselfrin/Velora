@@ -76,9 +76,11 @@ Item {
                 ControlSlider {
                     Layout.fillWidth: true
                     visible: ValoraConfig.quickSliderBrightness
+                    enabled: !!root.brightnessMonitor?.ready
+                    opacity: enabled ? 1 : ValoraMotion.disabledOpacity
                     icon: ValoraDisplay.gamma === 100 ? "brightness_medium" : "wb_twilight"
                     title: ValoraDisplay.gamma === 100 ? qsTr("Brightness") : qsTr("Gamma")
-                    displayText: ValoraDisplay.gamma === 100
+                    displayText: !enabled ? "—" : ValoraDisplay.gamma === 100
                         ? Math.round((root.brightnessMonitor?.brightness ?? 0.5) * 100) + "%"
                         : Math.round(ValoraDisplay.gamma) + "%"
                     contextText: root.brightnessMonitor?.name ?? ""
@@ -128,8 +130,7 @@ Item {
             // Only group a leading pair. A custom order must retain both its
             // reading order and its keyboard order, even with a radio removed.
             readonly property int utilities: root.tileLayout.length - 2
-            readonly property bool splitRows: detailedDrawer && utilities >= 3
-                && root.tileLayout.slice(0, 2).every(id => id === "network" || id === "bluetooth")
+            readonly property bool splitRows: detailedDrawer && ValoraQuickControlRegistry.groupedRadios(root.tileLayout)
             columns: splitRows ? 2 * utilities
                 : detailedDrawer ? 2
                 : root.drawer ? Math.max(1, Math.min(root.tileLayout.length, Math.floor((root.width + columnSpacing) / (58 + columnSpacing))))

@@ -41,6 +41,7 @@ Singleton {
     property string installAge: ""
     property string kernelVersion: ""
     property double lastRefreshMs: 0
+    readonly property bool refreshing: systemProbe.running
 
     readonly property int minimumRefreshInterval: 30000
 
@@ -140,7 +141,7 @@ Singleton {
     Process {
         id: hostnameProbe
         running: true
-        command: ["hostname"]
+        command: ["uname", "-n"]
         stdout: SplitParser { onRead: data => root.hostname = data.trim() }
     }
 

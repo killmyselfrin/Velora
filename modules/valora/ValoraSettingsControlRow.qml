@@ -9,6 +9,9 @@ ValoraSurface {
     id: root
 
     property var entry: null
+    // Explicit bindings for controls owned by a service, such as a Scene's
+    // temporary policy. Registry-backed rows continue to edit ValoraConfig.
+    property var serviceBinding: null
     property bool lastRow: false
     property bool highlighted: false
     property bool standalone: false
@@ -21,11 +24,16 @@ ValoraSurface {
     readonly property bool choiceRow: root.entry?.type === "choice"
     readonly property var choiceOptions: root.entry?.options ?? []
     readonly property bool rowHovered: enabled && (rowHover.hovered || activeFocus)
-    readonly property bool compactRow: width < 620
+    readonly property bool compactRow: width < 560
+    readonly property bool stacked: (numberRow && compactRow) || ((textRow || choiceRow) && width < 450)
     readonly property bool showIcon: !compactRow || (root.toggleRow && width >= 274)
 
-    height: root.numberRow && root.compactRow ? 80 : root.textRow ? 64 : 56
-    activeFocusOnTab: root.toggleRow || root.numberRow || root.choiceRow
+    implicitHeight: Math.max(root.stacked ? 82 : 58, editorLayout.implicitHeight + 16)
+    height: implicitHeight
+    enabled: !entry?.requiresKey || ValoraConfig[entry.requiresKey] === (entry.requiresValue ?? true)
+    opacity: enabled ? 1 : ValoraMotion.disabledOpacity
+    objectName: root.entry?.key ?? ""
+    activeFocusOnTab: root.toggleRow
     surfaceRadius: standalone ? ValoraTheme.radius : ValoraTheme.radiusSmall
     Accessible.role: toggleRow ? Accessible.CheckBox : Accessible.Grouping
     Accessible.name: entry?.label ?? ""
@@ -33,28 +41,35 @@ ValoraSurface {
     Accessible.checked: toggleRow && !!currentValue
     Accessible.onPressAction: if (enabled && toggleRow) writeValue(!Boolean(currentValue))
     active: root.highlighted
-    idleColor: ValoraTheme.surfaceDeep
+    idleColor: standalone ? ValoraTheme.surfaceDeep : "transparent"
     showSheen: false
     showInnerRim: false
     hovered: root.rowHovered
     hoverColor: ValoraTheme.surfaceHover
     activeColor: ValoraTheme.accentSoft
     activeBorderColor: "transparent"
-    border.width: root.standalone || root.highlighted || root.activeFocus ? 1 : 0
+    border.width: root.activeFocus ? 2 : root.standalone || root.highlighted ? 1 : 0
     border.color: root.highlighted || root.activeFocus ? ValoraTheme.accent : ValoraTheme.borderFaint
     showStateRail: false
 
     readonly property var currentValue: !entry ? undefined
+        : serviceBinding ? serviceBinding.value
         : entry.style ? ValoraConfig.style[entry.key] : ValoraConfig[entry.key]
 
     function writeValue(value): void {
         if (!entry || value === root.currentValue) return
+        if (root.serviceBinding) {
+            root.serviceBinding.write(value)
+            root.edited()
+            return
+        }
         const prior = ValoraConfig.lastControlEdit
         const now = Date.now()
         const sameGesture = entry.type === "number" && prior?.key === entry.key
             && prior.after === root.currentValue && now - prior.time < 450
         ValoraConfig.lastControlEdit = {
             key: entry.key, style: Boolean(entry.style), time: now,
+            preset: !entry.customBar ? undefined : sameGesture ? prior.preset : ValoraConfig.barStylePreset,
             before: sameGesture ? prior.before : root.currentValue, after: value
         }
         if (entry.style) {
@@ -63,6 +78,7 @@ ValoraSurface {
             ValoraConfig.style = ValoraConfig.sanitizeStyle(next)
         } else {
             ValoraConfig[root.entry.key] = value
+            if (entry.customBar) ValoraConfig.barStylePreset = "custom"
         }
         root.edited()
     }
@@ -82,6 +98,8 @@ ValoraSurface {
         const value = Number(root.currentValue ?? 0)
         if (root.entry.unit === "percent")
             return Math.round(value * 100) + "%"
+        if (root.entry.unit)
+            return Math.round(value) + " " + root.entry.unit
         const step = Number(root.entry.step ?? 1)
         if (step > 0 && step < 0.1)
             return value.toFixed(2)
@@ -130,95 +148,153 @@ ValoraSurface {
         if (key.includes("awake")) return "bedtime"
         if (key.includes("launcher")) return "search"
         if (key.includes("media")) return "music_note"
+        if (key.includes("avatar")) return "account_circle"
         if (key.includes("profile")) return "person"
+        if (key.includes("ethernet")) return "lan"
+        if (key.includes("network")) return "wifi"
+        if (key.includes("bluetooth")) return "bluetooth"
+        if (key.includes("password")) return "password"
+        if (key.includes("weather")) return "partly_cloudy_day"
+        if (key.includes("corner")) return "crop_free"
+        if (key.includes("lock")) return "lock"
+        if (key.includes("osd")) return "tune"
+        if (key.includes("workspace")) return "grid_view"
+        if (key.includes("focustime")) return "timelapse"
         return numberRow ? "tune" : textRow ? "edit" : "settings"
     }
 
-    RowLayout {
-        id: standardRow
-        visible: !root.numberRow
-        anchors.fill: parent
-        anchors.leftMargin: ValoraTheme.panelPadding
-        anchors.rightMargin: ValoraTheme.panelPadding
-        spacing: root.compactRow ? ValoraTheme.spacing : ValoraTheme.spacing + ValoraTheme.spacingSmall
+    // Each row builds just its own editor. In particular sliders no longer
+    // create hidden popup windows and text fields for every number.
+    GridLayout {
+        id: editorLayout
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.margins: root.width < 380 ? ValoraTheme.spacing : ValoraTheme.panelPadding
+        anchors.verticalCenter: parent.verticalCenter
+        columns: root.stacked ? 1 : 2
+        columnSpacing: ValoraTheme.spacingLarge
+        rowSpacing: 4
 
-        Loader {
-            active: root.showIcon && !!root.leading
-            visible: active
-            Layout.preferredWidth: 22
-            Layout.preferredHeight: 22
-            sourceComponent: root.leading
-        }
-        ValoraIcon {
-            visible: root.showIcon && !root.leading
-            text: root.rowIcon
-            iconSize: 18
-            color: root.highlighted || (root.toggleRow && root.currentValue) ? ValoraTheme.accent : ValoraTheme.textMuted
-        }
-        ColumnLayout {
+        RowLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            spacing: 2
+            spacing: ValoraTheme.spacing + 2
 
-            Text {
-                font.family: ValoraTheme.interfaceFont
+            Loader {
+                active: root.showIcon && !!root.leading
+                visible: active
+                Layout.preferredWidth: 22
+                Layout.preferredHeight: 22
+                sourceComponent: root.leading
+            }
+            ValoraIcon {
+                visible: root.showIcon && !root.leading
+                text: root.rowIcon
+                iconSize: 18
+                color: root.highlighted || root.activeFocus || (root.toggleRow && root.currentValue)
+                    ? ValoraTheme.accent : ValoraTheme.textMuted
+            }
+            ColumnLayout {
                 Layout.fillWidth: true
-                text: root.entry?.label ?? ""
-                color: ValoraTheme.text
-                font.pixelSize: 13
-                font.weight: Font.Medium
-                elide: Text.ElideRight
+                Layout.minimumWidth: 0
+                spacing: 2
+                Text {
+                    Layout.fillWidth: true
+                    font.family: ValoraTheme.interfaceFont
+                    text: root.entry?.label ?? ""
+                    color: ValoraTheme.text
+                    font.pixelSize: ValoraTheme.typeBody
+                    font.weight: Font.DemiBold
+                    maximumLineCount: 2
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideRight
+                }
+                Text {
+                    Layout.fillWidth: true
+                    visible: text.length > 0
+                    font.family: ValoraTheme.interfaceFont
+                    text: root.entry?.detail ?? ""
+                    color: ValoraTheme.textMuted
+                    font.pixelSize: ValoraTheme.typeClock
+                    wrapMode: Text.Wrap
+                    maximumLineCount: root.compactRow ? 4 : 3
+                    elide: Text.ElideRight
+                    ValoraHint { visible: rowHover.hovered && parent.truncated; text: root.entry?.detail ?? "" }
+                }
             }
 
             Text {
+                visible: root.numberRow
+                Layout.minimumWidth: 44
+                horizontalAlignment: Text.AlignRight
+                text: visible ? root.numberText() : ""
+                color: ValoraTheme.accent
                 font.family: ValoraTheme.interfaceFont
-                Layout.fillWidth: true
-                text: root.entry?.detail ?? ""
-                color: ValoraTheme.textMuted
-                font.pixelSize: 11
-                lineHeight: 1.16
-                wrapMode: Text.WordWrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
+                font.pixelSize: ValoraTheme.typeBody
+                font.weight: Font.DemiBold
+                font.features: ({ "tnum": 1 })
             }
         }
 
+        Loader {
+            id: control
+            Layout.fillWidth: root.stacked
+            Layout.minimumWidth: root.stacked ? 0 : Layout.preferredWidth
+            Layout.preferredWidth: root.stacked ? -1 : root.toggleRow ? 44
+                : root.numberRow ? Math.min(256, root.width * 0.32)
+                : root.choiceRow ? Math.min(232, root.width * 0.39) : Math.min(342, root.width * 0.43)
+            Layout.preferredHeight: root.toggleRow ? 26 : root.numberRow ? 26 : 36
+            sourceComponent: !root.entry ? null : root.toggleRow ? switchEditor
+                : root.numberRow ? sliderEditor : root.choiceRow ? choiceEditor : textEditor
+        }
+    }
+
+    Component {
+        id: switchEditor
         ValoraSwitch {
-            visible: root.toggleRow
             Accessible.ignored: true
-            Layout.preferredWidth: 44
-            Layout.preferredHeight: 26
-            checked: root.entry ? Boolean(root.currentValue) : false
+            checked: !!root.currentValue
             enabled: false
             opacity: 1
         }
-
+    }
+    Component {
+        id: sliderEditor
+        ValoraSlider {
+            Accessible.name: root.entry?.label ?? ""
+            from: Number(root.entry?.min ?? 0)
+            to: Number(root.entry?.max ?? 1)
+            stepSize: Number(root.entry?.step ?? 1)
+            value: Number(root.currentValue ?? 0)
+            trackHeight: 8
+            wheelEnabled: false
+            onMoved: value => root.writeValue(value)
+        }
+    }
+    Component {
+        id: choiceEditor
         ValoraSettingsChoice {
-            visible: root.choiceRow
-            Layout.preferredWidth: root.compactRow ? Math.max(168, root.width * 0.36) : 210
-            Layout.preferredHeight: 36
             model: root.choiceOptions
             currentIndex: root.currentChoiceIndex()
             Accessible.name: root.entry?.label ?? ""
             onActivated: index => root.setChoice(index)
         }
-
+    }
+    Component {
+        id: textEditor
         ValoraSurface {
-            visible: root.textRow
-            Layout.preferredWidth: root.compactRow ? Math.max(180, root.width * 0.40) : Math.min(320, root.width * 0.44)
-            Layout.preferredHeight: 36
             surfaceRadius: ValoraTheme.radiusSmall
             raised: false
             active: field.activeFocus
             showSheen: false
             showInnerRim: false
-            idleColor: ValoraTheme.surfaceDeep
+            idleColor: ValoraTheme.backgroundElevated
             activeColor: ValoraTheme.surfaceHover
-            idleBorderColor: ValoraTheme.borderFaint
-            activeBorderColor: ValoraTheme.accentBorder
-
+            idleBorderColor: ValoraTheme.borderStrong
+            activeBorderColor: ValoraTheme.accent
             TextInput {
                 id: field
+                objectName: "field-" + (root.entry?.key ?? "")
                 Accessible.name: root.entry?.label ?? ""
                 font.family: ValoraTheme.interfaceFont
                 activeFocusOnTab: true
@@ -226,105 +302,32 @@ ValoraSurface {
                 anchors.leftMargin: 12
                 anchors.rightMargin: 12
                 verticalAlignment: TextInput.AlignVCenter
-                text: root.entry ? String(root.currentValue ?? "") : ""
+                text: String(root.currentValue ?? "")
                 color: ValoraTheme.text
                 selectionColor: ValoraTheme.accentSoft
                 selectedTextColor: ValoraTheme.text
-                font.pixelSize: 12
+                font.pixelSize: ValoraTheme.typeBody
                 clip: true
-                onEditingFinished: root.writeValue(text)
-            }
-        }
-    }
-
-    GridLayout {
-        id: numberRowLayout
-        columns: root.compactRow ? 1 : 2
-        visible: root.numberRow
-        anchors.fill: parent
-        anchors.leftMargin: ValoraTheme.panelPadding
-        anchors.rightMargin: ValoraTheme.panelPadding
-        anchors.topMargin: 7
-        anchors.bottomMargin: 7
-        columnSpacing: 14
-        rowSpacing: 3
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 10
-
-            ValoraIcon {
-                visible: !root.compactRow
-                text: root.rowIcon
-                iconSize: 18
-                color: root.highlighted ? ValoraTheme.accent : ValoraTheme.textMuted
-            }
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                spacing: 1
-
+                onEditingFinished: root.writeValue(text.trim())
+                Keys.onEscapePressed: {
+                    text = Qt.binding(() => String(root.currentValue ?? ""))
+                    root.forceActiveFocus()
+                }
                 Text {
-                    font.family: ValoraTheme.interfaceFont
-                    Layout.fillWidth: true
-                    text: root.entry?.label ?? ""
-                    color: ValoraTheme.text
-                    font.pixelSize: 13
-                    font.weight: Font.Medium
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width
+                    visible: !field.text && !field.activeFocus
+                    font: field.font
+                    color: ValoraTheme.textMuted
+                    text: root.entry?.placeholder ?? qsTr("Default")
                     elide: Text.ElideRight
                 }
-
-                Text {
-                    font.family: ValoraTheme.interfaceFont
-                    Layout.fillWidth: true
-                    text: root.entry?.detail ?? ""
-                    color: ValoraTheme.textMuted
-                    font.pixelSize: 11
-                    elide: Text.ElideRight
-                }
-            }
-
-            ValoraSurface {
-                Layout.preferredWidth: Math.max(50, numberValue.implicitWidth + 18)
-                Layout.preferredHeight: 24
-                surfaceRadius: ValoraTheme.radiusSmall
-                raised: false
-                showSheen: false
-                showInnerRim: false
-                idleColor: ValoraTheme.surfaceDeep
-                idleBorderColor: "transparent"
-
-                Text {
-                    font.family: ValoraTheme.interfaceFont
-                    id: numberValue
-                    anchors.centerIn: parent
-                    text: root.numberText()
-                    color: ValoraTheme.textMuted
-                    font.pixelSize: 11
-                    font.weight: Font.DemiBold
-                }
-            }
-        }
-
-        ValoraSlider {
-            Accessible.name: root.entry?.label ?? ""
-            Layout.fillWidth: root.compactRow
-            Layout.preferredWidth: root.compactRow ? -1 : Math.min(256, root.width * 0.32)
-            Layout.preferredHeight: 24
-            from: Number(root.entry?.min ?? 0)
-            to: Number(root.entry?.max ?? 1)
-            stepSize: Number(root.entry?.step ?? 1)
-            value: root.entry ? Number(root.currentValue ?? 0) : 0
-            trackHeight: 12
-            onMoved: value => {
-                if (root.entry)
-                    root.writeValue(value)
             }
         }
     }
 
     ValoraDivider {
-        visible: !root.lastRow && !root.standalone && !ValoraTheme.mattePreset
+        visible: !root.lastRow && !root.standalone
         anchors {
             left: parent.left
             right: parent.right

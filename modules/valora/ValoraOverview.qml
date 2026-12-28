@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
@@ -18,24 +19,12 @@ Scope {
 
     readonly property var focusedScreen: Quickshell.screens.find(screen => screen.name === Hyprland.focusedMonitor?.name)
         ?? Quickshell.screens[0]
-    readonly property int activeWorkspaceId: Math.max(1, Math.min(100, Hyprland.focusedMonitor?.activeWorkspace?.id ?? 1))
-    readonly property int workspaceCount: Math.max(2, ValoraConfig.overviewWorkspaceCount)
-    readonly property int columns: Math.max(1, Math.min(ValoraConfig.overviewColumns, workspaceCount))
-    readonly property int groupStart: Math.floor((activeWorkspaceId - 1) / workspaceCount) * workspaceCount + 1
-    readonly property var workspaceIds: Array.from({ length: workspaceCount }, (_, index) => groupStart + index)
-    // Build one index whenever the Hyprland workspace model changes. Overview
-    // cards then resolve their workspace in O(1) instead of each performing a
-    // separate linear find() through the full model on every reactive update.
-    readonly property var workspaceById: {
-        const result = ({})
-        for (const workspace of Hyprland.workspaces.values)
-            result[String(workspace.id)] = workspace
-        return result
-    }
-
-    function workspaceForId(workspaceId: int): var {
-        return root.workspaceById[String(workspaceId)] ?? null
-    }
+    ValoraOverviewGroup { id: group }
+    readonly property int activeWorkspaceId: group.activeWorkspaceId
+    readonly property int workspaceCount: group.workspaceCount
+    readonly property int columns: group.columns
+    readonly property int groupStart: group.groupStart
+    readonly property var workspaceIds: group.workspaceIds
 
     function syncSelection(): void {
         root.selectedIndex = Math.max(0, Math.min(root.workspaceCount - 1, root.activeWorkspaceId - root.groupStart))
@@ -56,7 +45,7 @@ Scope {
 
     function activateWorkspace(workspaceId: int): void {
         root.close()
-        const workspace = root.workspaceForId(workspaceId)
+        const workspace = group.workspaceForId(workspaceId)
         if (workspace) {
             workspace.activate()
             return
@@ -153,6 +142,8 @@ Scope {
         const nextRow = Math.max(0, Math.min(rows - 1, row + dy))
         const nextColumn = Math.max(0, Math.min(root.columns - 1, column + dx))
         root.selectedIndex = Math.min(root.workspaceCount - 1, nextRow * root.columns + nextColumn)
+        cards.itemAt(root.selectedIndex)?.forceActiveFocus(Qt.ShortcutFocusReason)
+        viewport.revealSelected()
     }
 
     Component.onCompleted: {
@@ -206,6 +197,7 @@ Scope {
                     return
                 overviewPanel.entered = true
                 overviewPanel.forceActiveFocus()
+                Qt.callLater(viewport.revealSelected)
             })
         }
 
@@ -252,8 +244,9 @@ Scope {
             id: overviewPanel
             property bool entered: false
 
-            width: Math.min(parent.width - 80, 1200)
-            height: Math.min(parent.height - 92, 760)
+            readonly property bool compact: parent.height < 670 || parent.width < 850
+            width: Math.min(parent.width - (compact ? 32 : 80), 1200)
+            height: Math.min(parent.height - (compact ? 36 : 92), 760)
             anchors.centerIn: parent
             surfaceRadius: ValoraTheme.radiusHero
             raised: true
@@ -315,12 +308,13 @@ Scope {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: ValoraTheme.panelPadding + ValoraTheme.spacingSmall
-                spacing: ValoraTheme.spacingLarge
+                anchors.margins: overviewPanel.compact ? 14 : ValoraTheme.panelPadding + ValoraTheme.spacingSmall
+                spacing: overviewPanel.compact ? 9 : ValoraTheme.spacingLarge
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 56
+                    Layout.preferredHeight: overviewPanel.compact ? 44 : 52
+                    Layout.minimumWidth: 0
                     spacing: ValoraTheme.spacing + 2
 
                     ValoraSurface {
@@ -356,13 +350,16 @@ Scope {
                         }
 
                         Text {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
                             text: qsTr("Workspaces and open windows")
                             color: ValoraTheme.textFaint
-                            font.pixelSize: 8
+                            font.pixelSize: ValoraTheme.typeLabel
                         }
                     }
 
                     ValoraSurface {
+                        visible: overviewPanel.width >= 580
                         implicitWidth: currentWorkspaceRow.implicitWidth + ValoraTheme.spacingLarge
                         implicitHeight: 30
                         surfaceRadius: ValoraTheme.radiusSmall
@@ -386,7 +383,7 @@ Scope {
                             Text {
                                 text: qsTr("Workspace %1").arg(root.activeWorkspaceId)
                                 color: ValoraTheme.textMuted
-                                font.pixelSize: 8
+                                font.pixelSize: ValoraTheme.typeLabel
                                 font.weight: Font.DemiBold
                             }
                         }
@@ -405,7 +402,7 @@ Scope {
                             anchors.centerIn: parent
                             text: qsTr("%1–%2").arg(root.groupStart).arg(root.groupStart + root.workspaceCount - 1)
                             color: ValoraTheme.textFaint
-                            font.pixelSize: 8
+                            font.pixelSize: ValoraTheme.typeLabel
                             font.weight: Font.Medium
                         }
                     }
@@ -428,41 +425,92 @@ Scope {
                     color: ValoraTheme.borderFaint
                 }
 
-                GridLayout {
+                Flickable {
+                    id: viewport
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    columns: root.columns
-                    columnSpacing: ValoraTheme.spacing + 1
-                    rowSpacing: ValoraTheme.spacing + 1
+                    Layout.minimumHeight: 0
+                    clip: true
+                    contentWidth: width
+                    contentHeight: board.height
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-                    Repeater {
-                        model: root.workspaceIds
+                    // A long single-column arrangement can extend past the output.
+                    // Keep the keyboard target visible without moving the pointer.
+                    property bool positioning: false
+                    function revealSelected(): void {
+                        const card = cards.itemAt(root.selectedIndex)
+                        if (!card || !overviewPanel.entered || height <= 0)
+                            return
+                        cancelFlick()
+                        const top = card.y
+                        const bottom = top + card.height
+                        positioning = true
+                        if (top < contentY || card.height >= height)
+                            contentY = top
+                        else if (bottom > contentY + height)
+                            contentY = bottom - height
+                        Qt.callLater(() => viewport.positioning = false)
+                    }
+                    onHeightChanged: Qt.callLater(revealSelected)
 
-                        delegate: ValoraOverviewWorkspaceCard {
-                            required property var modelData
-                            required property int index
+                    Timer {
+                        // Scroll a stationary drag at the upper and lower edges.
+                        readonly property real pointerY: root.dragging
+                            ? dragProxy.y + dragProxy.height / 2 - viewport.y - viewport.parent.y : 0
+                        readonly property int direction: pointerY < 28 ? -1 : pointerY > viewport.height - 28 ? 1 : 0
+                        running: root.dragging && direction !== 0
+                            && (direction < 0 ? !viewport.atYBeginning : !viewport.atYEnd)
+                        repeat: true
+                        interval: 32
+                        onTriggered: viewport.contentY = Math.max(0, Math.min(viewport.contentHeight - viewport.height,
+                            viewport.contentY + direction * 13))
+                    }
 
-                            workspaceId: Number(modelData)
-                            workspaceObject: root.workspaceForId(workspaceId)
-                            cardIndex: index
-                            shortcutLabel: root.shortcutLabel(index)
-                            activeWorkspace: workspaceId === root.activeWorkspaceId
-                            selected: index === root.selectedIndex
-                            presented: overviewPanel.entered
-                            previewEnabled: ValoraState.overviewOpen
-                                && index === root.selectedIndex && !ValoraPerformance.gameModeActive
-                            dragCanvas: overviewPanel
-                            onHoveredIndex: hoveredIndex => {
-                                if (!root.dragging)
-                                    root.selectedIndex = hoveredIndex
+                    GridLayout {
+                        id: board
+                        width: Math.max(0, viewport.width - (viewport.contentHeight > viewport.height ? 12 : 0))
+                        height: Math.max(viewport.height, implicitHeight)
+                        columns: root.columns
+                        columnSpacing: ValoraTheme.spacing + 1
+                        rowSpacing: ValoraTheme.spacing + 1
+
+                        Repeater {
+                            id: cards
+                            model: root.workspaceIds
+
+                            delegate: ValoraOverviewWorkspaceCard {
+                                required property var modelData
+                                required property int index
+
+                                workspaceId: Number(modelData)
+                                workspaceObject: group.workspaceForId(workspaceId)
+                                cardIndex: index
+                                shortcutLabel: root.shortcutLabel(index)
+                                activeWorkspace: workspaceId === root.activeWorkspaceId
+                                selected: index === root.selectedIndex
+                                presented: overviewPanel.entered
+                                previewEnabled: ValoraState.overviewOpen
+                                    && index === root.selectedIndex && !ValoraPerformance.gameModeActive
+                                    && y + height > viewport.contentY && y < viewport.contentY + viewport.height
+                                dragCanvas: overviewPanel
+                                onActiveFocusChanged: if (activeFocus) {
+                                    root.selectedIndex = index
+                                    viewport.revealSelected()
+                                }
+                                onHoveredIndex: hoveredIndex => {
+                                    if (!root.dragging && !viewport.positioning)
+                                        root.selectedIndex = hoveredIndex
+                                }
+                                onWorkspaceActivated: workspaceId => root.activateWorkspace(workspaceId)
+                                onWindowActivated: toplevel => root.activateWindow(toplevel)
+                                onWindowDropped: (toplevel, workspaceId) => root.moveWindowToWorkspace(toplevel, workspaceId)
+                                onWindowDragStarted: (toplevel, x, y) => root.beginWindowDrag(toplevel, x, y)
+                                onWindowDragMoved: (x, y) => root.moveWindowDrag(x, y)
+                                onWindowDragFinished: root.finishWindowDrag()
+                                onWindowDragCanceled: root.cancelWindowDrag()
                             }
-                            onWorkspaceActivated: workspaceId => root.activateWorkspace(workspaceId)
-                            onWindowActivated: toplevel => root.activateWindow(toplevel)
-                            onWindowDropped: (toplevel, workspaceId) => root.moveWindowToWorkspace(toplevel, workspaceId)
-                            onWindowDragStarted: (toplevel, x, y) => root.beginWindowDrag(toplevel, x, y)
-                            onWindowDragMoved: (x, y) => root.moveWindowDrag(x, y)
-                            onWindowDragFinished: root.finishWindowDrag()
-                            onWindowDragCanceled: root.cancelWindowDrag()
                         }
                     }
                 }
@@ -485,9 +533,11 @@ Scope {
                     }
 
                     Text {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
                         text: qsTr("Arrows navigate · 1–9/0 opens · Enter opens · Esc closes")
                         color: ValoraTheme.textFaint
-                        font.pixelSize: 8
+                        font.pixelSize: ValoraTheme.typeLabel
                     }
 
                     ValoraIcon {
@@ -501,27 +551,11 @@ Scope {
                         visible: overviewPanel.width > 800
                         text: qsTr("Drag windows to move")
                         color: ValoraTheme.textFaint
-                        font.pixelSize: 8
-                    }
-
-                    Item { Layout.fillWidth: true }
-
-                    Rectangle {
-                        width: 6
-                        height: 6
-                        radius: 3
-                        color: ValoraTheme.accent
-                        opacity: 0.72
-                    }
-
-                    Text {
-                        text: qsTr("Workspace %1").arg(root.activeWorkspaceId)
-                        color: ValoraTheme.textFaint
-                        font.pixelSize: 8
-                        font.weight: Font.Medium
+                        font.pixelSize: ValoraTheme.typeLabel
                     }
                 }
             }
+
         // One drag proxy outside the grid: moving it does not relayout cards.
         ValoraSurface {
             id: dragProxy
@@ -547,8 +581,9 @@ Scope {
             Text {
                 anchors.centerIn: parent
                 width: parent.width - 18
+                textFormat: Text.PlainText
                 text: String(dragProxy.toplevel?.title ?? "")
-                font.pixelSize: 9
+                font.pixelSize: ValoraTheme.typeClock
                 font.weight: Font.DemiBold
                 color: ValoraTheme.text
                 elide: Text.ElideRight

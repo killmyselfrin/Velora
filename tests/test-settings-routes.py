@@ -19,6 +19,13 @@ import QtQuick
 Window {
     id: win
     visible: true
+    QtObject {
+        id: picker
+        property bool visible: false
+        property int opened: 0
+        function open() { visible = true; ++opened }
+        function close() { visible = false }
+    }
     function check(ok, label) {
         if (!ok) {
             console.error(label)
@@ -34,6 +41,14 @@ Window {
             const registry = ValoraSettingsPageRegistry
             const router = ValoraSettingsRouter
             const extensions = ValoraSettingsSectionRegistry
+            router.showDialog(picker)
+            router.showDialog(picker)
+            win.check(router.dialogActive && picker.opened === 1, "duplicate native dialog")
+            picker.close()
+            win.check(!router.dialogActive, "cancel left overlay blocked")
+            router.showDialog(picker)
+            router.closeDialog()
+            win.check(!picker.visible && !router.dialogActive && picker.opened === 2, "dialog leaked after dismissal")
             const index = registry.searchEntries()
             const seen = new Set()
             const labels = new Set()
@@ -58,6 +73,11 @@ Window {
                 }
             }
 
+            const pins = registry.pinnableSettings()
+            win.check(new Set(pins.map(item => item.key)).size === pins.length, "duplicate pin")
+            win.check(pins.some(item => item.key === "contextIslandEnabled"), "island pin")
+            win.check(pins.some(item => item.key === "dockAutoHide"), "dock pin")
+            win.check(!pins.some(item => item.entry.type === "text" || item.key === "networkCommand"), "pinned command")
             for (const widget of ValoraDesktopWidgetRegistry.definitions())
                 win.check(seen.has("widgets:" + widget.key), "widget missing " + widget.key)
             for (const entry of index.filter(e => ["bar", "quick", "general"].includes(e.section))) {
@@ -67,6 +87,14 @@ Window {
             for (const key of ["quick", "general"])
                 win.check(!extensions.extension(key).tabs?.length, "duplicate tab " + key)
 
+            for (const group of registry.panelGroups) {
+                for (const item of group.entries) {
+                    win.check(seen.has("bar:" + item.key), "unindexed panel control " + item.key)
+                    win.check(extensions.controlGroup("bar", item.key) === group.id, "misrouted " + item.key)
+                    if (item.requiresKey) win.check(group.entries.some(row => row.key === item.requiresKey),
+                        "inaccessible dependency " + item.key)
+                }
+            }
             const bar = extensions.extension("bar")
             win.check(bar.tabs.length === 5 && bar.baseTab === 3, "missing Dock tab")
             for (const [key, tab] of [["barStylePreset", 0], ["barKeepLayout", 0], ["barHeight", 1],
@@ -81,6 +109,9 @@ Window {
                 ["matugen", "themes", "wallpaperAdaptiveTheme"],
                 ["interface:wallpaperAdaptiveTheme", "themes", "wallpaperAdaptiveTheme"],
                 ["wallpapers:wallpaperAdaptiveTheme", "themes", "wallpaperAdaptiveTheme"],
+                ["recording", "screenshot", "recording"], ["audio", "general", "systemAudio"],
+                ["network", "services", "connections"], ["bluetooth", "services", "bluetooth"],
+                ["screenshots", "screenshot", ""], ["media & osd", "general", ""],
                 ["sound", "notifications", "uiSounds"], ["idle", "lockscreen", "awakeDuringMedia"],
                 ["interface:hotCornersEnabled", "hyprland", "hotCornersEnabled"],
                 ["appearance:notificationBodyLines", "notifications", "notificationBodyLines"],
@@ -88,6 +119,8 @@ Window {
                 ["desktop:wallpaperColumns", "wallpapers", "wallpaperColumns"],
                 ["monitors", "displays", ""], ["displays:refreshRate", "displays", "refreshRate"],
                 ["display:resolution", "displays", "resolution"],
+                ["general:colorTemperature", "displays", "colorTemperature"],
+                ["audio:nightLightAutomatic", "displays", "nightLightAutomatic"],
                 ["appearance:cursor", "interface", "cursor"],
                 ["desktop widgets", "widgets", ""], ["shortcuts", "preferences", "keybinds"]
             ]
@@ -107,6 +140,13 @@ Window {
             win.check(registry.rankedSearch(index, "settingsTransition")[0].key === "settingsTransition", "Settings opening missing")
             win.check(registry.rankedSearch(index, "shortcuts")[0].key === "keybinds", "Keyboard alias lost")
             win.check(registry.rankedSearch(index, "LOCAL_QUERY")[0].key === "hotCornersEnabled", "corner search")
+            win.check(registry.rankedSearch(index, "j,jb")[0]?.section === "wallpapers", "layout fallback RU")
+            win.check(registry.rankedSearch(index, "ьфегпут")[0]?.key === "wallpaperAdaptiveTheme", "layout fallback EN")
+            for (const [query, key] of [["Wi‑Fi", "connections"], ["запись экрана", "recording"],
+                    ["микрофон", "microphone"], ["ffmpeg", "captureTools"]]) {
+                const entry = registry.rankedSearch(index, query)[0]
+                win.check(entry?.key === key && extensions.previewOwns(entry.section, key), "missing preview " + query)
+            }
             console.log("Settings routes passed", index.length)
             Qt.quit()
         }

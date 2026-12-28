@@ -1,5 +1,5 @@
 #version 440
-// qsb --qt6 -o liquid.frag.qsb liquid.frag
+// qsb --qt6 --qsbversion 64 -o liquid.frag.qsb liquid.frag
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
 layout(std140, binding = 0) uniform buf {
@@ -15,6 +15,8 @@ layout(std140, binding = 0) uniform buf {
     float dispersion;
     float saturation;
     float density;
+    float grain;
+    float silk;
     vec4 tone;
 };
 layout(binding = 1) uniform sampler2D source;
@@ -32,7 +34,9 @@ void main() {
     vec2 gradient = max(q + vec2(48.), vec2(0.));
     vec2 n = sign(p) * gradient / max(length(gradient), .001);
     float edge = 1. - smoothstep(0., 18. + depth * 44., d);
-    float bend = depth * (5. + 19. * edge) * edge;
+    // A convex lip bends more sharply near the rim and goes flat in the centre.
+    float slope = edge * (0.32 + 0.68 * edge);
+    float bend = depth * (4. * edge + 18. * slope);
     vec2 uv = (origin + local - n * bend - p * depth * .026) / screenSize;
     vec3 rgb = texture(source, uv).rgb;
     if (dispersion > 0. && edge > 0.) {
@@ -45,7 +49,20 @@ void main() {
     vec2 direction = normalize(light - local + vec2(.01));
     float fresnel = pow(abs(dot(direction, n)), 3.);
     float rim = 1. - smoothstep(.3, 1.8, d);
-    float reflection = gloss * (.15 + fresnel) * (rim * .72 + edge * edge * .28);
+    float reflection = gloss * (.15 + fresnel) * (rim * .65 + slope * .23);
+    // A broad, oblique highlight for satin. Grain is tied to the panel, so
+    // sliding the window never makes it sparkle or require a frame timer.
+    if (silk > 0.) {
+        float band = abs(dot(qt_TexCoord0, vec2(.63, .37)) - .38);
+        reflection += .085 * gloss * (1. - smoothstep(.0, .24, band));
+    }
+    if (grain > 0.) {
+        vec2 cell = floor(local * vec2(1.0, 1.0 + silk));
+        vec3 h = fract(vec3(cell.xyx) * vec3(.1031, .1030, .0973));
+        h += dot(h, h.yxz + 33.33);
+        float noise = fract((h.x + h.y) * h.z) - .5;
+        reflection += noise * grain * .18;
+    }
     float alpha = smoothstep(0., max(fwidth(d), .5), d) * qt_Opacity;
     fragColor = vec4(clamp(mix(tone.rgb, rgb, density) + vec3(reflection), 0., 1.) * alpha, alpha);
 }

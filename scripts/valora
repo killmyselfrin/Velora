@@ -15,14 +15,17 @@ Usage: valora <command> [args]
 
 Shell:
   run | start | stop | restart | status | logs
+  rollback
+  deps [--full|--minimal|--capture|--appearance|--effects|--development] [--check]
   uninstall | deinstall [--dry-run | --yes]
+  themed [--light|--dark] PROGRAM [args...]
   fish [preview|enable|disable|status]
   launcher | control | settings | media | desktop | session | translate
   wallpaper [toggle|random]
   theme [list|import FILE|remove ID|export ID FILE]
 
 Diagnostics:
-  doctor [all|graphics|deps|services|runtime|performance|phase4]
+  doctor [all|graphics|deps|capture|services|runtime|performance|phase4]
   validate smoke [--since WHEN] [--log-file FILE] [--strict-logs]
   validate phase4 [--exercise] [--lock] [--capture] [--translate] [--full]
   validate release [--phase4|--full] [--report PATH]
@@ -307,27 +310,25 @@ print_command_report() {
   check_cmd hyprctl hyprland || failures=$((failures + 1))
   check_cmd python3 python || failures=$((failures + 1))
   check_cmd nmcli networkmanager || failures=$((failures + 1))
-  check_cmd wpctl wireplumber || check_cmd pactl libpulse || failures=$((failures + 1))
+  check_cmd wpctl wireplumber || failures=$((failures + 1))
   check_cmd pw-mon pipewire || failures=$((failures + 1))
+  check_cmd matugen matugen || failures=$((failures + 1))
+  check_cmd systemd-run systemd || failures=$((failures + 1))
+  check_cmd pkexec polkit || failures=$((failures + 1))
 
   echo
   echo 'Native feature backends'
   check_cmd bluetoothctl bluez-utils optional
   check_cmd blueman-manager blueman optional
-  check_cmd nm-connection-editor network-manager-applet optional
+  check_cmd nm-connection-editor nm-connection-editor optional
   check_cmd brightnessctl brightnessctl optional
   check_cmd ddcutil ddcutil optional
   check_cmd hyprsunset hyprsunset optional
-  check_cmd grim grim optional
-  check_cmd slurp slurp optional
-  check_cmd wf-recorder wf-recorder optional
-  check_cmd pactl libpulse optional
-  check_cmd wl-copy wl-clipboard optional
-  check_cmd wl-paste wl-clipboard optional
   check_cmd cliphist cliphist optional
-  check_cmd ffmpeg ffmpeg optional
+  check_cmd cava cava optional
+  check_cmd fish fish optional
   check_cmd magick imagemagick optional
-  check_cmd notify-send libnotify optional
+  check_cmd notify-send libnotify || failures=$((failures + 1))
   check_cmd tesseract tesseract optional
   check_cmd trans translate-shell optional
   check_cmd ydotool ydotool optional
@@ -342,10 +343,12 @@ print_command_report() {
 print_dependency_report() {
   local failures=0
   local installer=""
+  local profile=full
+  if [[ -f "$RUNTIME/DEPENDENCY_PROFILE" && $(<"$RUNTIME/DEPENDENCY_PROFILE") == minimal ]]; then profile=minimal; fi
 
   if installer="$(find_dependency_installer)" && command -v pacman >/dev/null 2>&1; then
     echo 'Valora package manifest'
-    bash "$installer" --full --check || failures=$((failures + 1))
+    bash "$installer" "--$profile" --check || failures=$((failures + 1))
     echo
   else
     echo 'Valora package manifest'
@@ -354,6 +357,12 @@ print_dependency_report() {
   fi
 
   print_command_report || failures=$((failures + 1))
+  tool_report --integrations || failures=$((failures + 1))
+  if [[ $profile == full ]]; then
+    tool_report || failures=$((failures + 1))
+  else
+    tool_report --core || failures=$((failures + 1))
+  fi
 
   echo
   if ((failures > 0)); then
@@ -532,7 +541,27 @@ recover_audio() {
   wpctl get-volume @DEFAULT_SINK@
 }
 
+tool_report() {
+  local script="$RUNTIME/scripts/runtime-tools.py"
+  [[ -f "$script" ]] || script="$SCRIPT_DIR/runtime-tools.py"
+  python3 "$script" "$@"
+}
+
 case "${1:-help}" in
+  deps)
+    shift
+    installer="$(find_dependency_installer)" || { echo 'Valora package manifest unavailable.' >&2; exit 1; }
+    exec bash "$installer" "$@"
+    ;;
+  themed)
+    shift
+    helper="$RUNTIME/scripts/toolkit_theme.py"
+    [[ -f "$helper" ]] || helper="$SCRIPT_DIR/toolkit_theme.py"
+    exec python3 "$helper" "$@"
+    ;;
+  rollback)
+    exec python3 "$RUNTIME/scripts/runtime_transaction.py" rollback
+    ;;
   fish)
     exec bash "$RUNTIME/scripts/fish-theme.sh" "${2:-preview}"
     ;;
@@ -640,6 +669,9 @@ case "${1:-help}" in
     ;;
   doctor)
     case "${2:-all}" in
+      capture)
+        tool_report
+        ;;
       graphics)
         echo 'Valora doctor graphics'
         if command -v lspci >/dev/null 2>&1; then

@@ -6,8 +6,26 @@ pkgdesc='Valora Quickshell desktop and per-user setup for Hyprland'
 arch=('any')
 url='https://github.com/killmyselfrin/Velora'
 license=('GPL-3.0-or-later')
-depends=(bash git python rsync jq ripgrep quickshell hyprland)
-optdepends=('cava: fullscreen music visualizer' 'cliphist: clipboard search')
+depends=(
+  bash hyprland quickshell qt6-base qt6-declarative qt6-5compat qt6-multimedia
+  qt6-multimedia-ffmpeg qt6-svg qt6-wayland networkmanager pipewire pipewire-audio
+  pipewire-pulse wireplumber polkit xdg-desktop-portal xdg-desktop-portal-hyprland
+  xdg-desktop-portal-gtk upower python matugen systemd dbus util-linux fontconfig git
+  ripgrep jq procps-ng libnotify wl-clipboard grim wf-recorder libpulse ffmpeg xdg-utils
+  xdg-user-dirs hicolor-icon-theme adwaita-icon-theme ttf-material-symbols-variable
+  noto-fonts noto-fonts-cjk ttf-jetbrains-mono-nerd
+)
+optdepends=(
+  'qt6ct: Qt appearance when launched with valora themed'
+  'adw-gtk-theme: GTK 3 light and dark application themes'
+  'qt6-lottie: optional vector motion'
+  'qt6-canvaspainter: experimental accelerated drawing on Qt 6.12+'
+  'slurp: OCR and CLI region selection'
+  'cava: fullscreen music visualizer'
+  'cliphist: clipboard search'
+  'fish: Nocturne terminal prompt'
+  'sddm: optional login theme'
+)
 source=("Valora::git+$url.git#branch=main")
 sha256sums=('SKIP')
 

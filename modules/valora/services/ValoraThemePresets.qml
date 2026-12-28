@@ -101,6 +101,8 @@ Singleton {
                     root.detailMessage = root.lastPath
                     break
                 case "save":
+                    if (root.lastThemeId.length > 0)
+                        ValoraConfig.themePreset = root.lastThemeId
                     root.statusMessage = qsTr("Theme preset saved")
                     root.detailMessage = root.lastThemeId
                     break
@@ -109,6 +111,8 @@ Singleton {
                     root.detailMessage = root.lastPath
                     break
                 case "remove":
+                    if (ValoraConfig.themePreset === root.lastThemeId)
+                        ValoraConfig.themePreset = "valora-dark"
                     root.statusMessage = qsTr("Theme removed")
                     root.detailMessage = root.lastThemeId
                     break
