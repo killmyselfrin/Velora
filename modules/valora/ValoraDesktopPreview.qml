@@ -3,118 +3,118 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 
-import Quickshell.Hyprland
-import qs.modules.valora.config
-
-// Mirror the active overview group without capturing any windows or wallpapers.
 ValoraSurface {
     id: root
 
-    readonly property int activeId: Math.max(1, Math.min(100, Hyprland.focusedMonitor?.activeWorkspace?.id ?? 1))
-    readonly property int workspaceCount: Math.max(2, Math.min(12, ValoraConfig.overviewWorkspaceCount))
-    readonly property int workspaceColumns: Math.max(1, Math.min(ValoraConfig.overviewColumns, workspaceCount))
-    readonly property int groupStart: Math.floor((activeId - 1) / workspaceCount) * workspaceCount + 1
-    readonly property int rowCount: Math.ceil(workspaceCount / workspaceColumns)
-
-    implicitHeight: Math.max(186, rowCount * 22 + 32)
+    property string wallpaperPreviewUrl: ""
+    readonly property int rows: Math.ceil(group.workspaceCount / group.columns)
+    readonly property bool narrow: width < 470
+    implicitHeight: content.implicitHeight + 24
     surfaceRadius: ValoraTheme.radiusLarge
+    idleColor: ValoraTheme.surfaceDeep
     showSheen: false
+    showInnerRim: false
     raised: false
 
-    RowLayout {
-        anchors.fill: parent
-        anchors.margins: ValoraTheme.spacingLarge
-        spacing: ValoraTheme.spacingLarge
+    ValoraOverviewGroup { id: group }
 
-        Item {
+    GridLayout {
+        id: content
+        width: Math.max(0, parent.width - 24)
+        anchors.centerIn: parent
+        columns: root.narrow ? 1 : 2
+        columnSpacing: 18
+        rowSpacing: 10
+
+        ValoraPreviewFrame {
             Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.preferredWidth: 420
+            Layout.preferredWidth: 450
+            Layout.preferredHeight: Math.max(128, Math.min(186, 58 * root.rows + 24), 22 * root.rows + 20)
+            wallpaper: root.wallpaperPreviewUrl
+            shade: 0.39
+
             Grid {
                 id: grid
-                readonly property real cellWidth: Math.max(1, (width - spacing * (columns - 1)) / columns)
-                readonly property real cellHeight: Math.max(1, (height - spacing * (root.rowCount - 1)) / root.rowCount)
+                columns: group.columns
+                spacing: 4
                 anchors.centerIn: parent
-                width: Math.min(parent.width, 138 * columns)
-                height: Math.min(parent.height, cellWidth * 9 / 16 * root.rowCount + spacing * (root.rowCount - 1))
-                columns: root.workspaceColumns
-                spacing: 5
+                width: Math.max(1, Math.min(parent.width - 20, 148 * columns))
+                height: Math.max(1, Math.min(parent.height - 20, root.rows * 78))
 
                 Repeater {
-                    model: root.workspaceCount
+                    model: group.workspaceIds
                     delegate: Rectangle {
                         id: space
-                        required property int index
-                        readonly property int desktopId: root.groupStart + index
-                        readonly property bool current: desktopId === root.activeId
-                        width: grid.cellWidth
-                        height: grid.cellHeight
+                        required property int modelData
+                        readonly property bool current: modelData === group.activeWorkspaceId
+                        readonly property int windows: group.workspaceForId(modelData)?.toplevels?.values.length ?? 0
+                        width: (grid.width - grid.spacing * (group.columns - 1)) / group.columns
+                        height: (grid.height - grid.spacing * (root.rows - 1)) / root.rows
                         radius: Math.min(ValoraTheme.radiusSmall, height / 4)
-                        color: current ? ValoraTheme.accentSoft : ValoraTheme.surfaceSubtle
+                        color: current ? ValoraTheme.accent : Qt.alpha(ValoraTheme.surface, 0.84)
                         border.color: current ? ValoraTheme.accent : ValoraTheme.borderStrong
-                        Text {
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: qsTr("Workspace %1").arg(modelData) + " · " + qsTr("%1 windows").arg(windows)
+
+                        Row {
                             anchors.centerIn: parent
-                            text: String(space.desktopId)
-                            color: space.current ? ValoraTheme.accent : ValoraTheme.textMuted
-                            font.family: ValoraTheme.interfaceFont
-                            font.weight: Font.DemiBold
-                            font.pixelSize: Math.min(13, parent.height * 0.72)
+                            spacing: 6
+                            Text {
+                                text: String(space.modelData)
+                                color: space.current ? ValoraTheme.accentInk : ValoraTheme.text
+                                font.family: ValoraTheme.interfaceFont
+                                font.weight: Font.DemiBold
+                                font.pixelSize: ValoraTheme.typeClock
+                            }
+                            Repeater {
+                                model: Math.min(Math.max(0, Math.floor((space.width - 40) / 10)), 4, space.windows)
+                                delegate: Rectangle {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 4
+                                    height: 4
+                                    radius: 2
+                                    color: space.current ? ValoraTheme.accentInk : ValoraTheme.accent
+                                }
+                            }
                         }
                     }
                 }
             }
         }
 
-        ColumnLayout {
-            Layout.preferredWidth: Math.min(root.width * 0.36, 245)
-            Layout.fillWidth: false
-            spacing: ValoraTheme.spacing
-            Text {
+        GridLayout {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 217
+            columns: root.narrow ? 2 : 1
+            columnSpacing: 6
+            rowSpacing: 10
+
+            ColumnLayout {
                 Layout.fillWidth: true
-                text: qsTr("%1 workspaces · %2 columns").arg(root.workspaceCount).arg(root.workspaceColumns)
-                color: ValoraTheme.textMuted
-                font.family: ValoraTheme.interfaceFont
-                font.pixelSize: 12
-                wrapMode: Text.WordWrap
-            }
-            ValoraSurface {
-                id: openButton
-                Layout.fillWidth: true
-                Layout.preferredHeight: 40
-                active: true
-                activeColor: ValoraTheme.accentSoft
-                surfaceRadius: ValoraTheme.radius
-                interactive: true
-                hovered: actionMouse.containsMouse || activeFocus
-                pressed: actionMouse.pressed
-                showSheen: false
-                activeFocusOnTab: true
-                Accessible.role: Accessible.Button
-                Accessible.name: openLabel.text
-                Accessible.onPressAction: open()
-                Keys.onReturnPressed: open()
-                Keys.onEnterPressed: open()
-                Keys.onSpacePressed: open()
-                function open(): void { ValoraState.setPrimaryOpen("overview", true) }
+                spacing: 4
                 Text {
-                    id: openLabel
-                    anchors.centerIn: parent
-                    width: parent.width - 12
-                    text: qsTr("Open Spaces")
-                    color: ValoraTheme.accent
+                    Layout.fillWidth: true
+                    text: qsTr("Workspace %1").arg(group.activeWorkspaceId)
+                    color: ValoraTheme.text
                     font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeBody
                     font.weight: Font.DemiBold
-                    font.pixelSize: 12
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.WordWrap
+                    wrapMode: Text.Wrap
                 }
-                MouseArea {
-                    id: actionMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: openButton.open()
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("%1 workspaces · %2 columns").arg(group.workspaceCount).arg(group.columns)
+                    color: ValoraTheme.textMuted
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeClock
+                    wrapMode: Text.Wrap
                 }
+            }
+            ValoraSettingsAction {
+                Layout.fillWidth: !root.narrow
+                icon: "view_quilt"
+                label: qsTr("Open Spaces")
+                onTriggered: ValoraState.setPrimaryOpen("overview", true)
             }
         }
     }

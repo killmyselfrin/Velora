@@ -56,6 +56,7 @@ ValoraDesktopTimerWidget 1.0 ValoraDesktopTimerWidget.qml
 ValoraDesktopWidgetLayoutStudio 1.0 ValoraDesktopWidgetLayoutStudio.qml
 ValoraFreeWidgetStudio 1.0 ValoraFreeWidgetStudio.qml
 ValoraOverview 1.0 ValoraOverview.qml
+ValoraOverviewGroup 1.0 ValoraOverviewGroup.qml
 ValoraOverviewWorkspaceCard 1.0 ValoraOverviewWorkspaceCard.qml
 ValoraOverviewWindowRow 1.0 ValoraOverviewWindowRow.qml
 ValoraDock 1.0 ValoraDock.qml

@@ -53,7 +53,12 @@ ValoraSurface {
 
     Layout.fillWidth: true
     Layout.fillHeight: true
-    Layout.minimumHeight: 148
+    Layout.minimumWidth: 0
+    Layout.preferredWidth: 1
+    Layout.preferredHeight: 102 + Math.min(4, root.windows.length) * 42
+    Accessible.role: Accessible.Button
+    Accessible.name: qsTr("Workspace %1").arg(workspaceId) + " · " + qsTr("%1 windows").arg(windows.length)
+    Accessible.onPressAction: workspaceActivated(workspaceId)
     opacity: root.revealed ? 1 : 0
     transform: Translate {
         y: root.revealed || !ValoraMotion.transformMotionEnabled
@@ -67,12 +72,12 @@ ValoraSurface {
         enabled: ValoraMotion.enabled && !ValoraPerformance.gameModeActive
         SequentialAnimation {
             PauseAnimation {
-                duration: root.revealed ? Math.max(0, root.cardIndex) * ValoraMotion.staggerStep : 0
+                duration: root.revealed ? Math.min(4, Math.max(0, root.cardIndex)) * ValoraMotion.staggerStep : 0
             }
             NumberAnimation { duration: ValoraMotion.standard; easing.type: ValoraMotion.easeStandard }
         }
     }
-    surfaceRadius: ValoraTheme.radiusHero
+    surfaceRadius: ValoraTheme.radiusLarge
     raised: false
     active: root.activeWorkspace || root.selected || root.urgent
     hovered: workspaceMouse.containsMouse || activeFocus
@@ -96,7 +101,7 @@ ValoraSurface {
     pressedBorderColor: ValoraTheme.borderStrong
     activeBorderColor: root.urgent
         ? ValoraTheme.critical
-        : root.activeWorkspace ? ValoraTheme.accentBorder : ValoraTheme.borderStrong
+        : root.selected ? ValoraTheme.accent : ValoraTheme.accentBorder
     showStateRail: root.activeWorkspace || root.urgent || root.selected
     stateRailColor: root.urgent ? ValoraTheme.critical : ValoraTheme.accent
     stateRailOpacity: root.urgent || root.activeWorkspace ? 1 : 0.46
@@ -106,19 +111,20 @@ ValoraSurface {
     ColumnLayout {
         z: 1
         anchors.fill: parent
-        anchors.margins: ValoraTheme.panelPadding + 1
-        spacing: ValoraTheme.spacingSmall + 2
+        anchors.margins: root.width < 200 ? 9 : 12
+        spacing: 6
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 46
+            Layout.preferredHeight: 36
             spacing: ValoraTheme.spacingSmall + 2
 
             Text {
                 text: String(root.workspaceId).padStart(2, "0")
                 color: root.urgent ? ValoraTheme.critical
-                    : root.activeWorkspace ? ValoraTheme.accent : ValoraTheme.text
-                font.pixelSize: 25
+                    : root.activeWorkspace || root.selected ? ValoraTheme.accent : ValoraTheme.text
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: root.width < 190 ? 18 : 23
                 font.weight: Font.Medium
                 font.letterSpacing: -0.7
 
@@ -137,22 +143,26 @@ ValoraSurface {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: root.workspaceName.length > 0
                         ? root.workspaceName
                         : root.focusedTitle.length > 0
                             ? root.focusedTitle
-                            : (root.activeWorkspace ? qsTr("Active") : qsTr("Empty workspace"))
-                    color: root.workspaceName.length > 0 || root.focusedTitle.length > 0
+                            : (root.activeWorkspace ? qsTr("Active") : root.windows.length ? qsTr("Workspace %1").arg(root.workspaceId) : qsTr("Empty workspace"))
+                    color: root.workspaceName.length > 0 || root.focusedTitle.length > 0 || root.selected
                         ? ValoraTheme.text : ValoraTheme.textFaint
-                    font.pixelSize: 9
+                    font.pixelSize: ValoraTheme.typeClock
+                    font.family: ValoraTheme.interfaceFont
                     font.weight: root.workspaceName.length > 0 || root.focusedTitle.length > 0 ? Font.DemiBold : Font.Normal
                     elide: Text.ElideRight
                 }
 
                 Text {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
                     text: qsTr("%1 windows").arg(root.windows.length)
                     color: root.urgent ? ValoraTheme.critical : ValoraTheme.textFaint
-                    font.pixelSize: 7
+                    font.pixelSize: ValoraTheme.typeLabel
                     font.weight: Font.Medium
                 }
             }
@@ -166,7 +176,7 @@ ValoraSurface {
             }
 
             ValoraSurface {
-                visible: root.shortcutLabel.length > 0
+                visible: root.shortcutLabel.length > 0 && root.width >= 182 && root.shortcutLabel !== String(root.workspaceId)
                 implicitWidth: 24
                 implicitHeight: 24
                 surfaceRadius: ValoraTheme.radiusTiny
@@ -181,7 +191,7 @@ ValoraSurface {
                     anchors.centerIn: parent
                     text: root.shortcutLabel
                     color: root.selected ? ValoraTheme.accent : ValoraTheme.textFaint
-                    font.pixelSize: 8
+                    font.pixelSize: ValoraTheme.typeLabel
                     font.weight: Font.DemiBold
                 }
             }
@@ -248,24 +258,13 @@ ValoraSurface {
                     Layout.fillHeight: true
                     visible: root.windows.length === 0
 
-                    Column {
+                    ValoraIcon {
                         anchors.centerIn: parent
-                        spacing: ValoraTheme.spacingSmall
-
-                        ValoraIcon {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: "crop_square"
-                            iconSize: 21
-                            symbolWeight: 320
-                            color: ValoraTheme.textFaint
-                        }
-
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: qsTr("Empty workspace")
-                            color: ValoraTheme.textFaint
-                            font.pixelSize: 8
-                        }
+                        visible: parent.height >= 22
+                        text: "crop_square"
+                        iconSize: 21
+                        symbolWeight: 320
+                        color: ValoraTheme.textFaint
                     }
                 }
 
@@ -273,46 +272,13 @@ ValoraSurface {
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 18
-            spacing: ValoraTheme.spacingSmall
-
-            Rectangle {
-                width: root.activeWorkspace ? 16 : root.selected ? 12 : 6
-                height: 4
-                radius: 2
-                color: root.urgent ? ValoraTheme.critical
-                    : root.activeWorkspace || root.selected ? ValoraTheme.accent : ValoraTheme.textFaint
-                opacity: root.activeWorkspace || root.urgent || root.selected ? 1 : 0.42
-
-                Behavior on width {
-                    enabled: ValoraMotion.enabled && !ValoraPerformance.gameModeActive
-                    NumberAnimation { duration: ValoraMotion.selectionTravel; easing.type: ValoraMotion.easeEmphasized }
-                }
-                Behavior on opacity {
-                    enabled: ValoraMotion.enabled && !ValoraPerformance.gameModeActive
-                    NumberAnimation { duration: ValoraMotion.micro }
-                }
-            }
-
-            Text {
-                visible: root.activeWorkspace
-                text: qsTr("Active")
-                color: ValoraTheme.accent
-                font.pixelSize: 7
-                font.weight: Font.DemiBold
-            }
-
-            Item { Layout.fillWidth: true }
-
-            Text {
-                visible: root.windows.length > 4
-                text: "+" + (root.windows.length - 4)
-                color: ValoraTheme.textMuted
-                font.pixelSize: 8
-                font.weight: Font.DemiBold
-            }
+        Text {
+            visible: root.windows.length > 4
+            Layout.alignment: Qt.AlignRight
+            text: "+" + (root.windows.length - 4)
+            color: ValoraTheme.textMuted
+            font.pixelSize: ValoraTheme.typeLabel
+            font.weight: Font.DemiBold
         }
     }
 

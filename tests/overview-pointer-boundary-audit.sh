@@ -10,6 +10,10 @@ fail() {
 }
 
 overview='modules/valora/ValoraOverview.qml'
+for view in "$overview" modules/valora/ValoraDesktopPreview.qml; do
+  rg -Fq 'ValoraOverviewGroup {' "$view" || fail "workspace preview drifted from the overview: $view"
+done
+rg -Fq 'viewport.revealSelected()' "$overview" || fail 'overview navigation must reveal offscreen cards'
 card='modules/valora/ValoraOverviewWorkspaceCard.qml'
 window_row='modules/valora/ValoraOverviewWindowRow.qml'
 qmldir='modules/valora/qmldir'

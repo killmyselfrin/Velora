@@ -11,6 +11,7 @@ source = fixture["SOURCE"]
 
 CHECK = r"""
 import QtQuick
+import Quickshell.Hyprland
 import qs.modules.valora.config
 
 Window {
@@ -18,6 +19,8 @@ Window {
     width: 800
     height: 540
     visible: true
+
+    ValoraOverviewGroup { id: spaces }
 
     ValoraDesktopWidgets {
         id: desktop
@@ -80,6 +83,17 @@ Window {
             const hit = desktop.freeHitRect("context")
             switch (step++) {
             case 0:
+                win.check(spaces.groupStart === 7 && spaces.workspaceIds.join() === "7,8,9,10,11,12"
+                    && spaces.columns === 3 && spaces.workspaceForId(9).name === "Work"
+                    && spaces.workspaceForId(7) === null, "wrong overview group")
+                config.overviewWorkspaceCount = 12
+                config.overviewColumns = 1
+                Hyprland.focusedMonitor = { activeWorkspace: { id: 25 } }
+                win.check(spaces.workspaceIds.length === 12 && spaces.groupStart === 25
+                    && spaces.columns === 1, "overview did not follow configuration and focus")
+                config.overviewWorkspaceCount = 2
+                config.overviewColumns = 4
+                win.check(spaces.columns === 2, "more columns than workspaces")
                 const legacy = config.sanitizeDesktopWidgetComposition({
                     primary: ["timer", "motto", "context"], secondary: ["motto", "vela", "timer", "clock"]
                 })
@@ -153,7 +167,14 @@ Window {
 with tempfile.TemporaryDirectory() as directory:
     folder = Path(directory)
     fixture["prepare"](folder)
-    for name in ("ValoraDesktopWidgets.qml", "ValoraDesktopWidgetHost.qml",
+    hyprland = folder / "Quickshell/Hyprland"
+    hyprland.mkdir(parents=True)
+    (hyprland / "qmldir").write_text("module Quickshell.Hyprland\n")
+    fixture["singleton"](hyprland, "Hyprland", """
+        property var focusedMonitor: ({ activeWorkspace: { id: 9 } })
+        property var workspaces: ({ values: [{ id: 9, name: "Work" }] })
+    """)
+    for name in ("ValoraOverviewGroup.qml", "ValoraDesktopWidgets.qml", "ValoraDesktopWidgetHost.qml",
                  "ValoraDesktopWidgetRegistry.qml", "ValoraWidgetSurface.qml", "ValoraPanelPlacement.js"):
         shutil.copy(source / name, folder)
     with (folder / "qmldir").open("a") as manifest:
@@ -177,6 +198,8 @@ with tempfile.TemporaryDirectory() as directory:
     clamp = native[native.index("function clampNumber"):native.index("function sanitizeMediaOverlayPosition")]
     config.write_text(config.read_text().rstrip()[:-1] + """
         id: root
+        property int overviewWorkspaceCount: 6
+        property int overviewColumns: 3
         property bool desktopWidgetsCompact: false
         property string desktopWidgetsLayout: "free"
         property real desktopWidgetsScale: 1
