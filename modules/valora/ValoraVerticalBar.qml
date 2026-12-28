@@ -52,6 +52,8 @@ Scope {
             readonly property bool effectiveFullscreen: monitorHasFullscreen && !monitorHasSpecialOpen
             readonly property bool fullscreenSuppressed: effectiveFullscreen && !superShow
             readonly property bool contentShown: !fullscreenSuppressed && mustShow
+            readonly property bool liveContent: visible && contentShown
+                && modelData.name !== ValoraSettingsRouter.coveredOutputName
             readonly property string surfaceStyle: ValoraConfig.barSurfaceStyle
             readonly property string groupStyle: ValoraConfig.barGroupStyle
             readonly property var barGeometry: Placement.verticalBar(ValoraConfig.barHeight, surfaceStyle, ValoraConfig.barEdgeMargin)
@@ -71,7 +73,7 @@ Scope {
 
             ValoraBarFlow {
                 id: barFlow
-                onScreen: barWindow.contentShown && barWindow.visible && barWindow.surfaceVisible
+                onScreen: barWindow.liveContent && barWindow.surfaceVisible
             }
 
             // Keep the layer-shell surface alive across fullscreen transitions,
@@ -190,7 +192,7 @@ Scope {
                                     orientation: "vertical"
                                     screen: barWindow.screen
                                     parentWindow: barWindow
-                                    hostActive: barWindow.visible && !barWindow.fullscreenSuppressed
+                                    hostActive: barWindow.liveContent
                                     showDate: root.showDateConfigured
                                     groupStyle: barWindow.groupStyle
                                     showBackground: ValoraConfig.barShowBackground
@@ -217,7 +219,7 @@ Scope {
                                     orientation: "vertical"
                                     screen: barWindow.screen
                                     parentWindow: barWindow
-                                    hostActive: barWindow.visible && !barWindow.fullscreenSuppressed
+                                    hostActive: barWindow.liveContent
                                     showDate: root.showDateConfigured
                                     groupStyle: barWindow.groupStyle
                                     showBackground: ValoraConfig.barShowBackground
@@ -252,7 +254,7 @@ Scope {
                                     orientation: "vertical"
                                     screen: barWindow.screen
                                     parentWindow: barWindow
-                                    hostActive: barWindow.visible && !barWindow.fullscreenSuppressed
+                                    hostActive: barWindow.liveContent
                                     showDate: root.showDateConfigured
                                     groupStyle: barWindow.groupStyle
                                     showBackground: ValoraConfig.barShowBackground
@@ -268,7 +270,7 @@ Scope {
                     anchors.fill: verticalSurface
                     z: 50
                     active: ValoraConfig.barWinter && (ValoraConfig.barSnow || ValoraConfig.barLights)
-                        && barWindow.visible && barWindow.contentShown && !ValoraPerformance.gameModeActive
+                        && barWindow.liveContent && !ValoraPerformance.gameModeActive
                     sourceComponent: ValoraBarWinter {
                         vertical: true
                         rightEdge: ValoraConfig.barRight

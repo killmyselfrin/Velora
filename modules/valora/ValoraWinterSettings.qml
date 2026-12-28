@@ -9,6 +9,7 @@ ColumnLayout {
     id: root
     spacing: 8
 
+    readonly property bool hasPainter: ValoraTools.has("QtCanvas2D")
     readonly property bool blocked: ValoraSeasonalEvents.presentationBlocked
     readonly property var options: [
         { key: "barWinter", type: "toggle", icon: "ac_unit", label: qsTr("Winter theme"),
@@ -24,7 +25,7 @@ ColumnLayout {
     // The sample works before enabling the theme and uses the real brush.
     ValoraSurface {
         Layout.fillWidth: true
-        implicitHeight: 103
+        implicitHeight: 73 + previewActions.implicitHeight
         idleColor: ValoraTheme.surfaceDeep
         border.color: ValoraTheme.borderFaint
         showSheen: false
@@ -77,6 +78,7 @@ ColumnLayout {
                 }
             }
             ValoraBarWinter {
+                id: brush
                 anchors.fill: parent
                 anchors.leftMargin: parent.radius
                 anchors.rightMargin: parent.radius
@@ -84,6 +86,7 @@ ColumnLayout {
         }
 
         RowLayout {
+            id: previewActions
             anchors { bottom: parent.bottom; bottomMargin: 7; left: parent.left; leftMargin: 15;
                 right: parent.right; rightMargin: 10 }
             Text {
@@ -93,53 +96,16 @@ ColumnLayout {
                     : qsTr("The preview keeps your midnight greeting available.")
                 font.family: ValoraTheme.interfaceFont
                 font.pixelSize: 12
-                elide: Text.ElideRight
+                wrapMode: Text.Wrap
                 color: ValoraTheme.textMuted
             }
-            ValoraSurface {
-                id: preview
+            ValoraSettingsAction {
                 objectName: "previewGreeting"
-                implicitWidth: playRow.implicitWidth + 22
-                implicitHeight: 30
+                label: qsTr("Preview greeting")
+                icon: "play_arrow"
+                dense: true
                 enabled: !root.blocked
-                interactive: true
-                activeFocusOnTab: enabled
-                active: true
-                hovered: button.containsMouse || activeFocus
-                pressed: button.pressed
-                activeColor: hovered ? ValoraTheme.accentHover : ValoraTheme.accentSoft
-                activeBorderColor: activeFocus ? ValoraTheme.accent : "transparent"
-                opacity: enabled ? 1 : ValoraMotion.disabledOpacity
-                showInnerRim: false
-                showSheen: false
-                Accessible.role: Accessible.Button
-                Accessible.name: previewText.text
-                Accessible.onPressAction: ValoraSeasonalEvents.previewCelebration()
-                Keys.onReturnPressed: ValoraSeasonalEvents.previewCelebration()
-                Keys.onEnterPressed: ValoraSeasonalEvents.previewCelebration()
-                Keys.onSpacePressed: ValoraSeasonalEvents.previewCelebration()
-                Row {
-                    id: playRow
-                    anchors.centerIn: parent
-                    spacing: 4
-                    ValoraIcon { anchors.verticalCenter: parent.verticalCenter; text: "play_arrow"; fill: 1; iconSize: 17; color: ValoraTheme.accent }
-                    Text {
-                        id: previewText
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: qsTr("Preview greeting")
-                        font.family: ValoraTheme.interfaceFont
-                        font.pixelSize: 12
-                        font.weight: Font.Medium
-                        color: ValoraTheme.accent
-                    }
-                }
-                MouseArea {
-                    id: button
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: ValoraSeasonalEvents.previewCelebration()
-                }
+                onTriggered: ValoraSeasonalEvents.previewCelebration()
             }
         }
     }
@@ -150,7 +116,6 @@ ColumnLayout {
             required property var modelData
             required property int index
             Layout.fillWidth: true
-            Layout.preferredHeight: 56
             objectName: modelData.key
             entry: modelData
             standalone: true
@@ -158,5 +123,20 @@ ColumnLayout {
             opacity: enabled ? 1 : 0.62
             lastRow: true
         }
+    }
+
+    ValoraSettingsControlRow {
+        Layout.fillWidth: true
+        standalone: true
+        lastRow: true
+        enabled: root.hasPainter || ValoraConfig.barCanvasPainter
+        opacity: 1
+        entry: ({
+            key: "barCanvasPainter", type: "toggle", icon: "speed", label: qsTr("Accelerated snow"),
+            detail: !root.hasPainter ? qsTr("Optional on Qt 6.12+. Install with valora deps --effects.")
+                : brush.accelerated ? qsTr("Using the experimental Canvas2D renderer.")
+                : ValoraConfig.barCanvasPainter ? qsTr("Standard Canvas is active for this display or motion mode.")
+                : qsTr("Try Qt Canvas Painter for snowfall and lights. Standard Canvas remains available.")
+        })
     }
 }

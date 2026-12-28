@@ -447,6 +447,7 @@ QtObject {
         { section: "bar", key: "dockPinned", label: qsTr("Pin dock"), detail: qsTr("Dock") },
         { section: "bar", key: "barKeepLayout", label: qsTr("Keep my layout"), detail: qsTr("Styles") },
         { section: "bar", key: "barWinter", label: qsTr("New Year"), detail: qsTr("Bar & Dock"), description: "winter christmas holiday зима праздник новогоднее оформление" },
+        { section: "bar", key: "barCanvasPainter", label: qsTr("Accelerated snow"), detail: qsTr("New Year"), keywords: "qt6-canvaspainter Canvas2D снег" },
         { section: "bar", key: "barSnow", label: qsTr("Snowfall"), detail: qsTr("New Year"), description: "snowflakes снег снежинки сугроб" },
         { section: "bar", key: "barLights", label: qsTr("String lights"), detail: qsTr("New Year"), description: "lights гирлянда огоньки" },
         { section: "bar", key: "barNewYearIntro", label: qsTr("Midnight greeting"), detail: qsTr("New Year"), description: "intro анимация поздравление интро" },

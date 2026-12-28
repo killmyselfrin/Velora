@@ -27,6 +27,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for name in ("ValoraBarWinter.qml", "ValoraSnow.js", "ValoraNewYearScene.qml",
                  "ValoraTimeSource.qml", "ValoraSeasonalCalendar.js"):
         shutil.copy(source / name, folder)
+    single(module / "services", "ValoraTools", "function has(tool) { return false }")
     extend(folder / "ValoraTheme.qml", """
         property color winterGold: "gold"
         property color winterFrost: "snow"
@@ -35,6 +36,7 @@ with tempfile.TemporaryDirectory() as tmp:
     extend(module / "config/ValoraConfig.qml", """
         property bool ready: true
         property bool barWinter: false
+        property bool barCanvasPainter: true
         property bool barSnow: true
         property bool barLights: true
         property bool barNewYearIntro: true
@@ -127,6 +129,12 @@ Item {
         height: win.vertical ? 500 : 48
         vertical: win.vertical
     }
+    function fallback(): bool {
+        brush.visible = false
+        const quiet = !brush.active && !brush.animated && !brush.accelerated
+        brush.visible = true
+        return quiet && brush.active && !brush.accelerated
+    }
     function sample(): real { return brush.field.drift[50] }
     function showGreeting(animate: bool): void {
         ValoraMotion.transformMotionEnabled = animate
@@ -155,7 +163,7 @@ Item {
     view.show()
     QTest.qWait(120)
     page = view.rootObject()
-    assert page and page.verify(), warnings
+    assert page and page.verify() and page.fallback(), warnings
     for i, vertical in enumerate((False, True)):
         page.setProperty("vertical", vertical)
         QTest.qWait(30)

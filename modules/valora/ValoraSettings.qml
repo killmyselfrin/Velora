@@ -111,6 +111,14 @@ Scope {
             function onDismissed(): void { panelWindow.hide() }
         }
 
+        Binding {
+            target: ValoraSettingsRouter
+            property: "coveredOutputName"
+            value: panelWindow.screen?.name ?? ""
+            when: panelWindow.visible && transition.visible && transition.mode !== "off"
+                && transition.distance >= 0.96
+        }
+
         ValoraSettingsDepth {
             id: transition
             visible: !ValoraSettingsRouter.dialogActive

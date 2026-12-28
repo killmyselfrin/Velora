@@ -54,6 +54,8 @@ required=(
   modules/valora/ValoraDesktopWidgets.qml
   modules/valora/ValoraWidgetSurface.qml
   modules/valora/ValoraStyleCard.qml
+  modules/valora/ValoraPreviewFrame.qml
+  modules/valora/optional/ValoraCanvas2D.qml
   modules/valora/ValoraDayPanel.qml
   modules/valora/ValoraTimeSource.qml
   modules/valora/ValoraBar{Styles,StyleCard,Winter}.qml

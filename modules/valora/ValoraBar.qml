@@ -70,6 +70,8 @@ Scope {
             readonly property bool effectiveFullscreen: monitorHasFullscreen && !monitorHasSpecialOpen
             readonly property bool fullscreenSuppressed: effectiveFullscreen && !superShow
             readonly property bool contentShown: !fullscreenSuppressed && mustShow
+            readonly property bool liveContent: visible && contentShown
+                && modelData.name !== ValoraSettingsRouter.coveredOutputName
             readonly property real podScale: Number(root.styleValue("barScale", 1.0))
             readonly property var dockGeometry: Placement.horizontalBar(ValoraConfig.barHeight, podScale, surfaceStyle)
             readonly property int podHeight: dockGeometry.podHeight
@@ -127,7 +129,7 @@ Scope {
             readonly property bool chromaticFlowEnabled: barFlow.enabled
             ValoraBarFlow {
                 id: barFlow
-                onScreen: barWindow.contentShown && barWindow.visible
+                onScreen: barWindow.liveContent
             }
 
             // Keep the layer-shell surface alive across fullscreen transitions.
@@ -383,7 +385,7 @@ Scope {
                                     moduleId: String(modelData)
                                     screen: barWindow.screen
                                     parentWindow: barWindow
-                                    hostActive: barWindow.visible && !barWindow.fullscreenSuppressed
+                                    hostActive: barWindow.liveContent
                                     showDate: root.showDateConfigured
                                     densityMode: barWindow.moduleDensity
                                     compactClock: barWindow.clockCompact
@@ -475,7 +477,7 @@ Scope {
                                 moduleId: String(modelData)
                                 screen: barWindow.screen
                                 parentWindow: barWindow
-                                hostActive: barWindow.visible && !barWindow.fullscreenSuppressed
+                                hostActive: barWindow.liveContent
                                 showDate: root.showDateConfigured
                                 densityMode: barWindow.moduleDensity
                                 compactClock: barWindow.clockCompact
@@ -566,7 +568,7 @@ Scope {
                                     moduleId: String(modelData)
                                     screen: barWindow.screen
                                     parentWindow: barWindow
-                                    hostActive: barWindow.visible && !barWindow.fullscreenSuppressed
+                                    hostActive: barWindow.liveContent
                                     showDate: root.showDateConfigured
                                     densityMode: barWindow.moduleDensity
                                     compactClock: barWindow.clockCompact
@@ -592,7 +594,7 @@ Scope {
                     height: barWindow.podHeight
                     z: 50
                     active: ValoraConfig.barWinter && (ValoraConfig.barSnow || ValoraConfig.barLights)
-                        && barWindow.visible && barWindow.contentShown && !ValoraPerformance.gameModeActive
+                        && barWindow.liveContent && !ValoraPerformance.gameModeActive
                     sourceComponent: ValoraBarWinter {
                         spans: panelSurface.visible
                             ? [[panelSurface.x + panelSurface.radius, panelSurface.x + panelSurface.width - panelSurface.radius]]

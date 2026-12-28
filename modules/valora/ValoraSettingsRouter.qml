@@ -7,6 +7,9 @@ QtObject {
 
     signal pageRequested(string pageKey, string controlKey)
 
+    // Set only while the opaque desktop layer covers this exact output.
+    property string coveredOutputName: ""
+
     // Qt file, folder and color pickers are normal compositor windows.
     // Keep Settings mounted behind them, without its overlay or input mask.
     property QtObject nativeDialog: null

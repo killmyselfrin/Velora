@@ -1,4 +1,9 @@
 {
+  "Accelerated snow": "Ускоренное рисование снега",
+  "Optional on Qt 6.12+. Install with valora deps --effects.": "Дополнение для Qt 6.12 и новее. Команда установки — valora deps --effects.",
+  "Using the experimental Canvas2D renderer.": "Снег и огни рисует экспериментальный модуль Canvas2D.",
+  "Standard Canvas is active for this display or motion mode.": "Для этого экрана или режима анимации используется стандартный Canvas.",
+  "Try Qt Canvas Painter for snowfall and lights. Standard Canvas remains available.": "Попробуйте Qt Canvas Painter для снега и огней. Стандартный Canvas останется доступен.",
   "Edge & surface": "Позиция и фон",
   "Dock applications": "Приложения дока",
   "Reserve dock space": "Место под док",

@@ -103,6 +103,7 @@
     "clockDateFormat": "compact",
     "keepLayout": false,
     "winter": false,
+    "canvasPainter": false,
     "snow": true,
     "lights": true,
     "newYearIntro": true,

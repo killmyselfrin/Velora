@@ -9,7 +9,7 @@ QtObject {
 
     required property bool onScreen
     readonly property bool enabled: ValoraConfig.barChromaticFlow && ValoraConfig.barShowBackground
-    readonly property bool animating: enabled && onScreen && ValoraMotion.enabled
+    readonly property bool animating: enabled && onScreen && ValoraMotion.transformMotionEnabled
         && !ValoraPerformance.gameModeActive
     readonly property color primary: (ValoraTheme.wallpaperAdaptiveThemeActive || ValoraTheme.hasMaterialOverride("primary"))
         ? ValoraTheme.accent : ValoraConfig.wallpaperFlowColorA

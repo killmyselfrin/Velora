@@ -19,7 +19,7 @@ QtObject {
             previewSource: "ValoraDockPreview.qml",
             controlGroups: {
                 presets: ["barStylePreset", "barKeepLayout"],
-                winter: ["barWinter", "barSnow", "barLights", "barNewYearIntro"],
+                winter: ["barWinter", "barSnow", "barLights", "barNewYearIntro", "barCanvasPainter"],
                 position: ["barBottom", "barVertical", "barRight"],
                 screens: ["barScreenList"],
                 modules: ["barModuleLayout", "barVerticalModuleLayout"]

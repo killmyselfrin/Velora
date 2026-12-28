@@ -133,6 +133,7 @@ Singleton {
     property bool barShowBackground: true
     property bool barKeepLayout: false
     property bool barWinter: false
+    property bool barCanvasPainter: false
     property bool barSnow: true
     property bool barLights: true
     property bool barNewYearIntro: true
@@ -845,6 +846,7 @@ Singleton {
                 showBackground: root.barShowBackground,
                 keepLayout: root.barKeepLayout,
                 winter: root.barWinter,
+                canvasPainter: root.barCanvasPainter,
                 snow: root.barSnow,
                 lights: root.barLights,
                 newYearIntro: root.barNewYearIntro,
@@ -1090,6 +1092,7 @@ Singleton {
         root.assignIfPresent(bar, "showBackground", value => root.barShowBackground = Boolean(value))
         root.assignIfPresent(bar, "keepLayout", value => root.barKeepLayout = value === true)
         root.assignIfPresent(bar, "winter", value => root.barWinter = value === true)
+        root.assignIfPresent(bar, "canvasPainter", value => root.barCanvasPainter = value === true)
         root.assignIfPresent(bar, "snow", value => root.barSnow = value === true)
         root.assignIfPresent(bar, "lights", value => root.barLights = value === true)
         root.assignIfPresent(bar, "newYearIntro", value => root.barNewYearIntro = value === true)
@@ -1325,6 +1328,7 @@ Singleton {
     onBarShowBackgroundChanged: scheduleSave()
     onBarKeepLayoutChanged: scheduleSave()
     onBarWinterChanged: scheduleSave()
+    onBarCanvasPainterChanged: scheduleSave()
     onBarSnowChanged: scheduleSave()
     onBarLightsChanged: scheduleSave()
     onBarNewYearIntroChanged: scheduleSave()
