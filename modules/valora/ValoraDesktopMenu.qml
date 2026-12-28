@@ -41,14 +41,10 @@ Scope {
         if (!screen)
             return
         const id = ValoraState.desktopMenuWidgetId
-        ValoraState.desktopWidgetEditScreenName = String(screen.name)
-        ValoraState.desktopWidgetEditWidgetId =
-            ValoraDesktopWidgetRegistry.definition(id) ? id : ""
         // Free placement is additive: the previous rail composition is saved.
         ValoraConfig.desktopWidgetsEnabled = true
         ValoraConfig.desktopWidgetsLayout = "free"
-        root.close()
-        ValoraState.desktopWidgetEditMode = true
+        ValoraState.beginWidgetEditing(String(screen.name), ValoraDesktopWidgetRegistry.definition(id) ? id : "")
     }
 
     Loader {

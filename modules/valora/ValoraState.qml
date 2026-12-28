@@ -81,6 +81,15 @@ QtObject {
     property string desktopWidgetEditScreenName: ""
     property string desktopWidgetEditWidgetId: "clock"
 
+    function beginWidgetEditing(output: string, widgetId: string): void {
+        if (!output || root.screenLocked || root.authenticating)
+            return
+        root.desktopWidgetEditScreenName = output
+        root.desktopWidgetEditWidgetId = widgetId
+        root.desktopWidgetEditMode = true
+        root.closePrimarySurfaces("")
+    }
+
     function surfaceOpen(name: string): bool {
         const stateProperty = ValoraSurfaceRegistry.stateProperty(name)
         if (!stateProperty)

@@ -142,6 +142,10 @@ Window {
             case 4:
                 win.check(hit.height === 0, "overlay left a second player on the same screen")
                 config.resetDesktopWidgetFreeLayout("DP-1")
+                config.undoControlEdit()
+                win.check(config.desktopWidgetFreeLayouts["DP-1"].context.size === 0.82,
+                    "reset cannot be undone")
+                config.resetDesktopWidgetFreeLayout("DP-1")
                 ValoraState.mediaOverlayOutput = ""
                 break
             case 5:
@@ -192,6 +196,7 @@ with tempfile.TemporaryDirectory() as directory:
     theme.write_text(theme.read_text().rstrip()[:-1] + "property int radiusHero: 20\n}")
     config = folder / "qs/modules/valora/config/ValoraConfig.qml"
     native = (source / "config/ValoraConfig.qml").read_text()
+    edit = native[native.index("function editGroup"):native.index("property bool ready:")]
     placements = native[native.index("function defaultDesktopWidgetFreePlacements"):
                         native.index("function defaultStyle")]
     composition = native[native.index("function defaultDesktopWidgetComposition"):native.index("function defaultDesktopWidgetStyles")]
@@ -214,11 +219,12 @@ with tempfile.TemporaryDirectory() as directory:
         property int dockHeight: 68
         property bool playing: false
         property Item activeCard: null
+        property var lastControlEdit: null
         property var desktopWidgetFreeLayouts: ({})
         property var desktopWidgetComposition: ({ primary: ["context"], secondary: [] })
 
         function desktopWidgetStyle(id) { return "classic" }
-    """ + composition + placements + clamp + "\n}")
+    """ + edit + composition + placements + clamp + "\n}")
     (folder / "ValoraDesktopContextWidget.qml").write_text("""
 import QtQuick
 import qs.modules.valora.config

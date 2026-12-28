@@ -453,7 +453,7 @@ Singleton {
         if (next[key] === requested)
             return
         next[key] = requested
-        root.desktopWidgetStyles = next
+        root.editGroup({ desktopWidgetStyles: next })
     }
 
     function defaultDesktopWidgetFreePlacements(): var {
@@ -521,7 +521,7 @@ Singleton {
             size: root.clampNumber(size, 0.65, 1.4, data[id].size)
         }
         next[name] = data
-        root.desktopWidgetFreeLayouts = next
+        root.editGroup({ desktopWidgetFreeLayouts: next })
     }
 
     function resetDesktopWidgetFreeLayout(monitor): void {
@@ -530,7 +530,7 @@ Singleton {
         if (!Object.prototype.hasOwnProperty.call(next, name))
             return
         delete next[name]
-        root.desktopWidgetFreeLayouts = next
+        root.editGroup({ desktopWidgetFreeLayouts: next })
     }
 
     function sanitizeDesktopWidgetZone(value, used): var {

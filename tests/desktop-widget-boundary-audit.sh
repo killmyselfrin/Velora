@@ -94,8 +94,10 @@ rg -Fq 'function startWidgetEditing(): void' "$desktop_menu" \
   || fail 'desktop Widgets menu no longer enters direct edit mode'
 rg -Fq 'onTriggered: root.startWidgetEditing()' "$desktop_menu" \
   || fail 'Widgets command does not enter direct desktop edit mode'
-rg -Fq 'desktopWidgetEditMode = true' "$desktop_menu" \
-  || fail 'menu does not activate desktop editing'
+for entry in "$desktop_menu" "$free_studio"; do
+  rg -Fq 'ValoraState.beginWidgetEditing(' "$entry" || fail "cannot edit on desktop from $entry"
+done
+rg -Fq 'desktopWidgetEditMode = true' "$state" || fail 'desktop editor cannot be activated'
 if rg -Fq 'ValoraDesktopWidgetPopover' "$desktop_menu"; then
   fail 'obsolete mock widget gallery returned'
 fi
@@ -225,7 +227,10 @@ rg -Fq 'resetDesktopWidgetFreeLayout(' "$free_studio" || fail 'free editor canno
 rg -Fq 'onMonitorScreenChanged:' "$free_studio" || fail 'free editor cannot recover after output removal'
 rg -Fq 'Keys.onPressed:' "$free_studio" || fail 'free editor lost keyboard movement'
 rg -Fq 'function resetSelected(): void' "$free_studio" || fail 'free editor lost per-widget reset'
-rg -Fq 'root.forceActiveFocus()' "$free_studio" || fail 'free editor does not focus keyboard movement'
+rg -Fq 'preview.forceActiveFocus(Qt.MouseFocusReason)' "$free_studio" || fail 'drag cannot focus the preview'
+rg -Fq 'activeFocusOnTab: root.canEdit' "$free_studio" || fail 'free editor requires a mouse'
+rg -Fq '!preview.activeFocus' "$free_studio" || fail 'arrows from other controls can move widgets'
+rg -Fq 'editingOutput !== root.monitorName' "$free_studio" || fail 'a hotplug can commit to the wrong display'
 rg -Fq 'readonly property real totalScale:' "$free_studio" || fail 'free preview lost global scale'
 rg -Fq 'readonly property real renderedScale:' "$widgets" || fail 'free canvas lost per-widget scale bounds'
 rg -Fq 'root.layoutPreset === "free" ? 1 : ValoraConfig.desktopWidgetsScale' "$widgets" \
