@@ -16,15 +16,21 @@ for file in "$section" "$row"; do
   [[ -f "$file" ]] || fail "missing Settings form file: $file"
 done
 
+for metric in \
+  'readonly property int settingsMeasure: 1040' \
+  'return width < 700 ? root.panelPadding : 22' \
+  'Math.max(1, Math.min(root.settingsMeasure, width - 2 * root.settingsInset(width)))'; do
+  grep -Fq "$metric" modules/valora/ValoraTheme.qml || fail "Missing responsive sheet sizing: $metric"
+done
+
 for contract in \
-  'readonly property bool compactLayout:' \
   'function reveal\(item\): void' \
   'settingsList\.forceLayout\(\)' \
   'sectionColumn\.forceLayout\(\)' \
   'item\.mapToItem\(sectionColumn, 0, 0\)\.y' \
   'root\.reveal\(settingsRows\.itemAt\(index\)\)' \
   'settingsFlick\.contentHeight - settingsFlick\.height' \
-  'root\.compactLayout \? 680 : 1080' \
+  'width: ValoraTheme\.settingsWidth\(settingsFlick.width\)' \
   'ValoraSettingsControlRow[[:space:]]*\{'; do
   grep -Eq "$contract" "$section" || fail "Settings section lost form-layout contract: $contract"
 done

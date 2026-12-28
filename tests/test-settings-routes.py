@@ -58,6 +58,11 @@ Window {
                 }
             }
 
+            const pins = registry.pinnableSettings()
+            win.check(new Set(pins.map(item => item.key)).size === pins.length, "duplicate pin")
+            win.check(pins.some(item => item.key === "contextIslandEnabled"), "island pin")
+            win.check(pins.some(item => item.key === "dockAutoHide"), "dock pin")
+            win.check(!pins.some(item => item.entry.type === "text" || item.key === "networkCommand"), "pinned command")
             for (const widget of ValoraDesktopWidgetRegistry.definitions())
                 win.check(seen.has("widgets:" + widget.key), "widget missing " + widget.key)
             for (const entry of index.filter(e => ["bar", "quick", "general"].includes(e.section))) {

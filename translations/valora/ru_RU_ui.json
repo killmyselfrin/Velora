@@ -1,4 +1,11 @@
 {
+  "Pinned settings": "Закреплённые настройки",
+  "Customize": "Настроить",
+  "Choose a setting": "Выбрать настройку",
+  "Pin": "Закрепить",
+  "Unpin": "Открепить",
+  "Done": "Готово",
+  "Pin controls here for faster access. The original pages keep the same values.": "Закрепите здесь нужные настройки. Изменения будут видны и в основных разделах.",
   "PNG saved to Screenshots": "PNG сохранён в папке Screenshots",
   "NetworkManager is not responding. Check its service.": "NetworkManager не отвечает. Проверьте состояние службы.",
   "Sound & media": "Звук и медиа",

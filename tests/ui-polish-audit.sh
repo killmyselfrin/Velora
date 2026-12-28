@@ -83,7 +83,10 @@ fi
 # Settings Home has one keyboard-operable route per overview row. Its
 # shared cards must not crowd long machine names or animate in Gaming Mode.
 for contract in \
-  'width: Math.max(1, Math.min(flick.width - ValoraTheme.spacingLarge * 2, 900))' \
+  'width: ValoraTheme.settingsWidth(flick.width)' \
+  'ValoraSettingsPageRegistry.pinnableSettings()' \
+  'root.addPin(pinPicker.selection.key)' \
+  'root.removePin(pin.modelData.key)' \
   'activeFocusOnTab: true' \
   'border.width: row.activeFocus ? 1 : 0' \
   'enabled: ValoraMotion.panelMotionEnabled && root.visible' \

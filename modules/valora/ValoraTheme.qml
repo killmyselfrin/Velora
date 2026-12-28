@@ -313,6 +313,15 @@ QtObject {
     readonly property int typeClock: 12
     readonly property int typeBody: 13
     readonly property int typeTitle: 16
+    readonly property int settingsMeasure: 1040
+
+    function settingsInset(width: real): int {
+        return width < 700 ? root.panelPadding : 22
+    }
+
+    function settingsWidth(width: real): real {
+        return Math.max(1, Math.min(root.settingsMeasure, width - 2 * root.settingsInset(width)))
+    }
     readonly property int typeDisplay: 20
 
     readonly property int animationFast: Math.max(0, Math.round(100 * motionScale))

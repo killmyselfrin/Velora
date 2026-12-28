@@ -8,6 +8,7 @@ import QtQuick.Effects
 import "services/MonitorModes.js" as Modes
 
 import qs.modules.valora.services
+import qs.modules.valora.config
 
 Item {
     id: root
@@ -46,13 +47,21 @@ Item {
                         ? qsTr("Up to date · %1").arg(ValoraUpdater.lastCheckedText)
                         : qsTr("Not checked yet")
 
-    readonly property var commonSettings: [
-        ["general", "contextIslandEnabled"],
-        ["bar", "dockAutoHide"],
-        ["general", "nightLightAutomatic"],
-        ["general", "mediaOverlayEnabled"],
-        ["wallpapers", "wallpaperHideWhenFullscreen"]
-    ].map(pair => ValoraSettingsPageRegistry.sectionEntries(pair[0]).find(entry => entry.key === pair[1]))
+    property bool customizing: false
+    readonly property var catalog: ValoraSettingsPageRegistry.pinnableSettings()
+    readonly property var commonSettings: Array.from(new Set(ValoraConfig.settingsPins))
+        .map(key => root.catalog.find(choice => choice.key === key)?.entry).filter(Boolean)
+    readonly property var remaining: root.catalog.filter(item => !ValoraConfig.settingsPins.includes(item.key))
+
+    function addPin(key: string): void {
+        if (root.remaining.some(choice => choice.key === key))
+            ValoraConfig.settingsPins = ValoraConfig.settingsPins.concat([key])
+    }
+
+    function removePin(key: string): void {
+        ValoraConfig.settingsPins = ValoraConfig.settingsPins.filter(item => item !== key)
+        editPins.forceActiveFocus(Qt.TabFocusReason)
+    }
 
     function openPage(page): void {
         ValoraSettingsRouter.request(String(page ?? ""), "")
@@ -80,10 +89,10 @@ Item {
         ColumnLayout {
             id: homeColumn
 
-            width: Math.max(1, Math.min(flick.width - ValoraTheme.spacingLarge * 2, 900))
-            x: Math.max(ValoraTheme.spacingLarge, (flick.width - width) / 2)
+            width: ValoraTheme.settingsWidth(flick.width)
+            x: (flick.width - width) / 2
             y: ValoraTheme.spacingLarge
-            spacing: ValoraTheme.spacingLarge
+            spacing: ValoraTheme.spacing + 2
 
             GridLayout {
                 id: dashboard
@@ -96,7 +105,7 @@ Item {
                     id: postcard
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    Layout.preferredWidth: dashboard.columns === 2 ? Math.round(homeColumn.width * 0.36) : 1
+                    Layout.preferredWidth: dashboard.columns === 2 ? Math.round(homeColumn.width * 0.4) : 1
                     Layout.preferredHeight: dashboard.columns === 2 ? setupGrid.implicitHeight : 116
                     text: qsTr("Wallpapers")
                     hoverEnabled: true
@@ -109,7 +118,8 @@ Item {
                     background: ValoraSurface {
                         surfaceRadius: ValoraTheme.radiusHero
                         idleColor: ValoraTheme.surfaceRaised
-                        idleBorderColor: ValoraTheme.border
+                        idleBorderColor: postcard.visualFocus ? ValoraTheme.accent : ValoraTheme.border
+                        border.width: postcard.visualFocus ? 2 : 1
                         hovered: postcard.hovered || postcard.visualFocus
                         pressed: postcard.down
                         Rectangle {
@@ -136,13 +146,12 @@ Item {
                                 autoPaddingEnabled: false
                             }
                         }
-                        ValoraDesktopVelaWidget {
+                        Loader {
                             anchors.centerIn: parent
                             width: 70
                             height: 62
-                            flutter: false
-                            visible: poster.status !== Image.Ready
-                            enabled: false
+                            active: poster.status !== Image.Ready
+                            sourceComponent: ValoraDesktopVelaWidget { flutter: false; enabled: false }
                         }
                     }
                     contentItem: Item {
@@ -183,7 +192,7 @@ Item {
                     id: setupGrid
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    Layout.preferredWidth: Math.round(homeColumn.width * 0.64)
+                    Layout.preferredWidth: Math.round(homeColumn.width * 0.6)
                     columns: homeColumn.width >= 362 ? 2 : 1
                     columnSpacing: ValoraTheme.spacing
                     rowSpacing: ValoraTheme.spacing
@@ -193,7 +202,7 @@ Item {
                         paletteIcon: true
                         icon: "palette"
                         title: qsTr("Theme")
-                        detail: ValoraTheme.presetName
+                        detail: ValoraTheme.wallpaperAdaptiveThemeActive ? "Material You" : ValoraTheme.presetName
                         onTriggered: root.openPage("themes")
                     }
 
@@ -227,12 +236,61 @@ Item {
                 }
             }
 
-            SectionTitle {
-                title: qsTr("Common settings")
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: 3
+                spacing: 10
+                SectionTitle {
+                    title: qsTr("Pinned settings")
+                    elide: Text.ElideRight
+                    Layout.minimumWidth: 0
+                }
+                ValoraSettingsAction {
+                    id: editPins
+                    objectName: "customize-settings"
+                    icon: root.customizing ? "done" : "edit"
+                    label: root.customizing ? qsTr("Done") : qsTr("Customize")
+                    dense: true
+                    emphasized: root.customizing
+                    onTriggered: root.customizing = !root.customizing
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                visible: root.customizing && root.remaining.length > 0
+                spacing: 10
+                ValoraSettingsChoice {
+                    id: pinPicker
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    objectName: "pin-picker"
+                    Accessible.name: qsTr("Choose a setting")
+                    model: root.remaining
+                    onModelChanged: currentIndex = 0
+                }
+                ValoraSettingsAction {
+                    objectName: "add-pin"
+                    icon: "keep"
+                    label: qsTr("Pin")
+                    enabled: !!pinPicker.selection
+                    onTriggered: root.addPin(pinPicker.selection.key)
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                visible: root.commonSettings.length === 0
+                text: qsTr("Pin controls here for faster access. The original pages keep the same values.")
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeClock
+                color: ValoraTheme.textMuted
+                wrapMode: Text.Wrap
             }
 
             ValoraSurface {
                 Layout.fillWidth: true
+                visible: root.commonSettings.length > 0
                 Layout.preferredHeight: quickRows.implicitHeight
                 surfaceRadius: ValoraTheme.radiusLarge
                 raised: false
@@ -250,15 +308,29 @@ Item {
                     Repeater {
                         model: root.commonSettings
 
-                        delegate: ValoraSettingsControlRow {
+                        delegate: RowLayout {
+                            id: pin
                             required property var modelData
                             required property int index
 
                             width: quickRows.width
-                            height: homeColumn.width < 560 ? 64 : 56
-                            idleColor: "transparent"
-                            entry: modelData
-                            lastRow: index >= root.commonSettings.length - 1
+                            spacing: 2
+                            ValoraSettingsControlRow {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                idleColor: "transparent"
+                                entry: pin.modelData
+                                lastRow: pin.index >= root.commonSettings.length - 1
+                            }
+
+                            ValoraIconButton {
+                                icon: "keep_off"
+                                visible: root.customizing
+                                Layout.rightMargin: 10
+                                objectName: "unpin-" + pin.modelData.key
+                                Accessible.name: qsTr("Unpin") + " " + pin.modelData.label
+                                onClicked: root.removePin(pin.modelData.key)
+                            }
                         }
                     }
                 }
@@ -358,7 +430,7 @@ Item {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
         Layout.preferredWidth: 240
-        Layout.preferredHeight: setupGrid.columns === 1 ? 60 : (homeColumn.width < 700 ? 70 : 82)
+        Layout.preferredHeight: setupGrid.columns === 1 ? 62 : (homeColumn.width < 700 ? 76 : 89)
         surfaceRadius: ValoraTheme.radiusHero
         raised: true
         showSheen: true
@@ -437,7 +509,7 @@ Item {
                     text: tile.detail
                     textFormat: Text.PlainText
                     font.family: ValoraTheme.interfaceFont
-                    font.pixelSize: ValoraTheme.typeLabel
+                    font.pixelSize: ValoraTheme.typeClock
                     color: tile.critical || tile.accent ? tile.stateRailColor : ValoraTheme.textMuted
                     maximumLineCount: 2
                     wrapMode: Text.WordWrap
@@ -522,7 +594,7 @@ Item {
                 Layout.minimumWidth: 0
                 text: row.title
                 color: ValoraTheme.text
-                font.pixelSize: 11
+                font.pixelSize: ValoraTheme.typeClock
                 font.weight: Font.Medium
                 elide: Text.ElideRight
             }
@@ -535,7 +607,7 @@ Item {
                 color: row.critical ? ValoraTheme.critical
                     : row.accent ? ValoraTheme.accent
                     : ValoraTheme.textMuted
-                font.pixelSize: ValoraTheme.typeLabel
+                font.pixelSize: ValoraTheme.typeClock
                 font.weight: Font.Medium
                 horizontalAlignment: Text.AlignRight
                 elide: Text.ElideRight
@@ -594,7 +666,7 @@ Item {
                 Layout.minimumWidth: 0
                 text: row.title
                 color: ValoraTheme.text
-                font.pixelSize: 11
+                font.pixelSize: ValoraTheme.typeClock
                 font.weight: Font.Medium
                 elide: Text.ElideRight
             }
@@ -605,7 +677,7 @@ Item {
                     ? Math.min(180, row.width * 0.42) : Math.min(430, implicitWidth)
                 text: row.detail.length > 0 ? row.detail : qsTr("Loading…")
                 color: ValoraTheme.textMuted
-                font.pixelSize: ValoraTheme.typeLabel
+                font.pixelSize: ValoraTheme.typeClock
                 horizontalAlignment: Text.AlignRight
                 elide: Text.ElideRight
             }

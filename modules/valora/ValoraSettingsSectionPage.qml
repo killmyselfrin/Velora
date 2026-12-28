@@ -18,7 +18,6 @@ Item {
     readonly property string sectionTitle: ValoraSettingsPageRegistry.sectionTitle(root.sectionKey)
     readonly property string sectionDescription: ValoraSettingsPageRegistry.sectionDescription(root.sectionKey)
     readonly property string extensionSource: ValoraSettingsSectionRegistry.source(root.sectionKey)
-    readonly property bool compactLayout: width < 700
 
     readonly property var extension: ValoraSettingsSectionRegistry.extension(sectionKey)
     readonly property var tabs: extension?.tabs ?? []
@@ -176,10 +175,7 @@ Item {
         Column {
             id: sectionColumn
             y: ValoraTheme.spacing + 2
-            width: Math.min(
-                Math.max(0, settingsFlick.width - (root.compactLayout ? ValoraTheme.panelPadding * 2 : 44)),
-                root.compactLayout ? 680 : 1080
-            )
+            width: ValoraTheme.settingsWidth(settingsFlick.width)
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: ValoraTheme.spacing
 

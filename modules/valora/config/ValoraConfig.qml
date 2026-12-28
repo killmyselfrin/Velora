@@ -15,6 +15,7 @@ Singleton {
 
     // Keep only one edit in memory. Never undo over a later external change.
     property var lastControlEdit: null
+    property var settingsPins: ["contextIslandEnabled", "dockAutoHide"]
     function undoControlEdit(): void {
         const edit = lastControlEdit
         lastControlEdit = null
@@ -857,6 +858,7 @@ Singleton {
                 results: root.launcherResults,
                 pinned: root.launcherPinned
             },
+            settings: { pins: root.settingsPins },
             screenshot: {
                 notify: root.captureNotification,
                 save: root.captureSave
@@ -1106,6 +1108,10 @@ Singleton {
         root.assignIfPresent(document?.launcher ?? {}, "width", value => root.launcherWidth = Math.round(root.clampNumber(value, 520, 920, 680)))
         root.assignIfPresent(document?.launcher ?? {}, "results", value => root.launcherResults = Math.round(root.clampNumber(value, 3, 12, 8)))
         root.assignIfPresent(document?.launcher ?? {}, "pinned", value => root.launcherPinned = value === true)
+        root.assignIfPresent(document?.settings ?? {}, "pins", value => {
+            if (Array.isArray(value))
+                root.settingsPins = Array.from(new Set(value.filter(id => typeof id === "string" && id.length <= 80)))
+        })
         root.assignIfPresent(document?.screenshot ?? {}, "notify", value => root.captureNotification = value === true)
         root.assignIfPresent(document?.screenshot ?? {}, "save", value => root.captureSave = value === true)
         root.assignIfPresent(document?.idle ?? {}, "media", value => root.awakeDuringMedia = value === true)
@@ -1321,6 +1327,7 @@ Singleton {
     onLauncherWidthChanged: scheduleSave()
     onLauncherResultsChanged: scheduleSave()
     onLauncherPinnedChanged: scheduleSave()
+    onSettingsPinsChanged: scheduleSave()
     onCaptureNotificationChanged: scheduleSave()
     onCaptureSaveChanged: scheduleSave()
     onAwakeDuringMediaChanged: scheduleSave()

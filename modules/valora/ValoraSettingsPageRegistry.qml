@@ -395,6 +395,24 @@ QtObject {
             : Object.assign({}, entry, { heading: extra.title, note: extra.description ?? "" })))
     }
 
+    // Resolve only actual schema-backed editors. A persisted key must never
+    // be used to construct an arbitrary writable property on ValoraConfig.
+    function pinnableSettings(): var {
+        const choices = []
+        for (const section of root.sectionOrder) {
+            const page = root.page(section)
+            for (const item of root.sectionEntries(section)) {
+                if (!["toggle", "choice", "number"].includes(item.type) || section === "widgets")
+                    continue
+                choices.push({
+                    key: item.key, entry: item, icon: page.icon,
+                    label: page.name + "  ·  " + item.label
+                })
+            }
+        }
+        return choices
+    }
+
     function searchEntries(): var {
         const result = root.searchOnlyEntries.slice()
         for (const pageInfo of root.pages) {

@@ -140,6 +140,9 @@
     "results": 8,
     "pinned": true
   },
+  "settings": {
+    "pins": ["contextIslandEnabled", "dockAutoHide"]
+  },
   "screenshot": {
     "notify": true,
     "save": false
