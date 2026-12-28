@@ -138,15 +138,6 @@ Singleton {
         return String(value ?? "").toLowerCase().trim()
     }
 
-    function sceneDisplayName(sceneId): string {
-        switch (String(sceneId ?? "")) {
-        case "gaming": return qsTr("Gaming")
-        case "focus": return qsTr("Focus")
-        case "work": return qsTr("Work")
-        default: return qsTr("Balanced")
-        }
-    }
-
     function applicationText(entry): string {
         return root.normalized([
             entry.name,
@@ -333,7 +324,7 @@ Singleton {
         if (appId.length > 0) {
             for (const sceneId of ValoraScenes.sceneIds) {
                 actions.push({
-                    name: qsTr("Assign %1 to %2").arg(appId).arg(root.sceneDisplayName(sceneId)),
+                    name: qsTr("Assign %1 to %2").arg(appId).arg(ValoraScenes.describe(sceneId).label),
                     iconName: sceneId === "gaming" ? "sports_esports"
                         : sceneId === "focus" ? "center_focus_strong"
                         : sceneId === "work" ? "work" : "tune",

@@ -32,8 +32,15 @@ Singleton {
     property bool desiredGameMode: false
     property bool policyQueued: false
 
-    readonly property var sceneIds: ["balanced", "gaming", "focus", "work"]
-    readonly property var editableSceneIds: ["gaming", "focus", "work"]
+    readonly property var sceneIds: catalog.map(scene => scene.id)
+    readonly property var editableSceneIds: sceneIds.filter(id => id !== "balanced")
+    readonly property var catalog: [
+        { id: "balanced", label: qsTr("Balance"), icon: "tune" },
+        { id: "gaming", label: qsTr("Gaming"), icon: "sports_esports" },
+        { id: "focus", label: qsTr("Focus"), icon: "center_focus_strong" },
+        { id: "work", label: qsTr("Work"), icon: "work" }
+    ]
+    readonly property int ruleLimit: 64
     readonly property var matchModes: ["exact", "prefix", "contains"]
     readonly property var policyKeys: ["notificationPolicy", "keepAwake", "gameMode", "dockPolicy", "motionHint"]
     readonly property string activeAppId: String(ToplevelManager.activeToplevel?.appId ?? "").trim().toLowerCase()
@@ -54,6 +61,24 @@ Singleton {
     function sanitizeSceneId(value): string {
         const requested = String(value ?? "").trim().toLowerCase()
         return root.sceneIds.includes(requested) ? requested : "balanced"
+    }
+
+    function describe(sceneId): var {
+        return root.catalog.find(scene => scene.id === sceneId) ?? root.catalog[0]
+    }
+
+    // Labels reflect the actual override. A modified Gaming scene need not
+    // request game mode, silence notifications or inhibit sleep.
+    function policySummary(sceneId): string {
+        const policy = root.policyFor(sceneId)
+        const effects = []
+        if (policy.notificationPolicy === "dnd") effects.push(qsTr("Do Not Disturb"))
+        if (policy.keepAwake) effects.push(qsTr("Keep Awake"))
+        if (policy.gameMode) effects.push(qsTr("Game Mode"))
+        if (policy.dockPolicy === "hide") effects.push(qsTr("Hide Dock"))
+        if (policy.motionHint === "fast") effects.push(qsTr("Fast motion"))
+        if (policy.motionHint === "quiet") effects.push(qsTr("Quiet motion"))
+        return effects.length ? effects.join("  ·  ") : qsTr("Uses your regular desktop settings")
     }
 
     function defaultPolicyFor(sceneId): var {
@@ -171,7 +196,11 @@ Singleton {
         }
 
         const nextOverrides = Object.assign({}, root.policyOverrides ?? {})
-        nextOverrides[id] = root.sanitizePolicy(id, current)
+        const updated = root.sanitizePolicy(id, current)
+        if (JSON.stringify(updated) === JSON.stringify(root.defaultPolicyFor(id)))
+            delete nextOverrides[id]
+        else
+            nextOverrides[id] = updated
         root.policyOverrides = root.sanitizePolicyOverrides(nextOverrides)
         root.policyChanged(id)
         saveTimer.restart()
@@ -229,7 +258,7 @@ Singleton {
                 continue
             seen.add(key)
             result.push(rule)
-            if (result.length >= 64)
+            if (result.length >= root.ruleLimit)
                 break
         }
         return result
@@ -415,6 +444,9 @@ Singleton {
             return false
 
         const rules = root.sanitizeRules(root.appRules).filter(rule => !(rule.match === match && rule.pattern === pattern))
+        // Do not discard the oldest custom rule to make room for a new one.
+        if (rules.length >= root.ruleLimit)
+            return false
         rules.unshift({ pattern: pattern, match: match, scene: scene })
         root.appRules = root.sanitizeRules(rules)
         saveTimer.restart()

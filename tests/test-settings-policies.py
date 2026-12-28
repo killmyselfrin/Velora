@@ -1,4 +1,4 @@
-"""Offline checks for weather, focus statistics and monitor state."""
+"""Offline checks for weather, focus statistics, monitor state and scene policies."""
 from pathlib import Path
 import runpy
 import tempfile
@@ -119,3 +119,62 @@ QtObject {
     outputs = component.create()
     assert outputs.probe()
 print("Weather, focus and monitor policies passed")
+
+# Run the actual policy and rule code without a compositor or file I/O. Timers
+# are inert here, so evaluateAutoScene is called explicitly after each input.
+scenes = (helpers["SOURCE"] / "services/ValoraScenes.qml").read_text()
+fields = scenes[scenes.index("    property bool ready:"):scenes.index("    function captureBaseline")]
+methods = scenes[scenes.index("    function applyScene("):scenes.index("    function saveNow()")]
+events = scenes[scenes.index("    onActiveAppIdChanged:"):scenes.index("    Connections {")]
+source = """
+import QtQuick
+Item {
+    id: root
+    property string mockApp: ""
+    Timer { id: saveTimer }
+    Timer { id: sceneApplyTimer }
+    Timer { id: startupApply }
+    Timer { id: autoEvaluate }
+""" + fields.replace("ToplevelManager.activeToplevel?.appId", "root.mockApp") + methods + events + """
+    function probe(): string {
+        loadState("{}")
+        if (sceneIds.join() !== "balanced,gaming,focus,work") return "scene catalog"
+        mockApp = "Steam_App_139"
+        evaluateAutoScene()
+        if (!activeRuleBuiltin || activeSceneId !== "gaming") return "builtin"
+        setRule(" Steam_App_139 ", "exact", "work")
+        evaluateAutoScene()
+        if (activeRuleBuiltin || activeSceneId !== "work") return "precedence"
+        activate("focus", "settings")
+        evaluateAutoScene()
+        if (!manualOverride || autoSceneActive || activeSceneId !== "focus") return "manual"
+        clearManualOverride()
+        evaluateAutoScene()
+        if (activeSceneId !== "work") return "resume"
+        mockApp = "unknown"
+        evaluateAutoScene()
+        if (activeSceneId !== "focus") return "return to selection"
+        setPolicyValue("gaming", "gameMode", false)
+        if (policySummary("gaming").includes("Game Mode")) return "stale policy"
+        setPolicyValue("gaming", "gameMode", true)
+        if (hasPolicyOverride("gaming")) return "reset to defaults"
+        if (setPolicyValue("balanced", "keepAwake", true)) return "balanced edit"
+        for (let i = 1; i < ruleLimit; i++) setRule("trial" + i, "prefix", "work")
+        const saved = JSON.stringify(snapshot())
+        if (setRule("overflow", "contains", "gaming") || saved !== JSON.stringify(snapshot()))
+            return "full list displaced a rule"
+        if (!setRule("trial1", "prefix", "focus") || matchingSceneFor("trial1.app") !== "focus")
+            return "update at capacity"
+        loadState(saved)
+        if (appRules.length !== ruleLimit || matchingSceneFor("trial1.app") !== "work") return "round trip"
+        if (!removeRule("Trial1", "prefix") || matchingSceneFor("trial1.app")) return "removal"
+        return ""
+    }
+}"""
+component = QQmlComponent(engine)
+component.setData(source.encode(), QUrl())
+assert component.isReady(), component.errorString()
+policies = component.create()
+failure = policies.probe()
+assert failure == "", failure
+print("Scene precedence, resume, summaries, full rule lists and persistence passed")

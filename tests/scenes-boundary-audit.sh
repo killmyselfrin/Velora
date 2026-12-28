@@ -47,7 +47,9 @@ for contract in \
   'property string selectedSceneId: "balanced"' \
   'property string activeSceneId: "balanced"' \
   'property bool autoSwitchEnabled: true' \
-  'sceneIds: \["balanced", "gaming", "focus", "work"\]' \
+  'sceneIds: catalog\.map' \
+  'readonly property int ruleLimit: 64' \
+  'function policySummary\(sceneId\): string' \
   'matchModes: \["exact", "prefix", "contains"\]' \
   'activeAppId: String\(ToplevelManager\.activeToplevel\?\.appId' \
   'activeRule: root\.autoSceneActive' \
@@ -151,7 +153,9 @@ rg -q 'exec wf-recorder' "$RECORD_SCRIPT" \
 rg -q 'ValoraSceneSwitcher[[:space:]]*\{' "$QUICK_CONTROLS" \
   || fail 'runtime Quick Controls no longer exposes the scene switcher'
 for contract in \
-  'ValoraScenes\.activate\(sceneButton\.modelData\.id, "control-center"\)' \
+  'property string activationSource: "control-center"' \
+  'ValoraScenes\.activate\(sceneId, root\.activationSource\)' \
+  'model: ValoraScenes\.catalog' \
   'ValoraScenes\.setAutoSwitch\(!ValoraScenes\.autoSwitchEnabled\)' \
   'ValoraScenes\.autoSceneActive' \
   'ValoraScenes\.activeSceneId'; do
@@ -164,7 +168,8 @@ for contract in \
   'property string ruleMatch: "exact"' \
   'id: "prefix"' \
   'id: "contains"' \
-  'ValoraScenes\.activate\(sceneCard\.modelData\.id, "settings"\)' \
+  'ValoraSceneSwitcher[[:space:]]*\{' \
+  'activationSource: "settings"' \
   'ValoraScenes\.setAutoSwitch\(checked\)' \
   'ValoraScenes\.setRule\(pattern, root\.ruleMatch, root\.ruleScene\)' \
   'ValoraScenes\.removeRule\(ruleCard\.modelData\.pattern, ruleCard\.modelData\.match\)' \
@@ -173,14 +178,19 @@ for contract in \
   rg -q "$contract" "$SETTINGS" || fail "Scenes Settings lost explicit rule-mode contract: $contract"
 done
 for contract in \
-  'readonly property bool compactLayout:' \
-  'surfaceRadius:[[:space:]]*ValoraTheme\.radiusLarge' \
-  'surfaceRadius:[[:space:]]*ValoraTheme\.radiusSmall' \
-  'showStateRail:[[:space:]]*true' \
-  'showStateRail:[[:space:]]*activeScene \|\| selectedScene' \
-  'stateRailColor:[[:space:]]*ValoraTheme\.accent' \
-  'maximumLineCount:[[:space:]]*2'; do
-  rg -q "$contract" "$SETTINGS" || fail "Scenes Settings lost Nocturne visual contract: $contract"
+  'ValoraSettingsTabs {' \
+  'ValoraSettingsSummary {' \
+  'ValoraSettingsAction {' \
+  'ValoraSettingsControlRow {' \
+  'ValoraSettingsChoice {' \
+  'ValoraTheme.settingsWidth(list.width)' \
+  'root.focusPattern' \
+  'ValoraScenes.policySummary(' \
+  'ValoraScenes.clearManualOverride()' \
+  'ValoraScenes.setPolicyValue(' \
+  'ValoraScenes.resetScenePolicy(' \
+  'ValoraScenes.ruleLimit'; do
+  rg -Fq "$contract" "$SETTINGS" || fail "Scenes Settings lost shared UI or policy control: $contract"
 done
 if rg -n 'surfaceRadius:[[:space:]]*[0-9]' "$SETTINGS"; then
   fail 'Scenes Settings reintroduced hard-coded surface radii'

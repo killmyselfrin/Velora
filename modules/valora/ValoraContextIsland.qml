@@ -74,19 +74,10 @@ ValoraSurface {
         : ValoraContext.mode === "window" ? 186
         : 168
 
-    function sceneIcon(sceneId): string {
-        switch (String(sceneId ?? "")) {
-        case "gaming": return "sports_esports"
-        case "focus": return "center_focus_strong"
-        case "work": return "work"
-        default: return "circle"
-        }
-    }
-
     readonly property string indicatorIcon: root.gameplayRecording ? "stop_circle"
         : root.mediaMode ? (ValoraMedia.isPlaying ? "pause" : "play_arrow")
         : ValoraContext.mode === "scene" ? (root.sceneAutomatic ? "auto_awesome" : "touch_app")
-        : root.sceneActive ? root.sceneIcon(root.sceneId)
+        : root.sceneActive ? ValoraScenes.describe(root.sceneId).icon
         : "circle"
 
     implicitWidth: {

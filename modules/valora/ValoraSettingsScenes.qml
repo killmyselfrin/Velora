@@ -3,1090 +3,391 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-
 import qs.modules.valora.services
 
 Item {
     id: root
 
+    property int tab: 0
+    property string behaviorScene: ValoraScenes.editableSceneIds.includes(ValoraScenes.activeSceneId)
+        ? ValoraScenes.activeSceneId : "gaming"
     property string rulePattern: ""
     property string ruleScene: "gaming"
     property string ruleMatch: "exact"
-    property string behaviorScene: "gaming"
-
-    readonly property bool compactLayout: width < 760
-    readonly property var scenes: [
-        { id: "balanced", label: qsTr("Balanced"), icon: "tune", detail: qsTr("Restore the normal desktop policy") },
-        { id: "gaming", label: qsTr("Gaming"), icon: "sports_esports", detail: qsTr("DND, Keep Awake and Game Mode") },
-        { id: "focus", label: qsTr("Focus"), icon: "center_focus_strong", detail: qsTr("Quiet notifications and reduce distractions") },
-        { id: "work", label: qsTr("Work"), icon: "work", detail: qsTr("Keep the session awake for long work") }
-    ]
-    readonly property var behaviorScenes: root.scenes.filter(scene => scene.id !== "balanced")
+    readonly property var policy: ValoraScenes.policyFor(behaviorScene)
     readonly property var matchChoices: [
         { id: "exact", label: qsTr("Exact appId"), icon: "target" },
         { id: "prefix", label: qsTr("Starts with"), icon: "first_page" },
         { id: "contains", label: qsTr("Contains text"), icon: "manage_search" }
     ]
-    readonly property var motionChoices: [
-        { id: "balanced", label: qsTr("Balanced motion"), icon: "motion_mode" },
-        { id: "fast", label: qsTr("Fast motion"), icon: "speed" },
-        { id: "quiet", label: qsTr("Quiet motion"), icon: "slow_motion_video" }
+    readonly property var switches: [
+        { key: "notificationPolicy", label: qsTr("Do Not Disturb"), icon: "notifications_off",
+            detail: qsTr("Pause notification popups while this Scene is active"), onValue: "dnd" },
+        { key: "keepAwake", label: qsTr("Keep Awake"), icon: "bedtime_off",
+            detail: qsTr("Temporarily inhibit idle and sleep") },
+        { key: "gameMode", label: qsTr("Game Mode"), icon: "sports_esports",
+            detail: qsTr("Use the low-latency Hyprland profile") },
+        { key: "dockPolicy", label: qsTr("Hide Dock"), icon: "dock_to_bottom",
+            detail: qsTr("Keep the Dock hidden unless you reveal it"), onValue: "hide" }
     ]
     readonly property var activeMatchRule: ValoraScenes.matchingRuleFor(ValoraScenes.activeAppId)
+    readonly property string normalized: rulePattern.trim().toLowerCase()
+    readonly property bool existing: ValoraScenes.appRules.some(rule =>
+        rule.match === root.ruleMatch && rule.pattern === root.normalized)
+    readonly property bool full: !existing && ValoraScenes.appRules.length >= ValoraScenes.ruleLimit
+    readonly property bool resumable: ValoraScenes.autoSwitchEnabled && ValoraScenes.manualOverride
+    property string feedback: ""
 
-    function sceneLabel(sceneId): string {
-        const scene = root.scenes.find(item => item.id === String(sceneId ?? ""))
-        return scene ? scene.label : qsTr("Balanced")
+    function goTo(control: string): void {
+        root.tab = ["sceneAutoSwitch", "sceneRules"].includes(control) ? 1 : 0
+        list.contentY = 0
+        if (control === "sceneRules") Qt.callLater(root.focusPattern)
     }
 
-    function sceneIcon(sceneId): string {
-        const scene = root.scenes.find(item => item.id === String(sceneId ?? ""))
-        return scene ? scene.icon : "tune"
+    function focusPattern(): void {
+        const input = page.item?.patternInput
+        if (!input) return
+        input.forceActiveFocus(Qt.ShortcutFocusReason)
+        input.selectAll()
     }
 
-    function matchLabel(matchId): string {
-        const mode = root.matchChoices.find(item => item.id === String(matchId ?? ""))
-        return mode ? mode.label : qsTr("Exact appId")
-    }
-
-    function useCurrentApp(): void {
-        if (ValoraScenes.activeAppId.length > 0) {
-            root.rulePattern = ValoraScenes.activeAppId
-            root.ruleMatch = "exact"
-        }
+    function fill(rule): void {
+        root.ruleScene = rule.scene
+        root.ruleMatch = rule.match
+        root.rulePattern = rule.pattern
+        root.feedback = ""
+        list.contentY = 0
+        root.focusPattern()
     }
 
     function saveRule(): void {
-        const pattern = root.rulePattern.trim().toLowerCase()
-        if (pattern.length === 0)
+        const pattern = root.normalized
+        if (!pattern || root.full) return
+        if (!ValoraScenes.setRule(pattern, root.ruleMatch, root.ruleScene)) {
+            root.feedback = qsTr("Check the application ID.")
             return
-        if (ValoraScenes.setRule(pattern, root.ruleMatch, root.ruleScene))
-            root.rulePattern = ""
+        }
+        root.feedback = qsTr("Saved %1 · %2").arg(pattern).arg(ValoraScenes.describe(root.ruleScene).label)
+        root.rulePattern = ""
     }
 
-    function setBehaviorToggle(policyKey: string, checked: bool): void {
-        if (policyKey === "notificationPolicy")
-            ValoraScenes.setPolicyValue(root.behaviorScene, policyKey, checked ? "dnd" : "inherit")
-        else if (policyKey === "dockPolicy")
-            ValoraScenes.setPolicyValue(root.behaviorScene, policyKey, checked ? "hide" : "inherit")
-        else
-            ValoraScenes.setPolicyValue(root.behaviorScene, policyKey, checked)
+    ValoraSettingsTabs {
+        id: tabs
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(ValoraTheme.settingsWidth(root.width), 520)
+        y: 8
+        labels: [qsTr("Scene behavior"), qsTr("Application rules")]
+        currentIndex: root.tab
+        onChosen: index => {
+            root.tab = index
+            list.contentY = 0
+        }
     }
 
     Flickable {
-        id: sceneFlick
+        id: list
         anchors.fill: parent
+        anchors.topMargin: tabs.y + tabs.height + 2
         contentWidth: width
-        contentHeight: contentColumn.implicitHeight + ValoraTheme.panelPadding * 3
+        contentHeight: page.implicitHeight + 24
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        flickDeceleration: 2600
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-        ScrollBar.vertical: ScrollBar {
-            policy: ScrollBar.AsNeeded
-            width: 4
-            anchors.right: parent.right
-            anchors.rightMargin: ValoraTheme.spacingTiny
-            contentItem: Rectangle {
-                implicitWidth: 4
-                radius: 2
-                color: ValoraTheme.accent
-                opacity: 0.42
-            }
+        Loader {
+            id: page
+            y: 10
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: ValoraTheme.settingsWidth(list.width)
+            sourceComponent: root.tab === 0 ? modes : rules
         }
+    }
+
+    Component {
+        id: modes
 
         ColumnLayout {
-            id: contentColumn
+            spacing: ValoraTheme.spacing
 
-            width: Math.min(
-                Math.max(0, parent.width - (root.compactLayout ? ValoraTheme.panelPadding * 2 : 40)),
-                880
-            )
-            anchors.top: parent.top
-            anchors.topMargin: ValoraTheme.spacingLarge
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: ValoraTheme.spacingLarge
-
-            ValoraSurface {
+            ValoraSettingsSummary {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 108
-                surfaceRadius: ValoraTheme.radiusLarge
-                raised: false
-                showSheen: false
-                border.color: ValoraScenes.autoSceneActive ? ValoraTheme.accentBorder : ValoraTheme.borderFaint
-                showStateRail: true
-                stateRailColor: ValoraTheme.accent
-                stateRailOpacity: ValoraScenes.autoSceneActive ? 0.76 : 0.42
-                stateRailWidth: 3
-                stateRailLength: Math.max(38, height - ValoraTheme.panelPadding * 3)
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: ValoraTheme.panelPadding + ValoraTheme.spacingSmall
-                    anchors.rightMargin: ValoraTheme.panelPadding
-                    spacing: ValoraTheme.spacingLarge
-
-                    ValoraSurface {
-                        Layout.preferredWidth: 46
-                        Layout.preferredHeight: 46
-                        surfaceRadius: ValoraTheme.radiusSmall
-                        raised: false
-                        active: true
-                        showSheen: false
-
-                        ValoraIcon {
-                            anchors.centerIn: parent
-                            text: root.sceneIcon(ValoraScenes.activeSceneId)
-                            iconSize: 24
-                            fill: 1
-                            color: ValoraTheme.accent
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: ValoraTheme.spacingTiny
-
-                        Text {
-                            text: qsTr("Contextual Scenes")
-                            color: ValoraTheme.text
-                            font.pixelSize: 14
-                            font.weight: Font.DemiBold
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: qsTr("Scenes apply temporary runtime policies without overwriting your base Valora settings.")
-                            color: ValoraTheme.textMuted
-                            font.pixelSize: 9
-                            wrapMode: Text.WordWrap
-                            maximumLineCount: 2
-                            elide: Text.ElideRight
-                        }
-
-                        Text {
-                            text: qsTr("Selected %1 · active %2 · %3")
-                                .arg(root.sceneLabel(ValoraScenes.selectedSceneId))
-                                .arg(root.sceneLabel(ValoraScenes.activeSceneId))
-                                .arg(ValoraScenes.autoSceneActive ? qsTr("AUTO") : qsTr("MANUAL"))
-                            color: ValoraTheme.accent
-                            font.pixelSize: 8
-                            font.weight: Font.DemiBold
-                        }
-                    }
-
-                    ValoraSurface {
-                        implicitWidth: statusLabel.implicitWidth + 20
-                        implicitHeight: 28
-                        surfaceRadius: ValoraTheme.radiusSmall
-                        raised: false
-                        active: ValoraScenes.autoSceneActive
-                        showSheen: false
-                        border.color: ValoraScenes.autoSceneActive ? ValoraTheme.accentBorder : ValoraTheme.borderFaint
-
-                        Text {
-                            id: statusLabel
-                            anchors.centerIn: parent
-                            text: ValoraScenes.autoSceneActive ? qsTr("AUTO ACTIVE") : qsTr("MANUAL")
-                            color: ValoraScenes.autoSceneActive ? ValoraTheme.accent : ValoraTheme.textMuted
-                            font.pixelSize: 8
-                            font.weight: Font.DemiBold
-                        }
+                icon: ValoraScenes.describe(ValoraScenes.activeSceneId).icon
+                title: ValoraScenes.autoSceneActive
+                    ? qsTr("%1 · Automatic").arg(ValoraScenes.describe(ValoraScenes.activeSceneId).label)
+                    : qsTr("Current scene") + " · " + ValoraScenes.describe(ValoraScenes.activeSceneId).label
+                detail: ValoraScenes.policySummary(ValoraScenes.activeSceneId)
+                actions: root.resumable ? resume : null
+                Component {
+                    id: resume
+                    ValoraSettingsAction {
+                        label: qsTr("Resume automatic switching")
+                        icon: "auto_mode"
+                        onTriggered: ValoraScenes.clearManualOverride()
                     }
                 }
             }
 
-            Text {
-                Layout.leftMargin: ValoraTheme.spacingTiny
-                text: qsTr("SCENE")
-                color: ValoraTheme.textFaint
-                font.pixelSize: 9
-                font.weight: Font.DemiBold
-                font.letterSpacing: 1.1
+            ValoraSceneSwitcher {
+                Layout.fillWidth: true
+                activationSource: "settings"
+                showAutoSwitch: false
+                onChosen: sceneId => {
+                    if (ValoraScenes.editableSceneIds.includes(sceneId)) root.behaviorScene = sceneId
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: 6
+                spacing: 8
+
+                Caption {
+                    visible: list.width >= 575
+                    Layout.fillWidth: true
+                    text: qsTr("Edit without switching")
+                }
+                ValoraSettingsChoice {
+                    Layout.fillWidth: list.width < 575
+                    Layout.minimumWidth: 0
+                    model: ValoraScenes.catalog.filter(scene => ValoraScenes.editableSceneIds.includes(scene.id))
+                    currentIndex: model.findIndex(option => option.id === root.behaviorScene)
+                    Accessible.name: qsTr("Edit without switching")
+                    onActivated: index => root.behaviorScene = model[index].id
+                }
+                ValoraSettingsAction {
+                    label: qsTr("Reset defaults")
+                    icon: "restart_alt"
+                    enabled: ValoraScenes.hasPolicyOverride(root.behaviorScene)
+                    onTriggered: ValoraScenes.resetScenePolicy(root.behaviorScene)
+                }
             }
 
             GridLayout {
                 Layout.fillWidth: true
-                columns: width >= 760 ? 4 : 2
-                columnSpacing: ValoraTheme.spacing
-                rowSpacing: ValoraTheme.spacing
-
+                columns: width < 602 ? 1 : 2
+                columnSpacing: ValoraTheme.spacingSmall
+                rowSpacing: ValoraTheme.spacingSmall
                 Repeater {
-                    model: root.scenes
-
-                    delegate: ValoraSurface {
-                        id: sceneCard
+                    model: root.switches
+                    delegate: ValoraSettingsControlRow {
                         required property var modelData
-
-                        readonly property bool activeScene: ValoraScenes.activeSceneId === modelData.id
-                        readonly property bool selectedScene: ValoraScenes.selectedSceneId === modelData.id
-
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 88
-                        surfaceRadius: ValoraTheme.radiusSmall
-                        raised: false
-                        active: activeScene
-                        hovered: sceneMouse.containsMouse || activeFocus
-                        pressed: sceneMouse.pressed
-                        interactive: true
-                        showSheen: false
-                        hoverScale: 1
-                        pressedScale: 1
-                        activeFocusOnTab: true
-                        border.color: activeScene ? ValoraTheme.accentBorder
-                            : selectedScene ? ValoraTheme.borderStrong : ValoraTheme.borderFaint
-                        showStateRail: activeScene || selectedScene
-                        stateRailColor: ValoraTheme.accent
-                        stateRailOpacity: activeScene ? 0.78 : 0.38
-                        stateRailWidth: 2
-                        stateRailLength: Math.max(22, height - ValoraTheme.panelPadding * 2)
-
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: ValoraTheme.spacing
-                            spacing: ValoraTheme.spacingTiny
-
-                            RowLayout {
-                                Layout.fillWidth: true
-
-                                ValoraIcon {
-                                    text: sceneCard.modelData.icon
-                                    iconSize: 19
-                                    fill: sceneCard.activeScene ? 1 : 0
-                                    color: sceneCard.activeScene ? ValoraTheme.accent : ValoraTheme.textMuted
-                                }
-
-                                Item { Layout.fillWidth: true }
-
-                                Text {
-                                    visible: sceneCard.selectedScene
-                                    text: sceneCard.activeScene ? qsTr("ACTIVE") : qsTr("SELECTED")
-                                    color: sceneCard.activeScene ? ValoraTheme.accent : ValoraTheme.textFaint
-                                    font.pixelSize: 7
-                                    font.weight: Font.DemiBold
-                                    font.letterSpacing: 0.6
-                                }
-                            }
-
-                            Text {
-                                text: sceneCard.modelData.label
-                                color: ValoraTheme.text
-                                font.pixelSize: 11
-                                font.weight: Font.DemiBold
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: sceneCard.modelData.detail
-                                color: ValoraTheme.textMuted
-                                font.pixelSize: 8
-                                wrapMode: Text.WordWrap
-                                maximumLineCount: 2
-                                elide: Text.ElideRight
-                            }
-                        }
-
-                        MouseArea {
-                            id: sceneMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onPressed: sceneCard.forceActiveFocus()
-                            onClicked: ValoraScenes.activate(sceneCard.modelData.id, "settings")
-                        }
-
-                        Keys.onPressed: event => {
-                            if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                ValoraScenes.activate(sceneCard.modelData.id, "settings")
-                                event.accepted = true
-                            }
-                        }
+                        Layout.preferredWidth: 1
+                        Layout.minimumWidth: 0
+                        standalone: true
+                        entry: Object.assign({ type: "toggle" }, modelData)
+                        serviceBinding: ({
+                            value: root.policy[modelData.key] === (modelData.onValue ?? true),
+                            write: checked => ValoraScenes.setPolicyValue(root.behaviorScene, modelData.key,
+                                modelData.onValue ? (checked ? modelData.onValue : "inherit") : checked)
+                        })
                     }
+                }
+            }
+
+            ValoraSettingsControlRow {
+                Layout.fillWidth: true
+                standalone: true
+                entry: ({ type: "choice", key: "motionHint", icon: "animation",
+                    label: qsTr("Motion cadence"), detail: qsTr("Reduced motion always takes priority."),
+                    options: [
+                        { value: "balanced", label: qsTr("Balanced motion") },
+                        { value: "fast", label: qsTr("Fast motion") },
+                        { value: "quiet", label: qsTr("Quiet motion") }
+                    ] })
+                serviceBinding: ({
+                    value: root.policy.motionHint,
+                    write: value => ValoraScenes.setPolicyValue(root.behaviorScene, "motionHint", value)
+                })
+            }
+        }
+    }
+
+    Component {
+        id: rules
+
+        ColumnLayout {
+            readonly property alias patternInput: patternField
+            spacing: ValoraTheme.spacing
+
+            ValoraSettingsControlRow {
+                Layout.fillWidth: true
+                standalone: true
+                entry: ({ type: "toggle", key: "sceneAutoSwitch", icon: "auto_mode",
+                    label: qsTr("Automatic scene switching"),
+                    detail: qsTr("A manual choice lasts until you switch apps.") })
+                serviceBinding: ({
+                    value: ValoraScenes.autoSwitchEnabled,
+                    write: checked => ValoraScenes.setAutoSwitch(checked)
+                })
+            }
+
+            ValoraSettingsSummary {
+                Layout.fillWidth: true
+                icon: "apps"
+                title: ValoraScenes.activeAppId || qsTr("No active application")
+                detail: !ValoraScenes.activeAppId ? qsTr("Enter the Wayland application ID below.")
+                    : root.activeMatchRule
+                    ? qsTr("Matching rule · %1").arg(ValoraScenes.describe(root.activeMatchRule.scene).label)
+                    : qsTr("No scene rule matches this application")
+                actions: ValoraSettingsAction {
+                    label: qsTr("Use current app")
+                    icon: "add"
+                    enabled: !!ValoraScenes.activeAppId
+                    onTriggered: root.fill({ scene: root.ruleScene, match: "exact", pattern: ValoraScenes.activeAppId })
+                }
+            }
+
+            GridLayout {
+                id: form
+                Layout.fillWidth: true
+                columns: width < 626 ? 2 : 4
+                columnSpacing: ValoraTheme.spacingSmall
+                rowSpacing: ValoraTheme.spacingSmall
+                ValoraSettingsFilter {
+                    id: patternField
+                    Layout.columnSpan: form.columns === 2 ? 2 : 1
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    maximumLength: 180
+                    placeholderText: qsTr("Application ID")
+                    text: root.rulePattern
+                    onTextChanged: {
+                        if (text === root.rulePattern) return
+                        root.rulePattern = text
+                        root.feedback = ""
+                    }
+                    onAccepted: root.saveRule()
+                }
+                ValoraSettingsChoice {
+                    Layout.fillWidth: form.columns === 2
+                    Layout.minimumWidth: 0
+                    model: root.matchChoices
+                    currentIndex: model.findIndex(choice => choice.id === root.ruleMatch)
+                    Accessible.name: qsTr("Match mode")
+                    onActivated: index => root.ruleMatch = model[index].id
+                }
+                ValoraSettingsChoice {
+                    Layout.fillWidth: form.columns === 2
+                    Layout.minimumWidth: 0
+                    model: ValoraScenes.catalog
+                    currentIndex: model.findIndex(choice => choice.id === root.ruleScene)
+                    Accessible.name: qsTr("Scene")
+                    onActivated: index => root.ruleScene = model[index].id
+                }
+                ValoraSettingsAction {
+                    Layout.columnSpan: form.columns === 2 ? 2 : 1
+                    Layout.fillWidth: form.columns === 2
+                    enabled: !!root.normalized && !root.full
+                    label: root.existing ? qsTr("Update rule") : qsTr("Add rule")
+                    icon: root.existing ? "check" : "add"
+                    emphasized: enabled
+                    onTriggered: root.saveRule()
                 }
             }
 
             Text {
-                Layout.leftMargin: ValoraTheme.spacingTiny
-                Layout.topMargin: ValoraTheme.spacingTiny
-                text: qsTr("SCENE BEHAVIOR")
-                color: ValoraTheme.textFaint
-                font.pixelSize: 9
-                font.weight: Font.DemiBold
-                font.letterSpacing: 1.1
-            }
-
-            ValoraSurface {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 292
-                surfaceRadius: ValoraTheme.radiusLarge
-                raised: false
-                showSheen: false
-                border.color: ValoraScenes.hasPolicyOverride(root.behaviorScene) ? ValoraTheme.accentBorder : ValoraTheme.borderFaint
-                showStateRail: ValoraScenes.hasPolicyOverride(root.behaviorScene)
-                stateRailColor: ValoraTheme.accent
-                stateRailOpacity: 0.5
-                stateRailWidth: 2
-                stateRailLength: Math.max(30, height - ValoraTheme.panelPadding * 3)
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: ValoraTheme.panelPadding
-                    spacing: ValoraTheme.spacing
-
-                    RowLayout {
-                        Layout.fillWidth: true
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: ValoraTheme.spacingTiny
-
-                            Text {
-                                text: qsTr("Runtime policy")
-                                color: ValoraTheme.text
-                                font.pixelSize: 11
-                                font.weight: Font.DemiBold
-                            }
-
-                            Text {
-                                text: qsTr("Customize temporary behavior without changing your base Valora settings.")
-                                color: ValoraTheme.textMuted
-                                font.pixelSize: 8
-                            }
-                        }
-
-                        ActionButton {
-                            icon: "restart_alt"
-                            label: qsTr("Reset defaults")
-                            enabled: ValoraScenes.hasPolicyOverride(root.behaviorScene)
-                            onClicked: ValoraScenes.resetScenePolicy(root.behaviorScene)
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: ValoraTheme.spacingSmall
-
-                        Repeater {
-                            model: root.behaviorScenes
-
-                            delegate: SceneChoice {
-                                required property var modelData
-                                Layout.fillWidth: true
-                                sceneId: modelData.id
-                                label: modelData.label
-                                icon: modelData.icon
-                                selected: root.behaviorScene === modelData.id
-                                onChosen: root.behaviorScene = modelData.id
-                            }
-                        }
-                    }
-
-                    GridLayout {
-                        Layout.fillWidth: true
-                        columns: 2
-                        columnSpacing: ValoraTheme.spacingSmall
-                        rowSpacing: ValoraTheme.spacingSmall
-
-                        BehaviorToggle {
-                            Layout.fillWidth: true
-                            policyKey: "notificationPolicy"
-                            icon: "notifications_off"
-                            label: qsTr("Do Not Disturb")
-                            detail: qsTr("Pause notification popups while this Scene is active")
-                            checked: ValoraScenes.policyFor(root.behaviorScene).notificationPolicy === "dnd"
-                            onChanged: checked => root.setBehaviorToggle(policyKey, checked)
-                        }
-
-                        BehaviorToggle {
-                            Layout.fillWidth: true
-                            policyKey: "keepAwake"
-                            icon: "coffee"
-                            label: qsTr("Keep Awake")
-                            detail: qsTr("Temporarily inhibit idle and sleep")
-                            checked: Boolean(ValoraScenes.policyFor(root.behaviorScene).keepAwake)
-                            onChanged: checked => root.setBehaviorToggle(policyKey, checked)
-                        }
-
-                        BehaviorToggle {
-                            Layout.fillWidth: true
-                            policyKey: "gameMode"
-                            icon: "speed"
-                            label: qsTr("Game Mode")
-                            detail: qsTr("Use the low-latency Hyprland profile")
-                            checked: Boolean(ValoraScenes.policyFor(root.behaviorScene).gameMode)
-                            onChanged: checked => root.setBehaviorToggle(policyKey, checked)
-                        }
-
-                        BehaviorToggle {
-                            Layout.fillWidth: true
-                            policyKey: "dockPolicy"
-                            icon: "dock_to_bottom"
-                            label: qsTr("Hide Dock")
-                            detail: qsTr("Keep the Dock hidden unless you reveal it")
-                            checked: ValoraScenes.policyFor(root.behaviorScene).dockPolicy === "hide"
-                            onChanged: checked => root.setBehaviorToggle(policyKey, checked)
-                        }
-                    }
-
-                    Text {
-                        text: qsTr("Motion cadence")
-                        color: ValoraTheme.textMuted
-                        font.pixelSize: 8
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: ValoraTheme.spacingSmall
-
-                        Repeater {
-                            model: root.motionChoices
-
-                            delegate: MatchChoice {
-                                required property var modelData
-                                Layout.fillWidth: true
-                                matchId: modelData.id
-                                label: modelData.label
-                                icon: modelData.icon
-                                selected: ValoraScenes.policyFor(root.behaviorScene).motionHint === modelData.id
-                                onChosen: ValoraScenes.setPolicyValue(root.behaviorScene, "motionHint", modelData.id)
-                            }
-                        }
-                    }
-                }
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeClock
+                color: root.full ? ValoraTheme.error : ValoraTheme.textMuted
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: root.full ? qsTr("Limit reached. Remove a rule before adding another.")
+                    : root.feedback || qsTr("The first match wins. New rules go to the top.")
             }
 
-            ValoraSurface {
+            Caption {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 72
-                surfaceRadius: ValoraTheme.radiusSmall
-                raised: false
-                showSheen: false
-                border.color: ValoraTheme.borderFaint
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: ValoraTheme.panelPadding
-                    anchors.rightMargin: ValoraTheme.panelPadding
-                    spacing: ValoraTheme.spacingLarge
-
-                    ValoraIcon {
-                        text: "auto_awesome"
-                        iconSize: 20
-                        color: ValoraScenes.autoSwitchEnabled ? ValoraTheme.accent : ValoraTheme.textMuted
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: ValoraTheme.spacingTiny
-
-                        Text {
-                            text: qsTr("Automatic scene switching")
-                            color: ValoraTheme.text
-                            font.pixelSize: 11
-                            font.weight: Font.DemiBold
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: qsTr("Match the active Wayland appId against your rules. Manual choices win until the active application changes.")
-                            color: ValoraTheme.textMuted
-                            font.pixelSize: 8
-                            wrapMode: Text.WordWrap
-                            maximumLineCount: 2
-                            elide: Text.ElideRight
-                        }
-                    }
-
-                    ValoraSwitch {
-                        checked: ValoraScenes.autoSwitchEnabled
-                        onToggled: checked => ValoraScenes.setAutoSwitch(checked)
-                    }
-                }
-            }
-
-            Text {
-                Layout.leftMargin: ValoraTheme.spacingTiny
-                Layout.topMargin: ValoraTheme.spacingTiny
-                text: qsTr("ACTIVE APPLICATION")
-                color: ValoraTheme.textFaint
-                font.pixelSize: 9
-                font.weight: Font.DemiBold
-                font.letterSpacing: 1.1
-            }
-
-            ValoraSurface {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 82
-                surfaceRadius: ValoraTheme.radiusSmall
-                raised: false
-                showSheen: false
-                border.color: root.activeMatchRule ? ValoraTheme.accentBorder : ValoraTheme.borderFaint
-                showStateRail: Boolean(root.activeMatchRule)
-                stateRailColor: ValoraTheme.accent
-                stateRailOpacity: 0.56
-                stateRailWidth: 2
-                stateRailLength: Math.max(22, height - ValoraTheme.panelPadding * 2)
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: ValoraTheme.panelPadding
-                    anchors.rightMargin: ValoraTheme.panelPadding
-                    spacing: ValoraTheme.spacingLarge
-
-                    ValoraSurface {
-                        Layout.preferredWidth: 38
-                        Layout.preferredHeight: 38
-                        surfaceRadius: ValoraTheme.radiusSmall
-                        raised: false
-                        active: ValoraScenes.activeAppId.length > 0
-                        showSheen: false
-
-                        ValoraIcon {
-                            anchors.centerIn: parent
-                            text: "web_asset"
-                            iconSize: 19
-                            color: ValoraTheme.accent
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: ValoraTheme.spacingTiny
-
-                        Text {
-                            text: ValoraScenes.activeAppId.length > 0 ? ValoraScenes.activeAppId : qsTr("No active appId")
-                            color: ValoraTheme.text
-                            font.pixelSize: 10
-                            font.weight: Font.DemiBold
-                            elide: Text.ElideRight
-                        }
-
-                        Text {
-                            text: root.activeMatchRule
-                                ? qsTr("%1 · %2 rule · %3")
-                                    .arg(root.sceneLabel(root.activeMatchRule.scene))
-                                    .arg(root.matchLabel(root.activeMatchRule.match))
-                                    .arg(root.activeMatchRule.builtin ? qsTr("built-in") : qsTr("custom"))
-                                : qsTr("No scene rule matches this application")
-                            color: root.activeMatchRule ? ValoraTheme.accent : ValoraTheme.textMuted
-                            font.pixelSize: 8
-                            elide: Text.ElideRight
-                        }
-                    }
-
-                    ActionButton {
-                        icon: "add_link"
-                        label: qsTr("Use current app")
-                        enabled: ValoraScenes.activeAppId.length > 0
-                        onClicked: root.useCurrentApp()
-                    }
-                }
-            }
-
-            Text {
-                Layout.leftMargin: ValoraTheme.spacingTiny
-                Layout.topMargin: ValoraTheme.spacingTiny
-                text: qsTr("APPLICATION RULES")
-                color: ValoraTheme.textFaint
-                font.pixelSize: 9
-                font.weight: Font.DemiBold
-                font.letterSpacing: 1.1
-            }
-
-            ValoraSurface {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 205
-                surfaceRadius: ValoraTheme.radiusLarge
-                raised: false
-                showSheen: false
-                border.color: ValoraTheme.borderFaint
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: ValoraTheme.panelPadding
-                    spacing: ValoraTheme.spacingSmall
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: ValoraTheme.spacing
-
-                        ValoraSurface {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 36
-                            surfaceRadius: ValoraTheme.radiusSmall
-                            raised: false
-                            showSheen: false
-                            border.color: ruleField.activeFocus ? ValoraTheme.accentBorder : ValoraTheme.borderFaint
-
-                            TextField {
-                                id: ruleField
-                                anchors.fill: parent
-                                anchors.leftMargin: ValoraTheme.spacing
-                                anchors.rightMargin: ValoraTheme.spacing
-                                text: root.rulePattern
-                                placeholderText: qsTr("appId or match pattern")
-                                color: ValoraTheme.text
-                                placeholderTextColor: ValoraTheme.textFaint
-                                font.pixelSize: 9
-                                selectByMouse: true
-                                background: null
-                                onTextEdited: root.rulePattern = text
-                                Keys.onReturnPressed: root.saveRule()
-                                Keys.onEnterPressed: root.saveRule()
-                            }
-                        }
-
-                        ActionButton {
-                            icon: "add"
-                            label: qsTr("Add rule")
-                            emphasized: true
-                            enabled: root.rulePattern.trim().length > 0
-                            onClicked: root.saveRule()
-                        }
-                    }
-
-                    Text {
-                        text: qsTr("Match mode")
-                        color: ValoraTheme.textMuted
-                        font.pixelSize: 8
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: ValoraTheme.spacingSmall
-
-                        Repeater {
-                            model: root.matchChoices
-
-                            delegate: MatchChoice {
-                                required property var modelData
-                                Layout.fillWidth: true
-                                matchId: modelData.id
-                                label: modelData.label
-                                icon: modelData.icon
-                                selected: root.ruleMatch === modelData.id
-                                onChosen: root.ruleMatch = modelData.id
-                            }
-                        }
-                    }
-
-                    Text {
-                        text: qsTr("Switch matching applications to")
-                        color: ValoraTheme.textMuted
-                        font.pixelSize: 8
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: ValoraTheme.spacingSmall
-
-                        Repeater {
-                            model: root.scenes
-
-                            delegate: SceneChoice {
-                                required property var modelData
-                                Layout.fillWidth: true
-                                sceneId: modelData.id
-                                label: modelData.label
-                                icon: modelData.icon
-                                selected: root.ruleScene === modelData.id
-                                onChosen: root.ruleScene = modelData.id
-                            }
-                        }
-                    }
-                }
-            }
-
-            Text {
                 visible: ValoraScenes.appRules.length > 0
-                Layout.leftMargin: ValoraTheme.spacingTiny
-                text: qsTr("CUSTOM RULES")
-                color: ValoraTheme.textFaint
-                font.pixelSize: 9
-                font.weight: Font.DemiBold
-                font.letterSpacing: 1.1
+                text: qsTr("Your rules") + "  ·  " + ValoraScenes.appRules.length + " / " + ValoraScenes.ruleLimit
             }
 
             Repeater {
                 model: ValoraScenes.appRules
-
-                delegate: ValoraSurface {
-                    id: ruleCard
-                    required property var modelData
-
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 60
-                    surfaceRadius: ValoraTheme.radiusSmall
-                    raised: false
-                    showSheen: false
-                    border.color: root.activeMatchRule
-                            && root.activeMatchRule.pattern === ruleCard.modelData.pattern
-                            && root.activeMatchRule.match === ruleCard.modelData.match
-                        ? ValoraTheme.accentBorder
-                        : ValoraTheme.borderFaint
-                    showStateRail: Boolean(root.activeMatchRule
-                        && root.activeMatchRule.pattern === ruleCard.modelData.pattern
-                        && root.activeMatchRule.match === ruleCard.modelData.match)
-                    stateRailColor: ValoraTheme.accent
-                    stateRailOpacity: 0.56
-                    stateRailWidth: 2
-                    stateRailLength: Math.max(18, height - ValoraTheme.spacingLarge * 2)
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: ValoraTheme.panelPadding
-                        anchors.rightMargin: ValoraTheme.spacing
-                        spacing: ValoraTheme.spacing
-
-                        ValoraIcon {
-                            text: root.sceneIcon(ruleCard.modelData.scene)
-                            iconSize: 18
-                            color: ValoraTheme.accent
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 1
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: ruleCard.modelData.pattern
-                                color: ValoraTheme.text
-                                font.pixelSize: 10
-                                font.weight: Font.DemiBold
-                                elide: Text.ElideRight
-                            }
-
-                            Text {
-                                text: qsTr("%1 · %2").arg(root.matchLabel(ruleCard.modelData.match)).arg(root.sceneLabel(ruleCard.modelData.scene))
-                                color: ValoraTheme.textMuted
-                                font.pixelSize: 8
-                            }
-                        }
-
-                        ActionButton {
-                            icon: "delete"
-                            label: qsTr("Remove")
-                            onClicked: ValoraScenes.removeRule(ruleCard.modelData.pattern, ruleCard.modelData.match)
-                        }
-                    }
-                }
+                delegate: Rule { builtin: false }
             }
 
-            Text {
-                Layout.leftMargin: ValoraTheme.spacingTiny
-                Layout.topMargin: ValoraTheme.spacingTiny
-                text: qsTr("BUILT-IN RULES")
-                color: ValoraTheme.textFaint
-                font.pixelSize: 9
-                font.weight: Font.DemiBold
-                font.letterSpacing: 1.1
+            Caption {
+                Layout.fillWidth: true
+                text: qsTr("Built-in rules")
             }
-
             Repeater {
                 model: ValoraScenes.defaultRules()
-
-                delegate: ValoraSurface {
-                    id: builtinCard
-                    required property var modelData
-
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 56
-                    surfaceRadius: ValoraTheme.radiusSmall
-                    raised: false
-                    showSheen: false
-                    border.color: root.activeMatchRule
-                            && root.activeMatchRule.builtin
-                            && root.activeMatchRule.pattern === builtinCard.modelData.pattern
-                            && root.activeMatchRule.match === builtinCard.modelData.match
-                        ? ValoraTheme.accentBorder
-                        : ValoraTheme.borderFaint
-                    showStateRail: Boolean(root.activeMatchRule
-                        && root.activeMatchRule.builtin
-                        && root.activeMatchRule.pattern === builtinCard.modelData.pattern
-                        && root.activeMatchRule.match === builtinCard.modelData.match)
-                    stateRailColor: ValoraTheme.accent
-                    stateRailOpacity: 0.44
-                    stateRailWidth: 2
-                    stateRailLength: Math.max(18, height - ValoraTheme.spacingLarge * 2)
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: ValoraTheme.panelPadding
-                        anchors.rightMargin: ValoraTheme.panelPadding
-                        spacing: ValoraTheme.spacing
-
-                        ValoraIcon {
-                            text: "verified"
-                            iconSize: 17
-                            color: ValoraTheme.textMuted
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 1
-
-                            Text {
-                                text: builtinCard.modelData.pattern
-                                color: ValoraTheme.text
-                                font.pixelSize: 9
-                                font.weight: Font.DemiBold
-                            }
-
-                            Text {
-                                text: qsTr("%1 · %2 · protected default")
-                                    .arg(root.matchLabel(builtinCard.modelData.match))
-                                    .arg(root.sceneLabel(builtinCard.modelData.scene))
-                                color: ValoraTheme.textMuted
-                                font.pixelSize: 8
-                            }
-                        }
-                    }
-                }
+                delegate: Rule { builtin: true }
             }
         }
     }
 
-    component SceneChoice: FocusScope {
-        id: choice
-
-        required property string sceneId
-        required property string label
-        required property string icon
-        property bool selected: false
-        signal chosen()
-
-        implicitHeight: 38
-        activeFocusOnTab: true
-
-        ValoraSurface {
-            anchors.fill: parent
-            surfaceRadius: ValoraTheme.radiusSmall
-            raised: false
-            active: choice.selected
-            hovered: choiceMouse.containsMouse || choice.activeFocus
-            pressed: choiceMouse.pressed
-            interactive: true
-            transparentIdle: !choice.selected && !hovered
-            hoverScale: 1
-            pressedScale: 1
-            showSheen: false
-            border.color: choice.selected ? ValoraTheme.accentBorder : ValoraTheme.borderFaint
-
-            RowLayout {
-                anchors.centerIn: parent
-                spacing: ValoraTheme.spacingTiny
-
-                ValoraIcon {
-                    text: choice.icon
-                    iconSize: 13
-                    color: choice.selected ? ValoraTheme.accent : ValoraTheme.textMuted
-                }
-
-                Text {
-                    text: choice.label
-                    color: choice.selected ? ValoraTheme.text : ValoraTheme.textMuted
-                    font.pixelSize: 8
-                    font.weight: choice.selected ? Font.DemiBold : Font.Medium
-                }
-            }
-        }
-
-        MouseArea {
-            id: choiceMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onPressed: choice.forceActiveFocus()
-            onClicked: choice.chosen()
-        }
-
-        Keys.onPressed: event => {
-            if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                choice.chosen()
-                event.accepted = true
-            }
-        }
+    component Caption: Text {
+        font.family: ValoraTheme.interfaceFont
+        font.pixelSize: ValoraTheme.typeBody
+        font.weight: Font.DemiBold
+        color: ValoraTheme.text
+        elide: Text.ElideRight
     }
 
-    component MatchChoice: FocusScope {
-        id: choice
+    component Rule: ValoraSurface {
+        id: ruleCard
 
-        required property string matchId
-        required property string label
-        required property string icon
-        property bool selected: false
-        signal chosen()
-
-        implicitHeight: 34
-        activeFocusOnTab: true
-
-        ValoraSurface {
-            anchors.fill: parent
-            surfaceRadius: ValoraTheme.radiusSmall
-            raised: false
-            active: choice.selected
-            hovered: choiceMouse.containsMouse || choice.activeFocus
-            pressed: choiceMouse.pressed
-            interactive: true
-            transparentIdle: !choice.selected && !hovered
-            hoverScale: 1
-            pressedScale: 1
-            showSheen: false
-            border.color: choice.selected ? ValoraTheme.accentBorder : ValoraTheme.borderFaint
-
-            RowLayout {
-                anchors.centerIn: parent
-                spacing: ValoraTheme.spacingTiny
-
-                ValoraIcon {
-                    text: choice.icon
-                    iconSize: 12
-                    color: choice.selected ? ValoraTheme.accent : ValoraTheme.textMuted
-                }
-
-                Text {
-                    text: choice.label
-                    color: choice.selected ? ValoraTheme.text : ValoraTheme.textMuted
-                    font.pixelSize: 8
-                    font.weight: choice.selected ? Font.DemiBold : Font.Medium
-                }
-            }
-        }
-
-        MouseArea {
-            id: choiceMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onPressed: choice.forceActiveFocus()
-            onClicked: choice.chosen()
-        }
-
-        Keys.onPressed: event => {
-            if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                choice.chosen()
-                event.accepted = true
-            }
-        }
-    }
-
-    component BehaviorToggle: ValoraSurface {
-        id: behavior
-
-        required property string policyKey
-        required property string icon
-        required property string label
-        required property string detail
-        property bool checked: false
-        signal changed(bool checked)
-
-        Layout.preferredHeight: 56
-        surfaceRadius: ValoraTheme.radiusSmall
+        required property var modelData
+        required property bool builtin
+        readonly property var scene: ValoraScenes.describe(modelData.scene)
+        Layout.fillWidth: true
+        implicitHeight: 56
+        surfaceRadius: ValoraTheme.radius
         raised: false
         showSheen: false
-        border.color: ValoraTheme.borderFaint
+        showInnerRim: false
+        idleColor: ValoraTheme.surfaceDeep
+        idleBorderColor: ValoraTheme.borderFaint
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: ValoraTheme.spacing
-            anchors.rightMargin: ValoraTheme.spacing
-            spacing: ValoraTheme.spacingSmall
-
+            anchors.leftMargin: 14
+            anchors.rightMargin: 10
+            spacing: 8
             ValoraIcon {
-                text: behavior.icon
-                iconSize: 16
-                color: behavior.checked ? ValoraTheme.accent : ValoraTheme.textMuted
+                text: ruleCard.scene.icon
+                color: ValoraTheme.accent
+                iconSize: 18
             }
-
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 1
+                Layout.minimumWidth: 0
+                spacing: 2
 
-                Text {
-                    text: behavior.label
-                    color: ValoraTheme.text
-                    font.pixelSize: 9
-                    font.weight: Font.DemiBold
+                Caption {
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: ruleCard.modelData.pattern
                 }
-
                 Text {
                     Layout.fillWidth: true
-                    text: behavior.detail
-                    color: ValoraTheme.textFaint
-                    font.pixelSize: 7
+                    text: root.matchChoices.find(choice => choice.id === ruleCard.modelData.match)?.label
+                        + "  ·  " + ruleCard.scene.label
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeLabel
+                    color: ValoraTheme.textMuted
                     elide: Text.ElideRight
                 }
             }
-
-            ValoraSwitch {
-                checked: behavior.checked
-                onToggled: checked => behavior.changed(checked)
+            ValoraIconButton {
+                icon: ruleCard.builtin ? "content_copy" : "edit"
+                buttonSize: 32
+                Accessible.name: (ruleCard.builtin ? qsTr("Copy rule") : qsTr("Edit rule")) + " · " + ruleCard.modelData.pattern
+                onClicked: root.fill(ruleCard.modelData)
             }
-        }
-    }
-
-    component ActionButton: FocusScope {
-        id: action
-
-        required property string icon
-        required property string label
-        property bool emphasized: false
-        signal clicked()
-
-        implicitWidth: actionRow.implicitWidth + 22
-        implicitHeight: 34
-        activeFocusOnTab: enabled
-        opacity: enabled ? 1 : ValoraMotion.disabledOpacity
-
-        ValoraSurface {
-            anchors.fill: parent
-            surfaceRadius: ValoraTheme.radiusSmall
-            raised: false
-            active: action.emphasized
-            hovered: actionMouse.containsMouse || action.activeFocus
-            pressed: actionMouse.pressed
-            interactive: true
-            transparentIdle: !action.emphasized && !hovered
-            hoverScale: 1
-            pressedScale: 1
-            showSheen: false
-            border.color: action.emphasized ? ValoraTheme.accentBorder : hovered ? ValoraTheme.borderStrong : ValoraTheme.borderFaint
-
-            RowLayout {
-                id: actionRow
-                anchors.centerIn: parent
-                spacing: ValoraTheme.spacingSmall
-
-                ValoraIcon {
-                    text: action.icon
-                    iconSize: 13
-                    color: action.emphasized ? ValoraTheme.accent : ValoraTheme.textMuted
+            ValoraIconButton {
+                visible: !ruleCard.builtin
+                icon: "delete"
+                buttonSize: 32
+                emphasisColor: ValoraTheme.error
+                Accessible.name: qsTr("Remove") + " · " + ruleCard.modelData.pattern
+                onClicked: {
+                    root.feedback = ""
+                    ValoraScenes.removeRule(ruleCard.modelData.pattern, ruleCard.modelData.match)
                 }
-
-                Text {
-                    text: action.label
-                    color: action.emphasized ? ValoraTheme.text : ValoraTheme.textMuted
-                    font.pixelSize: 8
-                    font.weight: Font.DemiBold
-                }
-            }
-        }
-
-        MouseArea {
-            id: actionMouse
-            anchors.fill: parent
-            enabled: action.enabled
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onPressed: action.forceActiveFocus()
-            onClicked: action.clicked()
-        }
-
-        Keys.onPressed: event => {
-            if (action.enabled && (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
-                action.clicked()
-                event.accepted = true
             }
         }
     }

@@ -22,15 +22,7 @@ Item {
         ? mode.width + " × " + mode.height + "  ·  " + qsTr("%1 Hz").arg(Modes.formatRate(mode.rate)).replace(" ", "\u00a0")
         : qsTr("Resolution") + " · " + qsTr("Refresh rate")
 
-    readonly property string sceneName: {
-        switch (ValoraScenes.activeSceneId) {
-        case "gaming": return qsTr("Gaming")
-        case "focus": return qsTr("Focus")
-        case "work": return qsTr("Work")
-        default: return qsTr("Balanced")
-        }
-    }
-
+    readonly property string sceneName: ValoraScenes.describe(ValoraScenes.activeSceneId).label
     readonly property string sceneDetail: ValoraScenes.autoSceneActive
         ? qsTr("%1 · Automatic").arg(root.sceneName)
         : root.sceneName

@@ -9,6 +9,9 @@ ValoraSurface {
     id: root
 
     property var entry: null
+    // Explicit bindings for controls owned by a service, such as a Scene's
+    // temporary policy. Registry-backed rows continue to edit ValoraConfig.
+    property var serviceBinding: null
     property bool lastRow: false
     property bool highlighted: false
     property bool standalone: false
@@ -50,10 +53,16 @@ ValoraSurface {
     showStateRail: false
 
     readonly property var currentValue: !entry ? undefined
+        : serviceBinding ? serviceBinding.value
         : entry.style ? ValoraConfig.style[entry.key] : ValoraConfig[entry.key]
 
     function writeValue(value): void {
         if (!entry || value === root.currentValue) return
+        if (root.serviceBinding) {
+            root.serviceBinding.write(value)
+            root.edited()
+            return
+        }
         const prior = ValoraConfig.lastControlEdit
         const now = Date.now()
         const sameGesture = entry.type === "number" && prior?.key === entry.key
