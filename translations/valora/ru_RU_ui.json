@@ -1,4 +1,12 @@
 {
+  "Channel · %1": "Канал · %1",
+  "Not detected": "Не определено",
+  "Installed build is newer": "Установленная сборка новее",
+  "This channel would downgrade Valora. Choose another channel or wait for a newer build.": "В этом канале более ранняя версия. Выберите другой канал или дождитесь новой сборки.",
+  "Installing this build will restart Valora.": "После установки этой сборки Valora перезапустится.",
+  "Install main updates at startup. New packages may require permission. Later checks only report updates.": "Устанавливать обновления main при запуске. Для новых пакетов может потребоваться разрешение. В течение сеанса приходят только уведомления.",
+  "The summary includes device details. Logs are copied separately.": "Сводка содержит сведения об устройстве. Журнал копируется отдельно.",
+  "Run check": "Запустить проверку",
   "No active application": "Нет активного приложения",
   "Enter the Wayland application ID below.": "Укажите ниже идентификатор приложения Wayland.",
   "A manual choice lasts until you switch apps.": "Ручной выбор действует до смены приложения.",

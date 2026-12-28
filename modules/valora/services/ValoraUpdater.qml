@@ -15,6 +15,7 @@ Singleton {
     property bool checking: false
     property bool applying: false
     property bool updateAvailable: false
+    property bool channelOlder: false
     property string currentRevision: ""
     property string latestRevision: ""
     property string channel: "main"
@@ -32,23 +33,27 @@ Singleton {
         if (!root.preferenceReady || root.checking || root.applying) return
         root.automaticUpdates = false
         root.channel = value ? "experimental" : "main"
-        root.updateAvailable = false
-        root.latestRevision = ""
-        root.lastCheckedText = ""
         preferenceFile.setText(value ? "experimental\n" : "manual\n")
         root.checkNow(false)
     }
 
     function setAutomaticUpdates(value: bool): void {
-        if (root.channel !== "main") return
+        if (!root.preferenceReady || root.channel !== "main" || root.applying) return
         root.automaticUpdates = value
-        if (root.preferenceReady)
-            preferenceFile.setText(value ? "automatic\n" : "manual\n")
+        preferenceFile.setText(value ? "automatic\n" : "manual\n")
+    }
+
+    function invalidateCheck(): void {
+        root.updateAvailable = false
+        root.channelOlder = false
+        root.latestRevision = ""
+        root.lastCheckedText = ""
     }
 
     function checkNow(allowAutomaticApply = false): void {
-        if (checkProcess.running || root.applying)
+        if (root.checking || checkProcess.running || root.applying)
             return
+        root.invalidateCheck()
         root.autoApplyAfterCheck = allowAutomaticApply
         root.errorText = ""
         root.checking = true
@@ -56,7 +61,8 @@ Singleton {
     }
 
     function applyUpdate(): void {
-        if (root.applying || root.checking || !root.updateAvailable || root.latestRevision.length !== 40)
+        if (root.applying || root.checking || !root.updateAvailable || root.channelOlder
+                || !/^[0-9a-f]{40}$/.test(root.latestRevision))
             return
         root.errorText = ""
         root.lastApplyError = ""
@@ -80,17 +86,23 @@ Singleton {
     }
 
     function consumeCheckPayload(payload: string): void {
+        root.invalidateCheck()
         try {
             const line = String(payload ?? "").trim().split("\n").filter(value => value.trim().length > 0).pop() ?? ""
             const data = JSON.parse(line)
-            if (!data.ok) {
+            if (data.ok !== true) {
                 root.errorText = String(data.error ?? qsTr("Update check failed"))
+                return
+            }
+            if (data.channel !== root.channel || !/^[0-9a-f]{40}$/.test(String(data.latest))
+                    || typeof data.available !== "boolean" || typeof data.older !== "boolean") {
+                root.errorText = qsTr("Could not read update information")
                 return
             }
             root.currentRevision = String(data.current ?? "")
             root.latestRevision = String(data.latest ?? "")
-            root.channel = String(data.channel ?? "main")
-            root.updateAvailable = Boolean(data.available)
+            root.channelOlder = data.older
+            root.updateAvailable = data.available && !data.older && root.currentRevision !== root.latestRevision
             root.lastCheckedText = Qt.formatDateTime(new Date(), "HH:mm")
             root.errorText = ""
             root.lastApplyError = String(data.last_error ?? "")
@@ -175,10 +187,15 @@ Singleton {
             root.autoApplyAfterCheck = false
             if (exitCode !== 0 && root.errorText.length === 0)
                 root.errorText = qsTr("Update check failed")
+            if (exitCode !== 0 || root.errorText.length > 0)
+                root.invalidateCheck()
             if (exitCode === 0 && root.errorText.length === 0
                     && root.updateAvailable && root.automaticUpdates
                     && automaticApplyRequested)
-                Qt.callLater(root.applyUpdate)
+                Qt.callLater(() => {
+                    if (root.automaticUpdates && root.channel === "main")
+                        root.applyUpdate()
+                })
         }
     }
 

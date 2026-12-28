@@ -35,6 +35,7 @@ Item {
                 ? qsTr("Update needs attention")
                 : ValoraUpdater.updateAvailable
                     ? qsTr("Update available")
+                    : ValoraUpdater.channelOlder ? qsTr("Installed build is newer")
                     : ValoraUpdater.lastCheckedText.length > 0
                         ? qsTr("Up to date · %1").arg(ValoraUpdater.lastCheckedText)
                         : qsTr("Not checked yet")
@@ -216,6 +217,7 @@ Item {
 
                     SetupTile {
                         icon: ValoraUpdater.errorText.length > 0 ? "error"
+                            : ValoraUpdater.channelOlder ? "history"
                             : ValoraUpdater.updateAvailable ? "new_releases"
                             : ValoraUpdater.checking || ValoraUpdater.applying ? "sync"
                             : ValoraUpdater.lastCheckedText.length > 0 ? "verified" : "update"

@@ -132,38 +132,24 @@ done
 
 
 # Read-only hardware metadata can be much longer than its left-hand label.
-# Both specialized pages reserve label space on compact logical outputs and
-# use the same subtle Valora Flow glass material as Settings Home.
-for page in "$settings_about"; do
-  for contract in \
-    'Layout.minimumWidth: 0' \
-    'width < 600' \
-    'Math.min(180,' \
-    'showSheen: true' \
-    'showInnerRim: true' \
-    'font.pixelSize: 10'; do
-    rg -Fq "$contract" "$page" \
-      || fail "Settings hardware rows lost readable layout/material: $page / $contract"
-  done
-done
-rg -Fq 'Layout.preferredWidth: systemRow.width < 600' "$settings_about" \
-  || fail 'About hardware values can crowd their labels'
-
-
-# Multiline diagnostics and graphics update descriptions must not be
-# cropped or compete with update buttons at compact Settings widths.
+# Long hardware names must wrap in the available column. Action groups
+# use the same adaptive summary as the other Settings destinations.
 for contract in \
-  'Layout.preferredHeight: Math.max(secondary.length > 0 ? 82 : 70,' \
-  'railContents.implicitHeight + ValoraTheme.spacingSmall * 2)' \
-  'id: railContents' \
-  'showInnerRim: true' \
   'Layout.minimumWidth: 0' \
-  'font.pixelSize: 9'; do
+  'Math.min(140, systemRow.width * 0.32)' \
+  'wrapMode: Text.Wrap' \
+  'textFormat: Text.PlainText' \
+  'ValoraSettingsSummary {' \
+  'ValoraMotion.transformMotionEnabled' \
+  'ValoraTools.has("Qt/labs/lottieqt")' \
+  'visible: !player.item?.ready'; do
   rg -Fq "$contract" "$settings_about" \
-    || fail "About information rail lost adaptive content height: $contract"
+    || fail "About layout or optional Vela fallback missing: $contract"
 done
-
-
+for contract in 'columns: root.stacked ? 1 : 2' 'body.implicitHeight' 'buttons.implicitWidth'; do
+  rg -Fq "$contract" modules/valora/ValoraSettingsSummary.qml \
+    || fail "Settings summary lost responsive content layout: $contract"
+done
 
 # Control Center is a wide glass dashboard with one Quick Controls path,
 # dedicated media/activity panes and one action dock/device-picker owner.

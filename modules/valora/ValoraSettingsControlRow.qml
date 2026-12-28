@@ -216,8 +216,8 @@ ValoraSurface {
                     text: root.entry?.detail ?? ""
                     color: ValoraTheme.textMuted
                     font.pixelSize: ValoraTheme.typeClock
-                    wrapMode: Text.WordWrap
-                    maximumLineCount: 2
+                    wrapMode: Text.Wrap
+                    maximumLineCount: root.compactRow ? 4 : 3
                     elide: Text.ElideRight
                     ValoraHint { visible: rowHover.hovered && parent.truncated; text: root.entry?.detail ?? "" }
                 }

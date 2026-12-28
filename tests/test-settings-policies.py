@@ -178,3 +178,38 @@ policies = component.create()
 failure = policies.probe()
 assert failure == "", failure
 print("Scene precedence, resume, summaries, full rule lists and persistence passed")
+
+# Exercise the production updater's response parser without a network or a
+# systemd process. An older or failed channel must invalidate a prior offer.
+updater = (helpers["SOURCE"] / "services/ValoraUpdater.qml").read_text()
+source = "import QtQuick\nQtObject {\n"
+source += updater[updater.index("    id: root"):updater.index("    readonly property string preferencePath")]
+source += updater[updater.index("    function invalidateCheck"):updater.index("    function checkNow")]
+source += updater[updater.index("    function consumeCheckPayload"):updater.index("    Component.onCompleted")]
+source += """
+    function probe(): string {
+        const offer = { ok: true, channel: "main", current: "1".repeat(40),
+            latest: "2".repeat(40), available: true, older: false }
+        for (const invalid of ["malformed", { ok: false, error: "offline" },
+                Object.assign({}, offer, { channel: "experimental" }), Object.assign({}, offer, { latest: "z".repeat(40) }),
+                Object.assign({}, offer, { available: "false" })]) {
+            consumeCheckPayload(JSON.stringify(offer))
+            if (!updateAvailable || errorText || channelOlder) return "offer"
+            consumeCheckPayload(typeof invalid === "string" ? invalid : JSON.stringify(invalid))
+            if (channel !== "main" || !errorText || latestRevision || updateAvailable || lastCheckedText)
+                return "stale offer"
+        }
+        consumeCheckPayload(JSON.stringify(Object.assign({}, offer, { older: true })))
+        if (errorText || !channelOlder || updateAvailable || !lastCheckedText) return "downgrade"
+        consumeCheckPayload(JSON.stringify(Object.assign({}, offer, { latest: offer.current })))
+        if (errorText || channelOlder || updateAvailable) return "unchanged revision"
+        return ""
+    }
+}"""
+component = QQmlComponent(engine)
+component.setData(source.encode(), QUrl())
+assert component.isReady(), component.errorString()
+updater_probe = component.create()
+failure = updater_probe.probe()
+assert failure == "", failure
+print("Updater channel, stale checks, malformed revisions and downgrade guards passed")
