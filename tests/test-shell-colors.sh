@@ -36,7 +36,8 @@ QtObject {
     property var panelMotionEnabled: 0
     property bool panelTransformEnabled: false
     property int panelEnterDuration: 0
-    property var transformMotionEnabled: 0
+    property bool conserving: false
+    readonly property bool transformMotionEnabled: enabled && !conserving
 }
 QML
 cat > qs/modules/valora/config/ValoraConfig.qml <<'QML'
@@ -144,7 +145,12 @@ Item {
     ValoraMaterialYouEditor { id: editor; width: 750; height: 700 }
     ValoraWallpaperStudio { id: wallpapers; width: 680; height: 700 }
     ValoraShellColors { id: narrow; width: 320; height: implicitHeight }
-    function check(ok, label) { if (!ok) throw Error(label) }
+    function check(ok, label) {
+        if (ok) return
+        console.error(label)
+        Qt.exit(1)
+        throw Error(label)
+    }
     function checkForegrounds() {
         const theme = ValoraTheme
         for (const role of ["Accent", "AccentSecondary", "AccentBlue", "Background",
@@ -174,6 +180,10 @@ Item {
         ValoraPerformance.gameModeActive = true
         check(!clock.animating, "game mode")
         ValoraPerformance.gameModeActive = false
+        ValoraMotion.conserving = true
+        check(!clock.animating, "battery saver")
+        ValoraMotion.conserving = false
+        check(clock.animating, "resume after battery saver")
         ValoraMotion.enabled = false
         check(!clock.animating, "motion disabled")
         check(horizontal.gradient.orientation === Gradient.Horizontal && vertical.gradient.orientation === Gradient.Vertical, "axis")
