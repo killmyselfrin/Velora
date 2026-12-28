@@ -28,3 +28,12 @@ function sample(data, ddc) {
 function internalPanel(output) {
     return /^(eDP|LVDS|DSI)(?:-\d+)*$/i.test(output)
 }
+
+// No location lookup. The saved target remains unchanged in automatic mode.
+// Use the full filter from 20:00 to 06:00, with two-hour ramps at each end.
+function kelvin(target, automatic, minuteOfDay) {
+    const wanted = Math.round(Math.max(1000, Math.min(10000, Number(target) || 5000)))
+    if (!automatic) return wanted
+    const night = Math.min(1, Math.max(0, (480 - minuteOfDay) / 120, (minuteOfDay - 1080) / 120))
+    return Math.round(6500 + (wanted - 6500) * (0.3 + 0.7 * night))
+}

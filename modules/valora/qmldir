@@ -92,6 +92,7 @@ ValoraSettings 1.0 ValoraSettings.qml
 ValoraSettingsDepth 1.0 ValoraSettingsDepth.qml
 ValoraSettingsOpening 1.0 ValoraSettingsOpening.qml
 ValoraDisplaySettings 1.0 ValoraDisplaySettings.qml
+ValoraDisplayColorSettings 1.0 ValoraDisplayColorSettings.qml
 ValoraIntro 1.0 ValoraIntro.qml
 ValoraNewYearCelebration 1.0 ValoraNewYearCelebration.qml
 ValoraLanguageWelcome 1.0 ValoraLanguageWelcome.qml

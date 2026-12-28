@@ -17,12 +17,12 @@ QtObject {
         { key: "desktop", name: qsTr("Workspaces"), icon: "view_quilt", group: qsTr("DESKTOP"), subtitle: qsTr("Number of desktops and overview grid"), source: "ValoraSettingsSectionPage.qml" },
         { key: "widgets", name: qsTr("Widgets"), icon: "widgets", group: qsTr("DESKTOP"), subtitle: qsTr("Choose widgets and arrange them on the desktop"), source: "ValoraWidgetStudio.qml" },
         { key: "weather", name: qsTr("Weather"), icon: "partly_cloudy_day", group: qsTr("DESKTOP"), subtitle: qsTr("Location, temperature and refresh interval"), source: "ValoraSettingsSectionPage.qml" },
-        { key: "displays", name: qsTr("Displays"), icon: "monitor", group: qsTr("DESKTOP"), subtitle: qsTr("Resolution, refresh rate, scale and multi-monitor layout"), source: "ValoraDisplaySettings.qml" },
+        { key: "displays", name: qsTr("Displays"), icon: "monitor", group: qsTr("DESKTOP"), subtitle: qsTr("Layout, refresh rate, brightness and night light"), source: "ValoraDisplaySettings.qml" },
         { key: "bar", name: qsTr("Bar & Dock"), icon: "dock_to_bottom", group: qsTr("SHELL"), subtitle: qsTr("Position, modules and visibility"), source: "ValoraSettingsSectionPage.qml" },
         { key: "quick", name: qsTr("Quick Controls"), icon: "instant_mix", group: qsTr("SHELL"), subtitle: qsTr("Sliders and tiles in Control Center"), source: "ValoraSettingsSectionPage.qml" },
         { key: "notifications", name: qsTr("Notifications"), icon: "notifications", group: qsTr("SHELL"), subtitle: qsTr("Notification cards and interface sounds"), source: "ValoraSettingsSectionPage.qml" },
         { key: "launcher", name: qsTr("Launcher"), icon: "search", group: qsTr("SHELL"), subtitle: qsTr("Search results and pinned apps"), source: "ValoraSettingsSectionPage.qml" },
-        { key: "general", name: qsTr("Sound & media"), icon: "volume_up", group: qsTr("SHELL"), subtitle: qsTr("Playback controls, on-screen indicators and night light"), source: "ValoraSettingsSectionPage.qml" },
+        { key: "general", name: qsTr("Sound & media"), icon: "volume_up", group: qsTr("SHELL"), subtitle: qsTr("Audio devices, playback controls and on-screen indicators"), source: "ValoraSettingsSectionPage.qml" },
         { key: "screenshot", name: qsTr("Screen capture"), keywords: "screenshots снимки скриншот скриншоты", icon: "screenshot", group: qsTr("SHELL"), subtitle: qsTr("Screenshots, video and system audio"), source: "ValoraSettingsSectionPage.qml" },
         { key: "scenes", name: qsTr("Scenes"), icon: "tune", group: qsTr("SHELL"), subtitle: qsTr("Context-aware modes and application rules"), source: "ValoraSettingsScenes.qml" },
         { key: "preferences", name: qsTr("Keyboard & Motion"), icon: "keyboard", group: qsTr("SYSTEM"), subtitle: qsTr("Shortcuts, application bindings and animation behavior"), source: "ValoraSettingsPreferences.qml" },
@@ -187,13 +187,11 @@ QtObject {
             ]
         },
         general: {
-            title: qsTr("Playback & display feedback"),
+            title: qsTr("Playback & indicators"),
             entries: [
                 { type: "toggle", key: "contextIslandEnabled", label: qsTr("Context Island"), detail: qsTr("Show live media, privacy and active-window context") },
                 { type: "toggle", key: "mediaOverlayEnabled", label: qsTr("Media overlay"), detail: qsTr("Show playback controls over the desktop") },
-                { type: "number", key: "osdTimeout", unit: qsTr("ms"), label: qsTr("OSD timeout"), detail: qsTr("Milliseconds before the native OSD closes"), min: 250, max: 10000, step: 250 },
-                { type: "number", key: "colorTemperature", unit: "K", label: qsTr("Night temperature"), detail: qsTr("Target color temperature in Kelvin"), min: 1000, max: 10000, step: 250 },
-                { type: "toggle", key: "nightLightAutomatic", label: qsTr("Automatic night light"), detail: qsTr("Adjust screen warmth automatically") }
+                { type: "number", key: "osdTimeout", unit: qsTr("ms"), label: qsTr("OSD timeout"), detail: qsTr("Milliseconds before the native OSD closes"), min: 250, max: 10000, step: 250 }
             ]
         },
         bar: {
@@ -277,6 +275,11 @@ QtObject {
         }
     })
 
+    readonly property var nightRows: [
+        { type: "toggle", key: "nightLightAutomatic", label: qsTr("Automatic night light"), detail: qsTr("Full strength from 20:00 to 06:00, with gradual changes at dawn and dusk."), icon: "night_sight_auto" },
+        { type: "number", key: "colorTemperature", unit: "K", label: qsTr("Night temperature"), detail: qsTr("Lower values are warmer"), min: 1000, max: 10000, step: 250, icon: "thermostat" }
+    ]
+
     readonly property var geometryRows: [
         { type: "number", style: true, key: "radiusScale", icon: "rounded_corner", label: qsTr("Corner radius"), detail: qsTr("Global roundness without changing layout"), min: 0.7, max: 1.4, step: 0.05, unit: "percent" },
         { type: "number", style: true, key: "densityScale", icon: "density_medium", label: qsTr("Interface density"), detail: qsTr("Compact or airy shared spacing"), min: 0.82, max: 1.18, step: 0.03, unit: "percent" },
@@ -326,6 +329,12 @@ QtObject {
         { section: "interface", key: "fish", label: qsTr("Fish terminal theme"), detail: "Valora Nocturne", icon: "terminal" },
         { section: "interface", key: "appTransparency", label: qsTr("App transparency"), detail: qsTr("Appearance"), description: "window opacity transparency app class Hyprland прозрачность окон приложений", icon: "opacity" },
         { section: "displays", key: "refreshRate", label: qsTr("Refresh rate"), detail: qsTr("Displays"), description: "hz герц герцовка частота обновления", icon: "speed" },
+        { section: "displays", key: "displayScale", label: qsTr("Display scale"), detail: qsTr("Displays"), keywords: "размер масштаб dpi", icon: "zoom_in" },
+        { section: "displays", key: "rotation", label: qsTr("Rotation"), detail: qsTr("Displays"), keywords: "поворот orientation", icon: "screen_rotation" },
+        { section: "displays", key: "adaptiveSync", label: qsTr("Adaptive sync (VRR)"), detail: qsTr("Displays"), keywords: "частота кадры sync", icon: "sync" },
+        { section: "displays", key: "colorDepth", label: qsTr("Color depth"), detail: qsTr("Displays"), keywords: "глубина цвета 10 bit", icon: "palette" },
+        { section: "displays", key: "displayBrightness", label: qsTr("Display brightness"), detail: qsTr("Displays"), keywords: "яркость brightnessctl ddc", icon: "brightness_6" },
+        { section: "displays", key: "nightLightEnabled", label: qsTr("Night light"), detail: qsTr("Displays"), keywords: "hyprsunset синий ночной свет", icon: "nightlight" },
         { section: "displays", key: "resolution", label: qsTr("Resolution"), detail: qsTr("Displays"), description: "display resolution разрешение экрана", icon: "aspect_ratio" },
         { section: "bar", key: "barChromaticFlow", label: qsTr("Wallpaper gradient"), detail: qsTr("Panel") },
         { section: "bar", key: "barHeight", label: qsTr("Bar height"), detail: qsTr("Panel") },
@@ -382,6 +391,8 @@ QtObject {
         const pageKey = root.pages[index].key
         if (explicitControl === "wallpaperAdaptiveTheme" && ["interface", "wallpapers"].includes(pageKey))
             return { page: "themes", control: explicitControl }
+        if (pageKey === "general" && root.nightRows.some(row => row.key === explicitControl))
+            return { page: "displays", control: explicitControl }
         if (pageKey === "desktop" && root.sectionSchemas.wallpapers.entries.some(entry => entry.key === explicitControl))
             return { page: "wallpapers", control: explicitControl }
         if (pageKey === "interface" && explicitControl) {
@@ -443,6 +454,8 @@ QtObject {
 
     function searchEntries(): var {
         const result = root.searchOnlyEntries.slice()
+        for (const row of root.nightRows)
+            result.push({ section: "displays", key: row.key, label: row.label, detail: qsTr("Displays"), icon: row.icon })
         for (const row of root.materialRows)
             result.push({ section: "interface", key: row.key, label: row.label, detail: qsTr("Materials"),
                 keywords: row.keywords ?? "", icon: "layers" })

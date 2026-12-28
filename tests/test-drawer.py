@@ -132,6 +132,10 @@ with tempfile.TemporaryDirectory() as tmp:
         function compositeValue(s) { return 0.5 }
         property real gamma: 100
         property bool temperatureActive: false
+        property int activeKelvin: 0
+        property bool nightLightAvailable: true
+        property bool temperatureBusy: false
+        property string temperatureError: ""
     """)
     singleton(services, "ValoraAudio", """
         property bool muted: false

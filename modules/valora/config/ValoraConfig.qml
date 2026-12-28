@@ -160,6 +160,7 @@ Singleton {
     property int osdTimeout: 1000
 
     property int colorTemperature: 5000
+    property bool nightLightEnabled: false
     property bool nightLightAutomatic: true
 
     property string networkCommand: "nm-connection-editor"
@@ -888,6 +889,7 @@ Singleton {
             },
             display: {
                 colorTemperature: root.colorTemperature,
+                nightEnabled: root.nightLightEnabled,
                 nightAutomatic: root.nightLightAutomatic
             },
             apps: {
@@ -1129,6 +1131,7 @@ Singleton {
         root.assignIfPresent(osd, "timeout", value => root.osdTimeout = Math.max(250, Math.min(10000, Number(value) || 1000)))
 
         root.assignIfPresent(display, "colorTemperature", value => root.colorTemperature = Math.max(1000, Math.min(10000, Number(value) || 5000)))
+        root.assignIfPresent(display, "nightEnabled", value => root.nightLightEnabled = value === true)
         root.assignIfPresent(display, "nightAutomatic", value => root.nightLightAutomatic = Boolean(value))
 
         root.appTransparency = AppTransparency.sanitize(apps.transparency)
@@ -1344,6 +1347,7 @@ Singleton {
     onUiSoundVolumeChanged: scheduleSave()
     onOsdTimeoutChanged: scheduleSave()
     onColorTemperatureChanged: scheduleSave()
+    onNightLightEnabledChanged: scheduleSave()
     onNightLightAutomaticChanged: scheduleSave()
     onNetworkCommandChanged: scheduleSave()
     onNetworkEthernetCommandChanged: scheduleSave()

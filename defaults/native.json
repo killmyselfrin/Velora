@@ -169,6 +169,7 @@
   },
   "display": {
     "colorTemperature": 5000,
+    "nightEnabled": false,
     "nightAutomatic": true
   },
   "apps": {

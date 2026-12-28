@@ -60,7 +60,7 @@ Singleton {
     function load(): void {
         if (!ValoraTools.ready) return
         rescan.restart()
-        if (root.nightLightAvailable) root.fetchTemperatureState()
+        if (root.nightLightAvailable) root.restoreColor()
         else root.temperatureActive = false
     }
 
@@ -87,18 +87,35 @@ Singleton {
         root.monitors[index].initialize()
     }
 
-    function setGamma(value: real): void {
-        if (!root.nightLightAvailable) return
-        root.gamma = Math.round(Math.max(root.gammaLowerLimit, Math.min(100, value)))
-        root.ensureHyprsunset()
-        Quickshell.execDetached(["hyprctl", "hyprsunset", "gamma", String(root.gamma)])
+    property int activeKelvin: 0
+    property int confirmedGamma: 100
+    property int pendingGamma: 0
+    property int pendingKelvin: -1
+    property string temperatureError: ""
+    property bool restoredColor: false
+    readonly property bool temperatureBusy: pendingKelvin >= 0
+        || (worker.running && (worker.job === "temperature" || worker.job === "identity"))
+
+    function targetKelvin(): int {
+        const now = new Date()
+        return Brightness.kelvin(root.colorTemperature, ValoraConfig.nightLightAutomatic,
+            now.getHours() * 60 + now.getMinutes())
     }
 
-    function ensureHyprsunset(): void {
-        Quickshell.execDetached([
-            "bash", "-c",
-            "pidof hyprsunset >/dev/null 2>&1 || (hyprsunset >/dev/null 2>&1 & disown)"
-        ])
+    function restoreColor(): void {
+        if (!ValoraConfig.ready || !root.nightLightAvailable) return
+        if (!root.restoredColor && ValoraConfig.nightLightEnabled)
+            root.enableTemperature()
+        else
+            root.fetchTemperatureState()
+        root.restoredColor = true
+    }
+
+    function setGamma(value: real): void {
+        if (!root.nightLightAvailable || !Number.isFinite(value)) return
+        root.gamma = Math.round(Math.max(root.gammaLowerLimit, Math.min(100, value)))
+        root.pendingGamma = root.gamma
+        root.pumpColor()
     }
 
     function enableTemperature(): void {
@@ -106,14 +123,17 @@ Singleton {
             ValoraNotifications.transientMessage(qsTr("Night light"), qsTr("Install hyprsunset to adjust screen warmth."))
             return
         }
-        root.ensureHyprsunset()
-        Quickshell.execDetached(["hyprctl", "hyprsunset", "temperature", String(root.colorTemperature)])
-        root.temperatureActive = true
+        root.pendingKelvin = root.targetKelvin()
+        root.pumpColor()
     }
 
     function disableTemperature(): void {
-        Quickshell.execDetached(["hyprctl", "hyprsunset", "identity"])
-        root.temperatureActive = false
+        if (!root.nightLightAvailable) {
+            ValoraConfig.nightLightEnabled = false
+            return
+        }
+        root.pendingKelvin = 0
+        root.pumpColor()
     }
 
     function toggleTemperature(): void {
@@ -124,7 +144,23 @@ Singleton {
     }
 
     function fetchTemperatureState(): void {
-        temperatureProbe.exec(["hyprctl", "hyprsunset", "temperature"])
+        if (!worker.running && root.nightLightAvailable && !root.temperatureBusy)
+            worker.start("status", 0)
+    }
+
+    // One writer for gamma and temperature. A cold daemon cannot race the
+    // first request, and dragging a slider leaves only the last value queued.
+    function pumpColor(): void {
+        if (worker.running) return
+        if (root.pendingKelvin >= 0) {
+            const value = root.pendingKelvin
+            root.pendingKelvin = -1
+            worker.start(value ? "temperature" : "identity", value)
+        } else if (root.pendingGamma > 0) {
+            const value = root.pendingGamma
+            root.pendingGamma = 0
+            worker.start("gamma", value)
+        }
     }
 
     function setComposite(screen: ShellScreen, value: real): void {
@@ -162,10 +198,9 @@ Singleton {
     Connections {
         target: ValoraConfig
 
-        function onColorTemperatureChanged(): void {
-            if (root.temperatureActive)
-                root.enableTemperature()
-        }
+        function onReadyChanged(): void { if (ValoraConfig.ready) root.restoreColor() }
+        function onColorTemperatureChanged(): void { updateTarget.restart() }
+        function onNightLightAutomaticChanged(): void { updateTarget.restart() }
     }
 
     Process {
@@ -197,27 +232,67 @@ Singleton {
         onExited: root.initializeMonitor(0)
     }
 
-    Process {
-        id: temperatureProbe
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const output = text.trim()
-                root.temperatureActive = output.length > 0
-                    && !output.startsWith("Couldn't")
-                    && output !== "6500"
-            }
+    Timer {
+        id: updateTarget
+        interval: 130
+        onTriggered: {
+            if (root.nightLightAvailable && ValoraConfig.ready && ValoraConfig.nightLightEnabled
+                    && root.temperatureActive && root.activeKelvin !== root.targetKelvin())
+                root.enableTemperature()
         }
     }
 
-    // Valora updates temperatureActive immediately for its own actions. This
-    // slow snapshot only repairs state changed externally, so it does not need
-    // to wake hyprctl every ten seconds while the desktop is idle.
+    Process {
+        id: worker
+        property string job: ""
+        property var response: null
+
+        function start(action: string, value: int): void {
+            job = action
+            response = null
+            const args = ["python3", Quickshell.shellPath("scripts/display-color.py"), action]
+            if (value) args.push(String(value))
+            exec(args)
+        }
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { worker.response = JSON.parse(text) }
+                catch (error) { worker.response = null }
+            }
+        }
+        stderr: StdioCollector {}
+        onExited: code => {
+            const state = worker.response
+            if (code !== 0 || !state) {
+                if (job === "gamma" && !root.pendingGamma) root.gamma = root.confirmedGamma
+                if (job !== "status") {
+                    root.temperatureError = qsTr("Display adjustment failed. Check that hyprsunset can connect to Hyprland.")
+                    ValoraNotifications.transientMessage(qsTr("Displays"), root.temperatureError)
+                }
+            } else if (job === "gamma") {
+                root.confirmedGamma = state.gamma
+            } else {
+                if (state.active !== null) root.temperatureActive = state.active === true
+                root.activeKelvin = root.temperatureActive ? Number(state.temperature ?? 0) : 0
+                if (job !== "status") {
+                    root.temperatureError = ""
+                    ValoraConfig.nightLightEnabled = root.temperatureActive
+                }
+            }
+            Qt.callLater(root.pumpColor)
+        }
+    }
+
+    // No automatic writes to externally enabled filters. Do not fork a
+    // process at every tick when the target is stable or the filter is off.
     Timer {
         interval: 60000
         repeat: true
-        running: root.nightLightAvailable
-        onTriggered: root.fetchTemperatureState()
+        running: root.nightLightAvailable && root.temperatureActive && ValoraConfig.nightLightEnabled
+            && ValoraConfig.nightLightAutomatic && !root.temperatureError
+        onTriggered: if (!root.temperatureBusy && root.activeKelvin !== root.targetKelvin())
+            root.enableTemperature()
     }
 
     component BrightnessMonitor: QtObject {
@@ -268,8 +343,8 @@ Singleton {
                 const rawValue = Math.max(1, Math.round(brightness * rawMaxBrightness))
                 setProcess.exec(["ddcutil", "-b", busNum, "setvcp", "10", String(rawValue)])
             } else {
-                const percent = Math.max(1, Math.round(brightness * 100))
-                setProcess.exec(["brightnessctl", "--class", "backlight", "set", `${percent}%`, "--quiet"])
+                const rawValue = Math.max(1, Math.round(brightness * rawMaxBrightness))
+                setProcess.exec(["brightnessctl", "--class", "backlight", "set", String(rawValue), "--quiet"])
             }
         }
 
