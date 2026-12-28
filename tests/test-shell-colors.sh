@@ -7,7 +7,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 mkdir -p qs/modules/valora/{config,services}
-cp "$src"/Valora{ShellColors,MaterialYouEditor,WallpaperStudio,WallpaperHero,Slider,Theme,Surface,Icon,IconButton,BarFlow,BarChromaticWash}.qml "$src/ValoraColor.js" .
+cp "$src"/Valora{ShellColors,MaterialYouEditor,WallpaperStudio,WallpaperTransitions,WallpaperHero,Slider,Theme,Surface,Icon,IconButton,BarFlow,BarChromaticWash}.qml "$src/ValoraColor.js" .
 cp "$src"/Valora{SettingsPageRegistry,SettingsControlRow,SettingsChoice,SettingsFilter,SettingsAction,SettingsTabs,SettingsSearch,SettingsRouter,DesktopWidgetRegistry,Switch,Divider,Hint}.qml .
 cat > ValoraState.qml <<'QML'
 pragma Singleton
@@ -55,6 +55,7 @@ QtObject {
     property color wallpaperFlowColorA: "#ff0000"
     property color wallpaperFlowColorB: "#00ff00"
     property string wallpaperPath: ""
+    function wallpaperPathForScreen(name) {return wallpaperPath}
     property var wallpaperCollections: []
     property string wallpaperTransitionMode: "random"
     property string wallpaperTransitionEffect: "fade"
@@ -141,7 +142,7 @@ Item {
         ValoraBarChromaticWash { id: vertical; flow: clock; vertical: true }
     }
     ValoraMaterialYouEditor { id: editor; width: 750; height: 700 }
-    ValoraWallpaperStudio { width: 680; height: 700 }
+    ValoraWallpaperStudio { id: wallpapers; width: 680; height: 700 }
     ValoraShellColors { id: narrow; width: 320; height: implicitHeight }
     function check(ok, label) { if (!ok) throw Error(label) }
     function checkForegrounds() {
@@ -223,6 +224,10 @@ Item {
         checkForegrounds()
         editor.setRoleColor("on_primary", "#dceefd")
         check(String(ValoraTheme.onAccent) === "#dceefd", "readable manual foreground was discarded")
+        wallpapers.goTo("wallpaperTransitionDuration")
+        check(wallpapers.transitions && wallpapers.transitionEffects.length === 22, "transition library")
+        wallpapers.selectEffect("wave")
+        check(ValoraConfig.wallpaperTransitionEffect === "wave" && ValoraConfig.wallpaperTransitionMode === "custom", "choice")
         console.log("PASS shell colors")
         Qt.quit()
     }

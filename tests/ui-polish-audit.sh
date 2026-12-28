@@ -637,26 +637,17 @@ if rg -n 'property bool active:[[:space:]]*false' \
   fail 'reusable system surfaces reintroduced an active-property collision'
 fi
 
-# Wallpaper Studio and Selector must use the shared typography scale.
-for wallpaper_ui in "$wallpaper_studio" "$wallpaper_selector"; do
-  if rg -n 'font\\.pixelSize:[[:space:]]*[0-9]+' "$wallpaper_ui"; then
+# Require the shared typography scale and legible text in both editors.
+for wallpaper_ui in "$wallpaper_studio" "$wallpaper_selector" modules/valora/ValoraWallpaperTransitions.qml; do
+  if rg -n 'font\.pixelSize:[[:space:]]*[0-9]+' "$wallpaper_ui"; then
     fail "Wallpaper UI reintroduced hard-coded font sizes: $wallpaper_ui"
   fi
-  for role in typeTiny typeMicro typeCaption; do
+  roles=(typeBody typeClock)
+  if [[ $wallpaper_ui == "$wallpaper_selector" ]]; then roles=(typeTiny typeMicro typeCaption typeTitle); fi
+  for role in "${roles[@]}"; do
     rg -Fq "ValoraTheme.$role" "$wallpaper_ui" \
       || fail "Wallpaper UI no longer consumes shared typography role $role: $wallpaper_ui"
   done
-done
-rg -Fq 'ValoraTheme.typeTitle' "$wallpaper_selector" \
-  || fail 'Wallpaper Selector lost its shared page-title role'
-
-
-if rg -n 'font\\.pixelSize:[[:space:]]*[0-9]+' "$wallpaper_studio"; then
-  fail 'Wallpaper Studio reintroduced hard-coded font sizes'
-fi
-for role in typeTiny typeMicro typeCaption; do
-  rg -Fq "ValoraTheme.$role" "$wallpaper_studio" \
-    || fail "Wallpaper Studio no longer consumes shared typography role: $role"
 done
 
 # Device Picker and quick-control state semantics.

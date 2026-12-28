@@ -44,7 +44,7 @@ ValoraSurface {
                 id: preview
                 anchors.fill: parent
                 source: root.previewSource
-                sourceSize: Qt.size(1440, 620)
+                sourceSize.width: 1080
                 asynchronous: true
                 cache: true
                 smooth: true
@@ -112,7 +112,8 @@ ValoraSurface {
                 Text {
                     text: root.video ? qsTr("Video wallpaper") : qsTr("Wallpaper")
                     color: ValoraTheme.textMuted
-                    font.pixelSize: ValoraTheme.typeCaption
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeClock
                 }
 
                 Text {
@@ -121,6 +122,7 @@ ValoraSurface {
                     text: root.wallpaperName.length ? root.wallpaperName : qsTr("No wallpaper selected")
                     textFormat: Text.PlainText
                     color: ValoraTheme.text
+                    font.family: ValoraTheme.interfaceFont
                     font.pixelSize: ValoraTheme.typeTitle
                     font.weight: Font.DemiBold
                     elide: Text.ElideMiddle
@@ -133,84 +135,26 @@ ValoraSurface {
                 Layout.alignment: root.compact ? Qt.AlignLeft : Qt.AlignRight
                 spacing: ValoraTheme.spacingSmall
 
-                HeroAction {
+                ValoraSettingsAction {
                     objectName: "chooseWallpaper"
                     Layout.fillWidth: root.compact
-                    primary: true
+                    Layout.minimumWidth: 0
+                    emphasized: true
                     icon: "wallpaper"
                     label: qsTr("Select wallpaper")
                     onTriggered: root.chooseRequested()
                 }
 
-                HeroAction {
+                ValoraSettingsAction {
                     objectName: "editMaterialYou"
                     Layout.fillWidth: root.compact
+                    Layout.minimumWidth: 0
                     icon: "palette"
                     label: qsTr("Material You")
-                    accessibleLabel: qsTr("Edit Material You colors")
+                    Accessible.name: qsTr("Edit Material You colors")
                     onTriggered: root.editColorsRequested()
                 }
             }
-        }
-    }
-
-    component HeroAction: ValoraSurface {
-        id: button
-        required property string label
-        required property string icon
-        property string accessibleLabel: label
-        property bool primary: false
-        signal triggered()
-
-        implicitWidth: Math.min(218, Math.max(104, actionLabel.implicitWidth + 44))
-        implicitHeight: 36
-        Layout.minimumWidth: 40
-        Layout.preferredWidth: implicitWidth
-        Layout.preferredHeight: implicitHeight
-        surfaceRadius: ValoraTheme.radius
-        active: primary
-        activeColor: ValoraTheme.accent
-        activeBorderColor: "transparent"
-        showSheen: false
-        interactive: true
-        hovered: pointer.containsMouse || activeFocus
-        pressed: pointer.pressed
-        activeFocusOnTab: true
-        Accessible.role: Accessible.Button
-        Accessible.name: accessibleLabel
-        Accessible.onPressAction: triggered()
-        Keys.onReturnPressed: triggered()
-        Keys.onSpacePressed: triggered()
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 8
-            anchors.rightMargin: 8
-            spacing: 5
-            ValoraIcon {
-                text: button.icon
-                iconSize: 15
-                color: button.primary ? ValoraTheme.onAccent : ValoraTheme.accent
-            }
-            Text {
-                id: actionLabel
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                text: button.label
-                elide: Text.ElideRight
-                color: button.primary ? ValoraTheme.onAccent : ValoraTheme.text
-                font.pixelSize: ValoraTheme.typeLabel
-                font.weight: Font.DemiBold
-            }
-        }
-
-        MouseArea {
-            id: pointer
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onPressed: button.forceActiveFocus()
-            onClicked: button.triggered()
         }
     }
 }

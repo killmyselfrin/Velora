@@ -164,6 +164,7 @@ ValoraNotificationPopup 1.0 ValoraNotificationPopup.qml
 ValoraDayPanel 1.0 ValoraDayPanel.qml
 ValoraWallpaperSelector 1.0 ValoraWallpaperSelector.qml
 ValoraWallpaperTransitionEffect 1.0 ValoraWallpaperTransitionEffect.qml
+ValoraWallpaperTransitions 1.0 ValoraWallpaperTransitions.qml
 ValoraWallpaperStudio 1.0 ValoraWallpaperStudio.qml
 ValoraWallpaperHero 1.0 ValoraWallpaperHero.qml
 ValoraWallpaperCinema 1.0 ValoraWallpaperCinema.qml

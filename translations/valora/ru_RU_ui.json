@@ -1,4 +1,9 @@
 {
+  "Random transitions": "Случайные переходы",
+  "Replay transition": "Повторить переход",
+  "Select one effect to use it for every wallpaper.": "Выберите эффект, чтобы использовать его при каждой смене обоев.",
+  "Selected transition": "Выбранный переход",
+  "Transitions are paused. Check motion settings and duration.": "Переходы приостановлены. Проверьте анимации и длительность.",
   "Status": "Состояния",
   "%1 · Text contrast %2 to 1": "%1 · Контраст текста %2 к 1",
   "Confirm reset": "Подтвердить сброс",

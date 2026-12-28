@@ -11,38 +11,38 @@ import qs.modules.valora.services
 Item {
     id: root
 
-    readonly property string currentPath: ValoraConfig.wallpaperPath.length > 0
-        ? ValoraConfig.wallpaperPath : ValoraPaths.defaultWallpaperPath
+    property string outputName: ""
+    readonly property string currentPath: ValoraConfig.wallpaperPathForScreen(root.outputName) || ValoraPaths.defaultWallpaperPath
     readonly property bool currentIsVideo: ValoraWallpapers.isVideo(root.currentPath)
     readonly property string currentPreviewSource: root.currentIsVideo
         ? ValoraWallpapers.generatedVideoPosterUrl(root.currentPath)
         : ValoraPaths.fileUrl(root.currentPath)
     readonly property var transitionEffects: [
-        { id: "wave", title: qsTr("Silk wave"), detail: qsTr("A flowing edge") },
-        { id: "lens", title: qsTr("Lens"), detail: qsTr("A ring of refracted light") },
-        { id: "blinds", title: qsTr("Glass blinds"), detail: qsTr("Staggered vertical strips") },
-        { id: "swipe", title: qsTr("Diagonal"), detail: qsTr("Diagonal") },
-        { id: "paint", title: qsTr("Brush"), detail: qsTr("Brush") },
-        { id: "clock", title: qsTr("Clock"), detail: qsTr("Clock") },
-        { id: "hex", title: qsTr("Honeycomb"), detail: qsTr("Honeycomb") },
-        { id: "ink", title: qsTr("Ink"), detail: qsTr("Ink") },
-        { id: "spiral", title: qsTr("Spiral"), detail: qsTr("Spiral") },
-        { id: "curtain", title: qsTr("Curtains"), detail: qsTr("Curtains") },
-        { id: "diamond", title: qsTr("Diamond"), detail: qsTr("Diamond") },
-        { id: "tide", title: qsTr("Tide"), detail: qsTr("Tide") },
-        { id: "petals", title: qsTr("Petals"), detail: qsTr("Petals") },
-        { id: "prism", title: qsTr("Prism"), detail: qsTr("Prism") },
-        { id: "ripple", title: qsTr("Ripples"), detail: qsTr("Ripples") },
-        { id: "shutter", title: qsTr("Shutter"), detail: qsTr("Shutter") },
-        { id: "rain", title: qsTr("Rain"), detail: qsTr("Rain") },
-        { id: "zoom", title: qsTr("Zoom"), detail: qsTr("Gentle camera movement") },
-        { id: "fade", title: qsTr("Fade"), detail: qsTr("A quiet crossfade") },
-        { id: "wipe", title: qsTr("Wipe"), detail: qsTr("Reveal from left to right") },
-        { id: "circle", title: qsTr("Circle"), detail: qsTr("Expand from the center") },
-        { id: "dissolve", title: qsTr("Dissolve"), detail: qsTr("Break into soft pixel blocks") }
+        { id: "wave", icon: "waves", title: qsTr("Silk wave"), detail: qsTr("A flowing edge") },
+        { id: "lens", icon: "lens_blur", title: qsTr("Lens"), detail: qsTr("A ring of refracted light") },
+        { id: "blinds", icon: "blinds", title: qsTr("Glass blinds"), detail: qsTr("Staggered vertical strips") },
+        { id: "swipe", icon: "north_east", title: qsTr("Diagonal"), detail: qsTr("Diagonal") },
+        { id: "paint", icon: "brush", title: qsTr("Brush"), detail: qsTr("Brush") },
+        { id: "clock", icon: "schedule", title: qsTr("Clock"), detail: qsTr("Clock") },
+        { id: "hex", icon: "hexagon", title: qsTr("Honeycomb"), detail: qsTr("Honeycomb") },
+        { id: "ink", icon: "ink_pen", title: qsTr("Ink"), detail: qsTr("Ink") },
+        { id: "spiral", icon: "cyclone", title: qsTr("Spiral"), detail: qsTr("Spiral") },
+        { id: "curtain", icon: "curtains", title: qsTr("Curtains"), detail: qsTr("Curtains") },
+        { id: "diamond", icon: "diamond", title: qsTr("Diamond"), detail: qsTr("Diamond") },
+        { id: "tide", icon: "water", title: qsTr("Tide"), detail: qsTr("Tide") },
+        { id: "petals", icon: "local_florist", title: qsTr("Petals"), detail: qsTr("Petals") },
+        { id: "prism", icon: "change_history", title: qsTr("Prism"), detail: qsTr("Prism") },
+        { id: "ripple", icon: "water_drop", title: qsTr("Ripples"), detail: qsTr("Ripples") },
+        { id: "shutter", icon: "camera", title: qsTr("Shutter"), detail: qsTr("Shutter") },
+        { id: "rain", icon: "rainy", title: qsTr("Rain"), detail: qsTr("Rain") },
+        { id: "zoom", icon: "zoom_in", title: qsTr("Zoom"), detail: qsTr("Gentle camera movement") },
+        { id: "fade", icon: "gradient", title: qsTr("Fade"), detail: qsTr("A quiet crossfade") },
+        { id: "wipe", icon: "keyboard_double_arrow_right", title: qsTr("Wipe"), detail: qsTr("Reveal from left to right") },
+        { id: "circle", icon: "circle", title: qsTr("Circle"), detail: qsTr("Expand from the center") },
+        { id: "dissolve", icon: "grain", title: qsTr("Dissolve"), detail: qsTr("Break into soft pixel blocks") }
     ]
 
-    implicitHeight: Math.max(640, studioColumn.implicitHeight + 32)
+
 
     function chooseWallpaper(): void {
         ValoraState.setPrimaryOpen("wallpaper", true)
@@ -72,11 +72,7 @@ Item {
         Qt.callLater(() => {
             if (root.highlightedControl !== control)
                 return
-            const index = pickerOptions.model.findIndex(entry => entry.key === control)
-            const target = index >= 0 ? pickerOptions.itemAt(index)
-                : control === "wallpaperDirectory" ? directoryCard : pickerHeading
-            const top = root.transitions ? 0 : (target ?? pickerHeading).mapToItem(studioColumn, 0, 0).y
-            scroller.contentY = Math.max(0, Math.min(top, scroller.contentHeight - scroller.height))
+            page.item?.focusControl(control)
             flash.restart()
         })
     }
@@ -88,7 +84,7 @@ Item {
     }
 
     property bool transitions: false
-    onTransitionsChanged: scroller.contentY = 0
+
 
     ValoraSettingsTabs {
         id: tabs
@@ -100,30 +96,54 @@ Item {
         onChosen: index => root.transitions = index === 1
     }
 
-    Flickable {
-        id: scroller
+    Loader {
+        id: page
         anchors.fill: parent
-        anchors.topMargin: tabs.y + tabs.height
-        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-        contentWidth: width
-        contentHeight: studioColumn.implicitHeight + 32
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
+        anchors.topMargin: 54
+        sourceComponent: root.transitions ? transitionPage : libraryPage
+    }
 
-        ColumnLayout {
-            id: studioColumn
-            width: Math.max(1, Math.min(parent.width - 36, 1080))
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 16
-            spacing: 12
+    Component {
+        id: transitionPage
+        ValoraWallpaperTransitions {
+            effects: root.transitionEffects
+            previewSource: root.currentPreviewSource
+            onChosen: effectId => root.selectEffect(effectId)
+        }
+    }
+
+    Component {
+        id: libraryPage
+
+        Flickable {
+            id: scroller
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+            contentWidth: width
+            contentHeight: studioColumn.implicitHeight + 28
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            function focusControl(control: string): void {
+                const index = pickerOptions.model.findIndex(entry => entry.key === control)
+                const target = index >= 0 ? pickerOptions.itemAt(index)
+                    : control === "wallpaperDirectory" ? directoryCard : pickerHeading
+                const top = (target ?? pickerHeading).mapToItem(studioColumn, 0, 0).y
+                contentY = Math.max(0, Math.min(top, contentHeight - height))
+                if (control === "wallpaperDirectory") directoryAction.forceActiveFocus()
+                else if (control === "wallpaperPickerStyle") {
+                    const selected = ["classic", "grid", "gallery"].indexOf(ValoraConfig.wallpaperPickerStyle)
+                    styles.itemAt(Math.max(0, selected))?.forceActiveFocus()
+                } else target?.forceActiveFocus()
+            }
 
             ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 6
-                visible: !root.transitions
+                id: studioColumn
+                width: ValoraTheme.settingsWidth(scroller.width)
+                x: (scroller.width - width) / 2
+                y: 10
+                spacing: ValoraTheme.spacing
                 ValoraWallpaperHero {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: implicitHeight
                     wallpaperName: root.currentPath.split("/").pop() ?? ""
                     previewSource: root.currentPreviewSource
                     video: root.currentIsVideo
@@ -135,60 +155,61 @@ Item {
                     id: directoryCard
                     active: root.highlightedControl === "wallpaperDirectory"
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 58
-                    surfaceRadius: 12
+                    implicitHeight: Math.max(62, location.implicitHeight + 20)
+                    surfaceRadius: ValoraTheme.radiusLarge
+                    idleColor: ValoraTheme.surfaceDeep
                     showSheen: false
-                    idleColor: ValoraTheme.surfaceSubtle
-
                     RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 14
-                        anchors.rightMargin: 10
-                        spacing: 10
-
-                        ValoraIcon { text: "folder_open"; iconSize: 18; color: ValoraTheme.textMuted }
-
+                        id: location
+                        width: parent.width - 26
+                        anchors.centerIn: parent
+                        spacing: ValoraTheme.spacing
+                        ValoraIcon {
+                            visible: location.width > 416
+                            text: "folder_open"
+                            iconSize: 20
+                            color: ValoraTheme.accent
+                        }
                         ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 2
-                            Text { text: qsTr("Wallpaper directory"); color: ValoraTheme.text; font.pixelSize: ValoraTheme.typeMicro; font.weight: Font.DemiBold }
-                            Text { Layout.fillWidth: true; text: ValoraWallpapers.effectiveDirectory; color: ValoraTheme.textMuted; font.pixelSize: root.width < 540 ? ValoraTheme.typeTiny : ValoraTheme.typeCaption; elide: Text.ElideMiddle }
-                        }
-
-                        ValoraSurface {
-                            Layout.preferredWidth: 34
-                            Layout.preferredHeight: 32
-                            surfaceRadius: 9
-                            interactive: true
-                            showSheen: false
-                            hovered: folderButtonMouse.containsMouse
-                            ValoraIcon { anchors.centerIn: parent; text: "folder"; iconSize: 15; color: ValoraTheme.text }
-                            MouseArea { id: folderButtonMouse; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.chooseDirectory() }
-                        }
-
-                        ValoraSurface {
-                            Layout.preferredWidth: Math.min(230, studioColumn.width * 0.34)
-                            Layout.preferredHeight: 32
-                            surfaceRadius: 9
-                            interactive: true
-                            showSheen: false
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 9
-                                anchors.rightMargin: 8
-                                Text { Layout.fillWidth: true; text: ValoraWallpapers.effectiveDirectory.split("/").pop() || qsTr("Choose folder"); color: ValoraTheme.text; font.pixelSize: ValoraTheme.typeLabel; elide: Text.ElideMiddle }
-                                ValoraIcon { text: "expand_more"; iconSize: 14; color: ValoraTheme.textMuted }
+                            Layout.minimumWidth: 0
+                            spacing: 3
+                            Text {
+                                Layout.fillWidth: true
+                                text: qsTr("Wallpaper directory")
+                                color: ValoraTheme.text
+                                font.family: ValoraTheme.interfaceFont
+                                font.pixelSize: ValoraTheme.typeBody
+                                font.weight: Font.DemiBold
+                                wrapMode: Text.Wrap
                             }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.chooseDirectory() }
+                            Text {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                text: ValoraWallpapers.effectiveDirectory
+                                color: ValoraTheme.textMuted
+                                font.family: ValoraTheme.interfaceFont
+                                font.pixelSize: ValoraTheme.typeClock
+                                elide: Text.ElideMiddle
+                                textFormat: Text.PlainText
+                            }
+                        }
+                        ValoraSettingsAction {
+                            id: directoryAction
+                            dense: true
+                            label: qsTr("Choose folder")
+                            icon: "folder"
+                            onTriggered: root.chooseDirectory()
                         }
                     }
                 }
 
-
                 Text {
                     id: pickerHeading
+                    Layout.topMargin: 4
+                    font.family: ValoraTheme.interfaceFont
                     text: qsTr("Wallpaper picker")
-                    font.pixelSize: ValoraTheme.typeTitle
+                    font.pixelSize: ValoraTheme.typeBody + 1
                     font.weight: Font.DemiBold
                     color: ValoraTheme.text
                 }
@@ -196,6 +217,7 @@ Item {
                     Layout.fillWidth: true
                     spacing: 8
                     Repeater {
+                        id: styles
                         model: [qsTr("Classic"), qsTr("Grid"), qsTr("Gallery")]
                         delegate: ValoraSurface {
                             id: styleCard
@@ -204,11 +226,15 @@ Item {
                             readonly property string styleKey: ["classic", "grid", "gallery"][index]
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
-                            Layout.preferredHeight: Math.min(154, Math.max(108, root.width * 0.18))
+                            Layout.preferredHeight: Math.min(128, Math.max(100, studioColumn.width * 0.14))
                             surfaceRadius: ValoraTheme.radiusSmall
                             active: ValoraConfig.wallpaperPickerStyle === styleKey
                             hovered: styleMouse.containsMouse || activeFocus
                             activeFocusOnTab: true
+                            KeyNavigation.left: styles.itemAt(index - 1)
+                            KeyNavigation.right: styles.itemAt(index + 1)
+                            border.color: activeFocus ? ValoraTheme.accent : active ? ValoraTheme.accentBorder : ValoraTheme.borderFaint
+                            border.width: activeFocus ? 2 : 1
                             Accessible.role: Accessible.RadioButton
                             Accessible.name: modelData
                             Accessible.checked: active
@@ -255,6 +281,7 @@ Item {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.bottom: parent.bottom
                                 anchors.bottomMargin: 8
+                                font.family: ValoraTheme.interfaceFont
                                 text: styleCard.modelData
                                 font.pixelSize: ValoraTheme.typeClock
                                 color: ValoraTheme.text
@@ -276,219 +303,12 @@ Item {
                     delegate: ValoraSettingsControlRow {
                         required property var modelData
                         Layout.fillWidth: true
+                        standalone: true
                         entry: modelData
                         highlighted: modelData.key === root.highlightedControl
                     }
                 }
             }
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 10
-                visible: root.transitions
-                // Transition header and Random / Custom set segmented switch
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: qsTr("Choose how the next wallpaper is revealed")
-                        color: ValoraTheme.textMuted
-                        font.pixelSize: ValoraTheme.typeBody
-                        wrapMode: Text.WordWrap
-                    }
-
-                    ValoraSurface {
-                        Layout.preferredWidth: 210
-                        Layout.preferredHeight: 34
-                        surfaceRadius: 17
-                        showSheen: false
-                        idleColor: ValoraTheme.surfaceSubtle
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.margins: 3
-                            spacing: 2
-                            Repeater {
-                                model: [{ id: "random", title: qsTr("Random") }, { id: "custom", title: qsTr("Custom set") }]
-                                delegate: ValoraSurface {
-                                    required property var modelData
-                                    Layout.fillWidth: true
-                                    Layout.fillHeight: true
-                                    surfaceRadius: 14
-                                    active: ValoraConfig.wallpaperTransitionMode === modelData.id
-                                    showSheen: false
-                                    activeColor: ValoraTheme.accent
-                                    activeBorderColor: "transparent"
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: modelData.title
-                                        color: parent.active ? ValoraTheme.onAccent : ValoraTheme.textMuted
-                                        font.pixelSize: ValoraTheme.typeLabel
-                                        font.weight: parent.active ? Font.DemiBold : Font.Normal
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: ValoraConfig.wallpaperTransitionMode = modelData.id
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    enabled: ValoraConfig.wallpaperTransitionMode === "random"
-                        || ["zoom", "lens", "wave", "blinds", "swipe", "paint", "clock", "hex", "ink", "spiral", "curtain", "diamond", "tide", "petals", "prism", "ripple", "shutter", "rain"].includes(ValoraConfig.wallpaperTransitionEffect)
-                    opacity: enabled ? 1 : 0.5
-                    Text { text: qsTr("Effect strength"); color: ValoraTheme.text; font.pixelSize: ValoraTheme.typeBody }
-                    ValoraSlider {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 32
-                        from: 0
-                        to: 1
-                        stepSize: 0.01
-                        value: ValoraConfig.wallpaperTransitionStrength
-                        onMoved: value => ValoraConfig.wallpaperTransitionStrength = value
-                    }
-                    Text {
-                        text: Math.round(ValoraConfig.wallpaperTransitionStrength * 100) + "%"
-                        color: ValoraTheme.textMuted
-                        font.pixelSize: ValoraTheme.typeClock
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: qsTr("Transition duration")
-                        color: ValoraTheme.textMuted
-                        font.pixelSize: ValoraTheme.typeLabel
-                    }
-
-                    ValoraSlider {
-                        Layout.preferredWidth: 190
-                        Layout.preferredHeight: 30
-                        from: 0
-                        to: 3000
-                        stepSize: 100
-                        value: ValoraConfig.wallpaperTransitionDuration
-                        onMoved: value => ValoraConfig.wallpaperTransitionDuration = Math.round(value / 100) * 100
-                    }
-
-                    Text {
-                        text: qsTr("%1 ms").arg(ValoraConfig.wallpaperTransitionDuration)
-                        color: ValoraTheme.text
-                        font.pixelSize: ValoraTheme.typeLabel
-                    }
-                }
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: studioColumn.width >= 820 ? 4 : studioColumn.width >= 690 ? 3 : studioColumn.width >= 430 ? 2 : 1
-                    columnSpacing: 10
-                    rowSpacing: 10
-
-                    Repeater {
-                        model: root.transitionEffects
-                        delegate: ValoraSurface {
-                            id: effectCard
-                            required property var modelData
-                            required property int index
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 1
-                            Layout.preferredHeight: 142
-                            surfaceRadius: 12
-                            showSheen: false
-                            clip: true
-                            active: ValoraConfig.wallpaperTransitionMode === "custom"
-                                && ValoraConfig.wallpaperTransitionEffect === modelData.id
-                            activeColor: ValoraTheme.surfaceHover
-                            activeBorderColor: ValoraTheme.accentBorder
-
-                            readonly property bool hoveredCard: effectMouse.containsMouse
-                            activeFocusOnTab: true
-                            Accessible.role: Accessible.RadioButton
-                            Accessible.name: modelData.title
-                            Accessible.checked: active
-                            Accessible.onPressAction: root.selectEffect(modelData.id)
-                            Keys.onReturnPressed: root.selectEffect(modelData.id)
-                            Keys.onSpacePressed: root.selectEffect(modelData.id)
-                            hovered: hoveredCard || activeFocus
-                            property real previewProgress: 1
-
-                            Rectangle {
-                                anchors.fill: parent
-                                gradient: Gradient {
-                                    GradientStop { position: 0; color: ValoraTheme.accentSecondary }
-                                    GradientStop { position: 1; color: ValoraTheme.surfaceDeep }
-                                }
-                                radius: ValoraTheme.radiusSmall
-                            }
-
-                            ValoraWallpaperTransitionEffect {
-                                anchors.fill: parent
-                                anchors.margins: 2
-                                source: root.transitions ? root.currentPreviewSource : ""
-                                effectType: effectCard.modelData.id
-                                strength: ValoraConfig.wallpaperTransitionStrength
-                                progress: effectCard.hoveredCard ? effectCard.previewProgress
-                                    : root.transitions && ValoraMotion.transformMotionEnabled
-                                        && ValoraConfig.wallpaperTransitionDuration > 0 && effectCard.modelData.id !== "circle" ? 0.61 : 1
-                            }
-
-                            Rectangle {
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                height: 42
-                                gradient: Gradient {
-                                    GradientStop { position: 0; color: "#00000000" }
-                                    GradientStop { position: 1; color: "#dc080a12" }
-                                }
-                            }
-
-                            ColumnLayout {
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                anchors.margins: 10
-                                spacing: 2
-                                Text { text: effectCard.modelData.title; color: "#ffffff"; font.pixelSize: ValoraTheme.typeBody; font.weight: Font.DemiBold }
-                                Text { visible: effectCard.modelData.detail !== effectCard.modelData.title; text: effectCard.modelData.detail; color: "#c7c9d2"; font.pixelSize: ValoraTheme.typeCaption }
-                            }
-
-                            MouseArea {
-                                id: effectMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.selectEffect(effectCard.modelData.id)
-                                onEntered: effectCard.previewProgress = ValoraMotion.transformMotionEnabled && ValoraConfig.wallpaperTransitionDuration > 0 ? 0 : 1
-                                onExited: effectCard.previewProgress = 1
-                            }
-
-                            NumberAnimation on previewProgress {
-                                running: root.transitions && effectCard.hoveredCard && ValoraMotion.transformMotionEnabled && ValoraConfig.wallpaperTransitionDuration > 0
-                                from: 0
-                                to: 1
-                                duration: Math.max(150, ValoraConfig.wallpaperTransitionDuration)
-                                easing.type: Easing.InOutCubic
-                                loops: Animation.Infinite
-                            }
-                        }
-                    }
-                }
-
-
-            }
-
-
-
         }
     }
 }
