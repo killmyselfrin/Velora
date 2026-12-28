@@ -34,10 +34,13 @@ if grep -Eq 'index[[:space:]]*\*[[:space:]]*[0-9]|function entryHeight\(' "$sect
 fi
 
 for contract in \
-  'height:[[:space:]]*root\.numberRow && root\.compactRow \? 80 : root\.textRow \? 64 : 56' \
+  'implicitHeight: Math.max\(root.stacked .*editorLayout.implicitHeight' \
   'ValoraSlider[[:space:]]*\{' \
   'ValoraSettingsChoice[[:space:]]*\{' \
-  'activeFocusOnTab:[[:space:]]*root\.toggleRow \|\| root\.numberRow \|\| root\.choiceRow' \
+  'activeFocusOnTab:[[:space:]]*root\.toggleRow' \
+  'activeFocusOnTab: true' \
+  'sourceComponent: .*root.toggleRow .*switchEditor' \
+  'root\.numberRow .*sliderEditor .*root.choiceRow .*choiceEditor .*textEditor' \
   'readonly property bool compactRow:' \
   'maximumLineCount:[[:space:]]*2' \
   'ValoraDivider[[:space:]]*\{' \

@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOLS = runpy.run_path(str(ROOT / "scripts/capture-tools.py"))["TOOLS"]
+TOOLS = runpy.run_path(str(ROOT / "scripts/runtime-tools.py"))["TOOLS"]
 
 
 def packages(name):
@@ -91,7 +91,7 @@ esac
     (commands / "python3").symlink_to(shutil.which("python3"))
     for missing, package, _ in TOOLS:
         (commands / missing).unlink()
-        capture_check = tmp / "scripts/capture-tools.py"
+        capture_check = tmp / "scripts/runtime-tools.py"
         raw = subprocess.check_output([commands / "python3", capture_check, "--json"],
                                       env=dict(env, PATH=str(commands)))
         assert json.loads(raw) == {missing: package}

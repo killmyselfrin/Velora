@@ -124,7 +124,7 @@ Scope {
         if (!code) {
             if (ValoraConfig.captureNotification)
                 ValoraNotifications.transientMessage(qsTr("Screenshot copied"),
-                    root.saveCopy ? qsTr("PNG saved in Pictures/Screenshots") : qsTr("Paste the image with Ctrl+V"))
+                    root.saveCopy ? qsTr("PNG saved to Screenshots") : qsTr("Paste the image with Ctrl+V"))
             return
         }
         const reason = code === 3 ? qsTr("Install grim to take screenshots.")

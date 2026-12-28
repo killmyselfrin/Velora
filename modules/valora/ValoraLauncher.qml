@@ -51,14 +51,7 @@ Scope {
         return entries
     }
     readonly property var idleActions: ValoraSearch.actionResults("").slice(0, 6)
-    readonly property var pinnedApps: {
-        if (!ValoraConfig.launcherPinned) return []
-        const pinnedIds = Array.from(ValoraConfig.dockPinnedApps ?? []).slice(0, 6)
-        const entries = pinnedIds
-            .map(id => DesktopEntries.byId(String(id)) ?? DesktopEntries.heuristicLookup(String(id)))
-            .filter(entry => !!entry)
-        return entries.length > 0 ? entries : ValoraSearch.applications.slice(0, 6)
-    }
+    readonly property var pinnedApps: ValoraSearch.pinnedApps
     readonly property string currentMode: {
         const value = String(ValoraSearch.query ?? "").replace(/^\s+/, "")
         if (value.startsWith("/"))

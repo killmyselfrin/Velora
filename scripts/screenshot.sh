@@ -15,7 +15,9 @@ esac
 command -v grim >/dev/null || exit 3
 if [[ $1 == save ]]; then
   pictures="$(xdg-user-dir PICTURES 2>/dev/null || true)"
-  dir="${pictures:-$HOME/Pictures}/Screenshots"
+  # With no user-dirs.dirs file xdg-user-dir reports HOME, unlike Qt.
+  if [[ $pictures != /* || ${pictures%/} == ${HOME%/} ]]; then pictures="$HOME/Pictures"; fi
+  dir="${pictures%/}/Screenshots"
   mkdir -p -- "$dir" || exit 5
 else
   dir="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}"

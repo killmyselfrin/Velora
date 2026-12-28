@@ -187,6 +187,8 @@ def prepare(folder):
         property int networkStrength: 82
         property var availableNetworks: []
         property bool ethernet: true
+        property bool canManage: true
+        property string unavailableMessage: "nmcli"
         property bool wifiEnabled: false
         property bool wifiConnected: false
         property bool wifiBusy: false

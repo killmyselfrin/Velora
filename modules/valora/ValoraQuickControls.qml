@@ -76,9 +76,11 @@ Item {
                 ControlSlider {
                     Layout.fillWidth: true
                     visible: ValoraConfig.quickSliderBrightness
+                    enabled: !!root.brightnessMonitor?.ready
+                    opacity: enabled ? 1 : ValoraMotion.disabledOpacity
                     icon: ValoraDisplay.gamma === 100 ? "brightness_medium" : "wb_twilight"
                     title: ValoraDisplay.gamma === 100 ? qsTr("Brightness") : qsTr("Gamma")
-                    displayText: ValoraDisplay.gamma === 100
+                    displayText: !enabled ? "—" : ValoraDisplay.gamma === 100
                         ? Math.round((root.brightnessMonitor?.brightness ?? 0.5) * 100) + "%"
                         : Math.round(ValoraDisplay.gamma) + "%"
                     contextText: root.brightnessMonitor?.name ?? ""

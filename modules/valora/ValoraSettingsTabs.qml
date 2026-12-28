@@ -12,6 +12,8 @@ Rectangle {
     readonly property real slotWidth: Math.max(1, width - 6) / Math.max(1, labels.length)
     implicitHeight: 38
     color: ValoraTheme.surfaceDeep
+    border.color: ValoraTheme.borderFaint
+    border.width: 1
     radius: ValoraTheme.radius
     Accessible.role: Accessible.PageTabList
 
@@ -53,7 +55,7 @@ Rectangle {
             radius: ValoraTheme.radiusSmall
             activeFocusOnTab: selected
             color: pointer.hovered && !selected ? ValoraTheme.surfaceHover : "transparent"
-            border.width: activeFocus ? 1 : 0
+            border.width: activeFocus ? 2 : 0
             border.color: ValoraTheme.accent
             Accessible.role: Accessible.PageTab
             Accessible.name: modelData
@@ -76,7 +78,7 @@ Rectangle {
                 horizontalAlignment: Text.AlignHCenter
                 text: tab.modelData
                 font.family: ValoraTheme.interfaceFont
-                font.pixelSize: 12
+                font.pixelSize: root.slotWidth < 84 ? ValoraTheme.typeLabel : ValoraTheme.typeClock
                 font.weight: tab.selected ? Font.DemiBold : Font.Medium
                 elide: Text.ElideRight
                 color: tab.selected ? ValoraTheme.accent : ValoraTheme.textMuted

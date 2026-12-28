@@ -13,8 +13,10 @@ Item {
     property real maximumResultsHeight: 340
     readonly property bool active: searchInput.activeFocus || root.query.length > 0
     readonly property bool searching: root.query.trim().length > 0
-    readonly property var entries: root.searching ? ValoraSettingsPageRegistry.searchEntries() : []
-    readonly property var filteredEntries: root.filtered(root.query)
+    property bool indexed: false
+    onSearchingChanged: if (searching) indexed = true
+    readonly property var entries: indexed ? ValoraSettingsPageRegistry.searchEntries() : []
+    readonly property var filteredEntries: root.searching ? root.filtered(root.query) : []
 
     implicitWidth: 300
     implicitHeight: 32
@@ -68,7 +70,7 @@ Item {
     ValoraSurface {
         id: searchBox
         anchors.fill: parent
-        surfaceRadius: ValoraTheme.radiusSmall
+        surfaceRadius: ValoraTheme.radius
         raised: false
         active: searchInput.activeFocus
         hovered: searchHover.containsMouse
@@ -78,7 +80,7 @@ Item {
         hoverColor: ValoraTheme.surfaceHover
         idleBorderColor: ValoraTheme.borderFaint
         hoverBorderColor: ValoraTheme.borderStrong
-        activeBorderColor: ValoraTheme.accentBorder
+        activeBorderColor: ValoraTheme.accent
 
         RowLayout {
             anchors.fill: parent
@@ -88,7 +90,7 @@ Item {
 
             ValoraIcon {
                 text: "search"
-                iconSize: 14
+                iconSize: 17
                 fill: searchInput.activeFocus ? 1 : 0
                 color: searchInput.activeFocus ? ValoraTheme.accent : ValoraTheme.textMuted
                 Behavior on color { ColorAnimation { duration: ValoraMotion.micro } }
@@ -100,19 +102,26 @@ Item {
 
                 TextInput {
                     id: searchInput
+                    objectName: "settingsSearchInput"
                     anchors.fill: parent
                     verticalAlignment: TextInput.AlignVCenter
                     color: ValoraTheme.text
                     selectionColor: ValoraTheme.accentSoft
                     selectedTextColor: ValoraTheme.text
-                    font.pixelSize: 13
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeBody
                     clip: true
                     activeFocusOnTab: true
                     Accessible.name: qsTr("Search settings")
                     onTextChanged: root.currentIndex = 0
 
                     Keys.onPressed: event => {
-                        if (event.key === Qt.Key_Down && root.filteredEntries.length > 0) {
+                        if (inputMethodComposing || event.modifiers & Qt.ControlModifier) return
+                        if (event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp) {
+                            const step = Math.max(1, Math.floor(resultsList.height / 50))
+                            root.selectResult(root.currentIndex + (event.key === Qt.Key_PageDown ? step : -step))
+                            event.accepted = true
+                        } else if (event.key === Qt.Key_Down && root.filteredEntries.length > 0) {
                             root.selectResult(root.currentIndex + 1)
                             event.accepted = true
                         } else if (event.key === Qt.Key_Up && root.filteredEntries.length > 0) {
@@ -132,8 +141,9 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: root.query.length === 0 && !searchInput.activeFocus
                     text: qsTr("Search settings")
-                    color: ValoraTheme.textFaint
-                    font.pixelSize: 12
+                    color: ValoraTheme.textMuted
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeBody
                 }
             }
 
@@ -175,7 +185,7 @@ Item {
 
     ValoraSurface {
         id: resultsPanel
-        visible: root.query.length > 0
+        visible: root.searching
         anchors {
             top: searchBox.bottom
             topMargin: 7
@@ -187,11 +197,14 @@ Item {
         raised: true
         showSheen: false
         showInnerRim: false
-        idleColor: ValoraTheme.surfaceRaised
-        border.color: ValoraTheme.borderFaint
+        idleColor: Qt.alpha(ValoraTheme.backgroundElevated, 1)
+        border.color: ValoraTheme.borderStrong
         clip: true
         z: 101
-        opacity: root.query.length > 0 ? 1 : 0
+        opacity: root.searching ? 1 : 0
+        transform: Translate {
+            y: (resultsPanel.opacity - 1) * (ValoraMotion.transformMotionEnabled ? 5 : 0)
+        }
 
         Behavior on opacity {
             NumberAnimation {
@@ -214,6 +227,7 @@ Item {
             anchors.fill: parent
             anchors.margins: 7
             model: root.filteredEntries
+            reuseItems: true
             spacing: 3
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -227,7 +241,7 @@ Item {
                 required property var modelData
                 required property int index
                 width: resultsList.width
-                height: 46
+                height: width < 440 ? 56 : 46
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
                 Accessible.name: modelData.label + ", " + modelData.detail
@@ -242,6 +256,8 @@ Item {
                     hovered: resultMouse.containsMouse
                     pressed: resultMouse.pressed
                     showSheen: false
+                    showInnerRim: false
+                    transparentIdle: true
 
                     RowLayout {
                         anchors.fill: parent
@@ -256,19 +272,30 @@ Item {
                             color: resultRow.index === root.currentIndex ? ValoraTheme.accent : ValoraTheme.textMuted
                         }
 
-                        Text {
+                        GridLayout {
                             Layout.fillWidth: true
-                            text: resultRow.modelData.label
-                            color: ValoraTheme.text
-                            font.pixelSize: 12
-                            font.weight: resultRow.index === root.currentIndex ? Font.DemiBold : Font.Medium
-                            elide: Text.ElideRight
-                        }
-
-                        Text {
-                            text: resultRow.modelData.detail
-                            color: ValoraTheme.textFaint
-                            font.pixelSize: ValoraTheme.typeLabel
+                            Layout.minimumWidth: 0
+                            columns: resultRow.width < 440 ? 1 : 2
+                            columnSpacing: ValoraTheme.spacing
+                            rowSpacing: 2
+                            Text {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                text: resultRow.modelData.label
+                                color: ValoraTheme.text
+                                font.family: ValoraTheme.interfaceFont
+                                font.pixelSize: ValoraTheme.typeBody
+                                font.weight: resultRow.index === root.currentIndex ? Font.DemiBold : Font.Medium
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                Layout.maximumWidth: resultRow.width * (parent.columns === 1 ? 0.7 : 0.36)
+                                text: resultRow.modelData.detail
+                                color: ValoraTheme.textMuted
+                                font.family: ValoraTheme.interfaceFont
+                                font.pixelSize: ValoraTheme.typeLabel
+                                elide: Text.ElideRight
+                            }
                         }
 
                         ValoraIcon {
@@ -286,7 +313,7 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onEntered: root.selectResult(resultRow.index)
+                    onPositionChanged: if (containsMouse && resultRow.index !== root.currentIndex) root.selectResult(resultRow.index)
                     onPressed: resultRow.forceActiveFocus()
                     onClicked: root.activate(resultRow.index)
                 }

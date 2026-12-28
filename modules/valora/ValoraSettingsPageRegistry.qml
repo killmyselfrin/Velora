@@ -12,7 +12,7 @@ QtObject {
         { key: "profile", name: qsTr("Profile"), icon: "account_circle", group: qsTr("GENERAL"), subtitle: qsTr("Local identity used by Valora surfaces"), source: "ValoraSettingsSectionPage.qml" },
         { key: "interface", name: qsTr("Appearance"), icon: "wand_stars", group: qsTr("PERSONALIZE"), subtitle: qsTr("Surfaces, fonts, cursors and effects"), source: "ValoraAppearanceStudio.qml" },
         { key: "themes", name: qsTr("Material You"), icon: "palette", group: qsTr("PERSONALIZE"), subtitle: qsTr("Dynamic palettes, semantic color roles and live theme editing"), source: "ValoraThemeStudio.qml" },
-        { key: "wallpapers", name: qsTr("Wallpapers"), icon: "wallpaper", group: qsTr("PERSONALIZE"), subtitle: qsTr("Current wallpaper, library and transition effects"), source: "ValoraWallpaperStudio.qml", hideHeader: true },
+        { key: "wallpapers", name: qsTr("Wallpapers"), keywords: "обои wallpaper", icon: "wallpaper", group: qsTr("PERSONALIZE"), subtitle: qsTr("Current wallpaper, library and transition effects"), source: "ValoraWallpaperStudio.qml", hideHeader: true },
         { key: "lockscreen", name: qsTr("Lock screen"), icon: "lock", group: qsTr("PERSONALIZE"), subtitle: qsTr("Background, privacy and automatic locking"), source: "ValoraSettingsSectionPage.qml" },
         { key: "desktop", name: qsTr("Workspaces"), icon: "view_quilt", group: qsTr("DESKTOP"), subtitle: qsTr("Number of desktops and overview grid"), source: "ValoraSettingsSectionPage.qml" },
         { key: "widgets", name: qsTr("Widgets"), icon: "widgets", group: qsTr("DESKTOP"), subtitle: qsTr("Choose widgets and arrange them on the desktop"), source: "ValoraWidgetStudio.qml" },
@@ -22,14 +22,14 @@ QtObject {
         { key: "quick", name: qsTr("Quick Controls"), icon: "instant_mix", group: qsTr("SHELL"), subtitle: qsTr("Sliders and tiles in Control Center"), source: "ValoraSettingsSectionPage.qml" },
         { key: "notifications", name: qsTr("Notifications"), icon: "notifications", group: qsTr("SHELL"), subtitle: qsTr("Notification cards and interface sounds"), source: "ValoraSettingsSectionPage.qml" },
         { key: "launcher", name: qsTr("Launcher"), icon: "search", group: qsTr("SHELL"), subtitle: qsTr("Search results and pinned apps"), source: "ValoraSettingsSectionPage.qml" },
-        { key: "general", name: qsTr("Media & OSD"), icon: "music_note", group: qsTr("SHELL"), subtitle: qsTr("Playback controls, on-screen indicators and night light"), source: "ValoraSettingsSectionPage.qml" },
-        { key: "screenshot", name: qsTr("Screenshots"), icon: "screenshot", group: qsTr("SHELL"), subtitle: qsTr("Clipboard and local copies"), source: "ValoraSettingsSectionPage.qml" },
+        { key: "general", name: qsTr("Sound & media"), icon: "volume_up", group: qsTr("SHELL"), subtitle: qsTr("Playback controls, on-screen indicators and night light"), source: "ValoraSettingsSectionPage.qml" },
+        { key: "screenshot", name: qsTr("Screen capture"), keywords: "screenshots снимки скриншот скриншоты", icon: "screenshot", group: qsTr("SHELL"), subtitle: qsTr("Screenshots, video and system audio"), source: "ValoraSettingsSectionPage.qml" },
         { key: "scenes", name: qsTr("Scenes"), icon: "tune", group: qsTr("SHELL"), subtitle: qsTr("Context-aware modes and application rules"), source: "ValoraSettingsScenes.qml" },
         { key: "preferences", name: qsTr("Keyboard & Motion"), icon: "keyboard", group: qsTr("SYSTEM"), subtitle: qsTr("Shortcuts, application bindings and animation behavior"), source: "ValoraSettingsPreferences.qml" },
         { key: "language", name: qsTr("Language"), icon: "language", group: qsTr("SYSTEM"), subtitle: qsTr("Choose the language used by Valora"), source: "ValoraSettingsLanguage.qml" },
         { key: "wellbeing", name: qsTr("Screen time"), icon: "timelapse", group: qsTr("SYSTEM"), subtitle: qsTr("App focus time in this session"), source: "ValoraSettingsSectionPage.qml" },
         { key: "hyprland", name: qsTr("Hyprland"), icon: "select_window_2", group: qsTr("SYSTEM"), subtitle: qsTr("Screen frame, hot corners and compositor integration"), source: "ValoraSettingsSectionPage.qml" },
-        { key: "services", name: qsTr("Integrations"), icon: "hub", group: qsTr("SYSTEM"), subtitle: qsTr("External commands and native system helpers"), source: "ValoraSettingsSectionPage.qml" },
+        { key: "services", name: qsTr("Integrations"), icon: "hub", group: qsTr("SYSTEM"), subtitle: qsTr("Connections, Bluetooth and helper apps"), source: "ValoraSettingsSectionPage.qml" },
         { key: "backup", name: qsTr("Backup & Restore"), icon: "inventory_2", group: qsTr("SYSTEM"), subtitle: qsTr("Portable Valora settings, wallpapers and monitor profiles"), source: "ValoraBackupSettings.qml" },
         { key: "about", name: qsTr("About"), icon: "info", group: qsTr("SYSTEM"), subtitle: qsTr("Version, runtime and system information"), source: "ValoraSettingsAbout.qml" }
     ]
@@ -60,6 +60,14 @@ QtObject {
         "desktop & spaces": "desktop",
         "spaces": "desktop",
         "integrations": "services",
+        "audio": "general",
+        "network": "services",
+        "wifi": "services",
+        "bluetooth": "services",
+        "screenshots": "screenshot",
+        [qsTr("Screenshots").toLowerCase()]: "screenshot",
+        [qsTr("Media & OSD").toLowerCase()]: "general",
+        "recording": "screenshot",
         "system": "services",
         "restore": "backup",
         "backup & restore": "backup",
@@ -67,6 +75,11 @@ QtObject {
     })
 
     readonly property var routeAliases: ({
+        "network": { page: "services", control: "connections" },
+        "wifi": { page: "services", control: "connections" },
+        "bluetooth": { page: "services", control: "bluetooth" },
+        "audio": { page: "general", control: "systemAudio" },
+        "recording": { page: "screenshot", control: "recording" },
         "matugen": { page: "themes", control: "wallpaperAdaptiveTheme" },
         [qsTr("Idle").toLowerCase()]: { page: "lockscreen", control: "awakeDuringMedia" },
         [qsTr("Interface sounds").toLowerCase()]: { page: "notifications", control: "uiSounds" },
@@ -102,7 +115,7 @@ QtObject {
                 { type: "choice", key: "weatherUnit", label: qsTr("Temperature unit"), detail: qsTr("Choose the display scale"), options: [
                     { label: "°C", value: "celsius" }, { label: "°F", value: "fahrenheit" }, { label: "K", value: "kelvin" }
                 ] },
-                { type: "number", key: "weatherMinutes", label: qsTr("Refresh interval"), detail: qsTr("Minutes between weather updates"), min: 15, max: 180, step: 15 }
+                { type: "number", key: "weatherMinutes", unit: qsTr("min"), label: qsTr("Refresh interval"), detail: qsTr("Minutes between weather updates"), min: 15, max: 180, step: 15 }
             ]
         },
         wellbeing: {
@@ -117,20 +130,19 @@ QtObject {
             description: qsTr("Adjust shell feedback independently of media volume."),
             entries: [
                 { type: "toggle", key: "uiSounds", label: qsTr("Play interface sounds"), detail: qsTr("Clicks, navigation and confirmation") },
-                { type: "number", key: "uiSoundVolume", label: qsTr("Effect volume"), detail: qsTr("Volume of interface sounds"), min: 0, max: 1, step: 0.05 }
+                { type: "number", key: "uiSoundVolume", unit: "percent", label: qsTr("Effect volume"), detail: qsTr("Volume of interface sounds"), min: 0, max: 1, step: 0.05 }
             ]
         },
         launcher: {
             title: qsTr("Search layout"),
             entries: [
-                { type: "number", key: "launcherWidth", label: qsTr("Launcher width"), detail: qsTr("Maximum width in logical pixels"), min: 520, max: 920, step: 10 },
+                { type: "number", key: "launcherWidth", unit: "px", label: qsTr("Launcher width"), detail: qsTr("Maximum width in logical pixels"), min: 520, max: 920, step: 10 },
                 { type: "number", key: "launcherResults", label: qsTr("Result limit"), detail: qsTr("Maximum matches for each search"), min: 3, max: 12, step: 1 },
                 { type: "toggle", key: "launcherPinned", label: qsTr("Pinned apps"), detail: qsTr("Show dock apps before you type") }
             ]
         },
         screenshot: {
             title: qsTr("Screenshot"),
-            description: qsTr("Copy a selection or an entire display to the clipboard."),
             entries: [
                 { type: "toggle", key: "captureSave", label: qsTr("Save a PNG copy"), detail: qsTr("Store captures in the Screenshots folder under Pictures") },
                 { type: "toggle", key: "captureNotification", label: qsTr("Capture notification"), detail: qsTr("Notify when the image is copied") }
@@ -149,7 +161,7 @@ QtObject {
             description: qsTr("Changes below apply to popups and notification history."),
             entries: [
                 { type: "toggle", style: true, key: "notificationCompact", label: qsTr("Compact notifications"), detail: qsTr("Use smaller cards and up to two lines of text") },
-                { type: "number", style: true, key: "notificationScale", label: qsTr("Notification scale"), detail: qsTr("Adjust the size of notification cards"), min: 0.85, max: 1.15, step: 0.05 },
+                { type: "number", style: true, key: "notificationScale", unit: "percent", label: qsTr("Notification scale"), detail: qsTr("Adjust the size of notification cards"), min: 0.85, max: 1.15, step: 0.05 },
                 { type: "number", style: true, key: "notificationBodyLines", label: qsTr("Message lines"), detail: qsTr("Maximum number of visible lines"), min: 1, max: 6, step: 1 }
             ]
         },
@@ -163,7 +175,7 @@ QtObject {
                     { label: qsTr("Minimal"), value: "minimal" }
                 ] },
                 { type: "toggle", key: "lockPrivate", label: qsTr("Private lock screen"), detail: qsTr("Hide profile, location, apps and media while locked") },
-                { type: "number", key: "lockWallpaperDim", label: qsTr("Dimming"), detail: qsTr("Darken the background behind the clock"), min: 0, max: 0.9, step: 0.05 }
+                { type: "number", key: "lockWallpaperDim", unit: "percent", label: qsTr("Dimming"), detail: qsTr("Darken the background behind the clock"), min: 0, max: 0.9, step: 0.05 }
             ]
         },
         quick: {
@@ -179,8 +191,8 @@ QtObject {
             entries: [
                 { type: "toggle", key: "contextIslandEnabled", label: qsTr("Context Island"), detail: qsTr("Show live media, privacy and active-window context") },
                 { type: "toggle", key: "mediaOverlayEnabled", label: qsTr("Media overlay"), detail: qsTr("Show playback controls over the desktop") },
-                { type: "number", key: "osdTimeout", label: qsTr("OSD timeout"), detail: qsTr("Milliseconds before the native OSD closes"), min: 250, max: 10000, step: 250 },
-                { type: "number", key: "colorTemperature", label: qsTr("Night temperature"), detail: qsTr("Target color temperature in Kelvin"), min: 1000, max: 10000, step: 250 },
+                { type: "number", key: "osdTimeout", unit: qsTr("ms"), label: qsTr("OSD timeout"), detail: qsTr("Milliseconds before the native OSD closes"), min: 250, max: 10000, step: 250 },
+                { type: "number", key: "colorTemperature", unit: "K", label: qsTr("Night temperature"), detail: qsTr("Target color temperature in Kelvin"), min: 1000, max: 10000, step: 250 },
                 { type: "toggle", key: "nightLightAutomatic", label: qsTr("Automatic night light"), detail: qsTr("Adjust screen warmth automatically") }
             ]
         },
@@ -189,8 +201,8 @@ QtObject {
             entries: [
                 { type: "toggle", key: "dockEnabled", label: qsTr("Dock"), detail: qsTr("Enable the Valora dock") },
                 { type: "toggle", key: "dockAutoHide", label: qsTr("Auto-hide dock"), detail: qsTr("Hide the dock when it is not in use") },
-                { type: "number", key: "dockHeight", label: qsTr("Dock height"), detail: qsTr("Overall dock surface height in pixels"), min: 48, max: 96, step: 2 },
-                { type: "number", key: "dockIconSize", label: qsTr("Dock icon size"), detail: qsTr("Native dock icon size in pixels"), min: 26, max: 72, step: 2 }
+                { type: "number", key: "dockHeight", unit: "px", label: qsTr("Dock height"), detail: qsTr("Overall dock surface height in pixels"), min: 48, max: 96, step: 2 },
+                { type: "number", key: "dockIconSize", unit: "px", label: qsTr("Dock icon size"), detail: qsTr("Native dock icon size in pixels"), min: 26, max: 72, step: 2 }
             ]
         },
         wallpapers: {
@@ -221,14 +233,14 @@ QtObject {
             title: qsTr("Screen framing"),
             entries: [
                 { type: "toggle", key: "frameEnabled", label: qsTr("Screen frame"), detail: qsTr("Draw the native Valora screen frame") },
-                { type: "number", key: "frameThickness", label: qsTr("Frame thickness"), detail: qsTr("Screen frame thickness in pixels"), min: 1, max: 24, step: 1 },
+                { type: "number", key: "frameThickness", unit: "px", label: qsTr("Frame thickness"), detail: qsTr("Screen frame thickness in pixels"), min: 1, max: 24, step: 1 },
                 { type: "toggle", key: "frameBarSideVisible", label: qsTr("Frame on bar edge"), detail: qsTr("Keep frame visible on the bar side") },
                 { type: "choice", key: "screenRoundingMode", label: qsTr("Rounding mode"), detail: qsTr("Choose when simulated screen rounding is visible"), options: [
                     { value: 0, label: qsTr("Off"), icon: "rounded_corner" },
                     { value: 1, label: qsTr("Always"), icon: "crop_square" },
                     { value: 2, label: qsTr("Hide on fullscreen"), icon: "fullscreen" }
                 ] },
-                { type: "number", key: "screenCornerRadius", label: qsTr("Corner radius"), detail: qsTr("Fake-screen rounding radius in pixels"), min: 6, max: 96, step: 2 },
+                { type: "number", key: "screenCornerRadius", unit: "px", label: qsTr("Corner radius"), detail: qsTr("Fake-screen rounding radius in pixels"), min: 6, max: 96, step: 2 },
                 { type: "toggle", key: "hotCornersEnabled", label: qsTr("Hot corners"), detail: qsTr("Enable native bottom-corner actions") },
                 { type: "choice", key: "hotCornerBottomLeftAction", label: qsTr("Bottom-left action"), detail: qsTr("Choose what the lower-left hot corner opens"), options: ValoraActionRegistry.hotCornerOptions() },
                 { type: "choice", key: "hotCornerBottomRightAction", label: qsTr("Bottom-right action"), detail: qsTr("Choose what the lower-right hot corner opens"), options: ValoraActionRegistry.hotCornerOptions() },
@@ -242,8 +254,8 @@ QtObject {
                 { type: "toggle", key: "deadPixelWorkaround", label: qsTr("Dead-pixel workaround"), detail: qsTr("Enable the native screen-edge workaround") },
                 { type: "toggle", key: "hotCornerValueScroll", label: qsTr("Hot-corner value scroll"), detail: qsTr("Allow scroll interaction in native hot corners") },
                 { type: "toggle", key: "hotCornerClickless", label: qsTr("Clickless hot corners"), detail: qsTr("Trigger corner actions without a click") },
-                { type: "number", key: "hotCornerRegionWidth", label: qsTr("Corner region width"), detail: qsTr("Hyprland edge interaction width"), min: 12, max: 600, step: 10 },
-                { type: "number", key: "hotCornerRegionHeight", label: qsTr("Corner region height"), detail: qsTr("Hyprland edge interaction height"), min: 2, max: 80, step: 1 },
+                { type: "number", key: "hotCornerRegionWidth", unit: "px", label: qsTr("Corner region width"), detail: qsTr("Hyprland edge interaction width"), min: 12, max: 600, step: 10 },
+                { type: "number", key: "hotCornerRegionHeight", unit: "px", label: qsTr("Corner region height"), detail: qsTr("Hyprland edge interaction height"), min: 2, max: 80, step: 1 },
             ]
         },
         services: {
@@ -266,6 +278,12 @@ QtObject {
     })
 
     readonly property var searchOnlyEntries: [
+        { section: "services", key: "connections", label: qsTr("Wi-Fi & Ethernet"), detail: qsTr("Integrations"), keywords: "network wifi сеть интернет вайфай подключение", icon: "wifi" },
+        { section: "services", key: "bluetooth", label: qsTr("Bluetooth devices"), detail: qsTr("Integrations"), keywords: "bluetooth блютуз", icon: "bluetooth" },
+        { section: "general", key: "systemAudio", label: qsTr("Audio output"), detail: qsTr("Sound & media"), keywords: "volume speakers sound звук громкость колонки наушники", icon: "speaker" },
+        { section: "general", key: "microphone", label: qsTr("Audio input"), detail: qsTr("Sound & media"), keywords: "microphone mic микрофон", icon: "mic" },
+        { section: "screenshot", key: "recording", label: qsTr("Screen recording"), detail: qsTr("Screen capture"), keywords: "record video wf-recorder запись экрана видео", icon: "videocam" },
+        { section: "screenshot", key: "captureTools", label: qsTr("Capture tools"), detail: qsTr("Screen capture"), keywords: "grim slurp wl-copy ffmpeg pactl", icon: "checklist" },
         { section: "themes", key: "wallpaperAdaptiveTheme", label: qsTr("Wallpaper adaptive theme"), detail: "Matugen · Material You", icon: "palette" },
         { section: "bar", key: "barKeepLayout", label: qsTr("Keep my layout"), detail: qsTr("Styles") },
         { section: "bar", key: "barWinter", label: qsTr("New Year"), detail: qsTr("Bar & Dock"), description: "winter christmas holiday зима праздник новогоднее оформление" },
@@ -293,10 +311,10 @@ QtObject {
         { section: "bar", key: "barClockShowSeconds", label: qsTr("Show seconds"), detail: qsTr("Panel") },
         { section: "bar", key: "barClockDateFormat", label: qsTr("Date format"), detail: qsTr("Panel") },
         { section: "quick", key: "quickControlTiles", label: qsTr("Quick Control tiles"), detail: qsTr("Quick Controls Studio") },
-        { section: "general", key: "widgetLyricMode", label: qsTr("Desktop lyrics"), detail: qsTr("Media & OSD") },
-        { section: "general", key: "lyricEffectMode", label: qsTr("Lyric effects"), detail: qsTr("Media & OSD") },
-        { section: "general", key: "mediaOverlayPosition", label: qsTr("Player position"), detail: qsTr("Media & OSD") },
-        { section: "general", key: "mediaOverlayGamingPosition", label: qsTr("Gaming position"), detail: qsTr("Media & OSD") },
+        { section: "general", key: "widgetLyricMode", label: qsTr("Desktop lyrics"), detail: qsTr("Sound & media") },
+        { section: "general", key: "lyricEffectMode", label: qsTr("Lyric effects"), detail: qsTr("Sound & media") },
+        { section: "general", key: "mediaOverlayPosition", label: qsTr("Player position"), detail: qsTr("Sound & media") },
+        { section: "general", key: "mediaOverlayGamingPosition", label: qsTr("Gaming position"), detail: qsTr("Sound & media") },
         { section: "general", key: "mediaOverlayGamingAutoHideSeconds", label: qsTr("Gaming auto-hide"), detail: qsTr("Media overlay") },
         { section: "widgets", key: "desktopWidgetsLayout", label: qsTr("Composition preset"), detail: qsTr("Desktop Widgets") },
         { section: "widgets", key: "desktopWidgetComposition", label: qsTr("Widget positions"), detail: qsTr("Desktop Widgets") },
@@ -384,6 +402,7 @@ QtObject {
                 section: pageInfo.key,
                 key: "",
                 label: pageInfo.name,
+                keywords: pageInfo.keywords ?? "",
                 detail: pageInfo.group,
                 description: pageInfo.subtitle,
                 icon: pageInfo.icon
@@ -416,7 +435,7 @@ QtObject {
                     names.push(alias)
             }
             const text = root.normalizeSearch([entry.label, entry.detail, entry.description ?? "",
-                entry.key, entry.section, names.join(" ")].join(" "))
+                entry.keywords ?? "", entry.key, entry.section, names.join(" ")].join(" "))
             return Object.assign({}, entry, {
                 searchLabel: root.normalizeSearch(entry.label), searchKey: root.normalizeSearch(entry.key),
                 searchText: text, searchTokens: text.split(" ")
@@ -426,7 +445,8 @@ QtObject {
 
     function normalizeSearch(value: string): string {
         return String(value ?? "").replace(/([a-z])([A-Z])/g, "$1 $2")
-            .toLowerCase().replace(/ё/g, "е").trim().replace(/\s+/g, " ")
+            .toLowerCase().replace(/ё/g, "е").replace(/wi[-\u2010\u2011 ]fi/g, "wifi")
+            .trim().replace(/\s+/g, " ")
     }
 
     // A single adjacent swap is common when typing quickly. Never fuzzy
@@ -442,6 +462,20 @@ QtObject {
 
     function rankedSearch(entries: var, value: string): var {
         const query = root.normalizeSearch(value)
+        const matches = root.matchWords(entries, query)
+        if (matches.length > 0 || query.length < 3)
+            return matches
+        // Only fall back to the other keyboard layout after a literal miss.
+        // Map before normalizing punctuation so "j,jb" still yields "обои".
+        const latin = "qwertyuiop[]asdfghjkl;'zxcvbnm,."
+        const russian = "йцукенгшщзхъфывапролджэячсмитьбю"
+        const from = /[а-я]/.test(query) ? russian : latin
+        const to = from === latin ? russian : latin
+        const swapped = Array.from(query).map(c => from.includes(c) ? to[from.indexOf(c)] : c).join("")
+        return swapped === query ? [] : root.matchWords(entries, root.normalizeSearch(swapped))
+    }
+
+    function matchWords(entries: var, query: string): var {
         if (query.length === 0)
             return []
         const words = query.split(" ")

@@ -61,8 +61,10 @@ rg -q 'function loadCurrentPage\(animated: bool\)' "$settings_v3" \
   || fail 'Settings coordinator lost animated page loading'
 rg -q 'pageLoader\.source[[:space:]]*=' "$settings_v3" \
   || fail 'Settings coordinator lost programmatic page switching'
-rg -q 'id:[[:space:]]*pageExit' "$settings_v3" \
-  || fail 'Settings coordinator lost page exit motion'
+if rg -q 'pageExit|enabled: !pageEnter.running' "$settings_v3"; then
+  fail 'Page exit or entry motion must never block the next settings input'
+fi
+rg -q 'root\.setPageSource\(nextSource\)' "$settings_v3" || fail 'Settings must swap the requested page immediately'
 rg -q 'id:[[:space:]]*pageEnter' "$settings_v3" \
   || fail 'Settings coordinator lost page enter motion'
 rg -q 'ValoraSettingsPageHeader[[:space:]]*\{' "$settings_v3" \

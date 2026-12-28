@@ -541,8 +541,8 @@ recover_audio() {
 }
 
 capture_report() {
-  local script="$RUNTIME/scripts/capture-tools.py"
-  [[ -f "$script" ]] || script="$SCRIPT_DIR/capture-tools.py"
+  local script="$RUNTIME/scripts/runtime-tools.py"
+  [[ -f "$script" ]] || script="$SCRIPT_DIR/runtime-tools.py"
   python3 "$script" "$@"
 }
 

@@ -8,7 +8,9 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    property bool available: false
+    readonly property bool available: ValoraTools.has("wf-recorder")
+    readonly property bool soundAvailable: available && ValoraTools.has("pactl")
+    readonly property bool screenshotAvailable: ValoraTools.has("grim") && ValoraTools.has("wl-copy")
     property bool blocked: false
     property bool externalRecording: false
     property string lastError: ""
@@ -116,12 +118,6 @@ Singleton {
     }
 
     Process {
-        id: availabilityProbe
-        command: ["bash", "-c", "command -v wf-recorder >/dev/null 2>&1"]
-        onExited: exitCode => root.available = exitCode === 0
-    }
-
-    Process {
         id: stateProbe
         command: ["bash", "-c", "pgrep -u \"$UID\" -x wf-recorder >/dev/null"]
         onExited: exitCode => {
@@ -137,7 +133,7 @@ Singleton {
         stdout: SplitParser {
             onRead: line => {
                 if (line === "recording") {
-                    root.available = true
+                    if (!root.available) ValoraTools.refresh()
                     root.externalRecording = false
                     root.startedAtMs = Date.now()
                     root.elapsedSeconds = 0
@@ -153,7 +149,7 @@ Singleton {
             root.startedAtMs = 0
             root.elapsedSeconds = 0
             root.stopping = false
-            if (exitCode === 20) root.available = false
+            if (exitCode === 20 || exitCode === 26) ValoraTools.refresh()
             if (completed) {
                 root.captureStopped()
                 if (!root.blocked)
@@ -219,7 +215,6 @@ Singleton {
     }
 
     Component.onCompleted: {
-        availabilityProbe.running = true
         stateProbe.running = true
     }
 }

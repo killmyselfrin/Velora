@@ -100,7 +100,7 @@ required=(
   scripts/cursor-theme.py
   scripts/lock-metrics.py
   scripts/install-deps.sh
-  scripts/capture-tools.py
+  scripts/runtime-tools.py
   scripts/prune-runtime.sh
   scripts/validate-runtime-payload.sh
   scripts/runtime-smoke-check.sh

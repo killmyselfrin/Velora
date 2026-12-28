@@ -118,7 +118,7 @@ profile() {
   case "$MODE" in
     minimal) read_manifest "$MANIFEST_DIR/required.txt" ;;
     full) read_manifest "$MANIFEST_DIR/required.txt"; read_manifest "$MANIFEST_DIR/features.txt" ;;
-    capture) python3 "$ROOT/scripts/capture-tools.py" --packages ;;
+    capture) python3 "$ROOT/scripts/runtime-tools.py" --packages ;;
     appearance|effects|development) read_manifest "$MANIFEST_DIR/$MODE.txt" ;;
   esac
   if ((LOGIN_THEME)); then printf '%s\n' sddm; fi
@@ -230,9 +230,9 @@ case "$ACTION" in
     echo '[Valora] Dependency installation complete.'
     echo '[Valora] Run: valora doctor deps'
     if [[ "$MODE" == capture || "$MODE" == full ]]; then
-      python3 "$ROOT/scripts/capture-tools.py"
+      python3 "$ROOT/scripts/runtime-tools.py"
     elif [[ "$MODE" == minimal ]]; then
-      python3 "$ROOT/scripts/capture-tools.py" --core
+      python3 "$ROOT/scripts/runtime-tools.py" --core
     fi
     ;;
 esac

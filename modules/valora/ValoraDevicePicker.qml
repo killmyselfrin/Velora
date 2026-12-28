@@ -39,7 +39,8 @@ Item {
         : bluetoothMode ? qsTr("Bluetooth")
         : outputMode ? qsTr("Sound output")
         : qsTr("Microphone input")
-    readonly property string subtitle: wifiMode
+    readonly property string subtitle: wifiMode && !ValoraNetwork.canManage ? ValoraNetwork.unavailableMessage
+        : wifiMode
         ? (ValoraNetwork.wifiEnabled ? qsTr("Choose a network") : qsTr("Wi-Fi is turned off"))
         : bluetoothMode
             ? (ValoraBluetooth.available
@@ -59,9 +60,10 @@ Item {
         : bluetoothMode ? ValoraBluetooth.discovering
         : ValoraAudio.devicesRefreshing
     readonly property bool statusError: wifiMode
-        ? ValoraNetwork.lastActionError.length > 0
+        ? !ValoraNetwork.canManage || ValoraNetwork.lastActionError.length > 0
         : bluetoothMode ? ValoraBluetooth.lastError.length > 0 : false
-    readonly property string statusMessage: statusError
+    readonly property string statusMessage: wifiMode && !ValoraNetwork.canManage ? ValoraNetwork.unavailableMessage
+        : statusError
         ? (wifiMode ? qsTr("Network action failed") : qsTr("Bluetooth action failed"))
         : busy
             ? wifiMode
@@ -280,7 +282,7 @@ Item {
                 ValoraSwitch {
                     visible: !root.standalone && (root.wifiMode || root.bluetoothMode)
                     checked: root.wifiMode ? ValoraNetwork.wifiEnabled : ValoraBluetooth.enabled
-                    enabled: root.wifiMode || ValoraBluetooth.available
+                    enabled: root.wifiMode ? ValoraNetwork.canManage && !ValoraNetwork.wifiBusy : ValoraBluetooth.available
                     onToggled: checked => root.setRadioPower(checked)
                 }
 
@@ -364,7 +366,7 @@ Item {
                     motionActive: root.interactionActive
                     showRadioPower: root.standalone
                     radioPowerOn: root.wifiMode ? ValoraNetwork.wifiEnabled : ValoraBluetooth.enabled
-                    radioPowerAvailable: root.wifiMode ? !ValoraNetwork.wifiBusy
+                    radioPowerAvailable: root.wifiMode ? ValoraNetwork.canManage && !ValoraNetwork.wifiBusy
                         : ValoraBluetooth.available && !ValoraBluetooth.busy && !ValoraBluetooth.blocked
                     onPowerRequested: root.setRadioPower(!radioPowerOn)
                     onModeRequested: mode => root.modeRequested(mode)

@@ -47,6 +47,36 @@ QtObject {
         }
     })
 
+    // A preview owns no settings. It reflects the current model or opens a
+    // service which already owns the corresponding operation.
+    readonly property var previews: ({
+        profile: "ValoraSettingsPreview.qml",
+        launcher: "ValoraSettingsPreview.qml",
+        notifications: "ValoraSettingsPreview.qml",
+        lockscreen: "ValoraSettingsPreview.qml",
+        weather: "ValoraSettingsPreview.qml",
+        wellbeing: "ValoraSettingsPreview.qml",
+        hyprland: "ValoraSettingsPreview.qml",
+        desktop: "ValoraDesktopPreview.qml",
+        services: "ValoraSettingsDevices.qml",
+        general: "ValoraSettingsDevices.qml",
+        screenshot: "ValoraCaptureSettings.qml"
+    })
+
+    readonly property var previewKeys: ({
+        services: ["connections", "bluetooth"],
+        general: ["systemAudio", "microphone"],
+        screenshot: ["recording", "captureTools"]
+    })
+
+    function previewOwns(sectionKey: string, key: string): bool {
+        return root.previewKeys[sectionKey]?.includes(key) ?? false
+    }
+
+    function preview(sectionKey: string): string {
+        return root.previews[sectionKey] ?? root.extension(sectionKey)?.previewSource ?? ""
+    }
+
     function extension(sectionKey: string): var {
         const normalized = String(sectionKey ?? "").trim().toLowerCase()
         return root.extensions[normalized] ?? null
@@ -67,6 +97,6 @@ QtObject {
         if (key === "")
             return false
         const keys = root.extension(sectionKey)?.controlKeys ?? []
-        return keys.includes(key) || root.controlGroup(sectionKey, key) !== ""
+        return root.previewOwns(sectionKey, key) || keys.includes(key) || root.controlGroup(sectionKey, key) !== ""
     }
 }

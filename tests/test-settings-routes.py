@@ -81,6 +81,9 @@ Window {
                 ["matugen", "themes", "wallpaperAdaptiveTheme"],
                 ["interface:wallpaperAdaptiveTheme", "themes", "wallpaperAdaptiveTheme"],
                 ["wallpapers:wallpaperAdaptiveTheme", "themes", "wallpaperAdaptiveTheme"],
+                ["recording", "screenshot", "recording"], ["audio", "general", "systemAudio"],
+                ["network", "services", "connections"], ["bluetooth", "services", "bluetooth"],
+                ["screenshots", "screenshot", ""], ["media & osd", "general", ""],
                 ["sound", "notifications", "uiSounds"], ["idle", "lockscreen", "awakeDuringMedia"],
                 ["interface:hotCornersEnabled", "hyprland", "hotCornersEnabled"],
                 ["appearance:notificationBodyLines", "notifications", "notificationBodyLines"],
@@ -107,6 +110,13 @@ Window {
             win.check(registry.rankedSearch(index, "settingsTransition")[0].key === "settingsTransition", "Settings opening missing")
             win.check(registry.rankedSearch(index, "shortcuts")[0].key === "keybinds", "Keyboard alias lost")
             win.check(registry.rankedSearch(index, "LOCAL_QUERY")[0].key === "hotCornersEnabled", "corner search")
+            win.check(registry.rankedSearch(index, "j,jb")[0]?.section === "wallpapers", "layout fallback RU")
+            win.check(registry.rankedSearch(index, "ьфегпут")[0]?.key === "wallpaperAdaptiveTheme", "layout fallback EN")
+            for (const [query, key] of [["Wi‑Fi", "connections"], ["запись экрана", "recording"],
+                    ["микрофон", "microphone"], ["ffmpeg", "captureTools"]]) {
+                const entry = registry.rankedSearch(index, query)[0]
+                win.check(entry?.key === key && extensions.previewOwns(entry.section, key), "missing preview " + query)
+            }
             console.log("Settings routes passed", index.length)
             Qt.quit()
         }

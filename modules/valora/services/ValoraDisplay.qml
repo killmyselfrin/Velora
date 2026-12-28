@@ -2,6 +2,7 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "Brightness.js" as Brightness
 import Quickshell
 import Quickshell.Io
 import qs.modules.valora.config
@@ -17,29 +18,77 @@ Singleton {
     property var ddcMonitors: []
 
     readonly property int colorTemperature: ValoraConfig.colorTemperature
-    readonly property list<BrightnessMonitor> monitors: Quickshell.screens.map(screen => monitorComponent.createObject(root, { screen: screen }))
+    property list<BrightnessMonitor> monitors: []
+    readonly property bool nightLightAvailable: ValoraTools.has("hyprsunset")
+    property bool detectAgain: false
+
+    // A monitor owns its two helper processes. Keep surviving monitor objects
+    // stable and retire the others, including on repeated dock/undock cycles.
+    function syncOutputs(): void {
+        const previous = Array.from(root.monitors)
+        const next = Quickshell.screens.map(screen => previous.find(item => item.screen === screen)
+            ?? monitorComponent.createObject(root, { screen: screen }))
+        root.monitors = next
+        for (const old of previous) {
+            if (!next.includes(old))
+                old.destroy()
+        }
+        if (ValoraTools.ready)
+            rescan.restart()
+    }
+
+    Connections {
+        target: Quickshell
+        function onScreensChanged(): void { root.syncOutputs() }
+    }
+
+    Connections {
+        target: ValoraTools
+        function onSnapshotChanged(): void { root.load() }
+    }
+
+    Timer {
+        id: rescan
+        interval: 180
+        onTriggered: root.detectDisplays()
+    }
 
     function getMonitorForScreen(screen: ShellScreen): var {
         return root.monitors.find(monitor => monitor.screen === screen) ?? null
     }
 
     function load(): void {
-        root.detectDisplays()
-        root.fetchTemperatureState()
+        if (!ValoraTools.ready) return
+        rescan.restart()
+        if (root.nightLightAvailable) root.fetchTemperatureState()
+        else root.temperatureActive = false
     }
 
     function detectDisplays(): void {
+        if (ddcDetect.running || root.monitors.some(m => m.initProcess.running)) {
+            root.detectAgain = true
+            return
+        }
+        root.detectAgain = false
         root.ddcMonitors = []
-        ddcDetect.exec(["ddcutil", "detect", "--brief"])
+        if (ValoraTools.has("ddcutil") && root.monitors.some(m => !Brightness.internalPanel(m.name)))
+            ddcDetect.exec(["ddcutil", "detect", "--brief"])
+        else
+            root.initializeMonitor(0)
     }
 
     function initializeMonitor(index: int): void {
-        if (index >= root.monitors.length)
+        if (root.detectAgain) {
+            rescan.restart()
+            return
+        }
+        if (index < 0 || index >= root.monitors.length)
             return
         root.monitors[index].initialize()
     }
 
     function setGamma(value: real): void {
+        if (!root.nightLightAvailable) return
         root.gamma = Math.round(Math.max(root.gammaLowerLimit, Math.min(100, value)))
         root.ensureHyprsunset()
         Quickshell.execDetached(["hyprctl", "hyprsunset", "gamma", String(root.gamma)])
@@ -53,6 +102,10 @@ Singleton {
     }
 
     function enableTemperature(): void {
+        if (!root.nightLightAvailable) {
+            ValoraNotifications.transientMessage(qsTr("Night light"), qsTr("Install hyprsunset to adjust screen warmth."))
+            return
+        }
         root.ensureHyprsunset()
         Quickshell.execDetached(["hyprctl", "hyprsunset", "temperature", String(root.colorTemperature)])
         root.temperatureActive = true
@@ -76,11 +129,13 @@ Singleton {
 
     function setComposite(screen: ShellScreen, value: real): void {
         const monitor = root.getMonitorForScreen(screen)
-        if (!monitor)
+        if (!monitor?.ready)
             return
 
         const clamped = Math.max(0, Math.min(1, value))
-        if (clamped >= 0.3) {
+        if (!root.nightLightAvailable) {
+            monitor.setBrightness(clamped)
+        } else if (clamped >= 0.3) {
             monitor.setBrightness((clamped - 0.3) / 0.7)
             if (root.gamma !== 100)
                 root.setGamma(100)
@@ -93,14 +148,16 @@ Singleton {
 
     function compositeValue(screen: ShellScreen): real {
         const monitor = root.getMonitorForScreen(screen)
+        if (!root.nightLightAvailable) return monitor?.brightness ?? 0
         if (root.gamma === 100)
             return 0.3 + (monitor?.brightness ?? 0.5) * 0.7
         return (root.gamma - root.gammaLowerLimit) / (100 - root.gammaLowerLimit) * 0.3
     }
 
-    Component.onCompleted: root.load()
-
-    onMonitorsChanged: root.detectDisplays()
+    Component.onCompleted: {
+        root.syncOutputs()
+        root.load()
+    }
 
     Connections {
         target: ValoraConfig
@@ -141,10 +198,6 @@ Singleton {
     }
 
     Process {
-        id: setProcess
-    }
-
-    Process {
         id: temperatureProbe
 
         stdout: StdioCollector {
@@ -163,7 +216,7 @@ Singleton {
     Timer {
         interval: 60000
         repeat: true
-        running: true
+        running: root.nightLightAvailable
         onTriggered: root.fetchTemperatureState()
     }
 
@@ -171,6 +224,8 @@ Singleton {
         id: monitor
 
         required property ShellScreen screen
+        readonly property string name: screen?.name ?? ""
+        property bool writePending: false
         property bool isDdc: false
         property string busNum: ""
         property int rawMaxBrightness: 100
@@ -184,19 +239,16 @@ Singleton {
 
         function initialize(): void {
             ready = false
-            const earlier = root.monitors.slice(0, root.monitors.indexOf(monitor))
-            const match = root.ddcMonitors.find(candidate =>
-                candidate.name === screen.name
-                && !earlier.some(previous => previous.busNum === candidate.busNum)
-            )
-
-            isDdc = !!match
-            busNum = match?.busNum ?? ""
+            const bus = Brightness.connectorBus(name, root.ddcMonitors)
+            isDdc = !!bus
+            busNum = bus
 
             if (isDdc)
                 initProcess.exec(["ddcutil", "-b", busNum, "getvcp", "10", "--brief"])
-            else
+            else if (Brightness.internalPanel(name) && ValoraTools.has("brightnessctl"))
                 initProcess.exec(["brightnessctl", "-m", "--class", "backlight"])
+            else
+                root.initializeMonitor(root.monitors.indexOf(monitor) + 1)
         }
 
         function setBrightness(value: real): void {
@@ -205,8 +257,12 @@ Singleton {
         }
 
         function syncBrightness(): void {
-            if (!ready)
+            if (!ready || !screen)
                 return
+            // I²C writes are slow. Coalesce slider samples per output and
+            // always deliver the last one, even when another output is busy.
+            writePending = setProcess.running
+            if (writePending) return
 
             if (isDdc) {
                 const rawValue = Math.max(1, Math.round(brightness * rawMaxBrightness))
@@ -222,32 +278,32 @@ Singleton {
 
             stdout: StdioCollector {
                 onStreamFinished: {
-                    if (monitor.isDdc) {
-                        const numbers = text.match(/\d+/g) ?? []
-                        if (numbers.length >= 2) {
-                            const current = Number(numbers[numbers.length - 2])
-                            const maximum = Number(numbers[numbers.length - 1])
-                            if (maximum > 0) {
-                                monitor.rawMaxBrightness = maximum
-                                monitor.brightness = current / maximum
-                                monitor.ready = true
-                            }
-                        }
-                    } else {
-                        const line = text.trim().split("\n")[0] ?? ""
-                        const fields = line.split(",")
-                        const current = Number(fields[2] ?? 0)
-                        const maximum = Number(fields[3] ?? 0)
-                        if (maximum > 0) {
-                            monitor.rawMaxBrightness = maximum
-                            monitor.brightness = current / maximum
-                            monitor.ready = true
-                        }
+                    const sample = Brightness.sample(text, monitor.isDdc)
+                    if (sample) {
+                        monitor.rawMaxBrightness = sample.maximum
+                        monitor.brightness = sample.fraction
+                        monitor.ready = true
                     }
                 }
             }
 
-            onExited: root.initializeMonitor(root.monitors.indexOf(monitor) + 1)
+            onExited: {
+                const index = root.monitors.indexOf(monitor)
+                if (index >= 0)
+                    root.initializeMonitor(index + 1)
+            }
+        }
+
+        readonly property Process setProcess: Process {
+            onExited: code => {
+                if (monitor.writePending && monitor.screen && root.monitors.includes(monitor))
+                    Qt.callLater(monitor.syncBrightness)
+                else if (code !== 0 && monitor.ready) {
+                    monitor.ready = false
+                    ValoraNotifications.transientMessage(qsTr("Brightness"), qsTr("Check access to this display's brightness controls."))
+                    rescan.restart()
+                }
+            }
         }
     }
 

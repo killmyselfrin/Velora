@@ -135,12 +135,12 @@ Scope {
             id: workspace
             readonly property real progress: transition.reveal
             readonly property bool compact: width < 900
-            readonly property int rail: contentLoader.item?.railWidth ?? (compact ? 62 : 252)
+            readonly property int rail: contentLoader.item?.railWidth ?? (compact ? 58 : 244)
             readonly property int gutter: compact ? 8 : 12
             readonly property int mainOffset: rail + gutter
             readonly property real split: transition.motion ? (1 - progress) * 27 : 0
-            width: Math.max(1, Math.min(parent.width - (parent.width < 900 ? 44 : 96), 1160))
-            height: Math.max(1, Math.min(parent.height - (parent.height < 630 ? 78 : 104), 810))
+            width: Math.max(1, Math.min(parent.width - (parent.width < 700 ? 20 : parent.width < 900 ? 32 : 84), 1160))
+            height: Math.max(1, Math.min(parent.height - (parent.height < 500 ? 24 : parent.height < 630 ? 44 : 84), 810))
             property real dx: 0
             property real dy: 0
             readonly property real roomX: (parent.width - width) / 2
@@ -192,7 +192,7 @@ Scope {
                     id: wallpaperBackdrop
                     anchors.fill: parent
                     anchors.margins: 1
-                    active: ValoraConfig.style.frostedWallpaper === true && !ValoraPerformance.gameModeActive
+                    active: panelWindow.presented && ValoraConfig.style.frostedWallpaper === true && !ValoraPerformance.gameModeActive
                     sourceComponent: ValoraGlassBackdrop {
                         outputName: panelWindow.screen?.name ?? ""
                         offset: Qt.point(workspace.x + mainPanel.x + 1, workspace.y + 1)
@@ -277,8 +277,8 @@ Scope {
 
             ValoraIconButton {
                 z: 50
-                anchors { top: parent.top; right: mainPanel.right; topMargin: 13; rightMargin: 51 }
-                buttonSize: 28
+                anchors { top: parent.top; right: mainPanel.right; topMargin: 12; rightMargin: 50 }
+                buttonSize: 32
                 iconSize: 16
                 icon: "undo"
                 Accessible.name: qsTr("Undo last control change")
@@ -294,14 +294,14 @@ Scope {
                 onDismissed: workspace.forceActiveFocus()
                 visible: true
                 z: 50
-                width: Math.min(710, Math.max(100, mainPanel.width - 112))
+                width: Math.max(72, mainPanel.width - (workspace.compact ? 104 : 114))
                 maximumResultsHeight: Math.max(120, workspace.height - 110)
-                height: 34
+                height: 36
                 anchors {
                     top: parent.top
                     right: mainPanel.right
                     topMargin: 10
-                    rightMargin: 92
+                    rightMargin: workspace.compact ? 90 : 92
                 }
             }
 
@@ -318,11 +318,11 @@ Scope {
                 anchors {
                     top: parent.top
                     right: mainPanel.right
-                    topMargin: 13
+                    topMargin: 12
                     rightMargin: 14
                 }
-                buttonSize: 28
-                iconSize: 13
+                buttonSize: 32
+                iconSize: 17
                 icon: "close"
                 Accessible.name: qsTr("Close")
                 transparentIdle: true
@@ -331,7 +331,11 @@ Scope {
             }
 
             Keys.onPressed: event => {
-                if (settingsSearch.visible && (event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_F) {
+                if ((event.modifiers & Qt.ControlModifier) && (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown)) {
+                    contentLoader.item?.stepPage(event.key === Qt.Key_PageDown ? 1 : -1)
+                    event.accepted = true
+                } else if (settingsSearch.visible && (event.modifiers & Qt.ControlModifier)
+                        && (event.key === Qt.Key_F || event.key === Qt.Key_K)) {
                     settingsSearch.focusSearch()
                     event.accepted = true
                 } else if (event.key === Qt.Key_Escape) {

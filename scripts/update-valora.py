@@ -355,7 +355,7 @@ def apply(revision: str) -> int:
                 if unresolved:
                     raise RuntimeError("Packages are still missing: " + ", ".join(unresolved))
             capture_args = ["--core"] if _profile() == "minimal" else []
-            _run(["python3", str(source_root / "scripts/capture-tools.py"), *capture_args])
+            _run(["python3", str(source_root / "scripts/runtime-tools.py"), *capture_args])
             _log("Building and verifying the new runtime.")
             stage = deploy.build(source_root, work, revision, _profile())
             _log("Activating the new runtime and waiting for Quickshell IPC.")

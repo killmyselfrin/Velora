@@ -71,7 +71,8 @@ fi
 dir="${VALORA_RECORDING_DIR:-}"
 if [[ -z $dir ]]; then
   dir="$(xdg-user-dir VIDEOS 2>/dev/null || true)"
-  dir="${dir:-$HOME/Videos}"
+  # An unset XDG folder resolves to HOME on a minimal Wayland session.
+  if [[ $dir != /* || ${dir%/} == ${HOME%/} ]]; then dir="$HOME/Videos"; fi
 fi
 if [[ $dir != /* ]]; then dir="$HOME/$dir"; fi
 mkdir -p -- "$dir" || fail 23 'Cannot create the recording folder.'

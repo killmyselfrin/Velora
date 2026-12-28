@@ -327,9 +327,9 @@ for probe in \
   'check_cmd fprintd-list fprintd optional'; do
   rg -Fq "$probe" "$CLI" || fail "doctor deps lost native backend probe: $probe"
 done
-rg -q 'python3 "\$script" "\$@"' "$CLI" && rg -q 'capture-tools.py' "$CLI" || fail 'CLI must call shared capture probes'
+rg -q 'python3 "\$script" "\$@"' "$CLI" && rg -q 'runtime-tools.py' "$CLI" || fail 'CLI must call shared capture probes'
 for probe in 'grim", "grim' 'slurp", "slurp' 'wf-recorder", "wf-recorder' 'pactl", "libpulse' 'wl-copy", "wl-clipboard' 'ffmpeg", "ffmpeg' 'ffprobe", "ffmpeg'; do
-  rg -Fq "$probe" scripts/capture-tools.py || fail "doctor capture lost tool mapping: $probe"
+  rg -Fq "$probe" scripts/runtime-tools.py || fail "doctor capture lost tool mapping: $probe"
 done
 rg -q 'exec cava -p' modules/valora/ValoraSpectrum.qml && rg -q '^cava$' "$FEATURES" && rg -q 'check_cmd cava cava optional' "$CLI" || fail 'spectrum backend and doctor must agree on cava'
 if rg -n 'check_cmd (ffplay|btop)\b' "$CLI"; then
