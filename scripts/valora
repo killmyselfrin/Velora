@@ -18,6 +18,7 @@ Shell:
   rollback
   deps [--full|--minimal|--capture|--appearance|--effects|--development] [--check]
   uninstall | deinstall [--dry-run | --yes]
+  themed [--light|--dark] PROGRAM [args...]
   fish [preview|enable|disable|status]
   launcher | control | settings | media | desktop | session | translate
   wallpaper [toggle|random]
@@ -326,7 +327,6 @@ print_command_report() {
   check_cmd cliphist cliphist optional
   check_cmd cava cava optional
   check_cmd fish fish optional
-  check_cmd qt6ct qt6ct optional
   check_cmd magick imagemagick optional
   check_cmd notify-send libnotify || failures=$((failures + 1))
   check_cmd tesseract tesseract optional
@@ -357,10 +357,11 @@ print_dependency_report() {
   fi
 
   print_command_report || failures=$((failures + 1))
+  tool_report --integrations || failures=$((failures + 1))
   if [[ $profile == full ]]; then
-    capture_report || failures=$((failures + 1))
+    tool_report || failures=$((failures + 1))
   else
-    capture_report --core || failures=$((failures + 1))
+    tool_report --core || failures=$((failures + 1))
   fi
 
   echo
@@ -540,7 +541,7 @@ recover_audio() {
   wpctl get-volume @DEFAULT_SINK@
 }
 
-capture_report() {
+tool_report() {
   local script="$RUNTIME/scripts/runtime-tools.py"
   [[ -f "$script" ]] || script="$SCRIPT_DIR/runtime-tools.py"
   python3 "$script" "$@"
@@ -551,6 +552,12 @@ case "${1:-help}" in
     shift
     installer="$(find_dependency_installer)" || { echo 'Valora package manifest unavailable.' >&2; exit 1; }
     exec bash "$installer" "$@"
+    ;;
+  themed)
+    shift
+    helper="$RUNTIME/scripts/toolkit_theme.py"
+    [[ -f "$helper" ]] || helper="$SCRIPT_DIR/toolkit_theme.py"
+    exec python3 "$helper" "$@"
     ;;
   rollback)
     exec python3 "$RUNTIME/scripts/runtime_transaction.py" rollback
@@ -663,7 +670,7 @@ case "${1:-help}" in
   doctor)
     case "${2:-all}" in
       capture)
-        capture_report
+        tool_report
         ;;
       graphics)
         echo 'Valora doctor graphics'

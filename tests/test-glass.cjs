@@ -20,19 +20,24 @@ function load(file, names) {
     }
 }
 load("config/ValoraConfig.qml", ["clampNumber", "sanitizeMaterialOverrides", "sanitizeStyle", "defaultStyle"]);
-load("ValoraThemeCatalog.qml", ["chooseMaterial", "setStyle", "resetMaterial"]);
+load("ValoraMaterialsEditor.qml", ["chooseMaterial", "resetMaterial"]);
+load("ValoraInterfaceSettings.qml", ["setStyle"]);
 
 config.style = config.sanitizeStyle({ interfaceFont: "Inter", frostedWallpaper: true, liquidGlass: true });
 assert.equal(config.style.glassFinish, "clear");
 assert.equal(config.style.glassBlur, config.defaultStyle().glassBlur);
-for (const mode of ["off", "blur", "prism", "satin", "clear", "blur"]) {
+for (const mode of ["off", "blur", "prism", "satin", "grain", "clear", "blur"]) {
     config.chooseMaterial(mode);
     const saved = config.sanitizeStyle(JSON.parse(JSON.stringify(config.style)));
     assert.equal(saved.frostedWallpaper, mode !== "off");
     assert.equal(saved.liquidGlass, !["off", "blur"].includes(mode));
-    assert.equal(saved.glassFinish, ["prism", "satin"].includes(mode) ? mode : "clear");
+    assert.equal(saved.glassFinish, ["prism", "satin", "grain"].includes(mode) ? mode : "clear");
 }
 config.chooseMaterial("prism");
+config.chooseMaterial("unsupported");
+assert.equal(config.style.glassFinish, "prism");
+config.setStyle("glassGrain", 1.8);
+assert.equal(config.style.glassGrain, 1);
 config.setStyle("glassBlur", 0);
 config.setStyle("glassDepth", -1);
 config.setStyle("glassGloss", 5);

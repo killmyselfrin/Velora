@@ -78,7 +78,7 @@ import QtQuick
 Item {
     objectName: "%s"
     property string control: ""
-    property bool showWindows: false
+    property string initialControl: ""
     %s
 }
 """ % (title, body))
@@ -114,7 +114,7 @@ ValoraSettingsContentV3 {
                 if title == "Section":
                     assert body.property("sectionKey") == key
                 if title == "Appearance":
-                    assert body.property("showWindows")
+                    assert body.property("initialControl") == target
                 return
         raise AssertionError((header.property("route"), title, target, warnings))
 

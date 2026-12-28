@@ -15,12 +15,20 @@ Singleton {
     readonly property real volume: ValoraConfig.uiSoundVolume
     property bool ready: false
     property double lastPlayedAt: 0
-    property string pendingExternalKind: "tap"
+    property double retryAt: 0
+    readonly property bool available: enabled && volume > 0 && ValoraAudio.ready
+    readonly property bool prepared: available && ready
+    onAvailableChanged: {
+        if (available) {
+            retryAt = 0
+            if (!ready && !generator.running) generator.running = true
+        }
+    }
 
     readonly property string soundDirectory: ValoraPaths.join(ValoraPaths.cacheDirectory, "sounds")
 
     function canPlay(): bool {
-        if (!root.enabled || root.volume <= 0)
+        if (!root.available || ValoraAudio.muted)
             return false
         const now = Date.now()
         if (now - root.lastPlayedAt < 28)
@@ -40,61 +48,40 @@ Singleton {
         }
     }
 
-    function playQt(kind: string): void {
-        if (!root.ready)
-            return
-        switch (kind) {
-        case "navigate":
-            navigateSound.play()
-            break
-        case "confirm":
-            confirmSound.play()
-            break
-        default:
-            tapSound.play()
-            break
-        }
-    }
-
     function play(kind: string): void {
-        const normalizedKind = kind === "navigate" || kind === "confirm" ? kind : "tap"
-        if (!root.canPlay())
-            return
-
-        // The helper now owns preparation as well as playback. This makes every
-        // click self-healing when ~/.cache was cleared or the startup generator
-        // failed before PipeWire/QtMultimedia became available.
-        if (!externalPlayer.running) {
-            root.pendingExternalKind = normalizedKind
-            externalPlayer.command = [
-                "bash",
-                ValoraPaths.join(ValoraPaths.scriptsPath, "play-ui-sound.sh"),
-                root.soundDirectory,
-                normalizedKind,
-                String(root.volume)
-            ]
-            externalPlayer.running = true
+        if (!root.canPlay()) return
+        const effect = kind === "navigate" ? navigateSound : kind === "confirm" ? confirmSound : tapSound
+        // Reuse Qt's decoded buffer for navigation. A missing cache or Qt
+        // audio backend may fall back to the helper once, with bounded retries.
+        if (effect.status === SoundEffect.Ready) {
+            effect.play()
             return
         }
-
-        root.playQt(normalizedKind)
+        if (externalPlayer.running || generator.running || effect.status === SoundEffect.Loading
+                || Date.now() < root.retryAt) return
+        externalPlayer.command = [
+            "bash", ValoraPaths.join(ValoraPaths.scriptsPath, "play-ui-sound.sh"),
+            root.soundDirectory, kind === "navigate" || kind === "confirm" ? kind : "tap",
+            String(effect.volume)
+        ]
+        externalPlayer.running = true
     }
 
     SoundEffect {
         id: tapSound
-        source: root.ready ? ValoraPaths.fileUrl(root.soundFile("tap")) : ""
+        source: root.prepared ? ValoraPaths.fileUrl(root.soundFile("tap")) : ""
         volume: root.volume
     }
 
     SoundEffect {
         id: navigateSound
-        source: root.ready ? ValoraPaths.fileUrl(root.soundFile("navigate")) : ""
+        source: root.prepared ? ValoraPaths.fileUrl(root.soundFile("navigate")) : ""
         volume: Math.max(0, root.volume * 0.86)
     }
 
     SoundEffect {
         id: confirmSound
-        source: root.ready ? ValoraPaths.fileUrl(root.soundFile("confirm")) : ""
+        source: root.prepared ? ValoraPaths.fileUrl(root.soundFile("confirm")) : ""
         volume: Math.max(0, root.volume * 0.92)
     }
 
@@ -104,10 +91,12 @@ Singleton {
         onExited: (exitCode, exitStatus) => {
             if (exitCode === 0) {
                 root.ready = true
+                root.retryAt = 0
                 return
             }
-            console.warn("ValoraUiFeedback: native player failed with exit code", exitCode)
-            root.playQt(root.pendingExternalKind)
+            if (root.retryAt === 0)
+                console.warn("ValoraUiFeedback: audio unavailable, check valora doctor deps", exitCode)
+            root.retryAt = Date.now() + 30000
         }
     }
 
@@ -126,5 +115,5 @@ Singleton {
         }
     }
 
-    Component.onCompleted: generator.running = true
+    Component.onCompleted: if (root.available && !generator.running && !root.ready) generator.running = true
 }

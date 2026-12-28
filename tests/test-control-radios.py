@@ -223,6 +223,7 @@ def prepare(folder):
               "surfaceContainerHigh background backgroundElevated text textMuted textFaint")
     sizes = "typeClock typeCaption radiusSmall radius radiusLarge spacing spacingSmall spacingTiny typeLabel typeBody typeTitle typeDisplay"
     singleton(folder, "ValoraTheme", """
+        function settingsWidth(w) { return Math.min(w - 28, 1040) }
         property string interfaceFont: "Sans Serif"
         property bool sheenEnabled: false
         property bool mattePreset: true

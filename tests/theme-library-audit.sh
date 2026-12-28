@@ -93,6 +93,14 @@ with tempfile.TemporaryDirectory(prefix="valora-theme-audit-") as temporary:
     )
     exported_theme = json.loads(exported.read_text(encoding="utf-8"))
     assert exported_theme["id"] == "user-audit-theme"
+    for name in ("Свет", "Рассвет", "Свет"):
+        document = dict(preset, name=name, id="")
+        subprocess.run(
+            [sys.executable, str(tool_path), "--catalog", str(user_catalog), "upsert-json",
+             json.dumps(document, ensure_ascii=False)], check=True, stdout=subprocess.PIPE, text=True)
+    localized = json.loads(user_catalog.read_text(encoding="utf-8"))["presets"]
+    assert len({item["id"] for item in localized}) == len(localized) == 3
+    assert {item["name"] for item in localized} == {preset["name"], "Свет", "Рассвет"}
 PY
 
 rg -q '^singleton ValoraThemeLibrary .*ValoraThemeLibrary.qml$' modules/valora/qmldir \
@@ -149,9 +157,15 @@ rg -q 'ValoraAppearanceStudio' modules/valora/qmldir \
   || fail 'Appearance Studio is not registered in the native module'
 rg -q 'ValoraMaterialYouEditor' modules/valora/ValoraThemeStudio.qml \
   || fail 'Material You Studio does not load the dedicated role editor'
-rg -q 'ValoraThemeCatalog' modules/valora/ValoraAppearanceStudio.qml \
-  && rg -q 'appearanceOnly: true' modules/valora/ValoraAppearanceStudio.qml \
-  || fail 'legacy palette catalog is not isolated from Appearance geometry controls'
+for page in ValoraThemeCatalog ValoraInterfaceSettings ValoraMaterialsEditor ValoraAppTransparency; do
+  rg -q "$page.qml" modules/valora/ValoraAppearanceStudio.qml && test -f "modules/valora/$page.qml" \
+    || fail "Appearance tab not reachable: $page"
+done
+if rg -q 'openWallpaperCategory|accentMode|appearanceOnly' modules/valora/ValoraThemeCatalog.qml; then
+  fail 'retired or duplicate editor in theme catalog'
+fi
+rg -q 'ValoraThemePresetManager' modules/valora/ValoraThemeCatalog.qml \
+  || fail 'saved preset manager not accessible from the gallery'
 rg -q 'ValoraMaterialYouEditor 1.0 ValoraMaterialYouEditor.qml' modules/valora/qmldir \
   || fail 'Material You role editor is not registered in qmldir'
 rg -q 'function sanitizeMaterialOverrides' modules/valora/config/ValoraConfig.qml \

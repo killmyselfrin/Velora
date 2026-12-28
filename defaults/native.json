@@ -292,6 +292,7 @@
     "glassTint": 0.44,
     "glassDepth": 0.64,
     "glassGloss": 0.7,
+    "glassGrain": 0.28,
     "glassFinish": "clear",
     "glassOpacity": 1,
     "borderStrength": 1,

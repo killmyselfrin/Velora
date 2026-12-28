@@ -19,6 +19,8 @@ on:
       - 'scripts/runtime_transaction.py'
       - 'scripts/update-valora.py'
       - 'scripts/runtime-tools.py'
+      - 'scripts/toolkit_theme.py'
+      - 'tests/test-toolkit-theme.py'
       - 'scripts/install-deps.sh'
       - 'scripts/prune-runtime.sh'
       - 'scripts/validate-runtime-payload.sh'
@@ -45,6 +47,8 @@ on:
       - 'scripts/runtime_transaction.py'
       - 'scripts/update-valora.py'
       - 'scripts/runtime-tools.py'
+      - 'scripts/toolkit_theme.py'
+      - 'tests/test-toolkit-theme.py'
       - 'scripts/install-deps.sh'
       - 'scripts/prune-runtime.sh'
       - 'scripts/validate-runtime-payload.sh'
@@ -89,6 +93,9 @@ jobs:
 
       - name: Test package detection and transaction guards
         run: python3 tests/test-dependencies.py
+
+      - name: Test per-process Qt and GTK integration
+        run: python3 tests/test-toolkit-theme.py
 
       - name: Test staging, startup failure and rollback with isolated services
         run: python3 tests/test-deployment.py

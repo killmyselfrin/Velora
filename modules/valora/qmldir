@@ -120,6 +120,9 @@ ValoraBarLayoutEditor 1.0 ValoraBarLayoutEditor.qml
 ValoraBarPreview 1.0 ValoraBarPreview.qml
 ValoraDockPreview 1.0 ValoraDockPreview.qml
 ValoraBarStudioShell 1.0 ValoraBarStudioShell.qml
+ValoraInterfaceSettings 1.0 ValoraInterfaceSettings.qml
+ValoraToolkitSettings 1.0 ValoraToolkitSettings.qml
+ValoraMaterialsEditor 1.0 ValoraMaterialsEditor.qml
 ValoraThemeCatalog 1.0 ValoraThemeCatalog.qml
 ValoraCursorPicker 1.0 ValoraCursorPicker.qml
 ValoraFishTheme 1.0 ValoraFishTheme.qml

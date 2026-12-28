@@ -47,6 +47,15 @@ Flickable {
         query.selectAll()
     }
 
+    function goTo(key: string): void {
+        if (key !== "toolkits") return
+        query.clear()
+        Qt.callLater(() => {
+            root.contentY = Math.max(0, Math.min(toolkits.y, root.contentHeight - root.height))
+            toolkits.focusFirst()
+        })
+    }
+
     function select(id: string): void {
         if (!Apps.appId(id)) return
         const index = Apps.indexOf(rules, id)
@@ -86,9 +95,9 @@ Flickable {
     onSuggestionsChanged: highlight = 0
     ColumnLayout {
         id: body
-        x: 14
-        y: 6
-        width: Math.max(1, root.width - 28)
+        x: (root.width - width) / 2
+        y: 10
+        width: ValoraTheme.settingsWidth(root.width)
         spacing: 9
 
         ValoraSurface {
@@ -343,6 +352,12 @@ Flickable {
                 description: rule?.background ? qsTr("Background only") : qsTr("Paused")
                 onChosen: root.select(app.appId)
             }
+        }
+        ValoraToolkitSettings {
+            id: toolkits
+            visible: !root.searching
+            Layout.fillWidth: true
+            Layout.topMargin: ValoraTheme.spacing
         }
     }
 

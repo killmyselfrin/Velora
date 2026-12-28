@@ -29,7 +29,10 @@ def default_catalog_path() -> Path:
 
 
 def slug(value: str) -> str:
-    normalized = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
+    # Match the QML preset editor. Keep existing ASCII ids portable and
+    # preserve distinct non-Latin names instead of collapsing them to "theme".
+    escaped = "".join(c if c.isascii() else f"-u{ord(c):x}-" for c in value.lower())
+    normalized = re.sub(r"[^a-z0-9]+", "-", escaped).strip("-")
     return normalized or "theme"
 
 

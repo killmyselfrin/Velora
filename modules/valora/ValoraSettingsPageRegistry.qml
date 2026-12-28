@@ -277,7 +277,32 @@ QtObject {
         }
     })
 
+    readonly property var geometryRows: [
+        { type: "number", style: true, key: "radiusScale", icon: "rounded_corner", label: qsTr("Corner radius"), detail: qsTr("Global roundness without changing layout"), min: 0.7, max: 1.4, step: 0.05, unit: "percent" },
+        { type: "number", style: true, key: "densityScale", icon: "density_medium", label: qsTr("Interface density"), detail: qsTr("Compact or airy shared spacing"), min: 0.82, max: 1.18, step: 0.03, unit: "percent" },
+        { type: "number", style: true, key: "borderStrength", icon: "border_outer", label: qsTr("Border strength"), detail: qsTr("Hairline contrast around cards and islands"), min: 0.45, max: 1.5, step: 0.05, unit: "percent" },
+        { type: "number", style: true, key: "accentStrength", icon: "contrast", label: qsTr("Selection emphasis"), detail: qsTr("Strength of active states and selection"), min: 0.45, max: 1.5, step: 0.05, unit: "percent" },
+        { type: "number", style: true, key: "dockHoverScale", label: qsTr("Dock hover lift"), detail: qsTr("How much dock items grow on hover"), min: 1, max: 1.12, step: 0.01, unit: "percent" },
+        { type: "number", style: true, key: "contextIslandScale", icon: "fit_screen", label: qsTr("Context Island size"), detail: qsTr("Independent scale for the center island"), min: 0.8, max: 1.25, step: 0.05, unit: "percent" },
+        { type: "toggle", style: true, key: "contextIslandDetail", icon: "more_horiz", label: qsTr("Context detail"), detail: qsTr("Show the second line inside Context Island") },
+        { type: "toggle", style: true, key: "contextIslandIndicators", icon: "circle", label: qsTr("Context indicators"), detail: qsTr("Show the three quiet state dots on the right") }
+    ]
+
+    readonly property var materialRows: [
+        { key: "glassOpacity", icon: "opacity", label: qsTr("Glass opacity"), detail: qsTr("How solid the frosted surfaces feel"), min: 0.55, max: 1, step: 0.05 },
+        { key: "glassBlur", icon: "blur_on", label: qsTr("Blur strength"), detail: qsTr("Soften wallpaper details"), keywords: "размытие" },
+        { key: "glassTint", icon: "invert_colors", label: qsTr("Tint"), detail: qsTr("Control contrast behind text"), min: 0.2, max: 0.88 },
+        { key: "glassDepth", icon: "water_drop", label: qsTr("Refraction"), detail: qsTr("Bend the background near the edges") },
+        { key: "glassGloss", icon: "flare", label: qsTr("Highlights"), detail: qsTr("Light along the glass rim") },
+        { key: "glassGrain", icon: "grain", label: qsTr("Fine grain"), detail: qsTr("Subtle texture on the glass surface") }
+    ].map(row => Object.assign({ type: "number", style: true, min: 0, max: 1, step: 0.02, unit: "percent" }, row))
+
     readonly property var searchOnlyEntries: [
+        { section: "interface", key: "interfaceFont", label: qsTr("Interface font"), detail: qsTr("Interface"), keywords: "fonts шрифт", icon: "font_download" },
+        { section: "interface", key: "geometry", label: qsTr("Spacing & shape"), detail: qsTr("Interface"), keywords: "radius scale border density spacing углы плотность отступы радиус масштаб", icon: "rounded_corner" },
+        { section: "interface", key: "materials", label: qsTr("Window material"), detail: qsTr("Appearance"), keywords: "жидкое стекло матовое песок сатин призма liquid glass frosted satin prism sand", icon: "layers" },
+        { section: "interface", key: "toolkits", label: qsTr("Qt and GTK apps"), detail: qsTr("Appearance"), keywords: "qt6ct adw-gtk-theme adw gtk3", icon: "apps" },
+        { section: "interface", key: "userThemes", label: qsTr("User presets"), detail: qsTr("Themes"), keywords: "import export импорт экспорт", icon: "palette" },
         { section: "services", key: "connections", label: qsTr("Wi-Fi & Ethernet"), detail: qsTr("Integrations"), keywords: "network wifi сеть интернет вайфай подключение", icon: "wifi" },
         { section: "services", key: "bluetooth", label: qsTr("Bluetooth devices"), detail: qsTr("Integrations"), keywords: "bluetooth блютуз", icon: "bluetooth" },
         { section: "general", key: "systemAudio", label: qsTr("Audio output"), detail: qsTr("Sound & media"), keywords: "volume speakers sound звук громкость колонки наушники", icon: "speaker" },
@@ -415,6 +440,9 @@ QtObject {
 
     function searchEntries(): var {
         const result = root.searchOnlyEntries.slice()
+        for (const row of root.materialRows)
+            result.push({ section: "interface", key: row.key, label: row.label, detail: qsTr("Materials"),
+                keywords: row.keywords ?? "", icon: "layers" })
         for (const pageInfo of root.pages) {
             result.push({
                 section: pageInfo.key,

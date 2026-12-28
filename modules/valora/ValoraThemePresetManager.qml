@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Dialogs
 import QtQuick.Layouts
+import QtQuick.Controls
 
 import qs.modules.valora.config
 import qs.modules.valora.services
@@ -10,7 +11,13 @@ import qs.modules.valora.services
 ValoraSurface {
     id: root
 
-    property string presetName: ValoraTheme.presetName + " Custom"
+    property string presetName: ""
+    property string confirmation: ""
+    readonly property string wantedId: "user-" + root.slug(presetName)
+    readonly property bool existing: ValoraThemeLibrary.userPresets.some(item => item.id === root.wantedId)
+    onPresetNameChanged: confirmation = ""
+    onActivePresetChanged: confirmation = ""
+    function focusName(): void { presetNameInput.forceActiveFocus() }
     property var pendingExportPreset: null
 
     readonly property var activePreset: ValoraTheme.activePreset
@@ -18,7 +25,7 @@ ValoraSurface {
     readonly property int userPresetCount: ValoraThemeLibrary.userPresets.length
 
     implicitHeight: managerColumn.implicitHeight + 28
-    surfaceRadius: 13
+    surfaceRadius: ValoraTheme.radiusLarge
     raised: false
     showSheen: false
     border.color: ValoraTheme.borderFaint
@@ -26,6 +33,7 @@ ValoraSurface {
     function slug(value: string): string {
         const clean = String(value ?? "")
             .toLowerCase()
+            .replace(/[^\x00-\x7f]/gu, c => "-u" + c.codePointAt(0).toString(16) + "-")
             .replace(/[^a-z0-9]+/g, "-")
             .replace(/^-+|-+$/g, "")
         return clean.length > 0 ? clean : "custom-theme"
@@ -81,8 +89,7 @@ ValoraSurface {
             if (!success)
                 return
             ValoraThemeLibrary.refresh()
-            if (operation === "save" && themeId.length > 0)
-                ValoraConfig.themePreset = themeId
+            root.confirmation = ""
         }
     }
 
@@ -90,7 +97,7 @@ ValoraSurface {
         id: importDialog
         title: qsTr("Import Valora theme")
         fileMode: FileDialog.OpenFile
-        currentFolder: Qt.resolvedUrl("file://" + (ValoraPaths.downloads || ValoraPaths.home))
+        currentFolder: ValoraPaths.fileUrl(ValoraPaths.downloads || ValoraPaths.home)
         nameFilters: [qsTr("Valora theme (*.json)"), qsTr("JSON files (*.json)"), qsTr("All files (*)")]
         onAccepted: ValoraThemePresets.importTheme(selectedFile)
     }
@@ -99,7 +106,7 @@ ValoraSurface {
         id: exportDialog
         title: qsTr("Export Valora theme")
         fileMode: FileDialog.SaveFile
-        currentFolder: Qt.resolvedUrl("file://" + (ValoraPaths.downloads || ValoraPaths.home))
+        currentFolder: ValoraPaths.fileUrl(ValoraPaths.downloads || ValoraPaths.home)
         defaultSuffix: "json"
         nameFilters: [qsTr("Valora theme (*.json)"), qsTr("JSON files (*.json)"), qsTr("All files (*)")]
         onAccepted: {
@@ -110,254 +117,101 @@ ValoraSurface {
         onRejected: root.pendingExportPreset = null
     }
 
-    Rectangle {
-        anchors {
-            left: parent.left
-            top: parent.top
-            bottom: parent.bottom
-            topMargin: 12
-            bottomMargin: 12
-        }
-        width: 3
-        radius: 2
-        color: ValoraTheme.accent
-        opacity: 0.68
-    }
-
     ColumnLayout {
         id: managerColumn
-
-        anchors {
-            left: parent.left
-            right: parent.right
-            top: parent.top
-            margins: 14
-            leftMargin: 17
-        }
+        x: 14
+        y: 14
+        width: parent.width - 28
         spacing: 10
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 11
-
-            ValoraSurface {
-                Layout.preferredWidth: 36
-                Layout.preferredHeight: 36
-                surfaceRadius: 11
-                active: true
-                raised: false
-                showSheen: false
-
-                ValoraIcon {
-                    anchors.centerIn: parent
-                    text: "palette"
-                    iconSize: 18
-                    fill: 0.75
-                    color: ValoraTheme.accent
-                }
-            }
-
-            ColumnLayout {
+            spacing: 9
+            TextField {
+                id: presetNameInput
                 Layout.fillWidth: true
-                spacing: 1
-
-                Text {
-                    text: qsTr("User presets")
-                    color: ValoraTheme.text
-                    font.pixelSize: 12
-                    font.weight: Font.DemiBold
+                Layout.minimumWidth: 0
+                Layout.preferredHeight: 36
+                objectName: "preset-name"
+                placeholderText: qsTr("Preset name")
+                Accessible.name: placeholderText
+                maximumLength: 64
+                leftPadding: 12
+                color: ValoraTheme.text
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeBody
+                placeholderTextColor: ValoraTheme.textMuted
+                selectionColor: ValoraTheme.accent
+                selectedTextColor: ValoraTheme.accentInk
+                background: Rectangle {
+                    color: ValoraTheme.surfaceDeep
+                    radius: ValoraTheme.radiusSmall
+                    border.color: presetNameInput.activeFocus ? ValoraTheme.accent : ValoraTheme.borderStrong
                 }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: qsTr("Save, import and export portable Valora color themes")
-                    color: ValoraTheme.textMuted
-                    font.pixelSize: 9
-                    elide: Text.ElideRight
-                }
+                onTextChanged: root.presetName = text
+                onAccepted: if (save.enabled) save.triggered()
             }
-
-            ValoraSurface {
-                implicitWidth: presetCount.implicitWidth + 18
-                implicitHeight: 26
-                surfaceRadius: 9
-                raised: false
-                showSheen: false
-                border.color: ValoraTheme.borderFaint
-
-                Text {
-                    id: presetCount
-                    anchors.centerIn: parent
-                    text: qsTr("%1 custom").arg(root.userPresetCount)
-                    color: ValoraTheme.textMuted
-                    font.pixelSize: 8
-                    font.weight: Font.DemiBold
+            ValoraSettingsAction {
+                id: save
+                objectName: "save-theme"
+                icon: "bookmark_add"
+                label: root.confirmation === "replace" ? qsTr("Replace preset") : qsTr("Save current")
+                emphasized: true
+                enabled: !ValoraThemePresets.busy && root.presetName.trim().length > 0
+                onTriggered: {
+                    if (root.existing && root.confirmation !== "replace") {
+                        root.confirmation = "replace"
+                        return
+                    }
+                    root.confirmation = ""
+                    ValoraThemePresets.savePreset(root.currentPreset())
                 }
             }
         }
 
-        RowLayout {
+        Flow {
             Layout.fillWidth: true
             spacing: 8
 
-            ValoraSurface {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 164
-                Layout.preferredHeight: 36
-                surfaceRadius: 10
-                raised: false
-                showSheen: false
-                active: presetNameInput.activeFocus
-                border.color: presetNameInput.activeFocus ? ValoraTheme.accentBorder : ValoraTheme.borderFaint
-
-                TextInput {
-                    id: presetNameInput
-                    anchors.fill: parent
-                    anchors.leftMargin: 11
-                    anchors.rightMargin: 11
-                    verticalAlignment: TextInput.AlignVCenter
-                    text: root.presetName
-                    color: ValoraTheme.text
-                    selectionColor: ValoraTheme.accentSoft
-                    selectedTextColor: ValoraTheme.text
-                    font.pixelSize: 9
-                    clip: true
-                    onTextEdited: root.presetName = text
-
-                    Text {
-                        anchors.fill: parent
-                        visible: presetNameInput.text.length === 0 && !presetNameInput.activeFocus
-                        text: qsTr("Preset name")
-                        color: ValoraTheme.textFaint
-                        font: presetNameInput.font
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                }
-            }
-
-            ManagerButton {
-                icon: "bookmark_add"
-                label: qsTr("Save current")
-                emphasized: true
-                enabled: !ValoraThemePresets.busy && root.presetName.trim().length > 0
-                onTriggered: ValoraThemePresets.savePreset(root.currentPreset())
-            }
-
-            ManagerButton {
+            ValoraSettingsAction {
                 icon: "file_open"
                 label: qsTr("Import")
                 enabled: !ValoraThemePresets.busy
                 onTriggered: importDialog.open()
             }
-
-            ManagerButton {
-                icon: "download"
+            ValoraSettingsAction {
+                icon: "ios_share"
                 label: qsTr("Export selected")
                 enabled: !ValoraThemePresets.busy && !!root.activePreset
                 onTriggered: root.exportActive()
             }
-
-            ManagerButton {
+            ValoraSettingsAction {
                 visible: root.activeIsUser
-                icon: "delete"
-                label: qsTr("Remove")
                 enabled: !ValoraThemePresets.busy
+                icon: "delete"
                 destructive: true
+                label: root.confirmation === "remove" ? qsTr("Confirm removal") : qsTr("Remove")
                 onTriggered: {
-                    const removedId = String(root.activePreset?.id ?? "")
-                    ValoraConfig.themePreset = "valora-dark"
-                    ValoraThemePresets.removePreset(removedId)
+                    if (root.confirmation !== "remove") {
+                        root.confirmation = "remove"
+                        return
+                    }
+                    root.confirmation = ""
+                    ValoraThemePresets.removePreset(root.activePreset.id)
                 }
             }
         }
 
-        RowLayout {
-            visible: ValoraThemePresets.statusMessage.length > 0
+        Text {
             Layout.fillWidth: true
-            spacing: 8
-
-            ValoraIcon {
-                text: ValoraThemePresets.busy
-                    ? "progress_activity"
-                    : ValoraThemePresets.lastSucceeded ? "check_circle" : "error"
-                iconSize: 14
-                fill: ValoraThemePresets.lastSucceeded ? 1 : 0
-                color: ValoraThemePresets.lastSucceeded ? ValoraTheme.accent : ValoraTheme.textMuted
-            }
-
-            Text {
-                text: ValoraThemePresets.statusMessage
-                color: ValoraTheme.textMuted
-                font.pixelSize: 8
-                font.weight: Font.DemiBold
-            }
-
-            Text {
-                Layout.fillWidth: true
-                text: ValoraThemePresets.detailMessage
-                color: ValoraTheme.textFaint
-                font.pixelSize: 8
-                elide: Text.ElideMiddle
-            }
-        }
-    }
-
-    component ManagerButton: ValoraSurface {
-        id: button
-
-        required property string icon
-        required property string label
-        property bool emphasized: false
-        property bool destructive: false
-        signal triggered()
-
-        implicitWidth: buttonRow.implicitWidth + 20
-        implicitHeight: 36
-        surfaceRadius: 10
-        raised: false
-        active: emphasized
-        transparentIdle: !emphasized
-        interactive: enabled
-        hovered: buttonMouse.containsMouse
-        pressed: buttonMouse.pressed
-        hoverScale: 1
-        pressedScale: 1
-        showSheen: false
-        border.color: destructive && hovered
-            ? ValoraTheme.critical
-            : emphasized ? ValoraTheme.accentBorder
-            : hovered ? ValoraTheme.borderStrong : ValoraTheme.borderFaint
-        opacity: enabled ? 1 : 0.42
-
-        RowLayout {
-            id: buttonRow
-            anchors.centerIn: parent
-            spacing: 6
-
-            ValoraIcon {
-                text: button.icon
-                iconSize: 14
-                fill: button.emphasized ? 1 : 0
-                color: button.destructive
-                    ? ValoraTheme.critical
-                    : button.emphasized ? ValoraTheme.accent : ValoraTheme.textMuted
-            }
-
-            Text {
-                text: button.label
-                color: button.destructive ? ValoraTheme.critical : ValoraTheme.text
-                font.pixelSize: 9
-                font.weight: Font.DemiBold
-            }
-        }
-
-        MouseArea {
-            id: buttonMouse
-            anchors.fill: parent
-            enabled: button.enabled
-            hoverEnabled: true
-            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onClicked: button.triggered()
+            font.family: ValoraTheme.interfaceFont
+            font.pixelSize: ValoraTheme.typeClock
+            textFormat: Text.PlainText
+            color: ValoraTheme.textMuted
+            wrapMode: Text.Wrap
+            text: root.confirmation === "remove" ? qsTr("Remove %1 from your library?").arg(root.activePreset.name)
+                : root.confirmation === "replace" ? qsTr("This name already exists. Confirm to replace the saved palette.")
+                : ValoraThemePresets.statusMessage || qsTr("%1 custom").arg(root.userPresetCount)
         }
     }
 }

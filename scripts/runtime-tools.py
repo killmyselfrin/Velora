@@ -28,16 +28,6 @@ DESKTOP = {
 }
 
 
-def share_paths():
-    yield Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
-    yield from (Path(p) for p in (os.getenv("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
-                if p.startswith("/"))
-
-
-def gtk_available(theme):
-    return any((base / "themes" / theme / "gtk-3.0/gtk.css").is_file() for base in share_paths())
-
-
 def qml_module(name):
     paths = ["/usr/lib/qt6/qml", "/usr/lib64/qt6/qml", "/usr/lib/qt/qml"]
     for key in ("QML_IMPORT_PATH", "QML2_IMPORT_PATH"):
@@ -46,7 +36,11 @@ def qml_module(name):
 
 
 def desktop():
+    from toolkit_theme import gtk_available, qt_available
+
     missing = {tool: package for tool, package in DESKTOP.items() if not shutil.which(tool)}
+    if not qt_available():
+        missing["qt6ct"] = "qt6ct"
     for theme in ("adw-gtk3", "adw-gtk3-dark"):
         if not gtk_available(theme):
             missing[theme] = "adw-gtk-theme"
@@ -56,14 +50,35 @@ def desktop():
     return missing
 
 
+def integrations():
+    missing = desktop()
+    print("Optional appearance and development tools")
+    for profile, items in (
+        ("appearance", (("qt6ct", "qt6ct"), ("adw-gtk3", "adw-gtk-theme"), ("adw-gtk3-dark", "adw-gtk-theme"))),
+        ("effects", (("Qt/labs/lottieqt", "qt6-lottie"), ("QtCanvas2D", "qt6-canvaspainter"))),
+        ("development", (("qsb", "qt6-shadertools"), ("qqem", "qt6-quickeffectmaker"))),
+    ):
+        for tool, package in items:
+            if profile == "development":
+                found = (shutil.which(tool) or shutil.which(tool + "6")
+                         or shutil.which(f"/usr/lib/qt6/bin/{tool}"))
+            else:
+                found = tool not in missing
+            print(f"  [{'ok' if found else '--'}] {tool:20} {package:24} valora deps --{profile}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--runtime", action="store_true", help="one read-only shell capability snapshot")
+    group.add_argument("--integrations", action="store_true")
     group.add_argument("--json", action="store_true")
     group.add_argument("--packages", action="store_true")
     group.add_argument("--core", action="store_true")
     args = parser.parse_args()
+    if args.integrations:
+        integrations()
+        return 0
     if args.packages:
         print(*dict.fromkeys(package for _, package, _ in TOOLS), sep="\n")
         return 0

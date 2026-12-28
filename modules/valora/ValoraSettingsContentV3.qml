@@ -107,8 +107,8 @@ Item {
     }
 
     function setPageSource(nextSource: string): void {
-        if (root.currentPageInfo?.key === "interface" && root.pendingControl === "appTransparency")
-            pageLoader.setSource(nextSource, { showWindows: true })
+        if (root.currentPageInfo?.key === "interface" && root.pendingControl !== "")
+            pageLoader.setSource(nextSource, { initialControl: root.pendingControl })
         else
             pageLoader.source = nextSource
     }
