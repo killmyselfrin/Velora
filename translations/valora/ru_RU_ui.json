@@ -1,4 +1,8 @@
 {
+  "Drag a tile or use the arrow keys to move it. Delete removes it.": "Перемещайте плитки мышью или стрелками. Delete убирает плитку.",
+  "Move earlier": "Переместить назад",
+  "Move later": "Переместить вперёд",
+  "Reset layout": "Вернуть исходную раскладку",
   "Accelerated snow": "Ускоренное рисование снега",
   "Optional on Qt 6.12+. Install with valora deps --effects.": "Дополнение для Qt 6.12 и новее. Команда установки — valora deps --effects.",
   "Using the experimental Canvas2D renderer.": "Снег и огни рисует экспериментальный модуль Canvas2D.",

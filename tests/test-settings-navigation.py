@@ -119,6 +119,13 @@ ValoraSettingsContentV3 {
         raise AssertionError((header.property("route"), title, target, warnings))
 
     verify("home", "Home")
+    page.setHeight(0)
+    page.request("services", "terminal")
+    QTest.qWait(40)
+    assert page.property("waitingForGeometry") and page.property("pendingControl") == "terminal"
+    page.setHeight(600)
+    verify("services", "Section", "terminal")
+    assert not page.property("waitingForGeometry")
     for animate in (False, True):
         page.setProperty("animate", animate)
         for key, title, target in [

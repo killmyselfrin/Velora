@@ -22,6 +22,7 @@ Item {
     property int currentPage: 0
     property int transitionDirection: 1
     property string pendingControl: ""
+    property bool waitingForGeometry: false
     property bool initialPageLoaded: false
     readonly property bool compactNav: width < 900
     readonly property var pages: ValoraSettingsPageRegistry.pages
@@ -90,6 +91,11 @@ Item {
         const page = root.currentPageInfo
         if (!page || !root.isLoaded(page.source))
             return
+        // A cold asynchronous loader can signal Ready before its parent
+        // receives the first compositor size. Keep the requested control
+        // until its scroll area can measure and reveal it.
+        root.waitingForGeometry = pageLoader.width <= 0 || pageLoader.height <= 0
+        if (root.waitingForGeometry) return
         if (pageLoader.item.hasOwnProperty("outputName"))
             pageLoader.item.outputName = Qt.binding(() => root.outputName)
         if (pageLoader.item.hasOwnProperty("wallpaperPreviewUrl"))
@@ -244,6 +250,8 @@ Item {
                         Loader {
                             id: pageLoader
                             asynchronous: root.deferLoading
+                            onWidthChanged: if (root.waitingForGeometry && width > 0) Qt.callLater(root.configureLoadedPage)
+                            onHeightChanged: if (root.waitingForGeometry && height > 0) Qt.callLater(root.configureLoadedPage)
                             anchors.fill: parent
                             anchors.leftMargin: 0
                             anchors.rightMargin: 0

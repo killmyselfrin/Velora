@@ -130,8 +130,7 @@ Item {
             // Only group a leading pair. A custom order must retain both its
             // reading order and its keyboard order, even with a radio removed.
             readonly property int utilities: root.tileLayout.length - 2
-            readonly property bool splitRows: detailedDrawer && utilities >= 3
-                && root.tileLayout.slice(0, 2).every(id => id === "network" || id === "bluetooth")
+            readonly property bool splitRows: detailedDrawer && ValoraQuickControlRegistry.groupedRadios(root.tileLayout)
             columns: splitRows ? 2 * utilities
                 : detailedDrawer ? 2
                 : root.drawer ? Math.max(1, Math.min(root.tileLayout.length, Math.floor((root.width + columnSpacing) / (58 + columnSpacing))))

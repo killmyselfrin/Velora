@@ -34,7 +34,9 @@ with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     fx["prepare"](folder)
     fx["singleton"](folder, "ValoraUiFeedback", "function play(effect) {}")
-    for name in ("ValoraBarLayoutEditor", "ValoraBarModuleRegistry"):
+    fx["singleton"](folder, "ValoraState", "function setPrimaryOpen(name, opened) {}")
+    for name in ("ValoraBarLayoutEditor", "ValoraBarModuleRegistry", "ValoraQuickControlsStudio",
+                 "ValoraSettingsAction", "ValoraSettingsSummary"):
         shutil.copy(source / f"{name}.qml", folder)
     with (folder / "qmldir").open("a") as out:
         out.write("singleton ValoraBarModuleRegistry 1.0 ValoraBarModuleRegistry.qml\n")
@@ -63,6 +65,16 @@ ValoraBarLayoutEditor {
     function last(): void {
         ValoraConfig.barModuleLayout = {left:[], center:["clock"], right:[]}
     }
+}
+""")
+    (folder / "Tiles.qml").write_text("""
+import QtQuick
+import qs.modules.valora.config
+ValoraQuickControlsStudio {
+    width: 824; height: implicitHeight
+    property string snapshot: JSON.stringify(layout)
+    property bool dragging: sourceIndex >= 0
+    function undo(): void { ValoraConfig.undoControlEdit() }
 }
 """)
     view = QQuickView()
@@ -142,6 +154,37 @@ ValoraBarLayoutEditor {
     item("module-center-0").forceActiveFocus()
     key(Qt.Key_Delete)
     assert snapshot()["center"] == ["clock"]
+    assert not warnings, warnings
+    view.setSource(QUrl.fromLocalFile(str(folder / "Tiles.qml")))
+    QTest.qWait(70)
+    page = view.rootObject()
+    assert page, warnings
+    original = snapshot()
+    assert page.property("grouped") and len(original) == 6
+    drag("tile-bluetooth", center(item("tile-gameMode")))
+    assert snapshot()[3] == "bluetooth" and not page.property("grouped")
+    assert item("tile-bluetooth").hasActiveFocus()
+    key(Qt.Key_Left)
+    assert snapshot()[2] == "bluetooth" and item("tile-bluetooth").hasActiveFocus()
+    key(Qt.Key_Delete)
+    assert "bluetooth" not in snapshot()
+    item("add-bluetooth").forceActiveFocus()
+    key(Qt.Key_Return)
+    assert snapshot()[-1] == "bluetooth"
+    for _ in range(6):
+        key(Qt.Key_Delete)
+    assert len(snapshot()) == 1 and not item("remove-tile").isEnabled()
+    item("reset-tiles").forceActiveFocus()
+    key(Qt.Key_Space)
+    assert snapshot() == original
+    for width in (318, 410, 624, 840):
+        page.setWidth(width)
+        QTest.qWait(40)
+        for name in original:
+            tile = item("tile-" + name)
+            assert tile.x() + tile.width() <= width + 1 and tile.x() >= 0
+    page.undo()
+    assert len(snapshot()) == 1
     assert not warnings, warnings
     view.close()
 
