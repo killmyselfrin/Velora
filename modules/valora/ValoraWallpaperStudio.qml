@@ -41,7 +41,6 @@ Item {
         { id: "circle", title: qsTr("Circle"), detail: qsTr("Expand from the center") },
         { id: "dissolve", title: qsTr("Dissolve"), detail: qsTr("Break into soft pixel blocks") }
     ]
-    property bool directoryDialogOpen: false
 
     implicitHeight: Math.max(640, studioColumn.implicitHeight + 32)
 
@@ -50,7 +49,7 @@ Item {
     }
 
     function chooseDirectory(): void {
-        directoryDialog.open()
+        ValoraSettingsRouter.showDialog(directoryDialog)
     }
 
     function selectEffect(effectId: string): void {

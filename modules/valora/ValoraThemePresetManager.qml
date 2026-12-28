@@ -79,7 +79,7 @@ ValoraSurface {
 
     function exportActive(): void {
         root.pendingExportPreset = root.activePreset
-        exportDialog.open()
+        ValoraSettingsRouter.showDialog(exportDialog)
     }
 
     Connections {
@@ -177,7 +177,7 @@ ValoraSurface {
                 icon: "file_open"
                 label: qsTr("Import")
                 enabled: !ValoraThemePresets.busy
-                onTriggered: importDialog.open()
+                onTriggered: ValoraSettingsRouter.showDialog(importDialog)
             }
             ValoraSettingsAction {
                 icon: "ios_share"

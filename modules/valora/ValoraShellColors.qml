@@ -10,6 +10,7 @@ ValoraSurface {
 
     property bool showEditorLink: false
     property bool embedded: false
+    property bool showSwatches: true
     readonly property int padding: embedded ? 0 : ValoraTheme.spacingLarge
     readonly property bool adaptive: ValoraConfig.wallpaperAdaptiveTheme
     readonly property bool waiting: adaptive && ValoraWallpapers.palettePending
@@ -34,6 +35,7 @@ ValoraSurface {
         spacing: ValoraTheme.spacing
 
         RowLayout {
+            visible: root.showSwatches
             Layout.fillWidth: true
             Text {
                 Layout.fillWidth: true
@@ -67,7 +69,8 @@ ValoraSurface {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 wrapMode: Text.WordWrap
-                font.pixelSize: ValoraTheme.typeLabel
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeClock
                 color: ValoraTheme.textMuted
                 text: !root.adaptive ? qsTr("Using the base theme and your manual colors.")
                     : root.waiting ? qsTr("Reading wallpaper colors…")

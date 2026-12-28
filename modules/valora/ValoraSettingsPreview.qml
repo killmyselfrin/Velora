@@ -46,7 +46,7 @@ Loader {
                 ValoraSettingsAction {
                     label: qsTr("Choose photo")
                     icon: "add_photo_alternate"
-                    onTriggered: chooser.open()
+                    onTriggered: ValoraSettingsRouter.showDialog(chooser)
                 }
                 ValoraIconButton {
                     buttonSize: 36

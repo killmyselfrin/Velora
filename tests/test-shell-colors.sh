@@ -8,7 +8,7 @@ trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 mkdir -p qs/modules/valora/{config,services}
 cp "$src"/Valora{ShellColors,MaterialYouEditor,WallpaperStudio,WallpaperHero,Slider,Theme,Surface,Icon,IconButton,BarFlow,BarChromaticWash}.qml "$src/ValoraColor.js" .
-cp "$src"/Valora{SettingsPageRegistry,SettingsControlRow,SettingsChoice,SettingsTabs,SettingsSearch,SettingsRouter,DesktopWidgetRegistry,Switch,Divider,Hint}.qml .
+cp "$src"/Valora{SettingsPageRegistry,SettingsControlRow,SettingsChoice,SettingsFilter,SettingsAction,SettingsTabs,SettingsSearch,SettingsRouter,DesktopWidgetRegistry,Switch,Divider,Hint}.qml .
 cat > ValoraState.qml <<'QML'
 pragma Singleton
 import QtQuick
@@ -191,9 +191,20 @@ Item {
         check(String(ValoraTheme.accent) === "#254360" && editor.colorFor("primary") == ValoraTheme.accent,"light palette")
         checkForegrounds()
         check(clock.primary == ValoraTheme.accent && vertical.firstTone.hslLightness > 0.6, "light bar")
+        check(editor.hasBothSchemes, "dual palette preview unavailable")
+        editor.preview = "dark"
+        check(editor.colorFor("primary") == "#a1b2c3" && String(ValoraTheme.accent) === "#254360", "preview changed shell")
+        editor.preview = ""
+        check(editor.groups.reduce((n, group) => n + group.roles.length, 0) === 49, "missing semantic roles")
+        check(editor.activeRoles.length === 8, "expanded every role without a search")
+        editor.roleFilter = "#254360"
+        check(editor.activeRoles.includes("primary"), "search by hex")
+        editor.roleFilter = editor.names.on_surface_variant.toUpperCase()
+        check(editor.activeRoles.includes("on_surface_variant"), "localized search outside current group")
         editor.roleFilter = "on primary"
         check(editor.filteredRoles(["primary","on_primary"]).length === 1, "role search")
         editor.setRoleColor("primary","#aa1122")
+        editor.roleFilter = ""
         check(editor.overrideCount === 1, "override count stale")
         check(String(ValoraTheme.accent) === "#aa1122", "manual")
         ValoraConfig.wallpaperAdaptiveTheme = false

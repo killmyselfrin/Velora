@@ -90,51 +90,13 @@ Flickable {
             Layout.fillWidth: true
             spacing: 10
 
-            TextField {
+            ValoraSettingsFilter {
                 id: filter
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                Layout.preferredHeight: 36
                 objectName: "theme-filter"
                 placeholderText: qsTr("Search themes")
-                Accessible.name: placeholderText
-                color: ValoraTheme.text
-                selectionColor: ValoraTheme.accent
-                selectedTextColor: ValoraTheme.accentInk
-                placeholderTextColor: ValoraTheme.textMuted
-                leftPadding: 35
-                rightPadding: clearButton.visible ? 34 : 10
-                font.family: ValoraTheme.interfaceFont
-                font.pixelSize: ValoraTheme.typeBody
-                background: Rectangle {
-                    radius: ValoraTheme.radiusSmall
-                    color: ValoraTheme.surfaceDeep
-                    border.color: filter.activeFocus ? ValoraTheme.accent : ValoraTheme.borderStrong
-                    ValoraIcon {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 11
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "search"
-                        color: ValoraTheme.textMuted
-                        iconSize: 17
-                    }
-                }
-                ValoraIconButton {
-                    id: clearButton
-                    visible: filter.text !== ""
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.right: parent.right
-                    anchors.rightMargin: 4
-                    buttonSize: 26
-                    icon: "close"
-                    Accessible.name: qsTr("Clear")
-                    onClicked: filter.clear()
-                }
                 onAccepted: if (root.themes.length > 0) root.choose(root.themes[0])
-                Keys.onEscapePressed: event => {
-                    event.accepted = filter.text !== ""
-                    if (event.accepted) filter.clear()
-                }
             }
 
             ValoraSettingsAction {

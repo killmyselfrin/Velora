@@ -141,7 +141,7 @@ Flickable {
                 ValoraIconButton {
                     icon: "folder_open"
                     Accessible.name: qsTr("Choose a font file")
-                    onClicked: localFont.open()
+                    onClicked: ValoraSettingsRouter.showDialog(localFont)
                 }
                 ValoraIconButton {
                     icon: "restart_alt"
@@ -149,22 +149,17 @@ Flickable {
                     onClicked: root.setStyle("interfaceFont", "")
                 }
             }
-            TextField {
+            ValoraSettingsFilter {
                 id: filterField
                 visible: fonts.expanded
                 anchors { top: fontRow.bottom; left: parent.left; right: parent.right; margins: 10 }
-                height: 36
-                color: ValoraTheme.text
                 placeholderText: qsTr("Search fonts")
-                placeholderTextColor: ValoraTheme.textMuted
-                leftPadding: 12
-                background: Rectangle { radius: 8; color: ValoraTheme.surfaceDeep; border.color: ValoraTheme.borderStrong }
                 onTextChanged: {
                     fontGrid.currentIndex = 0
                     fontGrid.positionViewAtBeginning()
                 }
                 Keys.onDownPressed: if (fontGrid.count) fontGrid.forceActiveFocus(Qt.TabFocusReason)
-                Keys.onEscapePressed: fonts.toggle()
+                Keys.onEscapePressed: if (text) clear(); else fonts.toggle()
                 onAccepted: if (fonts.families.length) root.setStyle("interfaceFont", fonts.families[0])
             }
             GridView {

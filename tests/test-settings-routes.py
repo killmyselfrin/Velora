@@ -19,6 +19,13 @@ import QtQuick
 Window {
     id: win
     visible: true
+    QtObject {
+        id: picker
+        property bool visible: false
+        property int opened: 0
+        function open() { visible = true; ++opened }
+        function close() { visible = false }
+    }
     function check(ok, label) {
         if (!ok) {
             console.error(label)
@@ -34,6 +41,14 @@ Window {
             const registry = ValoraSettingsPageRegistry
             const router = ValoraSettingsRouter
             const extensions = ValoraSettingsSectionRegistry
+            router.showDialog(picker)
+            router.showDialog(picker)
+            win.check(router.dialogActive && picker.opened === 1, "duplicate native dialog")
+            picker.close()
+            win.check(!router.dialogActive, "cancel left overlay blocked")
+            router.showDialog(picker)
+            router.closeDialog()
+            win.check(!picker.visible && !router.dialogActive && picker.opened === 2, "dialog leaked after dismissal")
             const index = registry.searchEntries()
             const seen = new Set()
             const labels = new Set()

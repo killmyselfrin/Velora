@@ -12,7 +12,10 @@ Scope {
     readonly property var focusedScreen: Quickshell.screens.find(screen => screen.name === Hyprland.focusedMonitor?.name)
         ?? Quickshell.screens[0]
 
-    Component.onDestruction: ValoraFocusGrab.removeDismissable(panelWindow)
+    Component.onDestruction: {
+        ValoraSettingsRouter.closeDialog()
+        ValoraFocusGrab.removeDismissable(panelWindow)
+    }
 
     PanelWindow {
         id: panelWindow
@@ -23,6 +26,7 @@ Scope {
         readonly property bool acceptsKeys: visible && ValoraState.settingsOpen
             && !ValoraState.screenLocked && !ValoraState.authenticating
             && !ValoraSeasonalEvents.celebrationVisible && !ValoraFocusGrab.dismissSuppressed
+            && !ValoraSettingsRouter.dialogActive
         property bool claimFocus: false
         onAcceptsKeysChanged: claimFocus = acceptsKeys && !workspace.Window.active
 
@@ -30,6 +34,10 @@ Scope {
         screen: root.focusedScreen
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
+        mask: Region {
+            width: ValoraSettingsRouter.dialogActive ? 0 : panelWindow.width
+            height: ValoraSettingsRouter.dialogActive ? 0 : panelWindow.height
+        }
         WlrLayershell.namespace: "quickshell:valora-settings"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: !acceptsKeys ? WlrKeyboardFocus.None
@@ -48,6 +56,7 @@ Scope {
         }
 
         function dismissVisual(): void {
+            ValoraSettingsRouter.closeDialog()
             closeTimer.restart()
         }
 
@@ -104,6 +113,7 @@ Scope {
 
         ValoraSettingsDepth {
             id: transition
+            visible: !ValoraSettingsRouter.dialogActive
             anchors.fill: parent
             output: panelWindow.screen
             opened: panelWindow.visible && ValoraState.settingsOpen && !ValoraState.screenLocked
@@ -133,6 +143,7 @@ Scope {
 
         Item {
             id: workspace
+            visible: !ValoraSettingsRouter.dialogActive
             readonly property real progress: transition.reveal
             readonly property bool compact: width < 900
             readonly property int rail: contentLoader.item?.railWidth ?? (compact ? 58 : 244)
