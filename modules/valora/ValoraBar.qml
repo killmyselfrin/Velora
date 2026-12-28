@@ -18,7 +18,7 @@ Scope {
         ?? Quickshell.screens[0]
     readonly property var activeLayout: ValoraBarModuleRegistry.sanitizeLayoutForBar(
         ValoraConfig.barModuleLayout,
-        "horizontal", ValoraRecorder.ownedRecording
+        "horizontal", ValoraContext.privacyActive, ValoraConfig.contextIslandEnabled
     )
     readonly property bool showDateConfigured: ValoraConfig.barShowDate
     readonly property bool contextConfigured: root.activeLayout.left.includes("context")

@@ -285,6 +285,8 @@ Item {
                             item.subpage = Qt.binding(() => root.subpage)
                         if (item && item.hasOwnProperty("wallpaperPreviewUrl"))
                             item.wallpaperPreviewUrl = Qt.binding(() => root.wallpaperPreviewUrl)
+                        if (item && item.hasOwnProperty("viewport"))
+                            item.viewport = settingsFlick
                         if (item && item.hasOwnProperty("highlightedControl"))
                             item.highlightedControl = Qt.binding(() => root.highlightedControl)
                     }

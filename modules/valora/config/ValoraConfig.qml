@@ -232,6 +232,7 @@ Singleton {
 
     property bool contextIslandEnabled: true
     property bool mediaOverlayEnabled: true
+    property bool onlineLyrics: false
     property string mediaOverlayPosition: "bottom-right"
     property string mediaOverlayGamingPosition: "bottom-right"
     property int mediaOverlayGamingAutoHideSeconds: 8
@@ -966,6 +967,7 @@ Singleton {
             features: {
                 contextIsland: root.contextIslandEnabled,
                 mediaOverlay: root.mediaOverlayEnabled,
+                onlineLyrics: root.onlineLyrics,
                 mediaOverlayPosition: root.sanitizeMediaOverlayPosition(root.mediaOverlayPosition),
                 mediaOverlayGamingPosition: root.sanitizeMediaOverlayPosition(root.mediaOverlayGamingPosition),
                 mediaOverlayGamingAutoHideSeconds: root.sanitizeMediaOverlayGamingAutoHideSeconds(root.mediaOverlayGamingAutoHideSeconds),
@@ -1206,6 +1208,7 @@ Singleton {
         root.assignIfPresent(desktopWidgets, "opacity", value => root.desktopWidgetsOpacity = root.clampNumber(value, 0.45, 1.0, 0.94))
 
         root.assignIfPresent(features, "contextIsland", value => root.contextIslandEnabled = Boolean(value))
+        root.onlineLyrics = features.onlineLyrics === true
         root.assignIfPresent(features, "mediaOverlay", value => root.mediaOverlayEnabled = Boolean(value))
         root.assignIfPresent(features, "mediaOverlayPosition", value => root.mediaOverlayPosition = root.sanitizeMediaOverlayPosition(value))
         root.assignIfPresent(features, "mediaOverlayGamingPosition", value => root.mediaOverlayGamingPosition = root.sanitizeMediaOverlayPosition(value))
@@ -1417,6 +1420,7 @@ Singleton {
     onDesktopWidgetsScaleChanged: scheduleSave()
     onDesktopWidgetsOpacityChanged: scheduleSave()
     onContextIslandEnabledChanged: scheduleSave()
+    onOnlineLyricsChanged: scheduleSave()
     onMediaOverlayEnabledChanged: scheduleSave()
     onMediaOverlayPositionChanged: scheduleSave()
     onMediaOverlayGamingPositionChanged: scheduleSave()

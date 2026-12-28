@@ -292,12 +292,19 @@ QtObject {
         return result
     }
 
-    // Expose an immediate stop target even in a custom bar with no Island.
-    // The editor and the saved composition always keep their original zones.
-    function sanitizeLayoutForBar(value, orientation: string, recording: bool): var {
+    // Suppress normal Island content without changing the saved arrangement.
+    // Privacy and capture always get a slot, even in a user's custom layout.
+    function sanitizeLayoutForBar(value, orientation: string, privacy: bool, showIsland: bool): var {
         const layout = root.sanitizeLayout(value, orientation)
-        if (recording && !["left", "center", "right"].some(zone => layout[zone].includes("context")))
-            layout.center.unshift("context")
+        const zones = ["left", "center", "right"]
+        if (privacy) {
+            if (!zones.some(zone => layout[zone].includes("context")))
+                layout.center.unshift("context")
+        } else if (!showIsland) {
+            for (const zone of zones) layout[zone] = layout[zone].filter(id => id !== "context")
+            if (!zones.some(zone => layout[zone].some(id => id !== "separator")))
+                layout.center = ["settings"]
+        }
         return layout
     }
 

@@ -19,6 +19,7 @@ Item {
     readonly property bool recording: ValoraRecorder.recording || ValoraPrivacy.recordingActive
     readonly property bool microphone: ValoraPrivacy.microphoneActive
     readonly property bool camera: ValoraPrivacy.cameraActive
+    readonly property bool privacyActive: gameplayRecording || recording || camera || microphone
 
     // The Context Island is the compact media surface. Once the dedicated
     // overlay is open, do not repeat the same track in two places; fall

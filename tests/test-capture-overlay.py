@@ -38,10 +38,18 @@ ValoraCaptureOverlay {
     Component.onCompleted: {
         const custom = {left:["launcher"], center:["clock"], right:["settings"]}
         for (const orientation of ["horizontal", "vertical"]) {
-            const bar = ValoraBarModuleRegistry.sanitizeLayoutForBar(custom, orientation, true)
+            const bar = ValoraBarModuleRegistry.sanitizeLayoutForBar(custom, orientation, true, false)
             if (bar.center.join() !== "context,clock" || custom.center.join() !== "clock")
                 throw Error("recording control did not preserve the layout")
-            const twice = ValoraBarModuleRegistry.sanitizeLayoutForBar(bar, orientation, true)
+            const hidden = ValoraBarModuleRegistry.sanitizeLayoutForBar(bar, orientation, false, false)
+            if (hidden.center.join() !== "clock" || bar.center.join() !== "context,clock")
+                throw Error("island switch changed a saved layout")
+            const single = ValoraBarModuleRegistry.sanitizeLayoutForBar(
+                { left: [], center: ["context"], right: [] }, orientation, false, false)
+            if (single.center.join() !== "settings") throw Error("disabled the last interactive control")
+            const visible = ValoraBarModuleRegistry.sanitizeLayoutForBar(bar, orientation, false, true)
+            if (visible.center.join() !== "context,clock") throw Error("island not restored")
+            const twice = ValoraBarModuleRegistry.sanitizeLayoutForBar(bar, orientation, true, false)
             if (twice.center.join() !== "context,clock") throw Error("extra stop control")
         }
     }

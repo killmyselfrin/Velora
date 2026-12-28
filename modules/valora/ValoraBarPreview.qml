@@ -14,7 +14,8 @@ ValoraPreviewFrame {
     readonly property var sourceLayout: vertical
         ? ValoraConfig.barVerticalModuleLayout
         : ValoraConfig.barModuleLayout
-    readonly property var layout: ValoraBarModuleRegistry.sanitizeLayout(sourceLayout, orientation)
+    readonly property var layout: ValoraBarModuleRegistry.sanitizeLayoutForBar(
+        sourceLayout, orientation, ValoraContext.privacyActive, ValoraConfig.contextIslandEnabled)
 
     implicitHeight: vertical ? 124 : 82
     readonly property int edgeGap: 6 + Math.round(ValoraConfig.barEdgeMargin * 0.34)

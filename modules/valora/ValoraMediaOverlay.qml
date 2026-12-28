@@ -82,7 +82,7 @@ Scope {
         root.lyricsFocus = false
     }
     function showLyrics(): void {
-        if (!ValoraMedia.available) {
+        if (!ValoraConfig.mediaOverlayEnabled || !ValoraMedia.available) {
             root.open()
             return
         }
@@ -118,9 +118,21 @@ Scope {
     onGamingAutoHideSecondsChanged: Qt.callLater(root.armGamingAutoHide)
 
     Connections {
+        target: ValoraConfig
+        function onMediaOverlayEnabledChanged(): void {
+            if (!ValoraConfig.mediaOverlayEnabled) root.close()
+        }
+    }
+
+    Connections {
         target: ValoraState
         function onMediaOverlayOpenChanged(): void {
-            if (ValoraState.mediaOverlayOpen)
+            if (ValoraState.mediaOverlayOpen && !ValoraConfig.mediaOverlayEnabled) {
+                root.close()
+                if (!ValoraState.screenLocked)
+                    ValoraNotifications.transientMessage(qsTr("Media overlay is off"),
+                        qsTr("Enable it in Sound & media."))
+            } else if (ValoraState.mediaOverlayOpen)
                 Qt.callLater(root.armGamingAutoHide)
             else {
                 gamingAutoHideTimer.stop()
@@ -156,6 +168,7 @@ Scope {
         // Keep playback, lyrics position and the open state while the launcher
         // owns the foreground, including when both panels share a small output.
         visible: ValoraState.mediaOverlayOpen && !ValoraState.screenLocked && !ValoraState.launcherOpen && !!root.focusedScreen
+            && ValoraConfig.mediaOverlayEnabled && !ValoraState.settingsOpen
         screen: root.focusedScreen
         exclusiveZone: 0
         exclusionMode: root.lyricsFocus ? ExclusionMode.Ignore : ExclusionMode.Normal

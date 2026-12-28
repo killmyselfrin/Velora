@@ -18,7 +18,11 @@ import urllib.request
 from typing import Any
 
 BASE = "https://lrclib.net/api"
-CLIENT = "Valora/0.10.0-dev (https://github.com/killmyselfrin/Velora)"
+_version_file = Path(__file__).resolve().parents[1] / "VERSION"
+_version = _version_file.read_text().strip() if _version_file.is_file() else ""
+CLIENT = "Valora" + ("/" + _version if re.fullmatch(r"[a-zA-Z0-9.+-]{1,48}", _version) else "")
+CLIENT += " (https://github.com/killmyselfrin/Velora)"
+MAX_RESPONSE = 4 * 1024 * 1024
 TIMEOUT = 6.0
 
 
@@ -151,7 +155,10 @@ def request_json(path: str, params: dict[str, Any]) -> tuple[int, Any]:
     )
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
-            return int(response.status), json.loads(response.read().decode("utf-8"))
+            payload = response.read(MAX_RESPONSE + 1)
+            if len(payload) > MAX_RESPONSE:
+                raise ValueError("lyric response too large")
+            return int(response.status), json.loads(payload.decode("utf-8"))
     except urllib.error.HTTPError as error:
         if error.code in (400, 404):
             return int(error.code), None
@@ -193,10 +200,12 @@ def local_record(meta: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
-def resolve(meta: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
+def resolve(meta: dict[str, Any], *, online: bool = False) -> tuple[str, dict[str, Any] | None]:
     local = local_record(meta)
     if local:
         return "local", local
+    if not online:
+        return "local-miss", None
     exact = {"artist_name": meta["artist"], "track_name": meta["title"]}
     if 1 <= meta["duration"] <= 3600:
         query = {**exact, "duration": meta["duration"]}
@@ -226,16 +235,30 @@ def resolve(meta: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
 
 
 def main() -> int:
-    if len(sys.argv) < 3:
+    if sys.argv[1:] == ["--stdin"]:
+        try:
+            request = json.loads(sys.stdin.buffer.readline(65537))
+            track = request["track"]
+            artist, title, album = (str(track.get(key, "")) for key in ("artist", "title", "album"))
+            seconds = track.get("duration", 0)
+            online = request.get("online") is True
+        except (ValueError, KeyError, TypeError, AttributeError):
+            print(json.dumps({"ok": False, "status": "invalid-arguments"}))
+            return 2
+    elif len(sys.argv) >= 3:
+        # Keep the older explicit command line interface for external callers.
+        artist, title = sys.argv[1:3]
+        album = sys.argv[3] if len(sys.argv) > 3 else ""
+        seconds = sys.argv[4] if len(sys.argv) > 4 else 0
+        online = True
+    else:
         print(json.dumps({"ok": False, "status": "invalid-arguments", "error": "artist and title are required"}))
         return 2
 
-    artist = clean_artist(sys.argv[1])
-    title = clean_title(sys.argv[2])
-    album = clean_album(sys.argv[3] if len(sys.argv) > 3 else "")
+    artist, title, album = clean_artist(artist), clean_title(title), clean_album(album)
     try:
-        duration = max(0, int(round(float(sys.argv[4])))) if len(sys.argv) > 4 else 0
-    except ValueError:
+        duration = max(0, int(round(float(seconds))))
+    except (ValueError, TypeError, OverflowError):
         duration = 0
 
     meta = {"artist": artist, "title": title, "album": album, "duration": duration}
@@ -244,8 +267,10 @@ def main() -> int:
         return 0
 
     try:
-        status, record = resolve(meta)
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as error:
+        status, record = resolve(meta, online=online)
+        if record is not None:
+            record = compact_record(record)
+    except (OSError, ValueError, TypeError, OverflowError, RecursionError) as error:
         print(
             json.dumps(
                 {"ok": False, "status": "network-error", "error": compact_spaces(error)},
@@ -260,7 +285,7 @@ def main() -> int:
 
     print(
         json.dumps(
-            {"ok": True, "status": status, "record": compact_record(record)},
+            {"ok": True, "status": status, "record": record},
             ensure_ascii=False,
         )
     )

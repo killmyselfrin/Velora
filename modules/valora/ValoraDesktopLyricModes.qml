@@ -6,6 +6,7 @@ import qs.modules.valora.config
 
 RowLayout {
     id: root
+    property bool labelled: false
     spacing: 5
     readonly property var options: [
         { key: "flow", icon: "view_stream", title: qsTr("Flow"),
@@ -19,8 +20,19 @@ RowLayout {
     readonly property string currentTitle: selected.title
     readonly property string description: selected.detail
 
+    Loader {
+        Layout.fillWidth: true
+        active: root.labelled
+        visible: active
+        sourceComponent: ValoraSettingsTabs {
+            labels: root.options.map(option => option.title)
+            currentIndex: root.options.indexOf(root.selected)
+            onChosen: index => ValoraConfig.editGroup({ widgetLyricMode: root.options[index].key })
+        }
+    }
+
     Repeater {
-        model: root.options
+        model: root.labelled ? [] : root.options
         delegate: ValoraIconButton {
             required property var modelData
             icon: modelData.icon

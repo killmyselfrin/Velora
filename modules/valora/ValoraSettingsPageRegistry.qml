@@ -190,8 +190,10 @@ QtObject {
         general: {
             title: qsTr("Playback & indicators"),
             entries: [
-                { type: "toggle", key: "contextIslandEnabled", label: qsTr("Context Island"), detail: qsTr("Show live media, privacy and active-window context") },
+                { type: "toggle", key: "contextIslandEnabled", label: qsTr("Context Island"), detail: qsTr("Show media and active windows. Privacy indicators stay visible.") },
                 { type: "toggle", key: "mediaOverlayEnabled", label: qsTr("Media overlay"), detail: qsTr("Show playback controls over the desktop") },
+                { type: "toggle", key: "onlineLyrics", icon: "lyrics", label: qsTr("Look up lyrics online"),
+                    detail: qsTr("If no local lyrics exist, share title, artist, album and duration with LRCLIB.") },
                 { type: "number", key: "osdTimeout", unit: qsTr("ms"), label: qsTr("OSD timeout"), detail: qsTr("Milliseconds before the native OSD closes"), min: 250, max: 10000, step: 250 }
             ]
         },

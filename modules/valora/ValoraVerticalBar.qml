@@ -15,7 +15,7 @@ Scope {
 
     readonly property var activeLayout: ValoraBarModuleRegistry.sanitizeLayoutForBar(
         ValoraConfig.barVerticalModuleLayout,
-        "vertical", ValoraRecorder.ownedRecording
+        "vertical", ValoraContext.privacyActive, ValoraConfig.contextIslandEnabled
     )
     readonly property bool showDateConfigured: ValoraConfig.barShowDate
 

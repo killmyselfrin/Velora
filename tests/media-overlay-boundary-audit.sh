@@ -147,7 +147,7 @@ rg -q 'source: "ValoraMediaStudio\.qml"' "$SECTIONS" \
 for key in mediaOverlayPosition mediaOverlayGamingPosition mediaOverlayGamingAutoHideSeconds; do
   rg -q "\"$key\"" "$SECTIONS" \
     || fail "Media Studio ownership lost control key: $key"
-  rg -q "ValoraConfig\.$key" "$STUDIO" \
+  rg -q "ValoraConfig\.$key|key: \"$key\"" "$STUDIO" \
     || fail "Media Position Studio lost config binding: $key"
 done
 
@@ -175,18 +175,24 @@ for contract in \
   'title: qsTr\("Gaming"\)' \
   'qsTr\("Gaming auto-hide"\)' \
   'value: 0, label: qsTr\("Off"\)' \
-  'value: 4, label: "4s"' \
-  'value: 8, label: "8s"' \
-  'value: 15, label: "15s"' \
+  'value: 4, label: qsTr\("%1 s"\)\.arg\(4\)' \
+  'value: 8, label: qsTr\("%1 s"\)\.arg\(8\)' \
+  'value: 15, label: qsTr\("%1 s"\)\.arg\(15\)' \
   'activePolicy: !root\.gamingActive' \
   'activePolicy: root\.gamingActive' \
-  'onSelected: position => ValoraConfig\.mediaOverlayPosition = position' \
-  'onSelected: position => ValoraConfig\.mediaOverlayGamingPosition = position' \
-  'onClicked: ValoraConfig\.mediaOverlayGamingAutoHideSeconds = hideChoice\.optionValue' \
+  'onSelected: position => ValoraConfig\.editGroup\(\{ mediaOverlayPosition: position \}\)' \
+  'onSelected: position => ValoraConfig\.editGroup\(\{ mediaOverlayGamingPosition: position \}\)' \
+  'key: "mediaOverlayGamingAutoHideSeconds", icon: "timer"' \
   'MouseArea[[:space:]]*\{' \
   'cursorShape: Qt\.PointingHandCursor'; do
   rg -q "$contract" "$STUDIO" || fail "Media Position Studio lost interaction contract: $contract"
 done
+
+rg -Fq 'ValoraConfig.mediaOverlayEnabled && !ValoraState.settingsOpen' "$MEDIA" \
+  || fail 'media overlay ignores the profile opt-out or covers settings'
+rg -Fq 'onMediaOverlayEnabledChanged()' "$MEDIA" || fail 'disabling the overlay leaves it open'
+rg -Fq 'sourceComponent: ValoraDesktopLyrics {}' "$STUDIO" || fail 'lyric preview bypasses the widget'
+rg -Fq 'active: visible && inView' "$STUDIO" || fail 'offscreen lyric preview keeps running'
 
 # Keep the test aligned to the one authoritative native schema rather than
 # pinning a retired version number. The installer validates this same pair.
@@ -200,7 +206,7 @@ jq -e '.features.lyricEffectMode == "gentle"' "$DEFAULTS" >/dev/null \
   || fail 'native defaults lost gentle lyric effect mode'
 rg -q 'property string lyricEffectMode: "gentle"' "$CONFIG" \
   || fail 'native config lost the lyric effect default'
-rg -q 'ValoraConfig\.lyricEffectMode' "$STUDIO" \
+rg -q 'type: "choice", key: "lyricEffectMode"' "$STUDIO" \
   || fail 'Media Studio lost the lyric effect mode control'
 
 # The player must stay at a corner. Do not bring back screen-width centering
