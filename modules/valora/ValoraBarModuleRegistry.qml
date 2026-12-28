@@ -203,6 +203,14 @@ QtObject {
     // A saved monitor list is a preference, not a reason to lose every Bar.
     // An unplugged or renamed output must never leave an otherwise running
     // desktop without its only launcher, system tray and recovery controls.
+    function toggleScreen(names, saved, name: string): var {
+        const current = saved.length ? saved : names
+        const next = current.includes(name) ? current.filter(item => item !== name) : current.concat([name])
+        // An unplugged selection may have the same size as the connected set.
+        // Never translate that to "all" unless the identities also match.
+        return next.length === names.length && names.every(id => next.includes(id)) ? [] : next
+    }
+
     function selectBarScreens(screens, configured, focusedName: string): var {
         const available = screens ?? []
         if (available.length === 0)

@@ -7,6 +7,8 @@ import qs.modules.valora.config
 
 Item {
     id: root
+    property string highlightedControl: ""
+    property string wallpaperPreviewUrl: ""
     property int subpage: -1
     readonly property bool modulesOnly: subpage === 2
 
@@ -14,8 +16,8 @@ Item {
     readonly property string orientation: modulesOnly ? moduleOrientation
         : ValoraConfig.barVertical ? "vertical" : "horizontal"
 
-    function controlTarget(group: string): var {
-        return root.modulesOnly ? null : appearance.item?.controlTarget(group)
+    function controlTarget(group: string, key: string): var {
+        return root.modulesOnly ? null : appearance.item?.controlTarget(group, key)
     }
 
     implicitHeight: studioColumn.implicitHeight
@@ -25,109 +27,22 @@ Item {
         width: parent.width
         spacing: 10
 
-        ValoraSurface {
+        ValoraSettingsTabs {
             visible: root.modulesOnly
             Layout.fillWidth: true
-            Layout.preferredHeight: 48
-            surfaceRadius: ValoraTheme.radiusLarge
-            raised: false
-            showSheen: false
-            showInnerRim: false
-            idleColor: ValoraTheme.surfaceSubtle
-            border.color: "transparent"
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 8
-                anchors.rightMargin: 8
-                spacing: 8
-
-                Text {
-                    Layout.leftMargin: 5
-                    text: qsTr("Editing layout")
-                    color: ValoraTheme.textFaint
-                    font.family: ValoraTheme.interfaceFont
-                    font.pixelSize: 12
-                    font.weight: Font.Medium
-                }
-
-                Item { Layout.fillWidth: true }
-
-                Repeater {
-                    model: [
-                        { id: "horizontal", label: qsTr("Horizontal"), icon: "horizontal_rule" },
-                        { id: "vertical", label: qsTr("Vertical"), icon: "more_vert" }
-                    ]
-
-                    delegate: ValoraSurface {
-                        id: modeButton
-                        required property var modelData
-
-                        readonly property bool selected: root.orientation === String(modelData.id)
-
-                        Layout.preferredWidth: modeRow.implicitWidth + 20
-                        Layout.preferredHeight: 32
-                        surfaceRadius: ValoraTheme.radius
-                        raised: false
-                        active: selected
-                        transparentIdle: !selected
-                        interactive: true
-                        hovered: modeMouse.containsMouse || activeFocus
-                        activeFocusOnTab: true
-                        Accessible.role: Accessible.RadioButton
-                        Accessible.name: modelData.label
-                        Accessible.checked: selected
-                        Accessible.onPressAction: choose()
-                        Keys.onReturnPressed: choose()
-                        Keys.onSpacePressed: choose()
-                        Keys.onEnterPressed: choose()
-                        function choose(): void { root.moduleOrientation = String(modelData.id) }
-                        pressed: modeMouse.pressed
-                        showSheen: false
-                        showInnerRim: false
-                        idleBorderColor: "transparent"
-                        hoverBorderColor: "transparent"
-                        activeBorderColor: "transparent"
-                        activeColor: ValoraTheme.accentSoft
-
-                        RowLayout {
-                            id: modeRow
-                            anchors.centerIn: parent
-                            spacing: 6
-
-                            ValoraIcon {
-                                text: modeButton.modelData.icon
-                                iconSize: 14
-                                fill: modeButton.selected ? 1 : 0
-                                color: modeButton.selected ? ValoraTheme.accent : ValoraTheme.textMuted
-                            }
-
-                            Text {
-                                text: modeButton.modelData.label
-                                color: modeButton.selected ? ValoraTheme.text : ValoraTheme.textMuted
-                                font.family: ValoraTheme.interfaceFont
-                                font.pixelSize: 12
-                                font.weight: modeButton.selected ? Font.DemiBold : Font.Medium
-                            }
-                        }
-
-                        MouseArea {
-                            id: modeMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: modeButton.choose()
-                        }
-                    }
-                }
-            }
+            Layout.maximumWidth: 420
+            Layout.alignment: Qt.AlignHCenter
+            labels: [qsTr("Horizontal"), qsTr("Vertical")]
+            Accessible.name: qsTr("Editing layout")
+            currentIndex: root.orientation === "vertical" ? 1 : 0
+            onChosen: index => root.moduleOrientation = index ? "vertical" : "horizontal"
         }
 
         Loader {
             active: root.subpage === 0
             visible: active
             Layout.fillWidth: true
-            sourceComponent: ValoraBarStyles {}
+            sourceComponent: ValoraBarStyles { wallpaperPreviewUrl: root.wallpaperPreviewUrl }
         }
 
         Loader {
@@ -142,7 +57,7 @@ Item {
             active: root.subpage === 1
             visible: active
             Layout.fillWidth: true
-            sourceComponent: ValoraBarAppearanceSettings {}
+            sourceComponent: ValoraBarAppearanceSettings { target: root.highlightedControl }
         }
 
         Loader {

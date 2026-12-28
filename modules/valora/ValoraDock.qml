@@ -44,19 +44,6 @@ Scope {
         return root.dockPinnedKeys.includes(String(appId ?? "").toLowerCase())
     }
 
-    function togglePin(appId: string): void {
-        if (!appId || appId.length === 0)
-            return
-
-        const current = Array.from(ValoraConfig.dockPinnedApps ?? [])
-        const index = current.findIndex(id => String(id).toLowerCase() === appId.toLowerCase())
-        if (index >= 0)
-            current.splice(index, 1)
-        else
-            current.push(appId)
-        ValoraConfig.dockPinnedApps = current
-    }
-
     function activateApp(app): void {
         const windows = Array.from(app?.windows ?? [])
         if (windows.length > 0) {
@@ -202,7 +189,7 @@ Scope {
             readonly property int separatorCount: ValoraMedia.available ? 2 : 1
             readonly property real appViewportBudget: Math.max(0,
                 dockWindow.width - dockPadding - 12
-                - fixedControlCount * (ValoraConfig.dockIconSize + 10)
+                - fixedControlCount * (ValoraConfig.dockEffectiveIconSize + 10)
                 - separatorCount - (fixedControlCount + separatorCount) * rowGap)
             readonly property int hiddenHoverHeight: 5
             readonly property real appHoverScale: Number(root.styleValue("dockHoverScale", 1.04))
@@ -308,7 +295,7 @@ Scope {
 
                         Rectangle {
                             Layout.preferredWidth: 1
-                            Layout.preferredHeight: Math.max(22, ValoraConfig.dockIconSize - 7)
+                            Layout.preferredHeight: Math.max(22, ValoraConfig.dockEffectiveIconSize - 7)
                             color: ValoraTheme.borderFaint
                             visible: dockWindow.appModel.length > 0
                         }
@@ -358,8 +345,8 @@ Scope {
 
                                         readonly property bool anyActivated: Array.from(modelData.windows ?? []).some(window => window.activated)
 
-                                        width: ValoraConfig.dockIconSize + 14
-                                        height: width
+                                        width: ValoraConfig.dockEffectiveIconSize + 14
+                                        height: Math.min(appRow.height, width)
                                         y: (appRow.height - height) / 2
                                         surfaceRadius: Math.min(ValoraTheme.radiusLarge, height / 2)
                                         showSheen: false
@@ -374,7 +361,7 @@ Scope {
                                         ValoraAdaptiveIcon {
                                             anchors.centerIn: parent
                                             iconSource: String(appButton.modelData.icon ?? "")
-                                            iconSize: ValoraConfig.dockIconSize
+                                            iconSize: ValoraConfig.dockEffectiveIconSize
                                             fallbackColor: appButton.anyActivated ? ValoraTheme.accent : ValoraTheme.textMuted
                                             imageScale: appButton.transformMotionAllowed && appMouse.pressed ? 0.93 : 1
 
@@ -434,7 +421,7 @@ Scope {
                                                 else if (mouse.button === Qt.MiddleButton)
                                                     root.launchNew(appButton.modelData)
                                                 else if (mouse.button === Qt.RightButton)
-                                                    root.togglePin(appButton.modelData.id)
+                                                    ValoraConfig.toggleDockApp(appButton.modelData.id)
                                             }
                                         }
                                     }
@@ -444,7 +431,7 @@ Scope {
 
                         Rectangle {
                             Layout.preferredWidth: 1
-                            Layout.preferredHeight: Math.max(22, ValoraConfig.dockIconSize - 7)
+                            Layout.preferredHeight: Math.max(22, ValoraConfig.dockEffectiveIconSize - 7)
                             color: ValoraTheme.borderFaint
                             visible: ValoraMedia.available && dockWindow.appModel.length > 0
                         }
@@ -496,8 +483,8 @@ Scope {
         property string tooltip: ""
         signal triggered()
 
-        Layout.preferredWidth: ValoraConfig.dockIconSize + 10
-        Layout.preferredHeight: ValoraConfig.dockIconSize + 10
+        Layout.preferredWidth: ValoraConfig.dockEffectiveIconSize + 10
+        Layout.preferredHeight: ValoraConfig.dockEffectiveIconSize + 10
         surfaceRadius: Math.min(ValoraTheme.radiusLarge, height / 2)
         showSheen: false
         transparentIdle: true
@@ -511,7 +498,7 @@ Scope {
         ValoraIcon {
             anchors.centerIn: parent
             text: control.icon
-            iconSize: Math.max(17, ValoraConfig.dockIconSize * 0.44)
+            iconSize: Math.max(17, ValoraConfig.dockEffectiveIconSize * 0.44)
             fill: control.active ? 1 : control.hovered ? 0.26 : 0
             symbolWeight: control.active ? 560 : control.hovered ? 500 : 430
             grade: control.active ? 40 : control.hovered ? 20 : 0

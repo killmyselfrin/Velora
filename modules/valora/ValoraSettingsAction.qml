@@ -10,6 +10,8 @@ ValoraSurface {
     required property string label
     property string icon: ""
     property bool emphasized: false
+    property bool selected: false
+    property bool alignLeft: false
     property bool destructive: false
     property bool dense: false
     signal triggered()
@@ -28,30 +30,31 @@ ValoraSurface {
     showSheen: false
     showInnerRim: false
     showStateRail: false
-    active: emphasized
+    active: emphasized || selected
     pressedColor: emphasized ? ValoraTheme.accent : ValoraTheme.surfacePressed
-    activeColor: ValoraTheme.accent
+    activeColor: emphasized ? ValoraTheme.accent : ValoraTheme.accentSoft
     idleColor: ValoraTheme.surfaceSubtle
     hoverColor: ValoraTheme.surfaceHover
     border.width: activeFocus ? 2 : 1
     border.color: activeFocus ? (emphasized ? ValoraTheme.accentInk : ValoraTheme.accent)
-        : emphasized ? "transparent" : hovered ? ValoraTheme.borderStrong : ValoraTheme.borderFaint
+        : emphasized ? "transparent" : selected ? ValoraTheme.accentBorder : hovered ? ValoraTheme.borderStrong : ValoraTheme.borderFaint
     Accessible.role: Accessible.Button
     Accessible.name: label
     Accessible.onPressAction: if (enabled) triggered()
 
     RowLayout {
         id: contents
-        anchors.centerIn: parent
-        width: Math.max(0, Math.min(implicitWidth, parent.width - 14))
+        anchors.verticalCenter: parent.verticalCenter
+        x: root.alignLeft ? 10 : Math.round((parent.width - width) / 2)
+        width: Math.max(0, Math.min(implicitWidth, parent.width - (root.alignLeft ? 20 : 14)))
         spacing: 7
 
         ValoraIcon {
             visible: root.icon !== "" && root.width >= 60
             text: root.icon
             iconSize: 16
-            fill: root.hovered || root.activeFocus ? 1 : 0
-            color: caption.color
+            fill: root.selected || root.hovered || root.activeFocus ? 1 : 0
+            color: root.selected ? ValoraTheme.accent : caption.color
         }
 
         Text {

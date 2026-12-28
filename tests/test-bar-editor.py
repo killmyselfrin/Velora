@@ -39,7 +39,11 @@ with tempfile.TemporaryDirectory() as tmp:
     with (folder / "qmldir").open("a") as out:
         out.write("singleton ValoraBarModuleRegistry 1.0 ValoraBarModuleRegistry.qml\n")
     config = folder / "qs/modules/valora/config/ValoraConfig.qml"
-    config.write_text(config.read_text().rstrip()[:-1] + """
+    native = (source / "config/ValoraConfig.qml").read_text()
+    edits = native[native.index("function editGroup"):native.index("property bool ready:")]
+    config.write_text(config.read_text().rstrip()[:-1] + edits + """
+        id: root
+        property var lastControlEdit: null
         property bool barKeepLayout: false
         property bool barVertical: false
         property var barModuleLayout: ({left: ["settings", "launcher", "workspaces"],

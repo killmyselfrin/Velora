@@ -104,7 +104,7 @@ rg -Fq '"cinematic", "halo", "orbit", "ribbon", "ink", "islands"' "$config" \
   || fail 'Halo preset is not restorable from native preferences'
 rg -Fq 'surface: "float", group: "transparent", height: 44, radius: 22' "$bar_styles" \
   || fail 'Halo lost its slender transparent capsule dimensions'
-rg -Fq 'ValoraConfig.barModuleLayout = {' "$bar_styles" \
+rg -Fq 'changes.barModuleLayout = {' "$bar_styles" && rg -Fq 'ValoraConfig.editGroup(changes)' "$bar_styles" \
   || fail 'Halo does not configure the existing native three-zone modules'
 rg -Fq 'center: ["clock", "context"]' "$bar_styles" \
   || fail 'Halo does not center the existing clock and context modules'
@@ -246,16 +246,18 @@ for setting in barChromaticFlow barChromaticIntensity barChromaticSeconds; do
   rg -Fq "property " "$config" || fail "config properties missing"
   rg -Fq "root.$setting" "$config" || fail "missing persisted Bar value $setting"
 done
-rg -Uq 'ValoraSettingsControlRow \{[^}]*type: "toggle", key: "barChromaticFlow"' "$bar_appearance" \
+panel_registry=modules/valora/ValoraSettingsPageRegistry.qml
+rg -Fq 'model: root.group.entries' "$bar_appearance" && rg -Fq 'delegate: ValoraSettingsControlRow {' "$bar_appearance" \
+  && rg -Fq 'type: "toggle", key: "barChromaticFlow"' "$panel_registry" \
   || fail 'no opt-out toggle in Bar Studio'
 for contract in 'Boolean(root.currentValue)' 'ValoraConfig[entry.key]' 'ValoraConfig[root.entry.key] = value'; do
   rg -Fq "$contract" modules/valora/ValoraSettingsControlRow.qml \
     || fail "Chromatic Flow lost the shared toggle contract: $contract"
 done
-rg -Fq 'ValoraConfig.barChromaticIntensity = value' "$bar_appearance" \
-  || fail 'Chromatic Flow intensity is not user adjustable'
-rg -Fq 'ValoraConfig.barChromaticSeconds = Math.round(value)' "$bar_appearance" \
-  || fail 'Chromatic Flow cycle time is not user adjustable'
+for key in barChromaticIntensity barChromaticSeconds; do
+  rg -Uq "type: \"number\", key: \"$key\"[^}]*requiresKey: \"barChromaticFlow\"" "$panel_registry" \
+    || fail "Chromatic Flow lost range control $key"
+done
 python3 - defaults/native.json <<'PY'
 import json
 import sys

@@ -1,21 +1,18 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Effects
-import qs.modules.valora.services
 
 // Shared backdrop, label, focus ring and activation behavior for galleries.
 // The preview is a static miniature. No second running bar or widget.
 ValoraSurface {
     id: tile
-    default property alias preview: miniature.data
+    default property alias preview: miniature.content
     required property bool selected
     required property string title
     required property string detail
     required property url wallpaper
     property bool compact: false
     signal chosen()
-    readonly property bool roundedPreview: GraphicsInfo.api !== GraphicsInfo.Software && !ValoraPerformance.gameModeActive
     surfaceRadius: ValoraTheme.radiusLarge
     active: selected
     interactive: true
@@ -37,33 +34,13 @@ ValoraSurface {
     Keys.onEnterPressed: chosen()
     Keys.onReturnPressed: chosen()
 
-    Rectangle {
-        id: rounding
-        anchors.fill: miniature
-        radius: ValoraTheme.radius
-        layer.enabled: tile.roundedPreview
-        visible: false
-    }
-
-    Item {
+    ValoraPreviewFrame {
         id: miniature
         anchors { top: parent.top; left: parent.left; right: parent.right; margins: 7 }
         height: Math.max(1, parent.height - (tile.compact ? 42 : 71))
-        layer.enabled: tile.roundedPreview
-        clip: !tile.roundedPreview
-        layer.effect: MultiEffect { maskEnabled: true; maskSource: rounding }
-
-        Image {
-            anchors.fill: parent
-            source: tile.wallpaper
-            sourceSize: tile.compact ? Qt.size(340, 158) : Qt.size(550, 265)
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-        }
-        Rectangle {
-            anchors.fill: parent
-            color: Qt.alpha(ValoraTheme.background, tile.hovered ? 0.06 : 0.22)
-        }
+        wallpaper: tile.wallpaper
+        resolution: tile.compact ? 340 : 550
+        shade: tile.hovered ? 0.06 : 0.22
     }
 
     Text {

@@ -78,6 +78,7 @@ QtObject {
         "network": { page: "services", control: "connections" },
         "wifi": { page: "services", control: "connections" },
         "bluetooth": { page: "services", control: "bluetooth" },
+        "dock": { page: "bar", control: "dockEnabled" },
         "audio": { page: "general", control: "systemAudio" },
         "recording": { page: "screenshot", control: "recording" },
         "matugen": { page: "themes", control: "wallpaperAdaptiveTheme" },
@@ -198,9 +199,11 @@ QtObject {
             title: qsTr("Dock"),
             entries: [
                 { type: "toggle", key: "dockEnabled", label: qsTr("Dock"), detail: qsTr("Enable the Valora dock") },
-                { type: "toggle", key: "dockAutoHide", label: qsTr("Auto-hide dock"), detail: qsTr("Hide the dock when it is not in use") },
-                { type: "number", key: "dockHeight", unit: "px", label: qsTr("Dock height"), detail: qsTr("Overall dock surface height in pixels"), min: 48, max: 96, step: 2 },
-                { type: "number", key: "dockIconSize", unit: "px", label: qsTr("Dock icon size"), detail: qsTr("Native dock icon size in pixels"), min: 26, max: 72, step: 2 }
+                { type: "toggle", key: "dockAutoHide", label: qsTr("Auto-hide dock"), detail: qsTr("Hide when unpinned and the pointer moves away"), requiresKey: "dockPinned", requiresValue: false },
+                { type: "number", key: "dockHeight", unit: "px", label: qsTr("Dock height"), detail: qsTr("Overall dock surface height in pixels"), min: 48, max: 120, step: 2 },
+                { type: "number", key: "dockIconSize", unit: "px", label: qsTr("Dock icon size"), detail: qsTr("Native dock icon size in pixels"), min: 26, max: 72, step: 2 },
+                { type: "number", key: "dockBottomMargin", unit: "px", label: qsTr("Bottom margin"), detail: qsTr("Distance from the bottom edge"), min: 0, max: 40, step: 1 },
+                { type: "toggle", key: "dockExclusiveZone", label: qsTr("Reserve dock space"), detail: qsTr("Keep windows clear of the pinned dock"), requiresKey: "dockPinned" }
             ]
         },
         wallpapers: {
@@ -300,6 +303,133 @@ QtObject {
         { key: "glassGrain", icon: "grain", label: qsTr("Fine grain"), detail: qsTr("Subtle texture on the glass surface") }
     ].map(row => Object.assign({ type: "number", style: true, min: 0, max: 1, step: 0.02, unit: "percent" }, row))
 
+    // Panel fields define their own search routes. They are loaded one group
+    // at a time by Bar Studio and never duplicated in the Dock's generic form.
+    readonly property var panelGroups: [
+        {
+            id: "position", label: qsTr("Edge & surface"), icon: "dashboard_customize",
+            entries: [
+                { type: "choice", key: "barSurfaceStyle", icon: "view_day", label: qsTr("Bar style"),
+                    options: [
+                        { value: "hug", label: qsTr("Hug"), icon: "line_curve" },
+                        { value: "float", label: qsTr("Float"), icon: "view_day" },
+                        { value: "islands", label: qsTr("Islands"), icon: "view_week" },
+                        { value: "panel", label: qsTr("Panel"), icon: "toolbar" }
+                    ], customBar: true },
+                { type: "choice", key: "barGroupStyle", icon: "view_column", label: qsTr("Group style"),
+                    options: [
+                        { value: "transparent", label: qsTr("Transparent"), icon: "opacity" },
+                        { value: "pills", label: qsTr("Pills"), icon: "pill" },
+                        { value: "separated", label: qsTr("Separated"), icon: "view_column_2" },
+                        { value: "segmented", label: qsTr("Segmented"), icon: "table_rows" }
+                    ], customBar: true },
+                { type: "toggle", key: "barShowBackground", icon: "variable_insert", label: qsTr("Show background"),
+                    detail: qsTr("Draw panel and group surfaces"), customBar: true },
+                { type: "toggle", key: "barShadow", icon: "filter_vintage", label: qsTr("Surface depth"),
+                    detail: qsTr("Use the raised surface treatment"), customBar: true }
+            ]
+        },
+        {
+            id: "geometry", label: qsTr("Geometry"), icon: "straighten",
+            entries: [
+                { type: "number", key: "barHeight", icon: "height", label: qsTr("Bar height"),
+                    detail: qsTr("Thickness of horizontal pods and vertical bar"),
+                    min: 34, max: 58, step: 1, unit: "px", customBar: true },
+                { type: "number", key: "barRadius", icon: "rounded_corner", label: qsTr("Panel corner radius"),
+                    detail: qsTr("Roundness of bar surfaces"),
+                    min: 0, max: 30, step: 1, unit: "px", customBar: true },
+                { type: "number", key: "barOpacity", icon: "opacity", label: qsTr("Panel opacity"),
+                    detail: qsTr("Transparency of panel surfaces"),
+                    min: 0.35, max: 1.0, step: 0.01, unit: "percent", customBar: true },
+                { type: "number", key: "barEdgeMargin", icon: "margin", label: qsTr("Outer gap"),
+                    detail: qsTr("Distance between a floating bar and the screen edge"),
+                    min: 0, max: 48, step: 1, unit: "px", customBar: true },
+                { type: "number", key: "barModuleSpacing", icon: "space_bar", label: qsTr("Module spacing"),
+                    detail: qsTr("Gap between modules inside a group"),
+                    min: 0, max: 20, step: 1, unit: "px", customBar: true },
+                { type: "number", key: "barHorizontalPadding", icon: "padding", label: qsTr("Group padding"),
+                    detail: qsTr("Space inside grouped bar surfaces"),
+                    min: 2, max: 24, step: 1, unit: "px", customBar: true }
+            ]
+        },
+        {
+            id: "behavior", label: qsTr("Behavior"), icon: "visibility",
+            entries: [
+                { type: "toggle", key: "barAutoHide", icon: "preview_off", label: qsTr("Auto-hide bar"),
+                    detail: qsTr("Hide the bar until interaction requires it") },
+                { type: "toggle", key: "barAutoHidePushWindows", icon: "open_in_full", label: qsTr("Push windows"),
+                    detail: qsTr("Reserve space while the auto-hidden bar is visible"), requiresKey: "barAutoHide" },
+                { type: "toggle", key: "barShowOnSuper", icon: "keyboard_command_key", label: qsTr("Reveal on Super"),
+                    detail: qsTr("Temporarily reveal the bar while Super is held") },
+                { type: "number", key: "barShowOnSuperDelay", icon: "timer", label: qsTr("Super reveal delay"),
+                    detail: qsTr("Delay before Super reveals the bar"),
+                    min: 0, max: 1000, step: 20, unit: qsTr("ms"), requiresKey: "barShowOnSuper" }
+            ]
+        },
+        {
+            id: "clock", label: qsTr("Clock"), icon: "schedule",
+            entries: [
+                { type: "toggle", key: "barClock24Hour", icon: "schedule", label: qsTr("24-hour time"),
+                    detail: qsTr("Use 24-hour time instead of AM/PM") },
+                { type: "toggle", key: "barClockShowSeconds", icon: "timer", label: qsTr("Show seconds"),
+                    detail: qsTr("Update the clock every second") },
+                { type: "toggle", key: "barShowDate", icon: "calendar_today", label: qsTr("Show date"),
+                    detail: qsTr("Display the date alongside the clock") },
+                { type: "choice", key: "barClockDateFormat", icon: "calendar_month", label: qsTr("Date format"),
+                    options: [
+                        { value: "short", label: qsTr("Mon 20 Sep"), icon: "calendar_view_week" },
+                        { value: "compact", label: qsTr("20 Sep"), icon: "calendar_view_day" },
+                        { value: "numeric", label: qsTr("20.09"), icon: "calendar_month" }
+                    ], requiresKey: "barShowDate" }
+            ]
+        },
+        {
+            id: "workspaces", label: qsTr("Workspaces"), icon: "space_dashboard",
+            entries: [
+                { type: "number", key: "barWorkspaceCount", icon: "view_week", label: qsTr("Visible workspaces"),
+                    detail: qsTr("Number of workspace buttons shown around the active workspace group"),
+                    min: 2, max: 10, step: 1 },
+                { type: "choice", key: "barWorkspaceStyle", icon: "grid_view", label: qsTr("Indicator style"),
+                    options: [
+                        { value: "numbers", label: qsTr("Numbers"), icon: "123" },
+                        { value: "dots", label: qsTr("Dots"), icon: "more_horiz" },
+                        { value: "minimal", label: qsTr("Minimal"), icon: "drag_handle" }
+                    ] }
+            ]
+        },
+        {
+            id: "colors", label: qsTr("Chromatic Flow"), icon: "gradient",
+            entries: [
+                { type: "toggle", key: "barChromaticFlow", icon: "auto_awesome", label: qsTr("Wallpaper gradient"),
+                    detail: qsTr("Gently exchange two prominent wallpaper colors") },
+                { type: "number", key: "barChromaticIntensity", icon: "palette", label: qsTr("Color richness"),
+                    detail: qsTr("Make both wallpaper tones clearer without increasing opacity"),
+                    min: 0.05, max: 0.45, step: 0.01, unit: "percent", requiresKey: "barChromaticFlow" },
+                { type: "number", key: "barChromaticSeconds", icon: "timer", label: qsTr("Flow duration"),
+                    detail: qsTr("Time for a complete, gentle color exchange"),
+                    min: 12, max: 60, step: 2, unit: qsTr("s"), requiresKey: "barChromaticFlow" }
+            ]
+        },
+        {
+            id: "divider", label: qsTr("Divider"), icon: "horizontal_rule",
+            entries: [
+                { type: "choice", key: "barDividerStyle", icon: "horizontal_rule", label: qsTr("Divider"),
+                    options: [
+                        { value: "line", label: qsTr("Line"), icon: "remove" },
+                        { value: "dot", label: qsTr("Dot"), icon: "fiber_manual_record" },
+                        { value: "space", label: qsTr("Space"), icon: "space_bar" }
+                    ] },
+                { type: "number", key: "barDividerSpacing", icon: "width", label: qsTr("Space width"),
+                    detail: qsTr("Width of an invisible spacing divider"),
+                    min: 4, max: 48, step: 1, unit: "px", requiresKey: "barDividerStyle", requiresValue: "space" }
+            ]
+        },
+        {
+            id: "screens", label: qsTr("Displays"), icon: "monitor",
+            entries: []
+        }
+    ]
+
     readonly property var searchOnlyEntries: [
         { section: "interface", key: "interfaceFont", label: qsTr("Interface font"), detail: qsTr("Interface"), keywords: "fonts шрифт", icon: "font_download" },
         { section: "interface", key: "geometry", label: qsTr("Spacing & shape"), detail: qsTr("Interface"), keywords: "radius scale border density spacing углы плотность отступы радиус масштаб", icon: "rounded_corner" },
@@ -313,6 +443,8 @@ QtObject {
         { section: "screenshot", key: "recording", label: qsTr("Screen recording"), detail: qsTr("Screen capture"), keywords: "record video wf-recorder запись экрана видео", icon: "videocam" },
         { section: "screenshot", key: "captureTools", label: qsTr("Capture tools"), detail: qsTr("Screen capture"), keywords: "grim slurp wl-copy ffmpeg pactl", icon: "checklist" },
         { section: "themes", key: "wallpaperAdaptiveTheme", label: qsTr("Wallpaper adaptive theme"), detail: "Matugen · Material You", icon: "palette" },
+        { section: "bar", key: "dockPinnedApps", label: qsTr("Dock applications"), detail: qsTr("Dock"), keywords: "закрепить избранное pinned favorites" },
+        { section: "bar", key: "dockPinned", label: qsTr("Pin dock"), detail: qsTr("Dock") },
         { section: "bar", key: "barKeepLayout", label: qsTr("Keep my layout"), detail: qsTr("Styles") },
         { section: "bar", key: "barWinter", label: qsTr("New Year"), detail: qsTr("Bar & Dock"), description: "winter christmas holiday зима праздник новогоднее оформление" },
         { section: "bar", key: "barSnow", label: qsTr("Snowfall"), detail: qsTr("New Year"), description: "snowflakes снег снежинки сугроб" },
@@ -336,17 +468,9 @@ QtObject {
         { section: "displays", key: "displayBrightness", label: qsTr("Display brightness"), detail: qsTr("Displays"), keywords: "яркость brightnessctl ddc", icon: "brightness_6" },
         { section: "displays", key: "nightLightEnabled", label: qsTr("Night light"), detail: qsTr("Displays"), keywords: "hyprsunset синий ночной свет", icon: "nightlight" },
         { section: "displays", key: "resolution", label: qsTr("Resolution"), detail: qsTr("Displays"), description: "display resolution разрешение экрана", icon: "aspect_ratio" },
-        { section: "bar", key: "barChromaticFlow", label: qsTr("Wallpaper gradient"), detail: qsTr("Panel") },
-        { section: "bar", key: "barHeight", label: qsTr("Bar height"), detail: qsTr("Panel") },
-        { section: "bar", key: "barAutoHide", label: qsTr("Auto-hide bar"), detail: qsTr("Panel") },
-        { section: "bar", key: "barShowDate", label: qsTr("Show date"), detail: qsTr("Panel") },
-        { section: "bar", key: "barShowOnSuper", label: qsTr("Reveal on Super"), detail: qsTr("Panel") },
+        { section: "bar", key: "barVertical", label: qsTr("Position"), detail: qsTr("Panel"), keywords: "edge top bottom left right край сверху снизу слева справа" },
+        { section: "bar", key: "barScreenList", label: qsTr("Show panel on"), detail: qsTr("Displays") },
         { section: "bar", key: "barModuleLayout", label: qsTr("Bar modules"), detail: qsTr("Modules") },
-        { section: "bar", key: "barWorkspaceCount", label: qsTr("Visible workspaces"), detail: qsTr("Panel") },
-        { section: "bar", key: "barWorkspaceStyle", label: qsTr("Indicator style"), detail: qsTr("Panel") },
-        { section: "bar", key: "barClock24Hour", label: qsTr("24-hour time"), detail: qsTr("Panel") },
-        { section: "bar", key: "barClockShowSeconds", label: qsTr("Show seconds"), detail: qsTr("Panel") },
-        { section: "bar", key: "barClockDateFormat", label: qsTr("Date format"), detail: qsTr("Panel") },
         { section: "quick", key: "quickControlTiles", label: qsTr("Quick Control tiles"), detail: qsTr("Quick Controls Studio") },
         { section: "general", key: "widgetLyricMode", label: qsTr("Desktop lyrics"), detail: qsTr("Sound & media") },
         { section: "general", key: "lyricEffectMode", label: qsTr("Lyric effects"), detail: qsTr("Sound & media") },
@@ -454,6 +578,11 @@ QtObject {
 
     function searchEntries(): var {
         const result = root.searchOnlyEntries.slice()
+        for (const group of root.panelGroups)
+            for (const row of group.entries)
+                result.push({ section: "bar", key: row.key, label: row.label, icon: row.icon,
+                    detail: qsTr("Panel") + "  ·  " + group.label, description: row.detail ?? "",
+                    keywords: (row.options ?? []).map(option => option.label).join(" ") })
         for (const row of root.nightRows)
             result.push({ section: "displays", key: row.key, label: row.label, detail: qsTr("Displays"), icon: row.icon })
         for (const row of root.materialRows)

@@ -87,6 +87,14 @@ Window {
             for (const key of ["quick", "general"])
                 win.check(!extensions.extension(key).tabs?.length, "duplicate tab " + key)
 
+            for (const group of registry.panelGroups) {
+                for (const item of group.entries) {
+                    win.check(seen.has("bar:" + item.key), "unindexed panel control " + item.key)
+                    win.check(extensions.controlGroup("bar", item.key) === group.id, "misrouted " + item.key)
+                    if (item.requiresKey) win.check(group.entries.some(row => row.key === item.requiresKey),
+                        "inaccessible dependency " + item.key)
+                }
+            }
             const bar = extensions.extension("bar")
             win.check(bar.tabs.length === 5 && bar.baseTab === 3, "missing Dock tab")
             for (const [key, tab] of [["barStylePreset", 0], ["barKeepLayout", 0], ["barHeight", 1],

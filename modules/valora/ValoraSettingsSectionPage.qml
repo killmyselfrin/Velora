@@ -41,6 +41,7 @@ Item {
     }
 
     function selectTab(index: int): void {
+        highlightTimer.stop()
         subpage = index
         settingsFlick.contentY = 0
         highlightedControl = ""
@@ -51,6 +52,8 @@ Item {
             return
         sectionColumn.forceLayout()
         const top = item.mapToItem(sectionColumn, 0, 0).y + sectionColumn.y
+        if (top >= settingsFlick.contentY && top + item.height <= settingsFlick.contentY + settingsFlick.height)
+            return
         settingsFlick.contentY = Math.max(0, Math.min(settingsFlick.contentHeight - settingsFlick.height,
             top - ValoraTheme.spacingLarge))
     }
@@ -78,7 +81,7 @@ Item {
                 if (root.highlightedControl !== needle)
                     return
                 const editor = extensionLoader.item
-                const target = typeof editor?.controlTarget === "function" ? editor.controlTarget(group) : null
+                const target = typeof editor?.controlTarget === "function" ? editor.controlTarget(group, needle) : null
                 root.reveal(target ?? extensionHost)
                 highlightTimer.restart()
             })
@@ -280,6 +283,10 @@ Item {
                     onLoaded: {
                         if (item && item.hasOwnProperty("subpage"))
                             item.subpage = Qt.binding(() => root.subpage)
+                        if (item && item.hasOwnProperty("wallpaperPreviewUrl"))
+                            item.wallpaperPreviewUrl = Qt.binding(() => root.wallpaperPreviewUrl)
+                        if (item && item.hasOwnProperty("highlightedControl"))
+                            item.highlightedControl = Qt.binding(() => root.highlightedControl)
                     }
                 }
             }

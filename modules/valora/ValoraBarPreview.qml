@@ -5,7 +5,7 @@ import QtQuick.Layouts
 
 import qs.modules.valora.config
 
-ValoraSurface {
+ValoraPreviewFrame {
     id: root
 
     property string orientation: ValoraConfig.barVertical ? "vertical" : "horizontal"
@@ -16,18 +16,16 @@ ValoraSurface {
         : ValoraConfig.barModuleLayout
     readonly property var layout: ValoraBarModuleRegistry.sanitizeLayout(sourceLayout, orientation)
 
-    implicitHeight: vertical ? 122 : 72
-    surfaceRadius: ValoraTheme.radiusLarge
-    raised: false
-    transparentIdle: true
-    showSheen: false
-    showInnerRim: false
-    border.color: "transparent"
-    clip: true
+    implicitHeight: vertical ? 124 : 82
+    readonly property int edgeGap: 6 + Math.round(ValoraConfig.barEdgeMargin * 0.34)
+    alignment: vertical ? Image.AlignVCenter : ValoraConfig.barBottom ? Image.AlignBottom : Image.AlignTop
+    shade: vertical ? 0.48 : ValoraConfig.barShowBackground ? 0.36 : 0.76
+
+    ValoraBarFlow { id: wash; onScreen: false }
 
     Item {
         anchors.fill: parent
-        anchors.margins: 6
+        anchors.margins: root.vertical ? 6 : root.edgeGap
 
         ValoraSurface {
             id: horizontalBar
@@ -40,7 +38,7 @@ ValoraSurface {
                 topMargin: 0
                 bottomMargin: 0
             }
-            height: Math.max(42, Math.min(64, ValoraConfig.barHeight + 10))
+            height: Math.min(parent.height, ValoraConfig.barHeight + 4)
             surfaceRadius: Math.max(0, Math.min(ValoraConfig.barRadius, height / 2))
             materialOpacity: ValoraConfig.barOpacity
             raised: ValoraConfig.barShadow
@@ -49,10 +47,15 @@ ValoraSurface {
             showSheen: false
             border.color: "transparent"
 
+            ValoraBarChromaticWash {
+                flow: wash
+                visible: wash.enabled && !horizontalBar.transparentIdle
+            }
+
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 10
-                anchors.rightMargin: 10
+                anchors.leftMargin: ValoraConfig.barHorizontalPadding
+                anchors.rightMargin: ValoraConfig.barHorizontalPadding
                 spacing: Math.max(2, ValoraConfig.barModuleSpacing + 4)
 
                 PreviewZone {
@@ -168,11 +171,12 @@ ValoraSurface {
             height: previewRow.height * previewRow.scale + 6
             transform: Translate { x: (previewRow.width - width + 8) * (zone.alignment === Qt.AlignRight ? 0.5 : zone.alignment === Qt.AlignLeft ? -0.5 : 0) }
             radius: Math.min(ValoraConfig.barRadius, height / 2)
-            color: ValoraTheme.surface
+            color: Qt.alpha(ValoraTheme.surface, ValoraConfig.barOpacity)
             visible: !root.vertical && zone.items.length > 0 && ValoraConfig.barShowBackground
                 && ValoraConfig.barSurfaceStyle !== "panel"
                 && !["halo", "orbit"].includes(ValoraConfig.barStylePreset)
                 && ValoraConfig.barGroupStyle === "pills"
+            ValoraBarChromaticWash { flow: wash; visible: wash.enabled }
         }
         Row {
             id: previewRow
@@ -208,14 +212,14 @@ ValoraSurface {
             ? (verticalPreview ? 26 : (ValoraConfig.barDividerStyle === "space" ? Math.max(9, ValoraConfig.barDividerSpacing) : 9))
             : verticalPreview ? 30
             : moduleId === "workspaces"
-                ? Math.min(124, Math.max(34, ValoraConfig.barWorkspaceCount * (ValoraConfig.barWorkspaceStyle === "minimal" ? 12 : 16) + 8))
+                ? Math.min(174, Math.max(34, ValoraConfig.barWorkspaceCount * (ValoraConfig.barWorkspaceStyle === "minimal" ? 12 : 16) + 8))
             : moduleId === "clock"
-                ? (ValoraConfig.barShowDate ? 88 : (ValoraConfig.barClockShowSeconds ? 62 : 48))
+                ? (clock.item?.implicitWidth ?? 60) * 0.82 + 14
             : moduleId === "context" ? 58
             : 30
         height: separator
             ? (verticalPreview ? (ValoraConfig.barDividerStyle === "space" ? Math.max(7, ValoraConfig.barDividerSpacing) : 7) : 26)
-            : 30
+            : verticalPreview ? 30 : Math.min(48, ValoraConfig.barHeight - 8)
 
         Rectangle {
             visible: glyph.separator && ValoraConfig.barDividerStyle !== "space"
@@ -239,9 +243,13 @@ ValoraSurface {
             transparentIdle: !ValoraConfig.barShowBackground || ["transparent", "pills"].includes(ValoraConfig.barGroupStyle)
             showSheen: false
             border.color: "transparent"
-            color: glyph.moduleId === "context"
-                ? ValoraTheme.accentSoft
-                : ValoraTheme.surfaceSubtle
+            idleColor: glyph.moduleId === "context" ? ValoraTheme.accentSoft : ValoraTheme.surfaceRaised
+            materialOpacity: ValoraConfig.barOpacity
+
+            ValoraBarChromaticWash {
+                flow: wash
+                visible: wash.enabled && !root.vertical && !parent.transparentIdle
+            }
 
             ValoraIcon {
                 visible: glyph.verticalPreview || (glyph.moduleId !== "workspaces" && glyph.moduleId !== "clock")
@@ -291,15 +299,15 @@ ValoraSurface {
                 }
             }
 
-            Text {
-                visible: !glyph.verticalPreview && glyph.moduleId === "clock"
+            Loader {
+                id: clock
                 anchors.centerIn: parent
-                text: ValoraConfig.barClock24Hour
-                    ? (ValoraConfig.barClockShowSeconds ? "18:42:15" : "18:42")
-                    : (ValoraConfig.barClockShowSeconds ? "6:42:15 PM" : "6:42 PM")
-                color: ValoraTheme.text
-                font.pixelSize: 11
-                font.weight: Font.DemiBold
+                active: !glyph.verticalPreview && glyph.moduleId === "clock"
+                scale: 0.82
+                sourceComponent: ValoraClock {
+                    active: visible
+                    showDate: ValoraConfig.barShowDate
+                }
             }
         }
     }

@@ -27,6 +27,8 @@ ValoraSurface {
 
     implicitHeight: Math.max(root.stacked ? 82 : 58, editorLayout.implicitHeight + 16)
     height: implicitHeight
+    enabled: !entry?.requiresKey || ValoraConfig[entry.requiresKey] === (entry.requiresValue ?? true)
+    opacity: enabled ? 1 : ValoraMotion.disabledOpacity
     objectName: root.entry?.key ?? ""
     activeFocusOnTab: root.toggleRow
     surfaceRadius: standalone ? ValoraTheme.radius : ValoraTheme.radiusSmall
@@ -58,6 +60,7 @@ ValoraSurface {
             && prior.after === root.currentValue && now - prior.time < 450
         ValoraConfig.lastControlEdit = {
             key: entry.key, style: Boolean(entry.style), time: now,
+            preset: !entry.customBar ? undefined : sameGesture ? prior.preset : ValoraConfig.barStylePreset,
             before: sameGesture ? prior.before : root.currentValue, after: value
         }
         if (entry.style) {
@@ -66,6 +69,7 @@ ValoraSurface {
             ValoraConfig.style = ValoraConfig.sanitizeStyle(next)
         } else {
             ValoraConfig[root.entry.key] = value
+            if (entry.customBar) ValoraConfig.barStylePreset = "custom"
         }
         root.edited()
     }

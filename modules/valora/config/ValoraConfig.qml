@@ -16,10 +16,30 @@ Singleton {
     // Keep only one edit in memory. Never undo over a later external change.
     property var lastControlEdit: null
     property var settingsPins: ["contextIslandEnabled", "dockAutoHide"]
+    // A style or edge can change several keys in one click. Track that click
+    // as one edit and check every value again before restoring any of them.
+    function editGroup(values): void {
+        const changes = []
+        for (const key of Object.keys(values)) {
+            const before = root[key]
+            if (JSON.stringify(before) === JSON.stringify(values[key])) continue
+            root[key] = values[key]
+            changes.push({ key, before, after: JSON.stringify(root[key]) })
+        }
+        if (changes.length) lastControlEdit = { changes }
+    }
+
     function undoControlEdit(): void {
         const edit = lastControlEdit
         lastControlEdit = null
         if (!edit) return
+        if (edit.changes) {
+            if (edit.changes.some(change => JSON.stringify(root[change.key]) !== change.after))
+                return
+            for (const change of edit.changes) root[change.key] = change.before
+            return
+        }
+        if (edit.preset !== undefined && root.barStylePreset !== "custom") return
         const current = edit.style ? root.style[edit.key] : root[edit.key]
         if (current !== edit.after) return
         if (edit.style) {
@@ -28,6 +48,7 @@ Singleton {
             root.style = root.sanitizeStyle(next)
         } else {
             root[edit.key] = edit.before
+            if (edit.preset !== undefined) root.barStylePreset = edit.preset
         }
     }
 
@@ -81,6 +102,19 @@ Singleton {
     property int dockIconSize: 42
     property int dockBottomMargin: 9
     property var dockPinnedApps: []
+    // Keep the requested value intact when the height is temporarily reduced.
+    readonly property int dockEffectiveIconSize: Math.min(dockIconSize, Math.max(26, dockHeight - 22))
+
+    function toggleDockApp(appId: string): void {
+        if (!appId) return
+        const current = Array.from(root.dockPinnedApps ?? [])
+        const index = current.findIndex(id => String(id).toLowerCase() === appId.toLowerCase())
+        if (index >= 0)
+            current.splice(index, 1)
+        else
+            current.push(appId)
+        root.editGroup({ dockPinnedApps: current })
+    }
 
     property bool barBottom: false
     property bool barVertical: false

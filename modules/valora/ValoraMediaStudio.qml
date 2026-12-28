@@ -30,7 +30,7 @@ Item {
         { value: "expressive", label: qsTr("Expressive") }
     ]
 
-    function controlTarget(group: string): var {
+    function controlTarget(group: string, key: string): var {
         return group === "lyrics" ? widgetModeRow.parent : group === "effects" ? lyricEffects : null
     }
 

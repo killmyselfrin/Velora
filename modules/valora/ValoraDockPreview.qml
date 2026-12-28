@@ -2,194 +2,191 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-
+import Quickshell
 import qs.modules.valora.config
+import qs.modules.valora.services
 
-ValoraSurface {
+ColumnLayout {
     id: root
+    property string wallpaperPreviewUrl: ""
+    property bool editing: false
+    readonly property var pins: Array.from(ValoraConfig.dockPinnedApps ?? [])
+    readonly property int size: ValoraConfig.dockEffectiveIconSize
+    readonly property int previewSize: Math.round(size * 0.72)
+    readonly property int iconLimit: Math.max(0, Math.floor((width - 100) / (previewSize + 12)) - 2)
+    spacing: 9
 
-    readonly property var pinnedApps: Array.from(ValoraConfig.dockPinnedApps ?? []).slice(0, 6)
-    readonly property int previewIconSize: Math.max(22, Math.min(32, Math.round(ValoraConfig.dockIconSize * 0.66)))
+    function controlTarget(key: string): Item {
+        root.editing = key === "dockPinnedApps"
+        if (root.editing) Qt.callLater(() => editor.item?.focusSearch())
+        return options
+    }
 
-    implicitHeight: 104
-    surfaceRadius: ValoraTheme.radiusLarge
-    raised: false
-    transparentIdle: true
-    showSheen: false
-    showInnerRim: false
-    border.color: "transparent"
-    clip: true
+    function resolve(id: string): var {
+        return DesktopEntries.byId(id) ?? DesktopEntries.heuristicLookup(id) ?? null
+    }
 
-    RowLayout {
-        anchors.fill: parent
-        anchors.leftMargin: 14
-        anchors.rightMargin: 14
-        spacing: 14
+    ValoraPreviewFrame {
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        implicitHeight: Math.max(94, previewDock.height + previewDock.anchors.bottomMargin + 24)
+        wallpaper: root.wallpaperPreviewUrl
+        alignment: Image.AlignBottom
+        shade: 0.26
 
-        ColumnLayout {
-            Layout.preferredWidth: 154
-            spacing: 3
-
-            RowLayout {
-                spacing: 8
-
-                ValoraIcon {
-                    text: "dock_to_bottom"
-                    iconSize: 17
-                    fill: ValoraConfig.dockEnabled ? 1 : 0
-                    color: ValoraConfig.dockEnabled ? ValoraTheme.accent : ValoraTheme.textMuted
+        ValoraSurface {
+            id: previewDock
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 7 + Math.round(ValoraConfig.dockBottomMargin * 0.72)
+            width: items.implicitWidth + 20
+            height: Math.round(ValoraConfig.dockHeight * 0.72)
+            surfaceRadius: Math.min(ValoraTheme.radiusHero, height / 2)
+            raised: true
+            showSheen: false
+            border.color: ValoraTheme.borderStrong
+            opacity: ValoraConfig.dockEnabled ? 1 : ValoraMotion.disabledOpacity
+            Row {
+                id: items
+                anchors.centerIn: parent
+                spacing: 6
+                Repeater {
+                    model: ["space_dashboard", ValoraConfig.dockPinned ? "keep" : "keep_off"]
+                    delegate: ValoraIcon {
+                        required property string modelData
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData
+                        iconSize: Math.max(16, root.previewSize * 0.62)
+                        color: modelData === "keep" ? ValoraTheme.accent : ValoraTheme.text
+                    }
                 }
-
+                Rectangle {
+                    visible: root.pins.length > 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 1
+                    height: root.previewSize
+                    color: ValoraTheme.borderStrong
+                }
+                Repeater {
+                    model: root.pins.slice(0, root.iconLimit)
+                    delegate: ValoraAdaptiveIcon {
+                        required property string modelData
+                        readonly property var app: root.resolve(modelData)
+                        anchors.verticalCenter: parent.verticalCenter
+                        iconSource: app?.icon || modelData
+                        iconSize: root.previewSize
+                        Accessible.name: app?.name || modelData
+                    }
+                }
                 Text {
-                    text: qsTr("Live preview")
-                    color: ValoraTheme.text
-                    font.pixelSize: 13
-                    font.weight: Font.DemiBold
-                }
-            }
-
-            Text {
-                Layout.fillWidth: true
-                text: ValoraConfig.dockAutoHide
-                    ? qsTr("Auto-hide dock")
-                    : qsTr("Pin dock")
-                color: ValoraTheme.textFaint
-                font.pixelSize: 11
-                elide: Text.ElideRight
-            }
-
-            Text {
-                Layout.fillWidth: true
-                text: ValoraConfig.dockIconSize + " px"
-                color: ValoraTheme.textMuted
-                font.pixelSize: 11
-                elide: Text.ElideRight
-            }
-        }
-
-        Rectangle {
-            Layout.preferredWidth: 1
-            Layout.preferredHeight: 54
-            color: ValoraTheme.borderFaint
-        }
-
-        Item {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-
-            ValoraSurface {
-                anchors {
-                    horizontalCenter: parent.horizontalCenter
-                    verticalCenter: parent.verticalCenter
-                }
-                implicitWidth: previewRow.implicitWidth + 20
-                width: implicitWidth
-                height: Math.max(46, root.previewIconSize + 18)
-                surfaceRadius: height / 2
-                raised: false
-                showSheen: false
-                border.color: "transparent"
-                opacity: ValoraConfig.dockEnabled ? 1 : 0.38
-
-                RowLayout {
-                    id: previewRow
-                    anchors {
-                        top: parent.top
-                        bottom: parent.bottom
-                        horizontalCenter: parent.horizontalCenter
-                        margins: 7
-                    }
-                    spacing: 5
-
-                    PreviewControl {
-                        icon: "space_dashboard"
-                        active: false
-                    }
-
-                    PreviewControl {
-                        icon: ValoraConfig.dockPinned ? "keep" : "keep_off"
-                        active: ValoraConfig.dockPinned
-                    }
-
-                    Rectangle {
-                        Layout.preferredWidth: 1
-                        Layout.preferredHeight: Math.max(22, root.previewIconSize - 3)
-                        color: ValoraTheme.borderFaint
-                        visible: root.pinnedApps.length > 0
-                    }
-
-                    Repeater {
-                        model: root.pinnedApps
-
-                        delegate: ValoraSurface {
-                            required property var modelData
-
-                            Layout.preferredWidth: root.previewIconSize + 8
-                            Layout.preferredHeight: root.previewIconSize + 8
-                            surfaceRadius: 10
-                            transparentIdle: true
-                            showSheen: false
-
-                            ValoraAdaptiveIcon {
-                                anchors.centerIn: parent
-                                iconSource: String(modelData)
-                                iconSize: root.previewIconSize
-                                fallbackColor: ValoraTheme.textMuted
-                            }
-
-                            Rectangle {
-                                anchors {
-                                    horizontalCenter: parent.horizontalCenter
-                                    bottom: parent.bottom
-                                    bottomMargin: 1
-                                }
-                                width: 7
-                                height: 2
-                                radius: 1
-                                color: ValoraTheme.accent
-                                opacity: 0.42
-                            }
-                        }
-                    }
-
-                    PreviewControl {
-                        visible: root.pinnedApps.length === 0
-                        icon: "terminal"
-                        active: true
-                    }
-
-                    PreviewControl {
-                        visible: root.pinnedApps.length === 0
-                        icon: "folder"
-                        active: false
-                    }
-
-                    PreviewControl {
-                        visible: root.pinnedApps.length === 0
-                        icon: "language"
-                        active: false
-                    }
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: root.pins.length > root.iconLimit
+                    text: "+" + (root.pins.length - root.iconLimit)
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeClock
+                    color: ValoraTheme.textMuted
                 }
             }
         }
     }
 
-    component PreviewControl: ValoraSurface {
-        required property string icon
+    RowLayout {
+        id: options
+        Layout.fillWidth: true
+        spacing: 8
 
-        Layout.preferredWidth: root.previewIconSize + 8
-        Layout.preferredHeight: root.previewIconSize + 8
-        surfaceRadius: 10
-        transparentIdle: !active
-        showSheen: false
+        ValoraSettingsAction {
+            id: pinToggle
+            icon: selected ? "keep" : "keep_off"
+            label: qsTr("Pin dock")
+            selected: ValoraConfig.dockPinned
+            Accessible.role: Accessible.CheckBox
+            Accessible.checked: selected
+            onTriggered: ValoraConfig.editGroup({ dockPinned: !selected })
+        }
 
-        ValoraIcon {
-            anchors.centerIn: parent
-            text: icon
-            iconSize: Math.max(14, root.previewIconSize * 0.58)
-            fill: parent.active ? 1 : 0
-            symbolWeight: parent.active ? 540 : 430
-            color: parent.active ? ValoraTheme.accent : ValoraTheme.textMuted
+        Text {
+            visible: root.width > 562
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            text: root.size === ValoraConfig.dockIconSize
+                ? qsTr("%1 px · %2 pinned").arg(root.size).arg(root.pins.length)
+                : qsTr("Icons fit to %1 px at this height").arg(root.size)
+            color: ValoraTheme.textMuted
+            font.family: ValoraTheme.interfaceFont
+            font.pixelSize: ValoraTheme.typeClock
+            wrapMode: Text.Wrap
+        }
+        Item { Layout.fillWidth: true; visible: root.width <= 562 }
+        ValoraSettingsAction {
+            id: appsButton
+            Layout.maximumWidth: Math.max(62, root.width - pinToggle.implicitWidth - 16)
+            icon: selected ? "expand_less" : "add"
+            label: qsTr("Dock applications")
+            selected: root.editing
+            onTriggered: {
+                root.editing = !root.editing
+                if (root.editing) editor.item?.focusSearch()
+            }
+        }
+    }
+
+    Loader {
+        id: editor
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        active: root.editing
+        visible: active
+        sourceComponent: ColumnLayout {
+            id: picker
+            readonly property string query: ValoraSearch.normalized(filter.text.trim())
+            readonly property var results: {
+                if (!query)
+                    return root.pins.map(id => ({ id, name: root.resolve(id)?.name || id, pinned: true }))
+                const pinned = new Set(root.pins.map(id => id.toLowerCase()))
+                return ValoraSearch.indexedApplications.filter(app => app.haystack.includes(query)).slice(0, 10)
+                    .map(app => ({ id: app.entry.id, name: app.entry.name, pinned: pinned.has(app.entry.id.toLowerCase()) }))
+            }
+            function focusSearch(): void { filter.forceActiveFocus(Qt.TabFocusReason) }
+            spacing: 5
+            Keys.onEscapePressed: {
+                appsButton.forceActiveFocus(Qt.TabFocusReason)
+                root.editing = false
+            }
+
+            ValoraSettingsFilter {
+                id: filter
+                Layout.fillWidth: true
+                placeholderText: qsTr("Find an app to pin")
+                onAccepted: if (picker.query && picker.results.length)
+                    ValoraConfig.toggleDockApp(picker.results[0].id)
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: !picker.results.length
+                text: picker.query ? qsTr("No matching apps") : qsTr("Only running apps will appear in the dock.")
+                color: ValoraTheme.textMuted
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeClock
+                wrapMode: Text.Wrap
+            }
+            Repeater {
+                model: picker.results
+                delegate: ValoraSettingsAction {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    alignLeft: true
+                    selected: modelData.pinned
+                    icon: selected ? "keep" : "add"
+                    label: modelData.name
+                    Accessible.role: Accessible.CheckBox
+                    Accessible.checked: selected
+                    onTriggered: {
+                        picker.focusSearch()
+                        ValoraConfig.toggleDockApp(modelData.id)
+                    }
+                }
+            }
         }
     }
 }

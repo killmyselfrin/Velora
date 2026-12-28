@@ -20,15 +20,7 @@ QtObject {
             controlGroups: {
                 presets: ["barStylePreset", "barKeepLayout"],
                 winter: ["barWinter", "barSnow", "barLights", "barNewYearIntro"],
-                position: ["barBottom", "barVertical", "barRight", "barSurfaceStyle", "barGroupStyle"],
-                behavior: ["barShowBackground", "barShadow", "barAutoHide", "barAutoHidePushWindows",
-                    "barShowOnSuper", "barShowDate"],
-                workspaces: ["barWorkspaceCount", "barWorkspaceStyle"],
-                clock: ["barClock24Hour", "barClockShowSeconds", "barClockDateFormat"],
-                colors: ["barChromaticFlow", "barChromaticIntensity", "barChromaticSeconds"],
-                geometry: ["barHeight", "barRadius", "barOpacity", "barEdgeMargin", "barModuleSpacing",
-                    "barHorizontalPadding", "barShowOnSuperDelay"],
-                divider: ["barDividerStyle", "barDividerSpacing"],
+                position: ["barBottom", "barVertical", "barRight"],
                 screens: ["barScreenList"],
                 modules: ["barModuleLayout", "barVerticalModuleLayout"]
             }
@@ -64,6 +56,7 @@ QtObject {
     })
 
     readonly property var previewKeys: ({
+        bar: ["dockPinned", "dockPinnedApps"],
         services: ["connections", "bluetooth"],
         general: ["systemAudio", "microphone"],
         screenshot: ["recording", "captureTools"]
@@ -88,6 +81,10 @@ QtObject {
     }
 
     function controlGroup(sectionKey: string, key: string): string {
+        if (sectionKey === "bar") {
+            const panel = ValoraSettingsPageRegistry.panelGroups.find(group => group.entries.some(row => row.key === key))
+            if (panel) return panel.id
+        }
         const groups = root.extension(sectionKey)?.controlGroups ?? {}
         return Object.keys(groups).find(name => groups[name].includes(key)) ?? ""
     }
