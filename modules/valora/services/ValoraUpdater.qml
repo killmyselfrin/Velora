@@ -33,7 +33,7 @@ Singleton {
         ? qsTr("Unlock the session and finish authentication before restarting Valora.")
         : root.captureSelecting || ValoraRecorder.busy
             ? qsTr("Finish the screen capture before restarting Valora.")
-        : ValoraMonitorManager.pending || ValoraMonitorManager.writing
+        : ValoraMonitorManager.pending || ValoraMonitorManager.writing || ValoraMonitorManager.verifying
             ? qsTr("Confirm or undo the display change before restarting Valora.")
         : ValoraBackup.busy
             ? qsTr("Wait for the backup or restore to finish.")

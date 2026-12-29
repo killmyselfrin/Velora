@@ -166,6 +166,8 @@ QtObject {
     property string errorMessage: ""
     property var monitors: []
     property int applied: 0
+    property int failedChecks: 0
+    function verifyRestores(valid) { if (!valid) failedChecks++ }
     function applySavedProfiles() { applied++ }
 """ + function("normalizeMode") + "\n" + function("readMonitorOutput") + """
     function probe(): bool {
@@ -181,7 +183,7 @@ QtObject {
                 return false
         }
         readMonitorOutput(0, '[{"name":"B"},{"name":"C"}]')
-        if (errorMessage || monitors.length !== 2 || monitors[1].name !== "C")
+        if (errorMessage || failedChecks !== 4 || monitors.length !== 2 || monitors[1].name !== "C" || applied !== 2)
             return false
         readMonitorOutput(0, "[]")
         return !errorMessage && monitors.length === 0
@@ -295,7 +297,7 @@ source = """import QtQuick
 QtObject {
     id: root
     property QtObject recorder: QtObject { property bool blocked: false; property bool busy: false }
-    property QtObject displays: QtObject { property bool pending: false; property bool writing: false }
+    property QtObject displays: QtObject { property bool pending: false; property bool writing: false; property bool verifying: false }
     property QtObject backup: QtObject { property bool busy: false }
     property QtObject profile: QtObject {
         property bool ready: true
@@ -316,7 +318,7 @@ QtObject {
 """ + policy + dispatch + """
     function probe(): string {
         for (const [owner,key] of [[recorder,"blocked"], [recorder,"busy"], [root,"captureSelecting"],
-                [displays,"pending"], [displays,"writing"], [backup,"busy"], [profile,"ready"],
+                [displays,"pending"], [displays,"writing"], [displays,"verifying"], [backup,"busy"], [profile,"ready"],
                 [profile,"localChangesPending"], [profile,"applyingHyprland"]]) {
             owner[key] = !owner[key]
             applyUpdate()

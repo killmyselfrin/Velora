@@ -27,7 +27,9 @@ Singleton {
     property var activeWrite: null
     property var restoreChecks: []
     readonly property bool writing: activeWrite !== null || writes.length > 0
-    readonly property bool busy: refreshing || writing || restoreChecks.length > 0
+    readonly property int restoreLimit: 6
+    readonly property bool verifying: restoreChecks.some(check => check.attempts < root.restoreLimit)
+    readonly property bool busy: refreshing || writing || verifying
     onRefreshingChanged: {
         if (!refreshing && writes.length) Qt.callLater(root.writeNext)
     }
@@ -207,18 +209,26 @@ Singleton {
         root.applyTemporary({ name, mode: "preferred", position: "auto", scale: 1, transform: 0, vrr: -1, bitdepth: 8 })
     }
 
-    function applySavedProfiles(): void {
-        if (!root.ready || !root.profilesReady) return
+    // Account for failed reads as well as valid snapshots. A disconnected
+    // compositor must not leave the page (or its retry button) busy forever.
+    function verifyRestores(valid: bool): void {
         if (root.restoreChecks.length && !root.writing) {
             root.restoreChecks = root.restoreChecks.filter(check => {
                 const monitor = root.monitorByName(check.config.name)
-                if (!Modes.sameDisplay(monitor, check.config) || Modes.matches(monitor, check.config)) return false
-                if (++check.attempts < 6) return true
+                if (valid && (!Modes.sameDisplay(monitor, check.config) || Modes.matches(monitor, check.config))) return false
+                check.attempts = Math.min(root.restoreLimit, check.attempts + 1)
+                // No reply does not prove that the rollback failed. Keep the
+                // check for the next manual refresh, without polling forever.
+                if (!valid || check.attempts < root.restoreLimit) return true
                 root.actionError = qsTr("Could not restore the previous display mode.")
                 return false
             })
-            if (root.restoreChecks.length) refreshDelay.restart()
+            if (root.verifying) refreshDelay.restart()
         }
+    }
+
+    function applySavedProfiles(): void {
+        if (!root.ready || !root.profilesReady || root.errorMessage || root.refreshing) return
         if (root.pending) {
             const monitor = root.monitorByName(root.pendingMonitorName)
             if (!Modes.sameDisplay(monitor, root.pendingPrevious) || monitor.disabled) {
@@ -267,7 +277,7 @@ Singleton {
     }
 
     function dpms(name: string, enabled: bool): void {
-        if (root.pending || !Modes.isOutput(name) || !root.monitorByName(name)) return
+        if (root.pending || root.busy || root.errorMessage || !Modes.isOutput(name) || !root.monitorByName(name)) return
         const action = enabled ? "enable" : "disable"
         const code = `hl.dispatch(hl.dsp.dpms({ action = "${action}", monitor = "${name}" }))`
         Quickshell.execDetached(["hyprctl", "eval", code])
@@ -333,6 +343,7 @@ Singleton {
         // query is a monitor snapshot, even if the failure looks like JSON.
         if (exitCode !== 0) {
             root.errorMessage = qsTr("hyprctl could not read the monitor state.")
+            root.verifyRestores(false)
             return
         }
         try {
@@ -363,9 +374,11 @@ Singleton {
             }))
             root.monitors = next
             root.errorMessage = ""
+            root.verifyRestores(true)
             root.applySavedProfiles()
         } catch (error) {
             root.errorMessage = qsTr("Could not parse Hyprland monitor information.")
+            root.verifyRestores(false)
             console.warn("[ValoraMonitorManager] hyprctl monitor parse failed:", error)
         }
     }

@@ -31,13 +31,19 @@ second = dict(name="HDMI-A-1", make="DELL", model="Office", width=3840, height=2
 
 def prepare(folder):
     helpers["prepare"](folder)
-    for name in ("SettingsChoice", "SettingsTabs", "ActionButton", "DisplaySettings", "Switch"):
+    for name in ("SettingsChoice", "SettingsTabs", "SettingsSummary", "ActionButton", "DisplaySettings", "Switch"):
         shutil.copy(source / f"Valora{name}.qml", folder)
     (folder / "services").mkdir()
     services = folder / "qs/modules/valora/services"
     for dest in (folder / "services", services):
         shutil.copy(source / "services/MonitorModes.js", dest)
     helpers["singleton"](services, "ValoraUiFeedback", "function play(name) {}")
+    helpers["singleton"](services, "ValoraDisplay", """
+        property var monitors: [
+            { name: "DP-1", screen: { width: 2048, height: 1152 } },
+            { name: "HDMI-A-1", screen: { width: 1920, height: 1080 } }
+        ]
+    """)
     for name, body in (("Motion", "property int standard: 0"),
                        ("Theme", """
                         property color warning: "yellow"
@@ -133,7 +139,10 @@ with tempfile.TemporaryDirectory() as tmp:
     page = view.rootObject()
     assert page and page.invalid(), warnings
     manager = page.property("manager")
+    readout = page.findChild(QQuickItem, "displayReadout")
+    assert readout.isVisible() and page.property("readOnly")
     snapshot(first, second)
+    assert not readout.isVisible() and not page.property("readOnly")
     assert not warnings, warnings
     assert request()["mode"] == "2560x1440@164.96"
     assert request()["position"] == "-2048x0"
@@ -283,6 +292,34 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not manager.property("busy")
     assert "Could not restore" in manager.property("actionError")
     assert list(json.loads(manager.property("stored"))["monitors"]) == ["DP-1"]
+    # Losing hyprctl during a restore used to leave busy=true indefinitely.
+    manager.resetToPreferred("HDMI-A-1")
+    QTest.qWait(20)
+    finish()
+    manager.readMonitorOutput(1, "not connected")
+    assert manager.property("pending") and not page.property("readOnly")
+    assert not manager.property("pendingVerified")
+    manager.revertTemporary()
+    QTest.qWait(20)
+    finish()
+    count = len(commands())
+    for step in range(6):
+        manager.readMonitorOutput(1, "not connected")
+        QTest.qWait(20)
+        assert manager.property("busy") == (step < 5)
+        assert page.property("readOnly") and readout.isVisible()
+    manager.applySavedProfiles()
+    manager.resetToPreferred("HDMI-A-1")
+    assert len(commands()) == count
+    retry = item("retryDisplays")
+    assert retry.isVisible() and retry.isEnabled()
+    retry.forceActiveFocus()
+    key(Qt.Key_Return)
+    assert manager.property("refreshing")
+    snapshot(dict(second, refreshRate=60))
+    assert not page.property("readOnly") and not manager.property("busy")
+    assert not manager.property("errorMessage") and not manager.property("actionError")
+    assert not manager.property("verifying") and len(commands()) == count
     snapshot()
     assert not page.property("selectedName")
     assert not warnings, warnings

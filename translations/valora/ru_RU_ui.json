@@ -1,4 +1,7 @@
 {
+  "Display layout is read-only": "Расположение экранов доступно только для просмотра",
+  "Refresh to check which display modes Hyprland can change.": "Обновите список, чтобы проверить доступные режимы Hyprland.",
+  "%1 × %2 logical pixels": "%1 × %2 логических пикселей",
   "Unlock the session and finish authentication before restarting Valora.": "Сначала разблокируйте сеанс и завершите аутентификацию.",
   "Finish the screen capture before restarting Valora.": "Перед перезапуском Valora завершите захват экрана.",
   "Confirm or undo the display change before restarting Valora.": "Перед перезапуском Valora подтвердите или отмените изменения дисплея.",
