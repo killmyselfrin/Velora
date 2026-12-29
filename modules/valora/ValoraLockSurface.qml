@@ -271,7 +271,7 @@ Item {
                         RowLayout {
                             Caption { Layout.fillWidth: true; text: qsTr("Notifications"); font.weight: Font.DemiBold }
                             ValoraIcon { text: "lock"; iconSize: 16; color: ValoraTheme.accent }
-                            Caption { text: ValoraNotifications.list.length }
+                            Caption { text: ValoraNotifications.history.length }
                         }
                         Rectangle { Layout.fillWidth: true; height: 1; color: ValoraTheme.border }
                         Repeater {
@@ -281,19 +281,19 @@ Item {
                                 Layout.preferredHeight: 44
                                 ValoraIcon { text: "notifications"; color: ValoraTheme.accent; iconSize: 19 }
                                 Caption { Layout.fillWidth: true; text: parent.modelData }
-                                Caption { text: ValoraNotifications.groupsByAppName[parent.modelData]?.notifications?.length ?? 0 }
+                                Caption { text: ValoraNotifications.groupsByAppName[parent.modelData]?.count ?? 0 }
                             }
                         }
                         Item { Layout.fillHeight: true }
                         ValoraIcon {
-                            visible: !ValoraNotifications.list.length
+                            visible: !ValoraNotifications.history.length
                             Layout.alignment: Qt.AlignHCenter
                             text: "notifications_none"; iconSize: 34; color: ValoraTheme.textMuted
                         }
                         Caption {
                             Layout.alignment: Qt.AlignHCenter
                             color: ValoraTheme.textMuted
-                            text: ValoraNotifications.list.length ? qsTr("Unlock to read") : qsTr("No notifications")
+                            text: ValoraNotifications.history.length ? qsTr("Unlock to read") : qsTr("No notifications")
                         }
                         Item { Layout.fillHeight: true }
                     }

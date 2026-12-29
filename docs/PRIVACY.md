@@ -22,8 +22,11 @@ the compositor, installed packages, external programs or user commands.
 
 Ordinary notifications, including message bodies, can persist in
 `$XDG_CONFIG_HOME/valora/notifications.json` (normally under `~/.config`).
-Clear the notification list before sharing a profile. Transient notifications
-are excluded from new history writes. Existing backups may retain older data.
+Valora keeps the latest 100 ordinary notifications received since RC1.
+Messages from older profiles stay available until dismissed. Temporary
+popups and capture feedback never enter the saved history or the lock
+dashboard. Clear notifications before sharing a profile. Backups may
+still contain earlier messages.
 The lock dashboard can show the profile, weather location, notifying app names
 and track metadata. It omits notification bodies.
 

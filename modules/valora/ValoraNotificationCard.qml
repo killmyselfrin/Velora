@@ -200,65 +200,15 @@ ValoraSurface {
             Repeater {
                 model: root.notification.actions.slice(0, root.effectiveCompact ? 1 : 2)
 
-                delegate: ValoraSurface {
-                    id: actionButton
+                delegate: ValoraActionButton {
                     required property var modelData
-
                     Layout.minimumWidth: 0
-                    Layout.preferredWidth: Math.max(72, actionLabel.implicitWidth + 20)
+                    Layout.preferredWidth: Math.max(72, implicitWidth)
                     Layout.maximumWidth: Math.max(0, (content.width - 6) / Math.max(1, Math.min(root.notification.actions.length, root.effectiveCompact ? 1 : 2)))
                     Layout.preferredHeight: root.effectiveCompact ? 28 : 32
-                    Accessible.role: Accessible.Button
-                    Accessible.name: actionLabel.text
-                    Accessible.onPressAction: invoke()
-                    function invoke(): void {
-                        ValoraNotifications.attemptInvokeAction(root.notification.notificationId, modelData.identifier)
-                    }
-                    surfaceRadius: 8
-                    raised: false
-                    showSheen: false
-                    interactive: true
-                    hovered: actionMouse.containsMouse || activeFocus
-                    pressed: actionMouse.pressed
-                    hoverScale: 1
-                    pressedScale: 1
-                    activeFocusOnTab: true
-                    border.color: hovered ? ValoraTheme.borderStrong : ValoraTheme.borderFaint
-                    color: hovered ? ValoraTheme.surfaceRaised : ValoraTheme.surfaceSubtle
-
-                    Text {
-                        id: actionLabel
-                        anchors.centerIn: parent
-                        width: Math.max(0, parent.width - 16)
-                        elide: Text.ElideRight
-                        horizontalAlignment: Text.AlignHCenter
-                        text: actionButton.modelData.text
-                        textFormat: Text.PlainText
-                        color: actionButton.pressed || actionButton.hovered
-                            ? ValoraTheme.text
-                            : ValoraTheme.textMuted
-                        font.family: ValoraTheme.interfaceFont
-                        font.pixelSize: Math.round(ValoraTheme.typeLabel * root.notificationScale)
-                        font.weight: Font.Medium
-
-                        Behavior on color { ColorAnimation { duration: ValoraMotion.micro } }
-                    }
-
-                    MouseArea {
-                        id: actionMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onPressed: actionButton.forceActiveFocus()
-                        onClicked: actionButton.invoke()
-                    }
-
-                    Keys.onPressed: event => {
-                        if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                            if (!event.isAutoRepeat) actionButton.invoke()
-                            event.accepted = true
-                        }
-                    }
+                    dense: true
+                    label: modelData.text
+                    onTriggered: ValoraNotifications.attemptInvokeAction(root.notification.notificationId, modelData.identifier)
                 }
             }
         }

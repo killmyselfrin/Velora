@@ -98,7 +98,7 @@ engine.warnings.connect(lambda items: warnings.extend(w.toString() for w in item
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     fixtures["prepare"](folder)
-    for name in ("FocusReveal", "QuickControls", "SceneSwitcher", "Slider", "NotificationCard", "NotificationCenter"):
+    for name in ("FocusReveal", "QuickControls", "SceneSwitcher", "Slider", "ActionButton", "NotificationCard", "NotificationCenter"):
         shutil.copy(source / f"Valora{name}.qml", folder)
     (folder / "ValoraDevicePicker.qml").write_text("""
         import QtQuick
