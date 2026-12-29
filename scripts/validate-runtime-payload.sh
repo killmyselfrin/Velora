@@ -42,6 +42,11 @@ required=(
   assets/wallpapers/licenses/CC-BY-SA-3.0.txt
   assets/wallpapers/licenses/CC0-1.0.txt
   translations
+  translations/ru_RU.json
+  modules/valora/config/ValoraLocale.qml
+  modules/valora/ValoraShortcuts.js
+  modules/valora/optional/ValoraVelaLottie.qml
+  modules/valora/optional/vela.json
   defaults/native.json
   install/arch/required.txt
   install/arch/features.txt

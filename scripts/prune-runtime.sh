@@ -16,6 +16,17 @@ case "$TARGET" in
     ;;
 esac
 
+if [[ -e "$TARGET/.git" || -L "$TARGET/.git" || -f "$TARGET/install-valora.sh" || -f "$TARGET/install.sh" ]]; then
+  echo "Refusing to prune a source checkout: $TARGET" >&2
+  exit 2
+fi
+for tree in modules modules/valora panelFamilies scripts; do
+  if [[ -L "$TARGET/$tree" ]]; then
+    echo "Refusing a redirected runtime directory: $tree" >&2
+    exit 2
+  fi
+done
+
 [[ -f "$TARGET/shell.qml" ]] || {
   echo "Not a Valora runtime: missing $TARGET/shell.qml" >&2
   exit 1
@@ -108,7 +119,6 @@ rm -rf -- \
   "$TARGET/modules/ii" \
   "$TARGET/services" \
   "$TARGET/upstream" \
-  "$TARGET/.git" \
   "$TARGET/.github"
 
 # Retired upstream helper families are not part of the native product runtime.
@@ -236,5 +246,11 @@ root_qml_count="$(find "$TARGET" -mindepth 1 -maxdepth 1 -type f -name '*.qml' -
   echo "Installed runtime has unexpected root QML files: $root_qml_count" >&2
   exit 1
 }
+
+# Also used by previous updaters and the Nix build. Prepare the localized
+# copy before activation, without rewriting files from a running shell.
+if [[ -f "$TARGET/modules/valora/config/ValoraLocale.qml" ]]; then
+  python3 "$(dirname -- "$0")/localize-runtime.py" --stage "$TARGET"
+fi
 
 printf 'Valora installed runtime pruned to native QML/backend graph: %s\n' "$TARGET"

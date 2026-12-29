@@ -75,7 +75,7 @@ in
 stdenvNoCC.mkDerivation {
   inherit pname version;
   src = lib.cleanSource ../.;
-  nativeBuildInputs = [ makeWrapper ];
+  nativeBuildInputs = [ makeWrapper python3 ];
   dontBuild = true;
 
   installPhase = ''
@@ -93,6 +93,7 @@ stdenvNoCC.mkDerivation {
     cp -r translations scripts "$runtime/"
     find "$runtime/scripts" -type f \( -name '*.sh' -o -name '*.py' -o -name valora \) -exec chmod +x {} +
     install -m 0755 scripts/valora "$out/libexec/valora-cli"
+    chmod -R u+w "$runtime/modules" "$runtime/translations"
     bash scripts/prune-runtime.sh "$runtime"
     bash scripts/validate-runtime-payload.sh "$runtime"
 

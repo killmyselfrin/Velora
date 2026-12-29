@@ -35,7 +35,7 @@ Singleton {
     readonly property int newYearGraceHours: 6
     readonly property bool presentationBlocked: ValoraState.screenLocked || ValoraState.authenticating
         || !ValoraStartupState.started || ValoraStartupState.introVisible
-        || ValoraI18n.pickerOpen || ValoraMonitorManager.pending
+        || ValoraState.settingsOpen || ValoraMonitorManager.pending
         || Quickshell.screens.length === 0
         || ValoraContext.recording
         || ValoraContext.camera
@@ -74,7 +74,7 @@ Singleton {
     }
 
     function checkAt(now: var): void {
-        if (!root.ready || !ValoraConfig.ready || !ValoraI18n.ready)
+        if (!root.ready || !ValoraConfig.ready || !ValoraLocale.ready)
             return
 
         root.updateSeason(now)
@@ -168,7 +168,7 @@ Singleton {
         function onReadyChanged(): void { root.checkNow() }
     }
     Connections {
-        target: ValoraI18n
+        target: ValoraLocale
         function onReadyChanged(): void { root.checkNow() }
     }
 

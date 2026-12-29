@@ -4,7 +4,7 @@ on:
   push:
     paths:
       - 'modules/valora/ValoraSettings*.qml'
-      - 'modules/valora/ValoraPreferencesHub.qml'
+      - 'modules/valora/ValoraShortcuts.js'
       - 'modules/valora/shaders/settings-depth.frag*'
       - 'tests/test-settings-depth.py'
       - 'tests/test-settings-navigation.py'
@@ -111,7 +111,7 @@ on:
   pull_request:
     paths:
       - 'modules/valora/ValoraSettings*.qml'
-      - 'modules/valora/ValoraPreferencesHub.qml'
+      - 'modules/valora/ValoraShortcuts.js'
       - 'modules/valora/shaders/settings-depth.frag*'
       - 'tests/test-settings-depth.py'
       - 'tests/test-settings-navigation.py'

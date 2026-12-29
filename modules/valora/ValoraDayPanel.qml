@@ -63,7 +63,7 @@ Scope {
                 scale: Math.min(1, (panel.width - 32) / width, (panel.height - y - 10) / height)
                 readonly property date now: timeSource.now
                 property date month: now
-                readonly property var locale: Qt.locale(ValoraI18n.language)
+                readonly property var locale: Qt.locale(ValoraLocale.language)
                 readonly property var dataSet: ValoraWeather.result
                 readonly property var daily: dataSet.daily
                 readonly property var hours: dataSet.hourly

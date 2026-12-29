@@ -74,11 +74,19 @@ echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
     assert (runtime / "shell.qml").exists() and cli.stat().st_mode & 0o111
     assert (runtime / "DEPENDENCY_PROFILE").read_text().strip() == "full"
     assert not (runtime / "scripts/valora").exists()
+    assert "ValoraLocale.tr(" in (runtime / "modules/valora/ValoraSettingsLanguage.qml").read_text()
+    assert (ROOT / "modules/valora/ValoraSettingsLanguage.qml").read_text().count("qsTr(")
+    catalog = json.loads((runtime / "translations/ru_RU.json").read_text())
+    for file in (ROOT / "translations/valora").glob("ru_RU*.json"):
+        for key, value in json.loads(file.read_text()).items():
+            assert catalog[key] == value, key
     assert not any((runtime / f).exists() for f in ("docs", "tests", ".git", "site", "install.sh", "assets/showcase", "assets/screenshots"))
     assert not deploy.recovery_path().exists() and not (home / "running").exists()
     managed_lua = config / "hypr/valora.lua"
     assert not (config / "hypr/valora.conf").exists()
     assert "SUPER + SHIFT + S" in managed_lua.read_text()
+    for name in ("valoraLauncherToggle", "settingsToggle", "sidebarRightToggle", "valoraMediaOverlayToggle"):
+        assert managed_lua.read_text().count("quickshell:" + name) == 1
     assert user_lua.read_text().count('require("valora")') == 1
     assert 'SUPER + K' in user_lua.read_text()
     (runtime / "VERSION").write_text("2.0.0-dev\n")

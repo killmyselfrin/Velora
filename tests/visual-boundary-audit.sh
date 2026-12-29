@@ -117,7 +117,7 @@ for key in notificationScale notificationCompact notificationBodyLines; do
   if rg -q "$key" "$catalog"; then fail "duplicate notification control in Appearance: $key"; fi
 done
 if rg -q 'styleValue\("motionScale"' "$catalog"; then fail 'duplicate motion control in Appearance'; fi
-rg -q 'next.motionScale =' modules/valora/ValoraPreferencesHub.qml || fail 'shared motion editor missing'
+rg -q 'next.motionScale =' modules/valora/ValoraSettingsPreferences.qml || fail 'shared motion editor missing'
 rg -q 'dockHoverScale' "$dock" || fail 'Dock does not consume advanced hover scale'
 rg -q 'contextIslandScale' "$context" || fail 'Context Island does not consume advanced scale'
 rg -q 'contextIslandDetail' "$context" || fail 'Context Island does not consume detail visibility'

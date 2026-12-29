@@ -107,7 +107,7 @@ ValoraWidgetSurface {
             Text {
                 font.family: ValoraTheme.interfaceFont
                 Layout.fillWidth: true
-                text: root.now.toLocaleDateString(Qt.locale(ValoraI18n.language), "dddd").toUpperCase()
+                text: root.now.toLocaleDateString(Qt.locale(ValoraLocale.language), "dddd").toUpperCase()
                 color: ValoraTheme.accent
                 font.pixelSize: 12
                 font.weight: Font.DemiBold
@@ -128,7 +128,7 @@ ValoraWidgetSurface {
             Text {
                 font.family: ValoraTheme.interfaceFont
                 Layout.fillWidth: true
-                text: root.now.toLocaleDateString(Qt.locale(ValoraI18n.language), "d MMMM yyyy")
+                text: root.now.toLocaleDateString(Qt.locale(ValoraLocale.language), "d MMMM yyyy")
                 color: ValoraTheme.textMuted
                 font.pixelSize: root.compact ? 12 : 14
                 elide: Text.ElideRight

@@ -364,7 +364,7 @@ Item {
             Caption {
                 visible: stage.height >= 280
                 Layout.alignment: Qt.AlignHCenter
-                text: Qt.locale(ValoraI18n.language).toString(root.now, "dddd, d MMMM")
+                text: Qt.locale(ValoraLocale.language).toString(root.now, "dddd, d MMMM")
                 color: ValoraTheme.textMuted
             }
             Caption {

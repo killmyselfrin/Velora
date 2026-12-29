@@ -153,8 +153,8 @@ done
 rg -q 'ValoraSettingsSectionRegistry\.source' "$settings_section" || fail 'generic Settings section does not consume extension registry'
 rg -q 'ValoraSettingsControlRow[[:space:]]*\{' "$settings_section" || fail 'generic Settings section does not compose reusable control rows'
 rg -q 'ValoraConfig\[' "$settings_control" || fail 'Settings control row lost native config binding ownership'
-rg -q 'ValoraPreferencesHub[[:space:]]*\{' "$settings_preferences" || fail 'unified preferences page lost PreferencesHub'
-rg -q 'ValoraI18n\.supportedLanguages' "$settings_language" || fail 'unified language page lost language source'
+rg -q 'ValoraSettingsPageRegistry\.shellBindings' "$settings_preferences" || fail 'unified preferences page lost shared shortcut catalog'
+rg -q 'ValoraLocale\.supportedLanguages' "$settings_language" || fail 'unified language page lost language source'
 if rg -n 'ValoraBarStudio[[:space:]]*\{|sectionKey[[:space:]]*===?[[:space:]]*"bar"' "$settings_section"; then
   fail 'generic Settings section reabsorbed Bar Studio-specific ownership'
 fi

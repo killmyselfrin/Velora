@@ -65,6 +65,21 @@ Scope {
     }
 
     IpcHandler {
+        target: "language"
+
+        function open(): void {
+            if (!ValoraStartupState.introVisible && !ValoraState.screenLocked && !ValoraState.authenticating)
+                ValoraSettingsRouter.request("language", "")
+        }
+        function close(): void {
+            if (ValoraState.settingsOpen && ValoraSettingsRouter.requestedPageKey === "language")
+                ValoraState.setPrimaryOpen("settings", false)
+        }
+        function current(): string { return ValoraLocale.language }
+        function set(code: string): void { ValoraLocale.setLanguage(code) }
+    }
+
+    IpcHandler {
         target: "settings"
 
         function toggle(): void { ValoraState.togglePrimary("settings") }

@@ -327,7 +327,7 @@ Scope {
                             ? root.profileDisplayName : root.systemIdentity
                         avatarSource: ValoraPaths.fileUrl(ValoraConfig.profileAvatarPath)
                         timeText: Qt.formatTime(root.now, ValoraConfig.barClock24Hour ? "HH:mm" : "h:mm AP")
-                        dateText: root.now.toLocaleDateString(Qt.locale(ValoraI18n.language), "ddd, d MMM") + (ValoraWeather.available ? " · " + ValoraWeather.temperature : "")
+                        dateText: root.now.toLocaleDateString(Qt.locale(ValoraLocale.language), "ddd, d MMM") + (ValoraWeather.available ? " · " + ValoraWeather.temperature : "")
 
                         onLauncherRequested: panelWindow.openSurface("launcher")
                         onSettingsRequested: panelWindow.openSurface("settings")

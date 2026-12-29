@@ -146,6 +146,7 @@ mkdir -p \
   "$tmp_config/valora"
 cp shell.qml qmldir "$tmp_runtime/"
 cp -a modules/valora "$tmp_runtime/modules/"
+cp -a translations "$tmp_runtime/"
 cp panelFamilies/ValoraFamily.qml "$tmp_runtime/panelFamilies/"
 cp defaults/native.json "$tmp_runtime/defaults/native.json"
 cp \

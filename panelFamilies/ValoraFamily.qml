@@ -58,7 +58,6 @@ Scope {
     ValoraPanelLoader { surfaceId: "settings"; component: ValoraSettings {} }
     ValoraPanelLoader { component: ValoraIntro {} }
     ValoraPanelLoader { component: ValoraNewYearCelebration {} }
-    ValoraPanelLoader { component: ValoraLanguageWelcome {} }
     ValoraPanelLoader { surfaceId: "mediaOverlay"; component: ValoraMediaOverlay {} }
     ValoraPanelLoader { surfaceId: "calendar"; component: ValoraDayPanel {} }
     ValoraPanelLoader { surfaceId: "wallpaper"; component: ValoraWallpaperSelector {} }

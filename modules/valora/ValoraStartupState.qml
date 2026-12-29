@@ -26,7 +26,7 @@ Singleton {
 
     function tryStart(): void {
         if (!root.ready || root.started || !ValoraConfig.ready
-                || !ValoraI18n.ready)
+                || !ValoraLocale.ready)
             return
         root.started = true
         if (ValoraState.screenLocked) {
@@ -128,7 +128,7 @@ Singleton {
         function onReadyChanged(): void { root.tryStart() }
     }
     Connections {
-        target: ValoraI18n
+        target: ValoraLocale
         function onReadyChanged(): void { root.tryStart() }
     }
     Connections {

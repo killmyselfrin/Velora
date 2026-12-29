@@ -248,11 +248,12 @@ if rg -q 'ValoraConfig\[|ValoraBarStudio[[:space:]]*\{|sectionKey[[:space:]]*===
   fail 'ValoraSettingsSectionPage reabsorbed config-bound or section-specific implementation'
 fi
 
-rg -q 'ValoraPreferencesHub[[:space:]]*\{' "$settings_preferences" || fail 'unified preferences page lost PreferencesHub'
+rg -q 'ValoraSettingsPageRegistry\.shellBindings' "$settings_preferences" || fail 'unified preferences page lost shared shortcut catalog'
 rg -q 'function goTo\(control: string\): void' "$settings_preferences" || fail 'unified preferences page lost deep-link tab routing'
-rg -q 'ValoraSettingsRouter\.request\("home", ""\)' "$settings_preferences" || fail 'preferences back action bypasses Settings router'
-rg -q 'ValoraI18n\.supportedLanguages' "$settings_language" || fail 'language page lost supported-language source'
-rg -q 'ValoraI18n\.setLanguage' "$settings_language" || fail 'language page cannot apply runtime language'
+rg -Fq 'Shortcuts.owner(' "$settings_preferences" || fail 'preferences lost duplicate shortcut protection'
+rg -Fq 'ValoraConfig.editGroup(' "$settings_preferences" || fail 'preferences lost grouped undo'
+rg -q 'ValoraLocale\.supportedLanguages' "$settings_language" || fail 'language page lost supported-language source'
+rg -q 'ValoraLocale\.setLanguage' "$settings_language" || fail 'language page cannot apply runtime language'
 
 if rg -n '^import qs$|\bDirectories\.|\bConfig\.|\bGlobalStates\.|\.\./ii/settings/pages|modules/ii/settings/pages|compatibilityConfigFile' \
   "$settings_content" "$settings_navigation" "$settings_header" "$settings_registry" "$settings_section_registry" "$settings_router" "$settings_section" "$settings_control" "$settings_preferences" "$settings_language"; then
@@ -274,11 +275,24 @@ fi
 rg -q '^import Quickshell\.Hyprland$' "$bar" || fail 'ValoraBar lost direct Hyprland integration'
 for symbol in \
   'HYPR_LUA_SNIPPET' 'hyprland\.lua' 'require\("valora"\)' \
-  'quickshell:valoraLauncherToggle' 'quickshell:settingsToggle' \
-  'quickshell:sidebarRightToggle' 'quickshell:valoraMediaOverlayToggle'; do
-  rg -q "$symbol" "$installer" || fail "installer lost Hyprland Lua symbol: $symbol"
+  'scripts/hyprland-sync\.py'; do
+  rg -q "$symbol" "$installer" || fail "installer lost Hyprland integration: $symbol"
 done
-rg -q 'hl\.bind\("SUPER \+ R"' "$installer" || fail 'installer lost SUPER+R launcher bind'
-rg -q 'hl\.bind\("SUPER \+ Escape"' "$installer" || fail 'installer lost SUPER+Escape settings bind'
+if rg -q 'hl\.bind\("SUPER \+ (R|Escape|C|SHIFT \+ M)"|, exec, valora (launcher|control|settings|media)$' "$installer"; then
+  fail 'The installer duplicated the managed shortcuts'
+fi
+python3 - <<'PY'
+import runpy
+sync = runpy.run_path("scripts/hyprland-sync.py")
+for backend in ("legacy", "lua"):
+    lines = sync[backend + "_bind_lines"](sync["keybinds_from"]({}))
+    for key, dispatcher in (("R", "valoraLauncherToggle"), ("Escape", "settingsToggle"),
+                            ("C", "sidebarRightToggle"), ("SHIFT + M", "valoraMediaOverlayToggle")):
+        matches = [line for line in lines if "quickshell:" + dispatcher in line]
+        combo = "SUPER + " + key
+        if backend == "legacy":
+            combo = "SUPER SHIFT, M" if key == "SHIFT + M" else "SUPER, " + key
+        assert len(matches) == 1 and combo in matches[0], matches
+PY
 
 printf 'core-framework-audit: native paths/config/state/focus, Settings routing, explicit notification read action and boot boundaries are valid\n'

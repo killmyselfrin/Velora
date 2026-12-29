@@ -45,9 +45,9 @@ with tempfile.TemporaryDirectory() as tmp:
            'property string stateDirectory: ""; function join(a, b) { return b }')
     single(module / "services", "ValoraMonitorManager", 'property bool pending: false')
     single(folder, "Quickshell", 'property var screens: ["screen"]')
-    single(folder, "ValoraState", 'property bool screenLocked: false; property bool authenticating: false')
+    single(folder, "ValoraState", 'property bool screenLocked: false; property bool authenticating: false; property bool settingsOpen: false')
     single(folder, "ValoraStartupState", 'property bool started: true; property bool introVisible: false')
-    single(folder, "ValoraI18n", 'property bool ready: true; property bool pickerOpen: false')
+    single(module / "config", "ValoraLocale", "property bool ready: true")
     single(folder, "ValoraContext", """
         property bool camera: false
         property bool microphone: false
@@ -103,7 +103,7 @@ Item {
         ValoraState.screenLocked = false
         check(policy.celebrationVisible && !policy.saved, "not yet drawn")
         for (const [service, key] of [[ValoraState,"authenticating"], [ValoraStartupState,"introVisible"],
-                [ValoraI18n,"pickerOpen"], [ValoraContext,"recording"], [ValoraContext,"camera"],
+                [ValoraState,"settingsOpen"], [ValoraContext,"recording"], [ValoraContext,"camera"],
                 [ValoraContext,"microphone"], [ValoraPerformance,"gameModeActive"], [ValoraMonitorManager,"pending"]]) {
             service[key] = true
             policy.previewCelebration()

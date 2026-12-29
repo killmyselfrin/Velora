@@ -42,7 +42,25 @@ sync = runpy.run_path(str(scripts / "hyprland-sync.py"))
 keys = sync["keybinds_from"]({})
 assert keys["calendar"] == "SUPER + S"
 for mode in ("legacy", "lua"):
-    assert sum("quickshell:calendarToggle" in line for line in sync[mode + "_bind_lines"](keys)) == 1
+    generate = sync[mode + "_bind_lines"]
+    assert sum("quickshell:calendarToggle" in line for line in generate(keys)) == 1
+    repeated = dict(keys, app1Keys="WIN + r", app1Command="duplicate", app2Keys="SHIFT+META+s",
+                    app2Command="duplicate2", app3Keys="Control + K", app3Command="unique")
+    assert len(generate(repeated)) == len(generate(keys)) + 1
+    assert "duplicate" not in str(generate(repeated)) and "unique" in str(generate(repeated))
+    assert "unique" not in str(generate(dict(repeated, app3Command="unique\nsecond")))
+with tempfile.TemporaryDirectory() as test:
+    path = Path(test) / "valora.conf"
+    partial = "# local settings\n# Valora managed user preferences\nkeep this line\n"
+    path.write_text(partial)
+    try:
+        sync["replace_block"](path, sync["LEGACY_START"], sync["LEGACY_END"],
+                              sync["OLD_LEGACY_START"], sync["OLD_LEGACY_END"], [])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("an incomplete managed block was rewritten")
+    assert path.read_text() == partial
 
 app = QCoreApplication([])
 engine = QQmlEngine()

@@ -35,7 +35,9 @@ Item {
     // scroller, leaving the sidebar, search popup and nested lists alone.
     function revealFocus(): void {
         const control = root.focusedControl
-        if (!control || !control.visible)
+        // A Loader can briefly inherit focus as it destroys the previous
+        // page. Scrolling its entire height into view jumps to the last row.
+        if (!control || !control.visible || control instanceof Loader)
             return
         let current = control.parent
         let viewport = null

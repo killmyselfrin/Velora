@@ -15,6 +15,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import tempfile
 from typing import Any
 
 CONFIG_HOME = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", pathlib.Path.home() / ".config"))
@@ -32,43 +33,35 @@ OLD_LUA_END = "-- End Valora managed core shortcuts"
 OLD_LEGACY_START = "# Valora managed core shortcuts"
 OLD_LEGACY_END = "# End Valora managed core shortcuts"
 
-DEFAULT_KEYBINDS: dict[str, str] = {
-    "closeWindow": "ALT + Q",
-    "launcher": "SUPER + R",
-    "settings": "SUPER + Escape",
-    "controlCenter": "SUPER + C",
-    "overview": "SUPER + Tab",
-    "calendar": "SUPER + S",
-    "clipboardSearch": "SUPER + V",
-    "wallpaper": "SUPER + W",
-    "randomWallpaper": "",
-    "mediaOverlay": "SUPER + SHIFT + M",
-    "session": "SUPER + X",
-    "lock": "SUPER + SHIFT + L",
-    "taskManager": "SUPER + SHIFT + Escape",
-    "osk": "",
-    "screenTranslate": "SUPER + T",
-    "screenshot": "SUPER + SHIFT + S",
-    "regionSearch": "",
-    "regionOcr": "",
-    "regionRecord": "SUPER + SHIFT + R",
-    "regionRecordWithSound": "",
+# The installer and both compositor formats consume the same profile.
+# Only presentation syntax differs between Lua and hyprlang.
+ACTIONS = {
+    "closeWindow": ("killactive", "", "Close active window"),
+    "launcher": ("global", "quickshell:valoraLauncherToggle", "Launcher"),
+    "settings": ("global", "quickshell:settingsToggle", "Settings"),
+    "controlCenter": ("global", "quickshell:sidebarRightToggle", "Control Center"),
+    "overview": ("global", "quickshell:overviewWorkspacesToggle", "Overview"),
+    "calendar": ("global", "quickshell:calendarToggle", "Calendar"),
+    "clipboardSearch": ("global", "quickshell:overviewClipboardToggle", "Clipboard search"),
+    "wallpaper": ("global", "quickshell:wallpaperSelectorToggle", "Wallpaper selector"),
+    "randomWallpaper": ("global", "quickshell:wallpaperSelectorRandom", "Random wallpaper"),
+    "mediaOverlay": ("global", "quickshell:valoraMediaOverlayToggle", "Media overlay"),
+    "session": ("global", "quickshell:sessionToggle", "Session controls"),
+    "lock": ("global", "quickshell:lock", "Lock screen"),
+    "taskManager": ("global", "quickshell:taskManagerToggle", "Task Manager"),
+    "osk": ("global", "quickshell:oskToggle", "On-screen keyboard"),
+    "screenTranslate": ("global", "quickshell:screenTranslate", "Screen Translator"),
+    "screenshot": ("global", "quickshell:regionScreenshot", "Region screenshot"),
+    "regionSearch": ("global", "quickshell:regionSearch", "Region image search"),
+    "regionOcr": ("global", "quickshell:regionOcr", "Region OCR"),
+    "regionRecord": ("global", "quickshell:regionRecord", "Region recording"),
+    "regionRecordWithSound": ("global", "quickshell:regionRecordWithSound", "Region recording with sound"),
 }
+_DEFAULTS = json.loads((pathlib.Path(__file__).resolve().parents[1] / "defaults/native.json").read_text(encoding="utf-8"))
+DEFAULT_KEYBINDS = {name: _DEFAULTS["keybinds"][name] for name in ACTIONS}
+DEFAULT_APPLICATIONS = {key: value for key, value in _DEFAULTS["keybinds"].items() if key.startswith("app")}
+DEFAULT_ANIMATIONS = _DEFAULTS["animations"]
 
-DEFAULT_APPLICATIONS: dict[str, str] = {}
-for index in range(1, 5):
-    DEFAULT_APPLICATIONS[f"app{index}Name"] = f"Application {index}"
-    DEFAULT_APPLICATIONS[f"app{index}Keys"] = ""
-    DEFAULT_APPLICATIONS[f"app{index}Command"] = ""
-
-DEFAULT_ANIMATIONS: dict[str, Any] = {
-    "enabled": True,
-    "windowMs": 240,
-    "workspaceMs": 300,
-    "layerMs": 220,
-    "fadeMs": 170,
-    "workspaceDistance": 14,
-}
 
 MODIFIER_ALIASES = {
     "SUPER": "SUPER",
@@ -100,7 +93,7 @@ def clamp_number(value: Any, minimum: float, maximum: float, fallback: float) ->
 
 def normalize_combo(value: Any) -> str:
     raw = str(value or "").strip()
-    if not raw:
+    if not raw or any(c in raw for c in ("\r", "\n", "\0", ",", "#")):
         return ""
     parts = [part.strip() for part in re.split(r"\s*\+\s*", raw) if part.strip()]
     modifiers: list[str] = []
@@ -159,62 +152,46 @@ def legacy_parts(combo: str) -> tuple[str, str] | None:
 
 
 def all_managed_combos(config: dict[str, str]) -> list[str]:
-    combos = {value for value in DEFAULT_KEYBINDS.values() if value}
-    combos.update(value for key, value in config.items() if key in DEFAULT_KEYBINDS and value)
-    combos.update(config.get(f"app{index}Keys", "") for index in range(1, 5))
-    return sorted(combo for combo in combos if combo)
+    groups = {}
+    for value in [*DEFAULT_KEYBINDS.values(), *(row[0] for row in bindings(config))]:
+        combo = normalize_combo(value)
+        if combo:
+            groups[combo.casefold()] = combo
+    return sorted(groups.values())
 
 
 def lua_unbind_lines(config: dict[str, str]) -> list[str]:
     return [f"hl.unbind({lua_string(combo)})" for combo in all_managed_combos(config)]
 
 
-def lua_bind_lines(config: dict[str, str]) -> list[str]:
-    actions = {
-        "closeWindow": ('hl.dsp.window.close()', "Close active window"),
-        "launcher": ('hl.dsp.global("quickshell:valoraLauncherToggle")', "Launcher"),
-        "settings": ('hl.dsp.global("quickshell:settingsToggle")', "Settings"),
-        "controlCenter": ('hl.dsp.global("quickshell:sidebarRightToggle")', "Control Center"),
-        "overview": ('hl.dsp.global("quickshell:overviewWorkspacesToggle")', "Overview"),
-        "calendar": ('hl.dsp.global("quickshell:calendarToggle")', "Calendar"),
-        "clipboardSearch": ('hl.dsp.global("quickshell:overviewClipboardToggle")', "Clipboard search"),
-        "wallpaper": ('hl.dsp.global("quickshell:wallpaperSelectorToggle")', "Wallpaper selector"),
-        "randomWallpaper": ('hl.dsp.global("quickshell:wallpaperSelectorRandom")', "Random wallpaper"),
-        "mediaOverlay": ('hl.dsp.global("quickshell:valoraMediaOverlayToggle")', "Media overlay"),
-        "session": ('hl.dsp.global("quickshell:sessionToggle")', "Session controls"),
-        "lock": ('hl.dsp.global("quickshell:lock")', "Lock screen"),
-        "taskManager": ('hl.dsp.global("quickshell:taskManagerToggle")', "Task Manager"),
-        "osk": ('hl.dsp.global("quickshell:oskToggle")', "On-screen keyboard"),
-        "screenTranslate": ('hl.dsp.global("quickshell:screenTranslate")', "Screen Translator"),
-        "screenshot": ('hl.dsp.global("quickshell:regionScreenshot")', "Region screenshot"),
-        "regionSearch": ('hl.dsp.global("quickshell:regionSearch")', "Region image search"),
-        "regionOcr": ('hl.dsp.global("quickshell:regionOcr")', "Region OCR"),
-        "regionRecord": ('hl.dsp.global("quickshell:regionRecord")', "Region recording"),
-        "regionRecordWithSound": ('hl.dsp.global("quickshell:regionRecordWithSound")', "Region recording with sound"),
-    }
-    lines: list[str] = []
-    seen: set[str] = set()
-    for key in DEFAULT_KEYBINDS:
-        combo = normalize_combo(config.get(key, ""))
-        if not combo or combo in seen:
+def bindings(config: dict[str, str]):
+    """Resolve each shortcut once, giving shell actions priority over apps."""
+    actions = dict(ACTIONS)
+    for index in range(1, 5):
+        command = config.get(f"app{index}Command", "").strip()
+        if command and not any(c in command for c in ("\r", "\n", "\0")):
+            name = config.get(f"app{index}Name", "").strip() or f"Application {index}"
+            actions[f"app{index}Keys"] = ("exec", command, name)
+    seen = set()
+    for name, (action, argument, description) in actions.items():
+        combo = normalize_combo(config.get(name, ""))
+        if not combo or combo.casefold() in seen:
             continue
-        seen.add(combo)
-        dispatcher, description = actions[key]
+        seen.add(combo.casefold())
+        yield combo, action, argument, description
+
+
+def lua_bind_lines(config: dict[str, str]) -> list[str]:
+    lines = []
+    for combo, action, argument, description in bindings(config):
+        if action == "killactive":
+            dispatcher = "hl.dsp.window.close()"
+        else:
+            method = "exec_cmd" if action == "exec" else "global"
+            dispatcher = f"hl.dsp.{method}({lua_string(argument)})"
         lines.append(
             f"hl.bind({lua_string(combo)}, {dispatcher}, "
             f"{{ description = {lua_string('Valora: ' + description)} }})"
-        )
-
-    for index in range(1, 5):
-        combo = normalize_combo(config.get(f"app{index}Keys", ""))
-        command = config.get(f"app{index}Command", "").strip()
-        name = config.get(f"app{index}Name", "").strip() or f"Application {index}"
-        if not combo or not command or combo in seen:
-            continue
-        seen.add(combo)
-        lines.append(
-            f"hl.bind({lua_string(combo)}, hl.dsp.exec_cmd({lua_string(command)}), "
-            f"{{ description = {lua_string('Valora: ' + name)} }})"
         )
     return lines
 
@@ -284,49 +261,10 @@ def legacy_unbind_lines(config: dict[str, str]) -> list[str]:
 
 
 def legacy_bind_lines(config: dict[str, str]) -> list[str]:
-    actions = {
-        "closeWindow": ("killactive", ""),
-        "launcher": ("global", "quickshell:valoraLauncherToggle"),
-        "settings": ("global", "quickshell:settingsToggle"),
-        "controlCenter": ("global", "quickshell:sidebarRightToggle"),
-        "overview": ("global", "quickshell:overviewWorkspacesToggle"),
-        "calendar": ("global", "quickshell:calendarToggle"),
-        "clipboardSearch": ("global", "quickshell:overviewClipboardToggle"),
-        "wallpaper": ("global", "quickshell:wallpaperSelectorToggle"),
-        "randomWallpaper": ("global", "quickshell:wallpaperSelectorRandom"),
-        "mediaOverlay": ("global", "quickshell:valoraMediaOverlayToggle"),
-        "session": ("global", "quickshell:sessionToggle"),
-        "lock": ("global", "quickshell:lock"),
-        "taskManager": ("global", "quickshell:taskManagerToggle"),
-        "osk": ("global", "quickshell:oskToggle"),
-        "screenTranslate": ("global", "quickshell:screenTranslate"),
-        "screenshot": ("global", "quickshell:regionScreenshot"),
-        "regionSearch": ("global", "quickshell:regionSearch"),
-        "regionOcr": ("global", "quickshell:regionOcr"),
-        "regionRecord": ("global", "quickshell:regionRecord"),
-        "regionRecordWithSound": ("global", "quickshell:regionRecordWithSound"),
-    }
-    lines: list[str] = []
-    seen: set[str] = set()
-    for name in DEFAULT_KEYBINDS:
-        combo = normalize_combo(config.get(name, ""))
-        parts = legacy_parts(combo)
-        if not combo or not parts or combo in seen:
-            continue
-        seen.add(combo)
-        modifiers, key = parts
-        dispatcher, argument = actions[name]
-        lines.append(f"bind = {modifiers}, {key}, {dispatcher}, {argument}")
-
-    for index in range(1, 5):
-        combo = normalize_combo(config.get(f"app{index}Keys", ""))
-        command = config.get(f"app{index}Command", "").strip()
-        parts = legacy_parts(combo)
-        if not combo or not command or not parts or combo in seen:
-            continue
-        seen.add(combo)
-        modifiers, key = parts
-        lines.append(f"bind = {modifiers}, {key}, exec, {command}")
+    lines = []
+    for combo, action, argument, _ in bindings(config):
+        modifiers, key = legacy_parts(combo)
+        lines.append(f"bind = {modifiers}, {key}, {action}, {argument}")
     return lines
 
 
@@ -363,7 +301,9 @@ def strip_marked_blocks(text: str, markers: list[tuple[str, str]]) -> str:
     starts = {start: end for start, end in markers}
     for line in text.splitlines():
         stripped = line.strip()
-        if active_end is None and stripped in starts:
+        if stripped in starts:
+            if active_end:
+                raise ValueError("Nested Valora shortcut blocks. Leaving the compositor configuration unchanged.")
             active_end = starts[stripped]
             continue
         if active_end is not None:
@@ -371,6 +311,8 @@ def strip_marked_blocks(text: str, markers: list[tuple[str, str]]) -> str:
                 active_end = None
             continue
         output.append(line)
+    if active_end:
+        raise ValueError(f"Missing '{active_end}'. Leaving the compositor configuration unchanged.")
     return "\n".join(output).rstrip()
 
 
@@ -392,9 +334,14 @@ def replace_block(
     # trigger an output reconfiguration before the explicit reload below.
     if text == content:
         return False
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(content, encoding="utf-8")
-    temporary.replace(path)
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, encoding="utf-8", delete=False) as handle:
+        handle.write(content)
+    temporary = pathlib.Path(handle.name)
+    try:
+        temporary.chmod(path.stat().st_mode & 0o777)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
     return True
 
 

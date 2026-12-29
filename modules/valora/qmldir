@@ -3,7 +3,6 @@ singleton ValoraDesktopStyle 1.0 ValoraDesktopStyle.qml
 singleton ValoraTheme 1.0 ValoraTheme.qml
 singleton ValoraThemeLibrary 1.0 ValoraThemeLibrary.qml
 singleton ValoraMotion 1.0 ValoraMotion.qml
-singleton ValoraI18n 1.0 ValoraI18n.qml
 singleton ValoraContext 1.0 ValoraContext.qml
 singleton ValoraSurfaceRegistry 1.0 ValoraSurfaceRegistry.qml
 singleton ValoraActionRegistry 1.0 ValoraActionRegistry.qml
@@ -96,7 +95,6 @@ ValoraDisplaySettings 1.0 ValoraDisplaySettings.qml
 ValoraDisplayColorSettings 1.0 ValoraDisplayColorSettings.qml
 ValoraIntro 1.0 ValoraIntro.qml
 ValoraNewYearCelebration 1.0 ValoraNewYearCelebration.qml
-ValoraLanguageWelcome 1.0 ValoraLanguageWelcome.qml
 ValoraSettingsFilter 1.0 ValoraSettingsFilter.qml
 ValoraSettingsSearch 1.0 ValoraSettingsSearch.qml
 ValoraSettingsContentV3 1.0 ValoraSettingsContentV3.qml
@@ -115,7 +113,6 @@ ValoraSettingsPreferences 1.0 ValoraSettingsPreferences.qml
 ValoraSettingsScenes 1.0 ValoraSettingsScenes.qml
 ValoraSettingsLanguage 1.0 ValoraSettingsLanguage.qml
 ValoraSettingsHome 1.0 ValoraSettingsHome.qml
-ValoraStyleProfiles 1.0 ValoraStyleProfiles.qml
 ValoraWidgetStudio 1.0 ValoraWidgetStudio.qml
 ValoraBarStudio 1.0 ValoraBarStudio.qml
 ValoraBarAppearanceSettings 1.0 ValoraBarAppearanceSettings.qml
@@ -135,8 +132,6 @@ ValoraThemeStudio 1.0 ValoraThemeStudio.qml
 ValoraMaterialYouEditor 1.0 ValoraMaterialYouEditor.qml
 ValoraSettingsAbout 1.0 ValoraSettingsAbout.qml
 ValoraBackupSettings 1.0 ValoraBackupSettings.qml
-ValoraHyprlandPreferences 1.0 ValoraHyprlandPreferences.qml
-ValoraPreferencesHub 1.0 ValoraPreferencesHub.qml
 ValoraMediaOverlay 1.0 ValoraMediaOverlay.qml
 ValoraSpectrum 1.0 ValoraSpectrum.qml
 ValoraMediaStudio 1.0 ValoraMediaStudio.qml

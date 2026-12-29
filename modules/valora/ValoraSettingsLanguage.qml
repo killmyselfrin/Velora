@@ -3,217 +3,126 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import qs.modules.valora.config
 
 Item {
     id: root
-
-    readonly property bool compactLayout: width < 700
+    readonly property string current: ValoraLocale.language
+    readonly property bool compactLayout: width < 524
 
     Flickable {
-        id: languageFlick
         anchors.fill: parent
         contentWidth: width
-        contentHeight: languageColumn.implicitHeight + ValoraTheme.panelPadding * 3
+        contentHeight: body.implicitHeight + 24
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        flickDeceleration: 2600
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-        ScrollBar.vertical: ScrollBar {
-            policy: ScrollBar.AsNeeded
-            width: 4
-            anchors.right: parent.right
-            anchors.rightMargin: ValoraTheme.spacingTiny
-            contentItem: Rectangle {
-                implicitWidth: 4
-                radius: 2
-                color: ValoraTheme.accent
-                opacity: 0.42
-            }
-        }
-
-        Column {
-            id: languageColumn
-
-            y: ValoraTheme.spacingLarge
-            width: Math.min(
-                Math.max(0, parent.width - (root.compactLayout ? ValoraTheme.panelPadding * 2 : 44)),
-                760
-            )
+        ColumnLayout {
+            id: body
             anchors.horizontalCenter: parent.horizontalCenter
-            spacing: ValoraTheme.spacing
+            width: ValoraTheme.settingsWidth(root.width)
+            y: 10
+            spacing: 10
 
-            ValoraSurface {
-                width: parent.width
-                height: 86
-                surfaceRadius: ValoraTheme.radiusLarge
-                raised: false
-                showSheen: false
-                border.color: ValoraTheme.borderFaint
-                showStateRail: true
-                stateRailColor: ValoraTheme.accent
-                stateRailOpacity: 0.62
-                stateRailWidth: 3
-                stateRailLength: 42
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: ValoraTheme.panelPadding + ValoraTheme.spacingSmall
-                    anchors.rightMargin: ValoraTheme.panelPadding
-                    spacing: ValoraTheme.spacingLarge
-
-                    ValoraSurface {
-                        Layout.preferredWidth: 42
-                        Layout.preferredHeight: 42
-                        surfaceRadius: ValoraTheme.radiusSmall
-                        raised: false
-                        active: true
-                        showSheen: false
-
-                        ValoraIcon {
-                            anchors.centerIn: parent
-                            text: "translate"
-                            iconSize: 22
-                            fill: 1
-                            color: ValoraTheme.accent
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: ValoraTheme.spacingTiny
-
-                        Text {
-                            text: qsTr("Interface language")
-                            color: ValoraTheme.text
-                            font.pixelSize: 12
-                            font.weight: Font.DemiBold
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: qsTr("Choose the language used by Valora. The shell restarts automatically when a new runtime catalog needs to be applied.")
-                            color: ValoraTheme.textMuted
-                            font.pixelSize: 9
-                            lineHeight: 1.16
-                            maximumLineCount: 2
-                            elide: Text.ElideRight
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-                }
+            ValoraSettingsSummary {
+                Layout.fillWidth: true
+                icon: ValoraLocale.saveFailed || ValoraLocale.catalogFailed ? "warning" : "translate"
+                highlighted: ValoraLocale.saveFailed || ValoraLocale.catalogFailed
+                title: qsTr("Interface language")
+                detail: ValoraLocale.saveFailed
+                    ? qsTr("Language changed for this session only. Check write access to the Valora configuration folder.")
+                    : ValoraLocale.catalogFailed ? qsTr("Russian translations could not be loaded. Check the installed files.")
+                    : qsTr("Changes apply to Valora immediately. Your keyboard layout and system language stay the same.")
             }
 
-            Repeater {
-                model: ValoraI18n.supportedLanguages
+            GridLayout {
+                Layout.fillWidth: true
+                columns: root.compactLayout ? 1 : 2
+                columnSpacing: 10
+                rowSpacing: 10
 
-                delegate: ValoraSurface {
-                    id: languageCard
+                Repeater {
+                    model: ValoraLocale.supportedLanguages
+                    delegate: ValoraSurface {
+                        id: languageCard
+                        required property var modelData
+                        readonly property bool selected: root.current === modelData.code
+                        readonly property var locale: Qt.locale(modelData.code)
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        implicitHeight: sample.implicitHeight + 28
+                        objectName: "language-" + modelData.code
+                        surfaceRadius: ValoraTheme.radiusLarge
+                        active: selected
+                        interactive: true
+                        pressed: pointer.pressed
+                        hovered: pointer.containsMouse
+                        hoverScale: 1
+                        pressedScale: 1
+                        showSheen: false
+                        showStateRail: false
+                        idleColor: ValoraTheme.surfaceDeep
+                        activeColor: ValoraTheme.accentSoft
+                        border.width: activeFocus ? 2 : 1
+                        border.color: activeFocus || selected ? ValoraTheme.accent : ValoraTheme.borderFaint
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: modelData.nativeName
+                        Accessible.checked: selected
+                        Accessible.onPressAction: choose()
 
-                    required property var modelData
-                    readonly property bool selected: ValoraI18n.language === modelData.code
-
-                    width: languageColumn.width
-                    height: 62
-                    surfaceRadius: ValoraTheme.radiusSmall
-                    raised: false
-                    active: selected
-                    hovered: languageMouse.containsMouse || activeFocus
-                    pressed: languageMouse.pressed
-                    interactive: true
-                    showSheen: false
-                    hoverScale: 1
-                    pressedScale: 1
-                    activeFocusOnTab: true
-                    color: selected ? ValoraTheme.surfaceRaised
-                        : hovered ? ValoraTheme.surfaceSubtle : ValoraTheme.surfaceDeep
-                    border.color: selected
-                        ? ValoraTheme.accentBorder
-                        : hovered ? ValoraTheme.borderStrong : ValoraTheme.borderFaint
-                    showStateRail: selected || hovered
-                    stateRailColor: ValoraTheme.accent
-                    stateRailOpacity: selected ? 0.84 : 0.38
-                    stateRailWidth: 3
-                    stateRailLength: selected ? 30 : 18
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: ValoraTheme.panelPadding
-                        anchors.rightMargin: ValoraTheme.panelPadding
-                        spacing: ValoraTheme.spacing
-
-                        ValoraSurface {
-                            Layout.preferredWidth: 34
-                            Layout.preferredHeight: 34
-                            surfaceRadius: ValoraTheme.radiusSmall
-                            raised: false
-                            active: languageCard.selected
-                            showSheen: false
-
-                            ValoraIcon {
-                                anchors.centerIn: parent
-                                text: languageCard.selected ? "check_circle" : "language"
-                                iconSize: 18
-                                fill: languageCard.selected ? 1 : 0
-                                color: languageCard.selected ? ValoraTheme.accent : ValoraTheme.textMuted
-                            }
+                        function choose(): void {
+                            forceActiveFocus()
+                            ValoraLocale.setLanguage(languageCard.modelData.code)
                         }
 
                         ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 1
+                            id: sample
+                            width: parent.width - 30
+                            anchors.centerIn: parent
+                            spacing: 8
 
-                            Text {
-                                text: languageCard.modelData.nativeName
-                                color: ValoraTheme.text
-                                font.pixelSize: 11
-                                font.weight: Font.DemiBold
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: languageCard.modelData.nativeName
+                                    font.family: ValoraTheme.interfaceFont
+                                    font.pixelSize: ValoraTheme.typeBody + 2
+                                    font.weight: Font.DemiBold
+                                    color: ValoraTheme.text
+                                    elide: Text.ElideRight
+                                }
+                                ValoraIcon {
+                                    text: languageCard.selected ? "radio_button_checked" : "radio_button_unchecked"
+                                    color: languageCard.selected ? ValoraTheme.accent : ValoraTheme.textMuted
+                                    iconSize: 20
+                                }
                             }
-
                             Text {
-                                text: languageCard.modelData.name + " · " + languageCard.modelData.code
+                                Layout.fillWidth: true
+                                text: languageCard.modelData.code + "   ·   "
+                                    + new Date().toLocaleDateString(languageCard.locale, "dddd, d MMMM")
+                                font.family: ValoraTheme.interfaceFont
+                                font.pixelSize: ValoraTheme.typeClock
                                 color: ValoraTheme.textMuted
-                                font.pixelSize: 8
+                                wrapMode: Text.Wrap
                             }
                         }
 
-                        ValoraSurface {
-                            visible: languageCard.selected
-                            implicitWidth: currentLabel.implicitWidth + 18
-                            implicitHeight: 26
-                            surfaceRadius: ValoraTheme.radiusSmall
-                            raised: false
-                            active: true
-                            showSheen: false
-                            border.color: ValoraTheme.accentBorder
-
-                            Text {
-                                id: currentLabel
-                                anchors.centerIn: parent
-                                text: qsTr("Current")
-                                color: ValoraTheme.accent
-                                font.pixelSize: 8
-                                font.weight: Font.DemiBold
+                        MouseArea {
+                            id: pointer
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: languageCard.choose()
+                        }
+                        Keys.onPressed: event => {
+                            if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) {
+                                event.accepted = true
+                                if (!event.isAutoRepeat) languageCard.choose()
                             }
-                        }
-                    }
-
-                    MouseArea {
-                        id: languageMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onPressed: languageCard.forceActiveFocus()
-                        onClicked: {
-                            if (!languageCard.selected)
-                                ValoraI18n.setLanguage(languageCard.modelData.code)
-                        }
-                    }
-
-                    Keys.onPressed: event => {
-                        if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                            if (!languageCard.selected)
-                                ValoraI18n.setLanguage(languageCard.modelData.code)
-                            event.accepted = true
                         }
                     }
                 }

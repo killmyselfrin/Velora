@@ -489,6 +489,8 @@ QtObject {
         { section: "about", key: "updates", label: qsTr("Software updates"), detail: qsTr("About"), keywords: "automatic experimental channel version откат версия экспериментальный канал автообновление" },
         { section: "about", key: "diagnostics", label: qsTr("Diagnostics"), detail: qsTr("About"), keywords: "runtime doctor smoke cpu gpu kernel system info пакеты ядро процессор диагностика система" },
         { section: "preferences", key: "keybinds", label: qsTr("Keyboard shortcuts"), detail: qsTr("Keyboard & Motion") },
+        { section: "preferences", key: "applications", label: qsTr("Application shortcuts"),
+            detail: qsTr("Keyboard & Motion"), keywords: "custom command запуск приложений команды" },
         { section: "preferences", key: "motion", label: qsTr("Motion & animations"), detail: qsTr("Keyboard & Motion") },
         { section: "preferences", key: "settingsTransition", label: qsTr("Opening settings"), detail: qsTr("Keyboard & Motion"),
             keywords: qsTr("Desktop preview, wallpaper and blur") }
@@ -584,6 +586,44 @@ QtObject {
         return choices
     }
 
+    readonly property var shellBindings: [
+        { key: "closeWindow", icon: "close", category: qsTr("WINDOW"), label: qsTr("Close active window"), detail: qsTr("Close the currently focused Hyprland window") },
+        { key: "launcher", icon: "search", category: qsTr("SHELL"), label: qsTr("Launcher"), detail: qsTr("Open the Valora application launcher") },
+        { key: "settings", icon: "settings", category: qsTr("SHELL"), label: qsTr("Settings"), detail: qsTr("Open Valora Settings") },
+        { key: "controlCenter", icon: "tune", category: qsTr("SHELL"), label: qsTr("Control Center"), detail: qsTr("Open the right-side Control Center") },
+        { key: "overview", icon: "grid_view", category: qsTr("SHELL"), label: qsTr("Overview"), detail: qsTr("Open the workspace overview") },
+        { key: "calendar", icon: "calendar_month", category: qsTr("SHELL"), label: qsTr("Calendar"), detail: qsTr("Clock and weather forecast") },
+        { key: "clipboardSearch", icon: "content_paste_search", category: qsTr("SEARCH"), label: qsTr("Clipboard search"), detail: qsTr("Open Launcher directly in clipboard search") },
+        { key: "wallpaper", icon: "wallpaper", category: qsTr("DESKTOP"), label: qsTr("Wallpaper Selector"), detail: qsTr("Open the wallpaper library") },
+        { key: "randomWallpaper", icon: "shuffle", category: qsTr("DESKTOP"), label: qsTr("Random wallpaper"), detail: qsTr("Apply a random wallpaper") },
+        { key: "mediaOverlay", icon: "music_note", category: qsTr("SHELL"), label: qsTr("Media overlay"), detail: qsTr("Open the fullscreen-friendly media controls") },
+        { key: "session", icon: "power_settings_new", category: qsTr("SYSTEM"), label: qsTr("Session controls"), detail: qsTr("Open lock, logout and power actions") },
+        { key: "lock", icon: "lock", category: qsTr("SYSTEM"), label: qsTr("Lock screen"), detail: qsTr("Secure the current Valora session immediately") },
+        { key: "taskManager", icon: "browse_activity", category: qsTr("SYSTEM"), label: qsTr("Task Manager"), detail: qsTr("Open the Valora process manager") },
+        { key: "osk", icon: "keyboard", category: qsTr("TOOLS"), label: qsTr("On-screen keyboard"), detail: qsTr("Toggle the Valora on-screen keyboard") },
+        { key: "screenTranslate", icon: "translate", category: qsTr("TOOLS"), label: qsTr("Screen Translator"), detail: qsTr("Select an area and translate recognized text") },
+        { key: "screenshot", icon: "screenshot_region", category: qsTr("CAPTURE"), label: qsTr("Screenshot"), detail: qsTr("Select an area or copy a whole display") },
+        { key: "regionSearch", icon: "image_search", category: qsTr("CAPTURE"), label: qsTr("Region image search"), detail: qsTr("Capture a region for image search") },
+        { key: "regionOcr", icon: "document_scanner", category: qsTr("CAPTURE"), label: qsTr("Region OCR"), detail: qsTr("Recognize text inside a selected region") },
+        { key: "regionRecord", icon: "screen_record", category: qsTr("CAPTURE"), label: qsTr("Record screen"), detail: qsTr("Select a display or area. Press again to stop.") },
+        { key: "regionRecordWithSound", icon: "video_camera_back", category: qsTr("CAPTURE"), label: qsTr("Record with system audio"), detail: qsTr("Include the speaker output, without microphone input") }
+    ]
+
+    readonly property var animationRows: [
+        { key: "enabled", type: "toggle", icon: "animation", label: qsTr("Hyprland animations"),
+            detail: qsTr("Enable compositor window, layer, workspace and fade transitions") },
+        { key: "windowMs", type: "number", icon: "select_window", label: qsTr("Window duration"),
+            detail: qsTr("Open, close and window movement timing"), min: 80, max: 1200, step: 10, unit: qsTr("ms") },
+        { key: "workspaceMs", type: "number", icon: "view_week", label: qsTr("Workspace duration"),
+            detail: qsTr("Workspace slide-fade timing"), min: 80, max: 1600, step: 10, unit: qsTr("ms") },
+        { key: "layerMs", type: "number", icon: "layers", label: qsTr("Layer duration"),
+            detail: qsTr("Panels and compositor layer timing"), min: 80, max: 1200, step: 10, unit: qsTr("ms") },
+        { key: "fadeMs", type: "number", icon: "opacity", label: qsTr("Fade duration"),
+            detail: qsTr("Opacity transition timing"), min: 60, max: 1000, step: 10, unit: qsTr("ms") },
+        { key: "workspaceDistance", type: "number", icon: "width", label: qsTr("Workspace travel"),
+            detail: qsTr("How far workspace transitions move across the screen"), min: 4, max: 40, step: 1, unit: "%" }
+    ]
+
     function searchEntries(): var {
         const result = root.searchOnlyEntries.slice()
         for (const group of root.panelGroups)
@@ -593,6 +633,13 @@ QtObject {
                     keywords: (row.options ?? []).map(option => option.label).join(" ") })
         for (const row of root.nightRows)
             result.push({ section: "displays", key: row.key, label: row.label, detail: qsTr("Displays"), icon: row.icon })
+        for (const row of root.shellBindings)
+            result.push({ section: "preferences", key: "bind-" + row.key, icon: row.icon,
+                label: qsTr("Shortcut · %1").arg(row.label), detail: qsTr("Keyboard shortcuts"),
+                keywords: row.key + " " + row.category + " hotkey горячие клавиши" })
+        for (const row of root.animationRows)
+            result.push({ section: "preferences", key: "timing-" + row.key, icon: row.icon,
+                label: row.label, detail: qsTr("Motion & animations"), keywords: row.detail })
         for (const row of root.materialRows)
             result.push({ section: "interface", key: row.key, label: row.label, detail: qsTr("Materials"),
                 keywords: row.keywords ?? "", icon: "layers" })
@@ -633,12 +680,16 @@ QtObject {
                 if (route.page === entry.section && route.control === entry.key)
                     names.push(alias)
             }
-            const text = root.normalizeSearch([entry.label, entry.detail, entry.description ?? "",
-                entry.keywords ?? "", entry.key, entry.section, names.join(" ")].join(" "))
-            return Object.assign({}, entry, {
-                searchLabel: root.normalizeSearch(entry.label), searchKey: root.normalizeSearch(entry.key),
-                searchText: text, searchTokens: text.split(" ")
-            })
+            return root.indexEntry(entry, names)
+        })
+    }
+
+    function indexEntry(entry: var, aliases = []): var {
+        const text = root.normalizeSearch([entry.label, entry.detail, entry.description ?? "",
+            entry.keywords ?? "", entry.key, entry.section ?? "", aliases.join(" ")].join(" "))
+        return Object.assign({}, entry, {
+            searchLabel: root.normalizeSearch(entry.label), searchKey: root.normalizeSearch(entry.key),
+            searchText: text, searchTokens: text.split(" ")
         })
     }
 

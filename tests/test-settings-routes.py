@@ -15,6 +15,7 @@ SINGLETON = runpy.run_path(str(ROOT / "tests/test-control-radios.py"))["singleto
 LOCALIZE = runpy.run_path(str(ROOT / "scripts/localize-runtime.py"))["localize"]
 CHECK = """
 import QtQuick
+import "ValoraShortcuts.js" as Shortcuts
 
 Window {
     id: win
@@ -147,6 +148,23 @@ Window {
                 const entry = registry.rankedSearch(index, query)[0]
                 win.check(entry?.key === key && extensions.previewOwns(entry.section, key), "missing preview " + query)
             }
+            const actions = registry.shellBindings.map(row => row.key)
+            win.check(new Set(actions).size === actions.length && actions.length === 20, "shortcut registry mismatch")
+            for (const action of actions) {
+                win.check(index.filter(row => row.section === "preferences" && row.key === "bind-" + action).length === 1,
+                    "missing or repeated shortcut " + action)
+            }
+            const shortcuts = {launcher: "Win + r", screenshot: "SHIFT+META+s", app1Name: "Ctrl+J",
+                app1Command: "Ctrl+J", app1Keys: "CONTROL + K"}
+            win.check(Shortcuts.owner(shortcuts, "launcher", "super+SHIFT+S") === "screenshot", "alias")
+            win.check(Shortcuts.owner(shortcuts, "launcher", "SUPER+R") === "", "self")
+            win.check(Shortcuts.owner(shortcuts, "", "CTRL + J") === "", "command is not a binding")
+            win.check(Shortcuts.owner(shortcuts, "", "ctrl + k") === "app1Keys", "app")
+            win.check(Shortcuts.keyName(Qt.Key_Q, "q") === "Q"
+                && Shortcuts.keyName("Й".charCodeAt(0), "й") === "Q"
+                && Shortcuts.keyName(Qt.Key_Comma, ",") === "comma", "physical key")
+            win.check(Shortcuts.fromEvent({key: Qt.Key_Backspace, text: "", modifiers: Qt.ControlModifier})
+                === "CTRL + Backspace", "modified Backspace")
             console.log("Settings routes passed", index.length)
             Qt.quit()
         }
@@ -158,6 +176,7 @@ Window {
 def check(locale):
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
+        shutil.copy(MODULE / "ValoraShortcuts.js", folder)
         if locale == "ru":
             translations = json.loads((ROOT / "translations/ru_RU.json").read_text())
             for fragment in sorted((ROOT / "translations/valora").glob("ru_RU*.json")):

@@ -39,14 +39,14 @@ fi
 
 for contract in \
   'readonly property bool compactLayout:' \
-  'ValoraI18n\.supportedLanguages' \
-  'ValoraI18n\.language' \
-  'ValoraI18n\.setLanguage\(languageCard\.modelData\.code\)' \
-  'showStateRail:[[:space:]]*selected \|\| hovered' \
-  'stateRailColor:[[:space:]]*ValoraTheme\.accent' \
+  'ValoraLocale\.supportedLanguages' \
+  'ValoraLocale\.language' \
+  'ValoraLocale\.setLanguage\(languageCard\.modelData\.code\)' \
+  'Accessible\.role: Accessible\.RadioButton' \
+  'Keys\.onPressed:' \
   'activeFocusOnTab:[[:space:]]*true' \
   'surfaceRadius:[[:space:]]*ValoraTheme\.radiusLarge' \
-  'surfaceRadius:[[:space:]]*ValoraTheme\.radiusSmall'; do
+  'ValoraSettingsSummary[[:space:]]*\{'; do
   grep -Eq "$contract" "$language" || fail "Language Settings lost contract: $contract"
 done
 
@@ -54,7 +54,7 @@ if grep -Eq 'surfaceRadius:[[:space:]]*[0-9]' "$language"; then
   fail 'Language Settings reintroduced hard-coded surface radii'
 fi
 if grep -Eq 'FileView|Process[[:space:]]*\{|Quickshell\.execDetached' "$language"; then
-  fail 'Language Settings bypasses the ValoraI18n ownership boundary'
+  fail 'Language Settings bypasses the ValoraLocale ownership boundary'
 fi
 
 printf 'settings-specialized-boundary-audit: responsive Backup/Language pages use Nocturne surfaces while preserving native backup and i18n ownership\n'
