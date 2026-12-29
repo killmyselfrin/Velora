@@ -283,3 +283,55 @@ updater_probe = component.create()
 failure = updater_probe.probe()
 assert failure == "", failure
 print("Updater channel, stale checks, malformed revisions and downgrade guards passed")
+
+# Exercise the exact restart gate and apply dispatch. Capture the transient
+# unit arguments without ever contacting a system service or GitHub.
+policy = updater[updater.index("    property bool captureSelecting"):updater.index("    readonly property string updaterScript:")]
+dispatch = updater[updater.index("    function applyUpdate("):updater.index("    function consumeCheckPayload")]
+source = """import QtQuick
+QtObject {
+    id: root
+    property QtObject recorder: QtObject { property bool blocked: false; property bool busy: false }
+    property QtObject displays: QtObject { property bool pending: false; property bool writing: false }
+    property QtObject backup: QtObject { property bool busy: false }
+    property QtObject profile: QtObject {
+        property bool ready: true
+        property bool localChangesPending: false
+        property bool applyingHyprland: false
+    }
+    property QtObject applyProcess: QtObject { property bool running: false; property var command: [] }
+    property bool applying: false
+    property bool checking: false
+    property bool updateAvailable: true
+    property bool channelOlder: false
+    property string errorText: ""
+    property string lastApplyError: ""
+    property string latestRevision: "b".repeat(40)
+    property string latestShortRevision: "bbbbbbb"
+    property string updaterScript: "/tmp/updater"
+    property string channel: "main"
+""" + policy + dispatch + """
+    function probe(): string {
+        for (const [owner,key] of [[recorder,"blocked"], [recorder,"busy"], [root,"captureSelecting"],
+                [displays,"pending"], [displays,"writing"], [backup,"busy"], [profile,"ready"],
+                [profile,"localChangesPending"], [profile,"applyingHyprland"]]) {
+            owner[key] = !owner[key]
+            applyUpdate()
+            if (!restartBlocker || applying || applyProcess.running) return key
+            owner[key] = !owner[key]
+        }
+        applyUpdate()
+        if (restartBlocker || !applying || !applyProcess.running) return "stuck"
+        return ""
+    }
+}"""
+for name, mock in (("ValoraRecorder", "recorder"), ("ValoraMonitorManager", "displays"),
+                   ("ValoraBackup", "backup"), ("ValoraConfig", "profile")):
+    source = source.replace(name + ".", mock + ".")
+component = QQmlComponent(engine)
+component.setData(source.encode(), QUrl())
+assert component.isReady(), component.errorString()
+gate_probe = component.create()
+failure = gate_probe.probe()
+assert failure == "", failure
+print("Updater waits for capture, authentication, backup, writes and display confirmation")

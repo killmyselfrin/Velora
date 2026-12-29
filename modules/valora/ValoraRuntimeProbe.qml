@@ -29,6 +29,7 @@ Scope {
     function phase4Snapshot(): var {
         return {
             ready: ValoraConfig.ready,
+            restartBlocker: ValoraUpdater.restartBlocker,
             monitors: root.monitorSnapshot(),
             focusedMonitor: String(Hyprland.focusedMonitor?.name ?? ""),
             scenes: {

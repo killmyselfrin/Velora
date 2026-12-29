@@ -32,6 +32,7 @@ Item {
 
     readonly property string updateDetail: ValoraUpdater.applying
         ? qsTr("Valora is validating the official archive, applying the runtime and will restart automatically when it is ready.")
+        : ValoraUpdater.updateAvailable && ValoraUpdater.restartBlocker ? ValoraUpdater.restartBlocker
         : ValoraUpdater.errorText || ValoraUpdater.lastApplyError || (ValoraUpdater.channelOlder
             ? qsTr("This channel would downgrade Valora. Choose another channel or wait for a newer build.")
             : ValoraUpdater.updateAvailable ? qsTr("Installing this build will restart Valora.")
@@ -211,7 +212,7 @@ Item {
                         visible: ValoraUpdater.updateAvailable
                         icon: "download"
                         label: qsTr("Update now")
-                        enabled: !root.busy
+                        enabled: !root.busy && !ValoraUpdater.restartBlocker
                         emphasized: true
                         onTriggered: ValoraUpdater.applyUpdate()
                     }

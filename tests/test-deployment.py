@@ -63,6 +63,7 @@ esac
 """, True)
     write(tools / "qs", """#!/bin/sh
 test "$*" = "-c valora ipc call runtime phase4" || exit 1
+if test -f "$HOME/snapshot"; then cat "$HOME/snapshot"; exit; fi
 echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
 """, True)
     write(tools / "hyprctl", '#!/bin/sh\ntest "$1" = version && echo "Hyprland 0.57.2"\n', True)
@@ -120,6 +121,24 @@ echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
                 pass
         stage = deploy.build(ROOT, work, "b" * 40, "minimal")
         assert json.loads(native.read_text()) == initial and (home / "running").exists()
+        # Starting capture, locking or losing IPC while downloading must
+        # leave the original unit, settings and recovery slot untouched.
+        ready = {"monitors": ["DP-1"], "settings": {}, "ready": True}
+        snapshot = home / "snapshot"
+        for state_json in ("unreadable", "{}", json.dumps({**ready, "ready": "false"}),
+                           json.dumps({**ready, "lock": {"locked": True}}),
+                           json.dumps({**ready, "capture": {"recorder": {"owned": True}}}),
+                           json.dumps({**ready, "capture": {"regionSelectorOpen": True}}),
+                           json.dumps(json.dumps({**ready, "restartBlocker": "Saving settings"}))):
+            write(snapshot, state_json)
+            before = (home / "units").read_text().count(" stop ")
+            with fail_on(RuntimeError):
+                deploy.activate(work, stage, ROOT / "scripts/valora")
+            assert (home / "units").read_text().count(" stop ") == before
+            assert (home / "running").exists() and "old command" in cli.read_text()
+            assert json.loads(native.read_text()) == initial and stage.exists()
+            assert mode.read_text() == "automatic\n" and not deploy.recovery_path().exists()
+        snapshot.unlink()
         (home / "reject").touch()
         with fail_on(subprocess.CalledProcessError):
             deploy.activate(work, stage, ROOT / "scripts/valora")
@@ -167,7 +186,14 @@ echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
         assert (profile / path).read_text() == data
     # Roll back through the installed command, with the old launcher and its
     # matching runtime restored as a pair. Personal settings remain untouched.
+    write(mode, "automatic\n")
+    write(home / "snapshot", json.dumps({**ready, "restartBlocker": "Recording"}))
+    assert subprocess.run(["bash", cli, "rollback"], capture_output=True).returncode
+    assert updater._installed_revision() == "b" * 40 and deploy.is_recovery(deploy.recovery_path())
+    assert mode.read_text() == "automatic\n" and (home / "running").exists()
+    (home / "snapshot").unlink()
     subprocess.run(["bash", cli, "rollback"], check=True)
+    assert mode.read_text() == "manual\n"
     assert updater._installed_revision() == "a" * 40 and "old command" in cli.read_text()
     assert updater._profile() == "full" and json.loads(native.read_text()) == upgraded
     assert (home / "running").exists() and deploy.is_recovery(deploy.recovery_path())
@@ -191,6 +217,15 @@ echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
             patch.object(updater, "_run") as run:
         updater._install_dependencies(["grim", "wf-recorder"])
         assert run.call_args.args[0] == ["/usr/bin/pkexec", "/usr/bin/pacman", "-S", "--needed", "--noconfirm", "--", "grim", "wf-recorder"]
+    # The update worker must exit cleanly after restarting its own reader.
+    reader, writer = os.pipe()
+    os.close(reader)
+    with os.fdopen(writer, "wb") as pipe:
+        probe = subprocess.run([sys.executable, "-c",
+            "import runpy; runpy.run_path('update-valora.py')['_emit']({'ok': True})"],
+            cwd=ROOT / "scripts", stdout=pipe, stderr=subprocess.PIPE)
+    assert probe.returncode == 0 and not probe.stderr, probe.stderr
+
     # A user-created checkout must not be deleted on reinstall.
     (runtime / ".git").mkdir()
     with fail_on(RuntimeError):

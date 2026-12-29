@@ -1,4 +1,9 @@
 {
+  "Unlock the session and finish authentication before restarting Valora.": "Сначала разблокируйте сеанс и завершите аутентификацию.",
+  "Finish the screen capture before restarting Valora.": "Перед перезапуском Valora завершите захват экрана.",
+  "Confirm or undo the display change before restarting Valora.": "Перед перезапуском Valora подтвердите или отмените изменения дисплея.",
+  "Wait for the backup or restore to finish.": "Дождитесь завершения резервного копирования или восстановления.",
+  "Wait for Valora to finish saving settings.": "Дождитесь сохранения настроек Valora.",
   "Remove collection": "Убрать коллекцию",
   "Next wallpaper": "Следующие обои",
   "Previous wallpaper": "Предыдущие обои",

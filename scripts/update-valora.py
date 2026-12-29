@@ -10,6 +10,7 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import tarfile
 import tempfile
 import time
@@ -71,7 +72,13 @@ def _log(message: str) -> None:
 
 
 def _emit(payload: dict) -> None:
-    print(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), flush=True)
+    try:
+        print(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), flush=True)
+    except BrokenPipeError:
+        # The transient update unit outlives the old Settings window. Its
+        # reader disappears on a successful restart, after state is durable.
+        with open(os.devnull, "wb") as sink:
+            os.dup2(sink.fileno(), sys.stdout.fileno())
 
 
 def _request(url: str):

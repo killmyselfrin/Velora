@@ -147,6 +147,40 @@ def _systemctl(*args, check=True):
                           check=check, timeout=30, stdout=subprocess.DEVNULL).returncode == 0
 
 
+def _runtime_snapshot():
+    """Probe the running configuration without opening or closing any surface."""
+    try:
+        probe = subprocess.run(["qs", "-c", "valora", "ipc", "call", "runtime", "phase4"],
+                               capture_output=True, timeout=2)
+        data = json.loads(probe.stdout) if probe.returncode == 0 else None
+        if isinstance(data, str):
+            data = json.loads(data)
+        if (isinstance(data, dict) and data.get("ready") is True
+                and isinstance(data.get("monitors"), list) and data["monitors"]
+                and isinstance(data.get("settings"), dict)):
+            return data
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        pass
+    return None
+
+
+def _check_restart():
+    # A download, package repair or Polkit prompt may have taken minutes.
+    # Check the live session, even if Settings allowed the original request.
+    state = _runtime_snapshot()
+    if not state:
+        raise RuntimeError("Cannot verify the active Valora session. Retry when the desktop is ready.")
+    reason = state.get("restartBlocker")
+    if reason:
+        raise RuntimeError(str(reason))
+    # Older builds predate restartBlocker but report lock and recorder state.
+    if state.get("lock", {}).get("locked"):
+        raise RuntimeError("Unlock the session before restarting Valora.")
+    capture = state.get("capture", {})
+    if capture.get("regionSelectorOpen") or capture.get("recorder", {}).get("owned"):
+        raise RuntimeError("Finish the screen capture before restarting Valora.")
+
+
 def _start():
     _systemctl("reset-failed", check=False)
     _systemctl("start")
@@ -155,16 +189,8 @@ def _start():
     for _ in range(24):
         if not _systemctl("--quiet", "is-active", check=False):
             break
-        try:
-            ready = subprocess.run(["qs", "-c", "valora", "ipc", "call", "runtime", "phase4"],
-                                   capture_output=True, timeout=2)
-            data = json.loads(ready.stdout) if ready.returncode == 0 else None
-            if isinstance(data, str):
-                data = json.loads(data)
-            if isinstance(data, dict) and data.get("ready") and data.get("monitors") and "settings" in data:
-                return
-        except (ValueError, subprocess.TimeoutExpired):
-            pass
+        if _runtime_snapshot():
+            return
         time.sleep(0.5)
     raise RuntimeError("Valora did not become ready. See journalctl --user -u valora.service")
 
@@ -176,18 +202,10 @@ def _manual_updates():
         mode.write_text("manual\n")
 
 
-def activate(work, stage, command, *, configure=None, start=True):
+def activate(work, stage, command, *, configure=None, start=True, pause_updates=False):
     """Retain one *working* version. A failed launch restores the old pair."""
     active, previous, cli = runtime_path(), recovery_path(), cli_path()
     outgoing, older = work / "outgoing", work / "older"
-    outgoing.mkdir(mode=0o700)
-    (outgoing / "owner").write_text(MARKER)
-    had_cli = cli.is_file()
-    if had_cli:
-        shutil.copy2(cli, outgoing / "valora")
-    elif active.exists():
-        # A missing launcher can be repaired on an existing installation.
-        shutil.copy2(command, outgoing / "valora")
     native = config_home() / "valora/native.json"
     if native.exists():
         try:
@@ -196,6 +214,18 @@ def activate(work, stage, command, *, configure=None, start=True):
         except (ValueError, OSError) as exc:
             raise RuntimeError(f"Cannot read {native}. Repair or back it up before updating: {exc}") from exc
     was_running = _systemctl("--quiet", "is-active", check=False)
+    if was_running:
+        _check_restart()
+    outgoing.mkdir(mode=0o700)
+    (outgoing / "owner").write_text(MARKER)
+    had_cli = cli.is_file()
+    if had_cli:
+        shutil.copy2(cli, outgoing / "valora")
+    elif active.exists():
+        # A missing launcher can be repaired on an existing installation.
+        shutil.copy2(command, outgoing / "valora")
+    if pause_updates:
+        _manual_updates()
     if was_running:
         _systemctl("stop")
     installed = False
@@ -209,10 +239,10 @@ def activate(work, stage, command, *, configure=None, start=True):
         _replace(command, cli, 0o755)
         # Migrate only once the old process has stopped saving its settings.
         subprocess.run(["bash", active / "scripts/prune-runtime.sh", active, "--profile-only"],
-                       stdout=sys.stderr, check=True)
+                       stdout=subprocess.DEVNULL, check=True)
         if configure:
             configure()
-        if start:
+        if start or (start is None and was_running):
             _start()
         if (outgoing / "runtime").exists():
             if previous.exists():
@@ -250,8 +280,7 @@ def rollback():
         restored = previous / "runtime"
         subprocess.run(["bash", restored / "scripts/validate-runtime-payload.sh", restored],
                        stdout=sys.stderr, check=True)
-        _manual_updates()
-        activate(work, restored, previous / "valora", start=_systemctl("--quiet", "is-active", check=False))
+        activate(work, restored, previous / "valora", start=None, pause_updates=True)
     print("Restored the previous Valora runtime and CLI. Automatic updates are paused.")
 
 
@@ -270,7 +299,10 @@ def install(source, profile, options):
         def configure():
             subprocess.run(["bash", source / "install/install-valora.sh", *options],
                            env={**os.environ, "VALORA_SETUP_PHASE": "configure"}, check=True)
-        start = "--no-start" not in options and bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"))
+        # No compositor variable in a terminal does not imply a stopped unit.
+        start = True if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else None
+        if "--no-start" in options:
+            start = False
         activate(work, stage, source / "scripts/valora", configure=configure, start=start)
     version = (source / "VERSION").read_text().strip()
     display = f"{version} ({revision[:7]})" if revision else version

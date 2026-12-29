@@ -26,6 +26,20 @@ Singleton {
     property bool autoApplyAfterCheck: false
 
     readonly property string preferencePath: ValoraPaths.join(ValoraPaths.stateDirectory, "updater-mode.state")
+    // A check can finish after the user starts a sensitive operation. The
+    // same reason is read again over IPC immediately before the service stop.
+    property bool captureSelecting: false
+    readonly property string restartBlocker: ValoraRecorder.blocked
+        ? qsTr("Unlock the session and finish authentication before restarting Valora.")
+        : root.captureSelecting || ValoraRecorder.busy
+            ? qsTr("Finish the screen capture before restarting Valora.")
+        : ValoraMonitorManager.pending || ValoraMonitorManager.writing
+            ? qsTr("Confirm or undo the display change before restarting Valora.")
+        : ValoraBackup.busy
+            ? qsTr("Wait for the backup or restore to finish.")
+        : !ValoraConfig.ready || ValoraConfig.localChangesPending || ValoraConfig.applyingHyprland
+            ? qsTr("Wait for Valora to finish saving settings.") : ""
+
     readonly property string updaterScript: Quickshell.shellPath("scripts/update-valora.py")
     readonly property string currentShortRevision: root.currentRevision.length >= 7 ? root.currentRevision.slice(0, 7) : root.currentRevision
     readonly property string latestShortRevision: root.latestRevision.length >= 7 ? root.latestRevision.slice(0, 7) : root.latestRevision
@@ -63,7 +77,7 @@ Singleton {
     }
 
     function applyUpdate(): void {
-        if (root.applying || root.checking || !root.updateAvailable || root.channelOlder
+        if (root.applying || root.checking || root.restartBlocker || !root.updateAvailable || root.channelOlder
                 || !/^[0-9a-f]{40}$/.test(root.latestRevision))
             return
         root.errorText = ""
@@ -73,6 +87,7 @@ Singleton {
         applyProcess.command = [
             "systemd-run",
             "--user",
+            "--quiet",
             "--wait",
             "--pipe",
             "--collect",
