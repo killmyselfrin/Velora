@@ -273,7 +273,7 @@ fi
 
 rg -q '^import Quickshell\.Hyprland$' "$bar" || fail 'ValoraBar lost direct Hyprland integration'
 for symbol in \
-  'HYPR_LUA_SNIPPET' 'hyprland\.lua' 'require\("valora"\)' \
+  'HYPR_LUA_SNIPPET' 'hyprland\.lua' 'scripts/hyprland_entry\.py' \
   'scripts/hyprland-sync\.py'; do
   rg -q "$symbol" "$installer" || fail "installer lost Hyprland integration: $symbol"
 done

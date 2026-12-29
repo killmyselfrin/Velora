@@ -15,7 +15,6 @@ import pathlib
 import re
 import shutil
 import subprocess
-import tempfile
 from typing import Any
 
 CONFIG_HOME = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", pathlib.Path.home() / ".config"))
@@ -336,23 +335,14 @@ def replace_block(
 ) -> bool:
     if not path.exists():
         return False
-    text = path.read_text(encoding="utf-8")
+    from hyprland_entry import replace_if_changed
+
+    original = path.read_bytes()
+    text = original.decode("utf-8")
     clean = strip_marked_blocks(text, [(start, end), (old_start, old_end)])
     block = "\n".join([start, *block_lines, end])
     content = clean + "\n\n" + block + "\n"
-    # Hyprland also watches this file. Even rewriting identical bytes can
-    # trigger an output reconfiguration before the explicit reload below.
-    if text == content:
-        return False
-    with tempfile.NamedTemporaryFile("w", dir=path.parent, encoding="utf-8", delete=False) as handle:
-        handle.write(content)
-    temporary = pathlib.Path(handle.name)
-    try:
-        temporary.chmod(path.stat().st_mode & 0o777)
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
-    return True
+    return replace_if_changed(path, original, content.encode("utf-8"))
 
 
 def sync() -> tuple[pathlib.Path | None, bool]:

@@ -129,6 +129,7 @@ required=(
   scripts/theme-catalog.py
   scripts/localize-runtime.py
   scripts/hyprland-sync.py
+  scripts/hyprland_entry.py
   scripts/current-weather.py
   scripts/generate-ui-sounds.py
   scripts/play-ui-sound.sh

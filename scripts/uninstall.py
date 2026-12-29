@@ -3,9 +3,8 @@ import argparse
 import os
 from pathlib import Path
 import shutil
-import stat
 import subprocess
-import tempfile
+from hyprland_entry import entry_content, replace_if_changed
 
 
 def directory(variable, fallback):
@@ -80,19 +79,15 @@ def main():
     if not files:
         print('No managed Valora installation found.')
         return
-    for name, lines in (
-        ('hyprland.lua', {'-- Valora shell integration (managed by install-valora.sh)', 'require("valora")'}),
-        ('hyprland.conf', {'# Valora shell', 'source = ~/.config/hypr/valora.conf'}),
-    ):
+    for name in ("hyprland.lua", "hyprland.conf"):
         path = hypr / name
         if path.is_file():
             original = path.read_bytes()
-            managed = {line.encode() for line in lines}
-            updated = b''.join(line for line in original.splitlines(True) if line.strip() not in managed)
+            updated = entry_content(path, original, install=False)
             if updated != original:
                 if path.is_symlink():
                     raise SystemExit(f'Remove the Valora include manually from the linked file: {path}')
-                changes[path] = updated
+                changes[path] = (original, updated)
 
     backgrounds = []
     if runtime in files and Path(__file__).with_name('app_backgrounds.py').is_file():
@@ -123,12 +118,8 @@ def main():
             change(app, None)
         except (OSError, ValueError):
             print(f'Could not restore {app}, keeping its current settings.')
-    for path, content in changes.items():
-        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
-            tmp.write(content)
-        replacement = Path(tmp.name)
-        replacement.chmod(stat.S_IMODE(path.stat().st_mode))
-        replacement.replace(path)
+    for path, (original, content) in changes.items():
+        replace_if_changed(path, original, content)
     for path in files:
         if path in (runtime, recovery):
             shutil.rmtree(path)

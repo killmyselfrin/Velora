@@ -54,7 +54,7 @@ XDG_CONFIG_HOME="$config_home" bash scripts/prune-runtime.sh "$runtime" >/dev/nu
 bash scripts/validate-runtime-payload.sh "$runtime" >/dev/null
 
 # Fail activation on broken helpers, including the diagnostic tools themselves.
-for helper in runtime-smoke-check.sh screenshot.sh valora-backup.py hyprland-sync.py; do
+for helper in runtime-smoke-check.sh screenshot.sh valora-backup.py hyprland-sync.py hyprland_entry.py; do
   file="$runtime/scripts/$helper"
   mv "$file" "$tmp_root/$helper"
   printf 'broken syntax (\n' >"$file"

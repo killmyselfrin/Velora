@@ -123,6 +123,8 @@ required_runtime=(
   "scripts/validate-runtime-payload.sh"
   "scripts/wallpaper-palette.py"
   "scripts/hyprland-config-mode.sh"
+  "scripts/hyprland_entry.py"
+  "scripts/hyprland-sync.py"
   "defaults/native.json"
   "install/arch/required.txt"
   "install/arch/features.txt"
@@ -483,76 +485,13 @@ end
 LUA
 fi
 
-SOURCE_LINE='source = ~/.config/hypr/valora.conf'
-OLD_AUTOSTART_SOURCE='source = ~/.config/hypr/valora-autostart.conf'
-
-if [[ "$HYPRLAND_CONFIG_MODE" == "create-lua" ]]; then
-  # A fresh 0.57+ profile needs a Lua entry point; never create one over an
-  # existing legacy config because that would silently bypass user settings.
-  printf '%s\n' 'require("valora")' > "$HYPR_LUA_MAIN"
-  printf '[Valora] Created a minimal Hyprland Lua entry point.\n'
-fi
-
-if [[ "$HYPRLAND_CONFIG_MODE" == "lua" || "$HYPRLAND_CONFIG_MODE" == "create-lua" ]]; then
-  HYPR_INTEGRATION="$HYPR_LUA_SNIPPET"
-  python3 - "$HYPR_LUA_MAIN" "$previous_profile" <<'PY'
-import pathlib
-import sys
-
-path = pathlib.Path(sys.argv[1])
-marker = "-- Valora shell integration (managed by install-valora.sh)"
-require_lines = {'require("valora")', "require('valora')"}
-lines = path.read_text(encoding="utf-8").splitlines()
-previous = sys.argv[2]
-if previous:
-    require_lines.update({f'require("{previous}")', f"require('{previous}')",
-                          f"-- {previous.capitalize()} shell integration (managed by install-{previous}.sh)"})
-lines = [line for line in lines if line.strip() != marker and line.strip() not in require_lines]
-content = "\n".join(lines).rstrip() + "\n\n" + marker + "\n" + 'require("valora")' + "\n"
-if path.read_text(encoding="utf-8") != content:
-    import stat
-    import tempfile
-    path = path.resolve()
-    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False, encoding="utf-8") as file:
-        file.write(content)
-    tmp = pathlib.Path(file.name)
-    tmp.chmod(stat.S_IMODE(path.stat().st_mode))
-    tmp.replace(path)
-PY
-  printf '[Valora] Hyprland Lua config detected; installed 0.55+ integration.\n'
+if [[ "$HYPRLAND_CONFIG_MODE" == legacy ]]; then
+  entry="$HYPR_LEGACY_MAIN"
 else
-  if [[ -f "$HYPR_LEGACY_MAIN" ]]; then
-    python3 - "$HYPR_LEGACY_MAIN" "$SOURCE_LINE" "$OLD_AUTOSTART_SOURCE" "$previous_profile" <<'PY'
-import pathlib
-import sys
-
-path = pathlib.Path(sys.argv[1])
-source_line = sys.argv[2]
-old_autostart = sys.argv[3]
-lines = path.read_text(encoding="utf-8").splitlines()
-managed = {source_line, old_autostart, "# Valora shell"}
-previous = sys.argv[4]
-if previous:
-    managed.update({f"source = ~/.config/hypr/{previous}.conf",
-                    f"source = ~/.config/hypr/{previous}-autostart.conf",
-                    f"# {previous.capitalize()} shell"})
-lines = [line for line in lines if line.strip() not in managed]
-content = "\n".join(lines).rstrip() + "\n\n# Valora shell\n" + source_line + "\n"
-if path.read_text(encoding="utf-8") != content:
-    import stat
-    import tempfile
-    path = path.resolve()
-    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False, encoding="utf-8") as file:
-        file.write(content)
-    tmp = pathlib.Path(file.name)
-    tmp.chmod(stat.S_IMODE(path.stat().st_mode))
-    tmp.replace(path)
-PY
-  else
-    printf '%s\n' "$SOURCE_LINE" > "$HYPR_LEGACY_MAIN"
-  fi
-  printf '[Valora] Legacy Hyprland config detected; installed hyprlang integration.\n'
+  entry="$HYPR_LUA_MAIN"
+  HYPR_INTEGRATION="$HYPR_LUA_SNIPPET"
 fi
+python3 "$ROOT/scripts/hyprland_entry.py" "$entry" "$previous_profile"
 
 # Generate the configured shortcuts before first launch, without a compositor reload.
 python3 "$ROOT/scripts/hyprland-sync.py"

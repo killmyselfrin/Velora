@@ -1,7 +1,10 @@
 """Offline checks for weather, focus statistics, monitor state and scene policies."""
 from pathlib import Path
 import runpy
+import sys
 import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from PySide6.QtCore import QCoreApplication, QUrl
 from PySide6.QtQml import QQmlEngine, QQmlComponent
