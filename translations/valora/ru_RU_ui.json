@@ -1,4 +1,7 @@
 {
+  "Install libqalculate to use the calculator.": "Для калькулятора установите libqalculate.",
+  "Check the expression and try again.": "Проверьте выражение и попробуйте ещё раз.",
+  "Install cliphist to see clipboard history.": "Для истории буфера обмена установите cliphist.",
   "Choose an intact Valora backup in a supported format.": "Выберите неповреждённую копию Valora в поддерживаемом формате.",
   "The file changed after it was checked. Select it again.": "После проверки файл изменился. Выберите его заново.",
   "Checking backup…": "Проверяем копию…",

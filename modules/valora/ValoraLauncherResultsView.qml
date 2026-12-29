@@ -7,6 +7,7 @@ Flickable {
     id: root
 
     property var results: []
+    property string hint: ""
     property int selectedIndex: -1
     property string mode: "app"
     property bool browsing: false
@@ -115,10 +116,10 @@ Flickable {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
-                    text: root.mode === "calculator" ? qsTr("Enter an expression, for example 24 × 7")
+                    text: root.hint || (root.mode === "calculator" ? qsTr("Enter an expression, for example 24 × 7")
                         : root.mode === "command" ? qsTr("Enter a terminal command")
                         : root.mode === "clipboard" ? qsTr("No matching clipboard entries")
-                        : qsTr("Try a shorter search or another tab")
+                        : qsTr("Try a shorter search or another tab"))
                     color: ValoraTheme.textMuted
                     font.pixelSize: ValoraTheme.typeClock
                 }

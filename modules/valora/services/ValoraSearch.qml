@@ -66,13 +66,21 @@ Singleton {
         { surface: "taskManager", name: qsTr("Open Task Manager"), iconName: "browse_activity",
             comment: qsTr("Running processes and memory use"), keywords: "processes cpu ram memory system monitor tasks" },
         { surface: "settings", name: qsTr("Open Settings"), iconName: "settings",
-            comment: qsTr("Appearance, desktop and shortcuts"), keywords: "preferences config settings" }
+            comment: qsTr("Appearance, desktop and shortcuts"), keywords: "valora preferences config settings настройки" }
     ]
 
     function navigationResults(needle: string): var {
-        return root.destinations.filter(item => !needle
-            || root.normalized(item.name + " " + item.comment + " " + item.keywords).includes(needle))
-            .map(item => Object.assign({ iconType: "material", type: qsTr("Valora action") }, item))
+        // An exact destination such as /settings beats "quick settings"
+        // in another destination's tags. Preserve the idle order on ties.
+        return root.destinations.map(item => {
+            const name = root.normalized(item.name)
+            const haystack = root.normalized([name, item.comment, item.surface, item.keywords].join(" "))
+            const score = !needle ? 1 : root.normalized(item.surface) === needle ? 1100
+                : root.matchScore({name, haystack}, needle)
+            return {item, score}
+        }).filter(match => match.score > 0)
+            .sort((a, b) => b.score - a.score)
+            .map(match => Object.assign({iconType: "material", type: qsTr("Valora action")}, match.item))
     }
 
     readonly property var builtInActions: [
@@ -80,44 +88,42 @@ Singleton {
         { name: qsTr("Session / Power"), icon: "power_settings_new", command: ["valora", "session"], keywords: "logout reboot shutdown power" },
         { name: qsTr("Lock Session"), icon: "lock", command: ["qs", "-c", "valora", "ipc", "call", "lock", "activate"], keywords: "lock screen security" },
         { name: qsTr("Restart Valora"), icon: "restart_alt", command: ["valora", "restart"], keywords: "reload restart shell" },
-        {
-            name: qsTr("Balanced Scene"),
-            icon: "tune",
-            keywords: "scene profile balanced normal default",
-            active: ValoraScenes.activeSceneId === "balanced",
-            execute: () => ValoraScenes.activate("balanced", "launcher")
-        },
-        {
-            name: qsTr("Gaming Scene"),
-            icon: "sports_esports",
-            keywords: "scene profile gaming game performance dnd",
-            active: ValoraScenes.activeSceneId === "gaming",
-            execute: () => ValoraScenes.activate("gaming", "launcher")
-        },
-        {
-            name: qsTr("Focus Scene"),
-            icon: "center_focus_strong",
-            keywords: "scene profile focus quiet dnd concentration",
-            active: ValoraScenes.activeSceneId === "focus",
-            execute: () => ValoraScenes.activate("focus", "launcher")
-        },
-        {
-            name: qsTr("Work Scene"),
-            icon: "work",
-            keywords: "scene profile work productivity office development",
-            active: ValoraScenes.activeSceneId === "work",
-            execute: () => ValoraScenes.activate("work", "launcher")
-        }
+        ...ValoraScenes.catalog.map(scene => ({
+            name: qsTr("Scene · %1").arg(scene.label),
+            icon: scene.icon,
+            keywords: "scene profile " + scene.id + " " + scene.keywords,
+            active: ValoraScenes.activeSceneId === scene.id,
+            execute: () => ValoraScenes.activate(scene.id, "launcher")
+        }))
     ]
 
+    // One interpretation of a prefix for typing, mode switching, search and
+    // service activation. Pin and action rows share one keyboard selection.
+    readonly property var modes: ({"/": "action", ">": "command", ":": "clipboard", "=": "calculator"})
+    readonly property string mode: modes[query.trim().charAt(0)] ?? "app"
+    readonly property string body: query.trim().slice(mode === "app" ? 0 : 1).trim()
+    readonly property bool clipboardMode: mode === "clipboard"
+    readonly property bool readHistory: clipboardMode && ValoraTools.has("cliphist") && ValoraTools.has("wl-copy")
+    readonly property string calculation: mode === "calculator" && ValoraTools.has("qalc") ? body : ""
+    property bool mathFailed: false
+    readonly property string hint: {
+        if (mode === "calculator") {
+            if (ValoraTools.ready && !ValoraTools.has("qalc"))
+                return qsTr("Install libqalculate to use the calculator.")
+            if (mathFailed) return qsTr("Check the expression and try again.")
+        } else if (clipboardMode && ValoraTools.ready && !readHistory) {
+            return !ValoraTools.has("cliphist") ? qsTr("Install cliphist to see clipboard history.")
+                : qsTr("Clipboard unavailable. Check wl-clipboard.")
+        }
+        return ""
+    }
     readonly property var results: root.buildResults()
-    readonly property bool clipboardMode: root.query.trim().startsWith(":")
 
-    onQueryChanged: {
-        const trimmed = root.query.trim()
+    onCalculationChanged: {
         calculatorDelay.stop()
         root.mathResult = ""
-        if (trimmed.startsWith("=") && trimmed.slice(1).trim().length)
+        root.mathFailed = false
+        if (root.calculation)
             calculatorDelay.restart()
         else
             calculator.running = false
@@ -125,18 +131,14 @@ Singleton {
 
     // Load once per visit. Filtering a local snapshot should never spawn
     // one cliphist process per keystroke.
-    onClipboardModeChanged: {
-        if (clipboardMode)
+    onReadHistoryChanged: {
+        if (root.readHistory)
             clipboardDelay.restart()
         else {
             clipboardDelay.stop()
             clipboardReader.running = false
             root.clipboardEntries = []
         }
-    }
-
-    function shellQuote(value): string {
-        return "'" + String(value).replace(/'/g, "'\\''") + "'"
     }
 
     function normalized(value): string {
@@ -152,7 +154,7 @@ Singleton {
         ].join(" "))
     }
 
-    function scoreIndexedApplication(candidate, needle: string): int {
+    function matchScore(candidate, needle: string): int {
         const name = candidate.name
         const haystack = candidate.haystack
         if (name === needle)
@@ -180,11 +182,47 @@ Singleton {
             return
         }
 
-        const command = (entry.command ?? []).map(root.shellQuote).join(" ")
-        Quickshell.execDetached([
-            "bash", "-lc",
-            `if command -v xdg-terminal-exec >/dev/null 2>&1; then xdg-terminal-exec ${command}; elif [ -n \"${"$"}{TERMINAL:-}\" ]; then \"${"$"}TERMINAL\" -e ${command}; elif command -v kitty >/dev/null 2>&1; then kitty -e ${command}; else foot -e ${command}; fi`
-        ])
+        // A desktop entry is an argv list. Keep it separate from shell code,
+        // including paths containing spaces, quotes or dollar signs.
+        const argv = Array.from(entry.command ?? [])
+        if (!argv.length) return
+        Quickshell.execDetached(["bash", "-c",
+            'if command -v xdg-terminal-exec >/dev/null; then exec xdg-terminal-exec "$@"; '
+            + 'elif [[ -n "$TERMINAL" ]]; then exec "$TERMINAL" -e "$@"; '
+            + 'elif command -v kitty >/dev/null; then exec kitty -e "$@"; else exec foot -e "$@"; fi',
+            "valora-terminal", ...argv])
+    }
+
+    function applicationResult(entry): var {
+        return {
+            id: entry.id,
+            name: entry.name,
+            iconName: entry.icon || "application-x-executable",
+            iconType: "system",
+            verb: qsTr("OPEN"),
+            type: qsTr("App"),
+            comment: entry.comment || entry.genericName || "",
+            execute: () => root.executeApplication(entry)
+        }
+    }
+
+    function browseResults(limit: int): var {
+        const entries = []
+        const seen = new Set()
+        for (const group of [root.pinnedApps, root.applications]) {
+            for (const app of group) {
+                if (!app || seen.has(app.id)) continue
+                seen.add(app.id)
+                entries.push(root.applicationResult(app))
+                if (entries.length >= limit) return entries
+            }
+        }
+        // With no desktop entries only offer passive destinations. Keep
+        // Settings reachable even at the smallest configured result limit.
+        const navigation = root.navigationResults("")
+        if (!entries.length)
+            navigation.sort((a, b) => Number(b.surface === "settings") - Number(a.surface === "settings"))
+        return entries.concat(navigation.slice(0, Math.min(entries.length ? 4 : limit, limit - entries.length)))
     }
 
     function appResults(needle: string): var {
@@ -193,7 +231,7 @@ Singleton {
 
         const matches = []
         for (const candidate of root.indexedApplications) {
-            const score = root.scoreIndexedApplication(candidate, needle)
+            const score = root.matchScore(candidate, needle)
             if (score > 0)
                 matches.push({ candidate: candidate, score: score })
         }
@@ -201,19 +239,7 @@ Singleton {
         matches.sort((left, right) => right.score - left.score
             || left.candidate.name.localeCompare(right.candidate.name))
 
-        return matches.slice(0, 12).map(match => {
-            const entry = match.candidate.entry
-            return {
-                id: entry.id,
-                name: entry.name,
-                iconName: entry.icon || "application-x-executable",
-                iconType: "system",
-                verb: qsTr("OPEN"),
-                type: qsTr("App"),
-                comment: entry.comment || entry.genericName || "",
-                execute: () => root.executeApplication(entry)
-            }
-        })
+        return matches.slice(0, ValoraConfig.launcherResults).map(match => root.applicationResult(match.candidate.entry))
     }
 
     function gamingActionResults(): var {
@@ -327,12 +353,11 @@ Singleton {
 
         const appId = ValoraScenes.activeAppId
         if (appId.length > 0) {
-            for (const sceneId of ValoraScenes.sceneIds) {
+            for (const scene of ValoraScenes.catalog) {
+                const sceneId = scene.id
                 actions.push({
-                    name: qsTr("Assign %1 to %2").arg(appId).arg(ValoraScenes.describe(sceneId).label),
-                    iconName: sceneId === "gaming" ? "sports_esports"
-                        : sceneId === "focus" ? "center_focus_strong"
-                        : sceneId === "work" ? "work" : "tune",
+                    name: qsTr("Assign %1 to %2").arg(appId).arg(scene.label),
+                    iconName: scene.icon,
                     iconType: "material",
                     verb: qsTr("APPLY"),
                     type: qsTr("Scene rule"),
@@ -441,20 +466,14 @@ Singleton {
     }
 
     function buildResults(): var {
-        const raw = root.query.trim()
-        if (raw.length === 0)
-            return []
-
-        if (raw.startsWith("/"))
-            return root.actionResults(root.normalized(raw.slice(1)))
-        if (raw.startsWith(">"))
-            return root.commandResult(raw.slice(1).trim())
-        if (raw.startsWith("="))
-            return root.calculatorResults(raw.slice(1).trim())
-        if (raw.startsWith(":"))
-            return root.clipboardResults(root.normalized(raw.slice(1)))
-
-        const needle = root.normalized(raw)
+        const needle = root.normalized(root.body)
+        switch (root.mode) {
+        case "action": return root.actionResults(needle)
+        case "command": return root.commandResult(root.body)
+        case "calculator": return !root.mathFailed && root.calculation ? root.calculatorResults(root.calculation) : []
+        case "clipboard": return root.readHistory ? root.clipboardResults(needle) : []
+        }
+        if (!needle) return []
         return root.appResults(needle).concat(root.navigationResults(needle))
     }
 
@@ -463,16 +482,15 @@ Singleton {
         interval: 120
         repeat: false
         onTriggered: {
-            const query = root.query.trim()
-            const expression = query.slice(1).trim()
-            if (!query.startsWith("=") || !expression)
+            const expression = root.calculation
+            if (!expression)
                 return
             if (calculator.running) {
                 calculator.running = false
                 calculatorDelay.restart()
                 return
             }
-            calculator.request = query
+            calculator.request = expression
             calculator.answer = ""
             calculator.command = ["qalc", "-t", expression]
             calculator.running = true
@@ -487,8 +505,10 @@ Singleton {
             onStreamFinished: calculator.answer = text.trim()
         }
         onExited: (exitCode, exitStatus) => {
-            if (calculator.request === root.query.trim())
-                root.mathResult = exitCode === 0 ? calculator.answer : ""
+            if (calculator.request === root.calculation && root.calculation) {
+                root.mathFailed = exitCode !== 0 || !calculator.answer
+                root.mathResult = root.mathFailed ? "" : calculator.answer
+            }
         }
     }
 
@@ -497,8 +517,8 @@ Singleton {
         interval: 90
         repeat: false
         onTriggered: {
-            clipboardReader.running = false
-            clipboardReader.command = ["bash", "-c", "command -v cliphist >/dev/null 2>&1 && cliphist list | head -80 || true"]
+            if (!root.readHistory) return
+            clipboardReader.command = ["bash", "-c", "cliphist list | head -80"]
             clipboardReader.running = true
         }
     }
@@ -507,7 +527,7 @@ Singleton {
         id: clipboardReader
         stdout: StdioCollector {
             onStreamFinished: {
-                root.clipboardEntries = root.query.trim().startsWith(":")
+                root.clipboardEntries = root.readHistory
                     ? text.split("\n").filter(line => ClipboardPrivacy.safePreview(line)) : []
             }
         }

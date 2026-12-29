@@ -29,19 +29,13 @@ Window {
         }))
     }
 
-    ValoraLauncherIdleContent {
-        id: idle
-        y: 120
-        width: 290
-        pinnedApps: Array.from({length: 6}, (_, i) => ({name: "App " + i}))
-    }
+    LauncherModel { id: search }
 
     Timer {
         repeat: true
         running: true
         interval: 60
         property int step: 0
-        property int narrowIdleHeight: 0
         property Item firstRow
 
         function apps(size, prefix) {
@@ -66,8 +60,36 @@ Window {
         onTriggered: {
             switch (step++) {
             case 0:
-                narrowIdleHeight = idle.implicitHeight
-                idle.width = 560
+                const list = search.browseResults(3)
+                check(list.length === 3 && list[0].id === "beta" && list[1].id === "alpha"
+                      && list[2].surface && !list[2].execute, "pin order, duplicate app or unsafe idle command")
+                list[0].execute()
+                check(DesktopEntries.launched === "beta", "pin did not execute its own entry")
+                search.query = "alpha"
+                search.results[0].execute()
+                check(DesktopEntries.launched === "alpha", "typed result changed the wrong application")
+                search.query = " /settings"
+                check(search.mode === "action" && search.results[0].surface === "settings", "quick settings stole exact target")
+                search.query = "/настройки"
+                check(search.results[0].surface === "settings", "Cyrillic settings target")
+                search.query = "/focus"
+                check(search.results[0].iconName === "focus-icon", "scene did not use catalog icon")
+                search.results[0].execute()
+                check(ValoraScenes.activeSceneId === "focus", "scene was not selected")
+                search.query = ">  Demo Arg"
+                check(search.mode === "command" && search.body === "Demo Arg", "command case or whitespace")
+                search.query = "= 42"
+                check(search.mode === "calculator" && !search.results.length && search.hint.includes("libqalculate"),
+                      "missing calculator should present package help")
+                search.query = ":x"
+                check(search.mode === "clipboard" && !search.readHistory && search.hint.includes("cliphist"),
+                      "missing clipboard history should present package help")
+                search.query = ""
+                DesktopEntries.applications = ({values: []})
+                ValoraConfig.launcherPinned = false
+                const fallback = search.browseResults(3)
+                check(fallback.length === 3 && fallback[0].surface === "settings"
+                      && fallback.every(it => it.surface && !it.execute), "empty application catalog")
                 check(viewport.clip && viewport.contentHeight > viewport.height, "results must scroll")
                 check(viewport.contentWidth === viewport.width, "results must not scroll horizontally")
                 viewport.selectedIndex = 7
@@ -81,7 +103,6 @@ Window {
                 viewport.height = 65
                 break
             case 1:
-                check(idle.implicitHeight < narrowIdleHeight, "pinned apps must wrap on narrow layouts")
                 check(viewport.contentY + viewport.height >= viewport.contentHeight - 1, "selection lost after resize")
                 viewport.selectedIndex = -1
                 viewport.results = []
@@ -123,8 +144,50 @@ Window {
 with tempfile.TemporaryDirectory() as directory:
     folder = Path(directory)
     fixture.prepare(folder)
-    for name in ("ValoraLauncherResultsView.qml", "ValoraLauncherIdleContent.qml"):
-        shutil.copy(fixture.SOURCE / name, folder)
+    shutil.copy(fixture.SOURCE / "ValoraLauncherResultsView.qml", folder)
+    # Exercise the actual model. Leave all queries, ranking and actions intact,
+    # substituting the desktop and process boundaries of Quickshell.
+    service = (fixture.SOURCE / "services/ValoraSearch.qml").read_text()
+    service = "\n".join(line for line in service.splitlines() if not line.startswith(
+        ("import Quickshell", "import qs.", "pragma Singleton")))
+    (folder / "LauncherModel.qml").write_text(service.replace("Singleton {", "Item {", 1))
+    shutil.copy(fixture.SOURCE / "services/ClipboardPrivacy.js", folder)
+    (folder / "Process.qml").write_text("""import QtQuick
+Item {
+    property var command
+    property bool running
+    property var stdout
+    signal exited(int exitCode, int exitStatus)
+}
+""")
+    (folder / "StdioCollector.qml").write_text("""import QtQuick
+QtObject { property string text; signal streamFinished() }
+""")
+    fixture.singleton(folder, "DesktopEntries", """
+        id: desktop
+        property string launched: ""
+        property var apps: ["alpha", "beta"].map(key => ({
+            id: key, name: key, execute: () => desktop.launched = key
+        }))
+        property var applications: ({values: [apps[0], apps[1], apps[0]]})
+        function byId(id) { return apps.find(it => it.id === id) }
+        function heuristicLookup(id) { return null }
+    """)
+    fixture.singleton(folder, "ValoraConfig", """
+        property bool launcherPinned: true
+        property int launcherResults: 6
+        property var dockPinnedApps: ["beta", "beta"]
+    """)
+    fixture.singleton(folder, "ValoraScenes", """
+        property string activeSceneId: "balanced"
+        property bool autoSwitchEnabled
+        property bool manualOverride
+        property string activeAppId: ""
+        property var catalog: [{id:"focus", label:"Focus", keywords:"quiet", icon:"focus-icon"}]
+        function matchingRuleFor(id) { return null }
+        function activate(id, source) { if (source === "launcher") activeSceneId = id }
+    """)
+    fixture.singleton(folder, "ValoraTools", "property bool ready: true; function has(name) { return false }")
     # Desktop icon lookup requires Quickshell; it is unrelated to row geometry.
     (folder / "ValoraAdaptiveIcon.qml").write_text("""
 import QtQuick

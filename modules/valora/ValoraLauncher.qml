@@ -30,40 +30,10 @@ Scope {
     readonly property real barScale: Number(ValoraConfig.style?.barScale ?? 1)
     readonly property var dockGeometry: Placement.horizontalBar(ValoraConfig.barHeight,
         barScale, ValoraConfig.barSurfaceStyle)
-    readonly property bool browsing: ValoraSearch.query.trim().length === 0
-    readonly property var results: {
-        if (!browsing)
-            return ValoraSearch.results.slice(0, ValoraConfig.launcherResults)
-        const seen = new Set()
-        const entries = []
-        for (const app of [...pinnedApps, ...ValoraSearch.applications]) {
-            if (!app || seen.has(app.id)) continue
-            seen.add(app.id)
-            entries.push({id: app.id, name: app.name, iconName: app.icon || "application-x-executable",
-                iconType: "system", comment: app.comment || app.genericName || "",
-                execute: () => ValoraSearch.executeApplication(app)})
-            if (entries.length >= ValoraConfig.launcherResults) break
-        }
-        // Keep pins and installed apps first. Only passive navigation can
-        // fill a short list, never a command, profile change or power action.
-        if (entries.length > 0 && entries.length < ValoraConfig.launcherResults)
-            entries.push(...ValoraSearch.navigationResults("").slice(0, Math.min(4, ValoraConfig.launcherResults - entries.length)))
-        return entries
-    }
-    readonly property var idleActions: ValoraSearch.actionResults("").slice(0, 6)
-    readonly property var pinnedApps: ValoraSearch.pinnedApps
-    readonly property string currentMode: {
-        const value = String(ValoraSearch.query ?? "").replace(/^\s+/, "")
-        if (value.startsWith("/"))
-            return "action"
-        if (value.startsWith(">"))
-            return "command"
-        if (value.startsWith(":"))
-            return "clipboard"
-        if (value.startsWith("="))
-            return "calculator"
-        return "app"
-    }
+    readonly property bool browsing: !ValoraSearch.query.trim()
+    readonly property var results: root.browsing
+        ? ValoraSearch.browseResults(ValoraConfig.launcherResults)
+        : ValoraSearch.results.slice(0, ValoraConfig.launcherResults)
 
     ValoraSelectionModel {
         id: selection
@@ -79,16 +49,8 @@ Scope {
         ValoraSearch.query = ""
     }
 
-    function stripMode(value): string {
-        const current = String(value ?? "").replace(/^\s+/, "")
-        if (current.startsWith("/") || current.startsWith(">") || current.startsWith(":") || current.startsWith("="))
-            return current.slice(1).replace(/^\s+/, "")
-        return current
-    }
-
     function setMode(prefix: string): void {
-        const body = root.stripMode(ValoraSearch.query)
-        ValoraSearch.query = prefix + body
+        ValoraSearch.query = prefix + ValoraSearch.body
         selection.reset()
         searchBar.focusSearch()
     }
@@ -97,32 +59,13 @@ Scope {
         if (!ValoraState.launcherOpen || ValoraState.screenLocked || !selection.hasItems)
             return
         const result = root.results[selection.currentIndex]
-        if (result?.surface) {
-            root.executeAction(result)
-            return
-        }
-        if (!result || !result.execute)
+        if (!result?.surface && typeof result?.execute !== "function")
             return
         root.close()
-        result.execute()
-    }
-
-    function executePinned(entry): void {
-        if (!entry || !ValoraState.launcherOpen || ValoraState.screenLocked)
-            return
-        root.close()
-        ValoraSearch.executeApplication(entry)
-    }
-
-    function executeAction(action): void {
-        if (!ValoraState.launcherOpen || ValoraState.screenLocked || (!action?.surface && !action?.execute))
-            return
-        root.close()
-        if (action.surface) {
-            ValoraState.setSurfaceOpen(action.surface, true)
-            return
-        }
-        action.execute()
+        if (result.surface)
+            ValoraState.setSurfaceOpen(result.surface, true)
+        else
+            result.execute()
     }
 
     function consumeClipboardRequest(): void {
@@ -186,7 +129,7 @@ Scope {
         }
 
         function dismissVisual(): void {
-            if (ValoraSearch.query.trim().startsWith(":"))
+            if (ValoraSearch.clipboardMode)
                 ValoraSearch.query = ""
             launcherSurface.entered = false
             ValoraFocusGrab.removeDismissable(panelWindow)
@@ -213,10 +156,19 @@ Scope {
             id: closeHold
             interval: ValoraMotion.panelHoldDuration
             repeat: false
-            onTriggered: panelWindow.heldVisible = false
+            onTriggered: {
+                panelWindow.heldVisible = false
+                // The search service outlives this window. Drop the closed
+                // query and any live action bindings once the exit has played.
+                root.reset()
+            }
         }
 
-        Component.onDestruction: ValoraFocusGrab.removeDismissable(panelWindow)
+        Component.onDestruction: {
+            ValoraFocusGrab.removeDismissable(panelWindow)
+            if (!ValoraState.launcherOpen)
+                ValoraSearch.query = ""
+        }
 
         Connections {
             target: ValoraFocusGrab
@@ -314,44 +266,8 @@ Scope {
                     id: modeBar
 
                     Layout.fillWidth: true
-                    currentMode: root.currentMode
+                    currentMode: ValoraSearch.mode
                     onModeRequested: prefix => root.setMode(prefix)
-                }
-
-                Flickable {
-                    id: idleViewport
-
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(idleContent.implicitHeight, launcherSurface.bodyBudget)
-                    visible: root.browsing && !root.results.length
-                    clip: true
-                    contentWidth: width
-                    contentHeight: idleContent.implicitHeight
-                    flickableDirection: Flickable.VerticalFlick
-                    boundsBehavior: Flickable.StopAtBounds
-
-                    onVisibleChanged: if (visible) contentY = 0
-
-                    function reveal(item: Item): void {
-                        if (height <= 0)
-                            return
-                        const top = item.mapToItem(contentItem, 0, 0).y
-                        const bottom = top + item.height
-                        if (top < contentY || item.height > height)
-                            contentY = Math.max(0, Math.min(top, contentHeight - height))
-                        else if (bottom > contentY + height)
-                            contentY = Math.max(0, Math.min(bottom - height, contentHeight - height))
-                    }
-
-                    ValoraLauncherIdleContent {
-                        id: idleContent
-                        width: idleViewport.width
-                        pinnedApps: root.pinnedApps
-                        idleActions: root.idleActions
-                        onPinnedRequested: entry => root.executePinned(entry)
-                        onActionRequested: action => root.executeAction(action)
-                        onFocusRevealRequested: item => idleViewport.reveal(item)
-                    }
                 }
 
                 ValoraLauncherResultsView {
@@ -360,9 +276,9 @@ Scope {
                     Layout.fillWidth: true
                     viewportBudget: launcherSurface.bodyBudget
                     Layout.preferredHeight: Math.min(fittedHeight, viewportBudget)
-                    visible: !root.browsing || root.results.length > 0
                     results: root.results
-                    mode: root.currentMode
+                    hint: ValoraSearch.hint
+                    mode: ValoraSearch.mode
                     browsing: root.browsing
                     selectedIndex: selection.currentIndex
                     onSelectionHovered: index => selection.select(index)
@@ -376,7 +292,7 @@ Scope {
                     id: footer
                     resultCount: root.results.length
                     selectedIndex: selection.currentIndex
-                    mode: root.currentMode
+                    mode: ValoraSearch.mode
 
                     Layout.fillWidth: true
                     Layout.preferredHeight: implicitHeight

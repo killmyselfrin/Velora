@@ -151,7 +151,6 @@ ValoraDropShelfItem 1.0 ValoraDropShelfItem.qml
 ValoraLauncher 1.0 ValoraLauncher.qml
 ValoraLauncherSearchBar 1.0 ValoraLauncherSearchBar.qml
 ValoraLauncherModeBar 1.0 ValoraLauncherModeBar.qml
-ValoraLauncherIdleContent 1.0 ValoraLauncherIdleContent.qml
 ValoraLauncherResultsView 1.0 ValoraLauncherResultsView.qml
 ValoraLauncherFooter 1.0 ValoraLauncherFooter.qml
 ValoraTaskManager 1.0 ValoraTaskManager.qml

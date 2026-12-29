@@ -87,11 +87,11 @@ if rg -n 'Timer[[:space:]]*\{[^}]*repeat:[[:space:]]*true' "$SCENES"; then
 fi
 
 for scene in balanced gaming focus work; do
-  rg -q "ValoraScenes\.activate\(\"${scene}\", \"launcher\"\)" "$SEARCH" \
-    || fail "Launcher action missing for scene: $scene"
+  rg -Fq "{ id: \"$scene\"" "$SCENES" || fail "Scene missing from catalog: $scene"
 done
-rg -q 'active: ValoraScenes\.activeSceneId === "gaming"' "$SEARCH" \
-  || fail 'Launcher no longer exposes active scene state'
+for contract in '...ValoraScenes.catalog.map(scene =>' 'icon: scene.icon' 'active: ValoraScenes.activeSceneId === scene.id' 'ValoraScenes.activate(scene.id, "launcher")'; do
+  rg -Fq "$contract" "$SEARCH" || fail "Launcher bypassed the scene catalog: $contract"
+done
 
 for contract in \
   'function gamingActionResults\(\): var' \
@@ -110,7 +110,7 @@ for contract in \
   'function sceneManagementResults\(needle: string\): var' \
   'ValoraScenes\.setAutoSwitch\(!ValoraScenes\.autoSwitchEnabled\)' \
   'ValoraScenes\.clearManualOverride\(\)' \
-  'for \(const sceneId of ValoraScenes\.sceneIds\)' \
+  'for \(const scene of ValoraScenes\.catalog\)' \
   'ValoraScenes\.setRule\(appId, "exact", sceneId\)' \
   'ValoraScenes\.matchingRuleFor\(appId\)' \
   'ValoraScenes\.removeRule\(activeRule\.pattern, activeRule\.match\)' \

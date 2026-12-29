@@ -21,6 +21,7 @@ TOOLS = (
 
 
 DESKTOP = {
+    "qalc": "libqalculate", "cliphist": "cliphist",
     "nmcli": "networkmanager", "hyprsunset": "hyprsunset",
     "ddcutil": "ddcutil", "brightnessctl": "brightnessctl",
     "nm-connection-editor": "nm-connection-editor", "blueman-manager": "blueman",

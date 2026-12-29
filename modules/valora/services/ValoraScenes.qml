@@ -35,10 +35,10 @@ Singleton {
     readonly property var sceneIds: catalog.map(scene => scene.id)
     readonly property var editableSceneIds: sceneIds.filter(id => id !== "balanced")
     readonly property var catalog: [
-        { id: "balanced", label: qsTr("Balance"), icon: "tune" },
-        { id: "gaming", label: qsTr("Gaming"), icon: "sports_esports" },
-        { id: "focus", label: qsTr("Focus"), icon: "center_focus_strong" },
-        { id: "work", label: qsTr("Work"), icon: "work" }
+        { id: "balanced", keywords: "normal default", label: qsTr("Balance"), icon: "tune" },
+        { id: "gaming", keywords: "game performance dnd", label: qsTr("Gaming"), icon: "sports_esports" },
+        { id: "focus", keywords: "quiet dnd concentration", label: qsTr("Focus"), icon: "center_focus_strong" },
+        { id: "work", keywords: "productivity office development", label: qsTr("Work"), icon: "work" }
     ]
     readonly property int ruleLimit: 64
     readonly property var matchModes: ["exact", "prefix", "contains"]

@@ -12,11 +12,11 @@ fail() {
 launcher='modules/valora/ValoraLauncher.qml'
 search_bar='modules/valora/ValoraLauncherSearchBar.qml'
 mode_bar='modules/valora/ValoraLauncherModeBar.qml'
-idle_content='modules/valora/ValoraLauncherIdleContent.qml'
+search='modules/valora/services/ValoraSearch.qml'
 results_view='modules/valora/ValoraLauncherResultsView.qml'
 footer='modules/valora/ValoraLauncherFooter.qml'
 
-for file in "$launcher" "$search_bar" "$mode_bar" "$idle_content" "$results_view" "$footer"; do
+for file in "$launcher" "$search_bar" "$mode_bar" "$results_view" "$footer"; do
   [[ -f "$file" ]] || fail "missing Launcher boundary file: $file"
 done
 
@@ -25,7 +25,6 @@ done
 for component in \
   ValoraLauncherSearchBar \
   ValoraLauncherModeBar \
-  ValoraLauncherIdleContent \
   ValoraLauncherResultsView \
   ValoraLauncherFooter; do
   grep -Eq "${component}[[:space:]]*\\{" "$launcher" \
@@ -39,7 +38,7 @@ if grep -Eq 'No results|Quick access|Dock apps' "$launcher"; then
   fail 'Launcher coordinator regained idle/results copy that belongs to presentation components'
 fi
 
-for presentation in "$search_bar" "$mode_bar" "$idle_content" "$results_view" "$footer"; do
+for presentation in "$search_bar" "$mode_bar" "$results_view" "$footer"; do
   if grep -Eq '^import qs\.modules\.valora\.(services|config|models)' "$presentation"; then
     fail "$presentation imported services/config/models instead of remaining presentation-only"
   fi
@@ -49,7 +48,7 @@ for presentation in "$search_bar" "$mode_bar" "$idle_content" "$results_view" "$
 done
 
 # Presentation components must never become a second execution path.
-if grep -Eq '\.execute\(' "$idle_content" "$results_view" "$footer"; then
+if grep -Eq '\.execute\(' "$results_view" "$footer"; then
   fail 'Launcher content presentation executes actions directly instead of emitting intent'
 fi
 
@@ -82,16 +81,17 @@ for contract in \
     || fail "Launcher ModeBar lost contract: $contract"
 done
 
+# Idle pins and filtered matches use the same presentation and selection.
+if grep -Eq 'ValoraLauncherIdleContent|idleViewport|executePinned' "$launcher"; then
+  fail 'launcher reinstated a second application list'
+fi
 for contract in \
-  'property var pinnedApps: \[\]' \
-  'property var idleActions: \[\]' \
-  'signal pinnedRequested\(var entry\)' \
-  'signal actionRequested\(var action\)' \
-  'component PinnedApp: ValoraSurface' \
-  'component QuickAction: ValoraSurface' \
-  'activeFocusOnTab: true'; do
-  grep -Eq "$contract" "$idle_content" \
-    || fail "Launcher IdleContent lost contract: $contract"
+  'function browseResults(limit: int)' \
+  'for (const group of [root.pinnedApps, root.applications])' \
+  'root.applicationResult(app)' 'root.applicationResult(match.candidate.entry)' \
+  'root.navigationResults("")' 'readonly property bool clipboardMode:' \
+  'readonly property string mode:' 'readonly property string body:'; do
+  grep -Fq "$contract" "$search" || fail "Launcher search lost contract: $contract"
 done
 
 for contract in \
@@ -125,10 +125,6 @@ for contract in \
   'onSubmitRequested: root\.executeSelected\(\)' \
   'onModeRequested: prefix => root\.setMode\(prefix\)' \
   'searchBar\.focusSearch\(\)' \
-  'pinnedApps: root\.pinnedApps' \
-  'idleActions: root\.idleActions' \
-  'onPinnedRequested: entry => root\.executePinned\(entry\)' \
-  'onActionRequested: action => root\.executeAction\(action\)' \
   'results: root\.results' \
   'selectedIndex: selection\.currentIndex' \
   'onSelectionHovered: index => selection\.select\(index\)'; do
@@ -136,21 +132,17 @@ for contract in \
     || fail "Launcher coordinator lost wiring contract: $contract"
 done
 
-# Search execution and mode-prefix semantics remain owned by the coordinator.
+# Prefix interpretation belongs to ValoraSearch. Only the coordinator may
+# close the UI and invoke an action for the currently selected item.
 for contract in \
   'ValoraSearch\.results\.slice\(0, ValoraConfig\.launcherResults\)' \
-  'ValoraSearch\.actionResults\(""\)\.slice\(0, 6\)' \
-  'function stripMode\(value\): string' \
-  'value\.startsWith\("/"\)' \
-  'value\.startsWith\(">"\)' \
-  'value\.startsWith\(":"\)' \
-  'value\.startsWith\("="\)' \
+  'ValoraSearch\.browseResults\(ValoraConfig\.launcherResults\)' \
+  'currentMode: ValoraSearch\.mode' \
+  'ValoraSearch\.query = prefix \+ ValoraSearch\.body' \
   'function executeSelected\(\): void' \
-  'function executePinned\(entry\): void' \
-  'function executeAction\(action\): void' \
-  'result\.execute\(\)' \
-  'action\.execute\(\)' \
-  'ValoraSearch\.executeApplication\(entry\)'; do
+  'ValoraState\.screenLocked' \
+  'ValoraState\.setSurfaceOpen\(result.surface, true\)' \
+  'result\.execute\(\)'; do
   grep -Eq "$contract" "$launcher" \
     || fail "Launcher lost coordinator/search execution contract: $contract"
 done
@@ -172,4 +164,4 @@ surface = source.split("id: launcherSurface", 1)[1].split("ColumnLayout {", 1)[0
 assert "anchors.fill: parent" in surface
 PYTEST
 
-printf 'launcher-boundary-audit: extracted SearchBar/ModeBar/IdleContent/ResultsView/Footer remain presentation-only while query, selection and execution stay coordinator-owned\n'
+printf 'launcher-boundary-audit: extracted SearchBar/ModeBar/ResultsView/Footer remain presentation-only while query, selection and execution stay coordinator-owned\n'
