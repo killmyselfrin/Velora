@@ -139,9 +139,31 @@ echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
             assert json.loads(native.read_text()) == initial and stage.exists()
             assert mode.read_text() == "automatic\n" and not deploy.recovery_path().exists()
         snapshot.unlink()
+        unit = config / "systemd/user/valora.service"
+        link = unit.parent / "default.target.wants/valora.service"
+        launcher = home / "data/applications/valora-settings.desktop"
+        icon = home / "data/icons/hicolor/scalable/apps/valora-settings.svg"
+        legacy = user_lua.with_suffix(".conf")
+        write(legacy, "# keep this too\n")
+        saved = {path: (path.read_bytes(), path.stat().st_mode)
+                 for path in (user_lua, managed_lua, unit, launcher, icon, legacy)}
+        added = legacy.with_name("valora.conf")
+
+        def setup_files():
+            for path in saved:
+                write(path, "updated")
+                path.chmod(0o600)
+            write(added, "generated")
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(unit)
+
         (home / "reject").touch()
         with fail_on(subprocess.CalledProcessError):
-            deploy.activate(work, stage, ROOT / "scripts/valora")
+            deploy.activate(work, stage, ROOT / "scripts/valora", configure=setup_files)
+        assert not added.exists() and not link.is_symlink()
+        for path, (content, mode_bits) in saved.items():
+            assert path.read_bytes() == content and path.stat().st_mode == mode_bits, path
+        assert "--user daemon-reload" in (home / "units").read_text()
         assert (home / "running").exists() and "old command" in cli.read_text()
         assert (runtime / "VERSION").read_text().strip() == "2.0.0-dev"
         assert json.loads(native.read_text()) == initial and mode.read_text().strip() == "manual"
@@ -192,6 +214,22 @@ echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
     assert updater._installed_revision() == "b" * 40 and deploy.is_recovery(deploy.recovery_path())
     assert mode.read_text() == "automatic\n" and (home / "running").exists()
     (home / "snapshot").unlink()
+    # A filesystem error at the final rename must leave both launchers
+    # paired with their original runtimes, including during rollback.
+    rename = Path.rename
+
+    def reject_promotion(path, target):
+        if path.name == "outgoing" and target == deploy.recovery_path():
+            raise OSError("promotion failed")
+        return rename(path, target)
+
+    with patch.object(Path, "rename", reject_promotion), fail_on(OSError):
+        deploy.rollback()
+    assert (home / "running").exists() and "old command" not in cli.read_text()
+    assert updater._installed_revision() == "b" * 40 and deploy.is_recovery(deploy.recovery_path())
+    assert "old command" in (deploy.recovery_path() / "valora").read_text()
+    assert (deploy.recovery_path() / "runtime/REVISION").read_text().strip() == "a" * 40
+    write(mode, "automatic\n")
     subprocess.run(["bash", cli, "rollback"], check=True)
     assert mode.read_text() == "manual\n"
     assert updater._installed_revision() == "a" * 40 and "old command" in cli.read_text()
@@ -205,6 +243,18 @@ echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
         deploy.activate(work, work / "incoming", ROOT / "scripts/valora")
     assert (home / "running").exists() and native.read_text() == "{bad json"
     native.write_bytes(data)
+    copy = deploy.shutil.copy2
+
+    def no_space(source, dest, **kwargs):
+        if source == native:
+            dest.write_bytes(data[:20])
+            raise OSError("no space left")
+        return copy(source, dest, **kwargs)
+
+    with deploy.transaction() as work, patch.object(deploy.shutil, "copy2", no_space), fail_on(OSError):
+        deploy.activate(work, work / "incoming", ROOT / "scripts/valora")
+    assert native.read_bytes() == data and (home / "running").exists()
+    assert updater._installed_revision() == "a" * 40 and deploy.is_recovery(deploy.recovery_path())
     with patch.object(updater, "_run", return_value=subprocess.CompletedProcess([], 0, "grim\nwf-recorder\n")) as run:
         assert updater._missing_dependencies(ROOT, updater._profile()) == ["grim", "wf-recorder"]
         assert "--full" in run.call_args.args[0]
@@ -217,6 +267,27 @@ echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
             patch.object(updater, "_run") as run:
         updater._install_dependencies(["grim", "wf-recorder"])
         assert run.call_args.args[0] == ["/usr/bin/pkexec", "/usr/bin/pacman", "-S", "--needed", "--noconfirm", "--", "grim", "wf-recorder"]
+    # The journal must never erase a later external edit or follow a launcher
+    # symlink. Neither case requires starting a real user service.
+    with deploy.transaction() as work:
+        journal = deploy._DesktopIntegration(work)
+        write(managed_lua, "edited while stopping the service")
+        with fail_on(RuntimeError):
+            journal.configure(lambda: write(managed_lua, "setup"))
+        journal.restore()
+        assert managed_lua.read_text() == "edited while stopping the service"
+    with deploy.transaction() as work:
+        journal = deploy._DesktopIntegration(work)
+        journal.configure(lambda: write(managed_lua, "setup"))
+        write(managed_lua, "user edit after setup")
+        journal.restore()
+        assert managed_lua.read_text() == "user edit after setup"
+    launcher.unlink()
+    launcher.symlink_to(native)
+    with deploy.transaction() as work, fail_on(RuntimeError):
+        deploy._DesktopIntegration(work)
+    assert native.read_bytes() == data
+
     # The update worker must exit cleanly after restarting its own reader.
     reader, writer = os.pipe()
     os.close(reader)

@@ -86,6 +86,8 @@ def transaction():
             # only working copy. Leave it on disk with an actionable path.
             if (work / "outgoing/runtime").exists():
                 print(f"[Valora] Previous installation retained at {work / 'outgoing'}", file=sys.stderr)
+            elif (work / "keep-integration").exists():
+                print(f"[Valora] Desktop backups retained at {work}", file=sys.stderr)
             else:
                 shutil.rmtree(work, ignore_errors=True)
     finally:
@@ -202,6 +204,86 @@ def _manual_updates():
         mode.write_text("manual\n")
 
 
+class _DesktopIntegration:
+    """Short-lived journal for the files changed by the setup script."""
+
+    def __init__(self, work):
+        root = config_home()
+        data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+        service = root / "systemd/user/valora.service"
+        self.link = service.parent / "default.target.wants" / service.name
+        self.enabled = self.link.is_symlink() or self.link.exists()
+        self.service = service
+        self.files = {}
+        self.before = {}
+        self.written = {}
+        self.marker = work / "keep-integration"
+        generated = {
+            service: b"Description=Valora shell for Hyprland",
+            data / "applications/valora-settings.desktop": b"Icon=valora-settings",
+            data / "icons/hicolor/scalable/apps/valora-settings.svg": None,
+        }
+        paths = list(generated)
+        for suffix in ("lua", "conf"):
+            paths.extend(root / f"hypr/{name}.{suffix}" for name in ("hyprland", "valora"))
+        for path in paths:
+            marker = generated.get(path)
+            if path in generated and path.is_symlink():
+                raise RuntimeError(f"Refusing a linked desktop integration: {path}")
+            if marker and path.is_file() and marker not in path.read_bytes():
+                raise RuntimeError(f"Unrecognized desktop integration, left untouched: {path}")
+            backup = work / f"desktop-{path.name}" if path.exists() else None
+            if path.is_symlink():
+                # Users often link their main entry point to a dotfiles repo.
+                if path.stem != "hyprland":
+                    continue
+                path = path.resolve(strict=True)
+            if path.exists() and not path.is_file():
+                raise RuntimeError(f"Expected a regular file: {path}")
+            self.before[path] = self.signature(path)
+            if backup:
+                shutil.copy2(path, backup)
+            self.files[path] = backup
+
+    @staticmethod
+    def signature(path):
+        try:
+            item = path.lstat()
+            return item.st_ino, item.st_mtime_ns, item.st_ctime_ns, item.st_size
+        except FileNotFoundError:
+            return None
+
+    def configure(self, callback):
+        for path, prior in self.before.items():
+            if self.signature(path) != prior:
+                raise RuntimeError(f"Desktop file changed during setup, retry: {path}")
+        self.marker.touch()
+        try:
+            callback()
+        finally:
+            for path, prior in self.before.items():
+                current = self.signature(path)
+                if current != prior:
+                    self.written[path] = current
+
+    def restore(self):
+        if self.service in self.written and not self.enabled and self.link.is_symlink() and self.link.resolve() == self.service.resolve():
+            self.link.unlink()
+        for path, written in self.written.items():
+            # Do not overwrite an edit made while the new service was starting.
+            if path.is_symlink() or self.signature(path) != written:
+                print(f"[Valora] Concurrent change retained: {path}", file=sys.stderr)
+                continue
+            backup = self.files[path]
+            if backup:
+                _replace(backup, path, stat.S_IMODE(backup.stat().st_mode))
+            else:
+                path.unlink(missing_ok=True)
+        if self.service in self.written:
+            subprocess.run(["systemctl", "--user", "daemon-reload"], timeout=30, check=False)
+        self.marker.unlink(missing_ok=True)
+
+
 def activate(work, stage, command, *, configure=None, start=True, pause_updates=False):
     """Retain one *working* version. A failed launch restores the old pair."""
     active, previous, cli = runtime_path(), recovery_path(), cli_path()
@@ -213,6 +295,7 @@ def activate(work, stage, command, *, configure=None, start=True, pause_updates=
                 raise ValueError("expected an object")
         except (ValueError, OSError) as exc:
             raise RuntimeError(f"Cannot read {native}. Repair or back it up before updating: {exc}") from exc
+    integration = _DesktopIntegration(work) if configure else None
     was_running = _systemctl("--quiet", "is-active", check=False)
     if was_running:
         _check_restart()
@@ -229,9 +312,11 @@ def activate(work, stage, command, *, configure=None, start=True, pause_updates=
     if was_running:
         _systemctl("stop")
     installed = False
+    saved_native = False
     try:
         if native.is_file():
             shutil.copy2(native, work / "native.json")
+            saved_native = True
         if active.exists():
             active.rename(outgoing / "runtime")
         stage.rename(active)
@@ -240,8 +325,8 @@ def activate(work, stage, command, *, configure=None, start=True, pause_updates=
         # Migrate only once the old process has stopped saving its settings.
         subprocess.run(["bash", active / "scripts/prune-runtime.sh", active, "--profile-only"],
                        stdout=subprocess.DEVNULL, check=True)
-        if configure:
-            configure()
+        if integration:
+            integration.configure(configure)
         if start or (start is None and was_running):
             _start()
         if (outgoing / "runtime").exists():
@@ -249,6 +334,10 @@ def activate(work, stage, command, *, configure=None, start=True, pause_updates=
                 previous.rename(older)
             outgoing.rename(previous)
     except BaseException:
+        # A rollback stages from inside 'previous'. If promoting the outgoing
+        # directory failed, put that parent back before returning the stage.
+        if older.exists():
+            older.rename(previous)
         if installed:
             try:
                 _systemctl("stop", check=False)
@@ -261,15 +350,21 @@ def activate(work, stage, command, *, configure=None, start=True, pause_updates=
                 cli.unlink(missing_ok=True)
         if (outgoing / "runtime").exists():
             (outgoing / "runtime").rename(active)
-        if older.exists():
-            older.rename(previous)
-        if (work / "native.json").is_file():
+        if saved_native:
             _replace(work / "native.json", native.resolve(), stat.S_IMODE((work / "native.json").stat().st_mode))
+        if integration:
+            try:
+                integration.restore()
+            except (OSError, subprocess.SubprocessError) as error:
+                # A read-only filesystem must not prevent recovery of the unit.
+                print(f"[Valora] Could not restore all desktop files: {error}", file=sys.stderr)
         if was_running:
             _manual_updates()
             _systemctl("reset-failed", check=False)
             _systemctl("start", check=False)
         raise
+    if integration:
+        integration.marker.unlink(missing_ok=True)
 
 
 def rollback():
