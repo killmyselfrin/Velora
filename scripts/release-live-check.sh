@@ -101,24 +101,9 @@ command_line() {
   fi
 }
 
-find_phase4_validator() {
+find_validator() {
   local candidate
-  for candidate in \
-    "$RUNTIME/scripts/phase4-live-check.sh" \
-    "$SCRIPT_DIR/phase4-live-check.sh"; do
-    if [[ -f "$candidate" ]]; then
-      printf '%s\n' "$candidate"
-      return 0
-    fi
-  done
-  return 1
-}
-
-find_product_validator() {
-  local candidate
-  for candidate in \
-    "$RUNTIME/scripts/product-live-check.sh" \
-    "$SCRIPT_DIR/product-live-check.sh"; do
+  for candidate in "$RUNTIME/scripts/$1" "$SCRIPT_DIR/$1"; do
     if [[ -f "$candidate" ]]; then
       printf '%s\n' "$candidate"
       return 0
@@ -263,7 +248,7 @@ if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}
 fi
 
 section 'Current product live probe'
-if product_validator="$(find_product_validator)"; then
+if product_validator="$(find_validator product-live-check.sh)"; then
   if bash "$product_validator"; then
     product_status='pass'
     ok 'Task Manager / Command Deck / current media runtime probe passed'
@@ -278,7 +263,7 @@ fi
 
 if ((run_phase4)); then
   section 'Phase 4 live validator'
-  if validator="$(find_phase4_validator)"; then
+  if validator="$(find_validator phase4-live-check.sh)"; then
     if ((full)); then
       if bash "$validator" --full; then
         phase4_status='pass-full'

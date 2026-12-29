@@ -80,7 +80,7 @@ jobs:
           bash -n scripts/valora
           bash scripts/release-live-check.sh --help >/dev/null
           bash scripts/valora --help | grep -F 'validate release'
-          rg -q 'run_release_validator' scripts/valora
+          bash scripts/valora validate release --help >/dev/null
           rg -q 'release-live-check\.sh' scripts/valora
 
       - name: Validate source lineage

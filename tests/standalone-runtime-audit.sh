@@ -125,8 +125,8 @@ rg -q 'doctor \[[^]]*runtime[^]]*\]' scripts/valora || fail 'CLI usage does not 
 rg -q '^print_runtime_integrity\(\)' scripts/valora || fail 'CLI lost installed-runtime integrity diagnostics'
 rg -q '^[[:space:]]*runtime\)' scripts/valora || fail 'doctor runtime route is missing'
 rg -q 'schema matches installed runtime' scripts/valora || fail 'doctor runtime no longer compares the user schema with installed defaults'
-rg -q '^find_runtime_payload_validator\(\)' scripts/valora || fail 'doctor runtime no longer resolves the strict runtime payload validator'
-rg -q '\$RUNTIME/scripts/validate-runtime-payload\.sh' scripts/valora || fail 'doctor runtime does not prefer the validator installed with the runtime'
+rg -q '^find_script\(\)' scripts/valora || fail 'doctor runtime no longer resolves the strict runtime payload validator'
+rg -q 'find_script validate-runtime-payload\.sh' scripts/valora || fail 'doctor runtime does not prefer the validator installed with the runtime'
 rg -q 'bash "\$payload_validator" "\$RUNTIME"' scripts/valora || fail 'doctor runtime does not execute strict payload validation against the installed runtime'
 
 # Exercise both runtime pruning and the native schema upgrade against disposable

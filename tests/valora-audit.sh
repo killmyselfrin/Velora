@@ -251,12 +251,25 @@ done
 
 rg -q 'validate release' scripts/valora \
   || fail 'CLI usage does not expose live release validation'
-rg -q '^find_release_validator\(\)' scripts/valora \
-  || fail 'CLI does not resolve the installed live release validator'
-rg -q '\$RUNTIME/scripts/release-live-check\.sh' scripts/valora \
-  || fail 'CLI does not prefer the installed live release validator'
-rg -q 'run_release_validator "\$@"' scripts/valora \
-  || fail 'validate release route does not execute the release validator'
+# Verify real CLI dispatch from a path with spaces. The installed validator
+# must win over the checkout and receive each argument exactly once.
+(
+  fixture=$(mktemp -d)
+  trap 'rm -rf -- "$fixture"' EXIT
+  export VALORA_RUNTIME="$fixture/Valora RC"
+  mkdir -p "$VALORA_RUNTIME/scripts"
+  printf '%s\n' 'printf "%s|%s|%s\\n" "${0##*/}" "$#" "$*"' >"$VALORA_RUNTIME/scripts/release-live-check.sh"
+  cp "$VALORA_RUNTIME/scripts/"{release-live-check,phase4-live-check}.sh
+  cp "$VALORA_RUNTIME/scripts/"{release-live-check,runtime-smoke-check}.sh
+  [[ "$(bash scripts/valora validate release --report "test report")" == 'release-live-check.sh|2|--report test report' ]] \
+    || fail 'CLI did not run the installed release validator with intact arguments'
+  [[ "$(bash scripts/valora validate smoke --since "ten minutes ago")" == 'runtime-smoke-check.sh|2|--since ten minutes ago' ]] \
+    || fail 'smoke validator did not receive intact arguments'
+  [[ "$(bash scripts/valora validate phase4 --exercise)" == $'phase4-live-check.sh|1|--exercise\n\nruntime-smoke-check.sh|0|' ]] \
+    || fail 'phase4 must call its validator then the runtime smoke check once'
+  [[ "$(bash scripts/valora validate phase4 --help)" == 'phase4-live-check.sh|1|--help' ]] \
+    || fail 'asking for help unexpectedly ran live probes'
+)
 
 rg -q 'VALORA_CONFIG_FILE="\$VALORA_CONFIG/native\.json"' install/install-valora.sh \
   || fail 'installer does not use native.json as the authoritative config'

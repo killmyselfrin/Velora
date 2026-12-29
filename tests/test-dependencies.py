@@ -8,7 +8,8 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOLS = runpy.run_path(str(ROOT / "scripts/runtime-tools.py"))["TOOLS"]
+PROBES = runpy.run_path(str(ROOT / "scripts/runtime-tools.py"))
+TOOLS = PROBES["TOOLS"]
 
 
 def packages(name):
@@ -59,6 +60,9 @@ esac
 
     core = packages("required")
     features = packages("features")
+    assert set(PROBES["REQUIRED"].values()) <= set(core)
+    assert set(PROBES["FEATURES"].values()) <= set(features)
+    assert not PROBES["FEATURES"].keys() & PROBES["REQUIRED"].keys()
     capture = list(dict.fromkeys(pkg for _, pkg, _ in TOOLS))
     assert set(capture) <= set(core + features)
     assert set(capture) - set(core) == {"slurp"}
@@ -67,6 +71,7 @@ esac
     assert invoke("--full", "--missing") == core + features
     assert invoke("--full", "--login-theme", "--missing") == core + features + ["sddm"]
     for name in ("effects", "development", "appearance"):
+        assert set(PROBES["INTEGRATIONS"][name].values()) == set(packages(name))
         assert not set(packages(name)).intersection(core + features)
         assert invoke("--" + name, "--print") == packages(name)
     assert not (tmp / "transaction").exists()
@@ -96,6 +101,26 @@ esac
                                       env=dict(env, PATH=str(commands)))
         assert json.loads(raw) == {missing: package}
         save(commands / missing, "#!/bin/sh\nexit 1\n")
+    for name in PROBES["REQUIRED"]:
+        if name != "python3":
+            save(commands / name, "#!/bin/sh\nexit 1\n")
+    # A feature missing from the minimal deployment is informational.
+    # Required commands and capture tools must agree in both reports.
+    def report(*args, expected=0):
+        run = subprocess.run([commands / "python3", capture_check, *args], env=dict(env, PATH=str(commands)),
+                             capture_output=True, text=True, timeout=5)
+        assert run.returncode == expected, (args, run.stderr, run.stdout)
+        return run.stdout
+
+    (commands / "slurp").unlink()
+    assert "[--] qalc" in report("--doctor", "minimal")
+    assert "[!!] slurp" in report("--doctor", "full", expected=1)
+    (commands / "nmcli").unlink()
+    status = json.loads(report("--runtime"))
+    assert status["capture"] == {"slurp": "slurp"}
+    assert status["desktop"]["qalc"] == "libqalculate"
+    assert status["desktop"]["nmcli"] == "networkmanager"
+    assert "[!!] nmcli" in report("--doctor", "minimal", expected=1)
     pkgbuild = subprocess.check_output(["bash", "-c",
         'source "$1"; printf "%s\\n" "${depends[@]}"', "bash", ROOT / "install/aur/PKGBUILD"], text=True)
     assert set(core) <= set(pkgbuild.splitlines())

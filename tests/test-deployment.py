@@ -72,6 +72,8 @@ echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
     if result.returncode:
         raise AssertionError(result.stdout[-700:] + result.stderr[-900:])
     assert (runtime / "shell.qml").exists() and cli.stat().st_mode & 0o111
+    version = (ROOT / "VERSION").read_text().strip()
+    assert subprocess.check_output([cli, "--version"], text=True).split()[:2] == ["Valora", version]
     assert (runtime / "DEPENDENCY_PROFILE").read_text().strip() == "full"
     assert not (runtime / "scripts/valora").exists()
     assert "ValoraLocale.tr(" in (runtime / "modules/valora/ValoraSettingsLanguage.qml").read_text()

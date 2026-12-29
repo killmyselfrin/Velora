@@ -59,13 +59,13 @@ grep -Eq 'runtime_smoke=' "$phase4_audit" \
 
 for contract in \
   'validate smoke \[--since WHEN\] \[--log-file FILE\] \[--strict-logs\]' \
-  'find_runtime_smoke_validator' \
-  'run_runtime_smoke_validator' \
+  'find_script' \
+  '^run_validator\(\)' \
   '^[[:space:]]*smoke\)' \
-  'run_runtime_smoke_validator "\$@"' \
+  'run_validator runtime-smoke-check\.sh "\$@"' \
   '^[[:space:]]*phase4\)' \
-  'run_phase4_validator "\$@"' \
-  'run_runtime_smoke_validator'; do
+  'run_validator phase4-live-check\.sh "\$@"' \
+  'run_validator runtime-smoke-check\.sh'; do
   grep -Eq "$contract" "$cli" || fail "Valora CLI lost runtime-smoke route: $contract"
 done
 

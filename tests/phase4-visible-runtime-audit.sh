@@ -258,10 +258,10 @@ bash -n "$live_check"
 for symbol in \
   'doctor \[all\|graphics\|deps\|capture\|services\|runtime\|performance\|phase4\]' \
   'validate phase4' \
-  'find_phase4_validator' \
-  'run_phase4_validator' \
+  'find_script' \
+  '^run_validator\(\)' \
   '^[[:space:]]*phase4\)' \
-  'run_phase4_validator "\$@"'; do
+  'run_validator phase4-live-check\.sh "\$@"'; do
   rg -q "$symbol" "$cli" || fail "Valora CLI lost Phase 4 route: $symbol"
 done
 
