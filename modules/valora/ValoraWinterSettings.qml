@@ -99,7 +99,7 @@ ColumnLayout {
                 wrapMode: Text.Wrap
                 color: ValoraTheme.textMuted
             }
-            ValoraSettingsAction {
+            ValoraActionButton {
                 objectName: "previewGreeting"
                 label: qsTr("Preview greeting")
                 icon: "play_arrow"

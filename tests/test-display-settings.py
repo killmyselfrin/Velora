@@ -31,7 +31,7 @@ second = dict(name="HDMI-A-1", make="DELL", model="Office", width=3840, height=2
 
 def prepare(folder):
     helpers["prepare"](folder)
-    for name in ("SettingsChoice", "SettingsTabs", "SettingsAction", "DisplaySettings", "Switch"):
+    for name in ("SettingsChoice", "SettingsTabs", "ActionButton", "DisplaySettings", "Switch"):
         shutil.copy(source / f"Valora{name}.qml", folder)
     (folder / "services").mkdir()
     services = folder / "qs/modules/valora/services"

@@ -11,6 +11,7 @@ singleton ValoraQuickControlRegistry 1.0 ValoraQuickControlRegistry.qml
 singleton ValoraDesktopWidgetRegistry 1.0 ValoraDesktopWidgetRegistry.qml
 singleton ValoraSettingsPageRegistry 1.0 ValoraSettingsPageRegistry.qml
 singleton ValoraSettingsSectionRegistry 1.0 ValoraSettingsSectionRegistry.qml
+singleton ValoraDialogs 1.0 ValoraDialogs.qml
 singleton ValoraSettingsRouter 1.0 ValoraSettingsRouter.qml
 singleton ValoraState 1.0 ValoraState.qml
 singleton ValoraStartupState 1.0 ValoraStartupState.qml
@@ -29,6 +30,7 @@ ValoraIcon 1.0 ValoraIcon.qml
 ValoraAdaptiveIcon 1.0 ValoraAdaptiveIcon.qml
 ValoraSurface 1.0 ValoraSurface.qml
 ValoraDivider 1.0 ValoraDivider.qml
+ValoraFocusReveal 1.0 ValoraFocusReveal.qml
 ValoraIconButton 1.0 ValoraIconButton.qml
 ValoraSlider 1.0 ValoraSlider.qml
 ValoraSwitch 1.0 ValoraSwitch.qml
@@ -99,7 +101,7 @@ ValoraSettingsSearch 1.0 ValoraSettingsSearch.qml
 ValoraSettingsContentV3 1.0 ValoraSettingsContentV3.qml
 ValoraSettingsNavigation 1.0 ValoraSettingsNavigation.qml
 ValoraSettingsPageHeader 1.0 ValoraSettingsPageHeader.qml
-ValoraSettingsAction 1.0 ValoraSettingsAction.qml
+ValoraActionButton 1.0 ValoraActionButton.qml
 ValoraSettingsSummary 1.0 ValoraSettingsSummary.qml
 ValoraSettingsDevices 1.0 ValoraSettingsDevices.qml
 ValoraCaptureSettings 1.0 ValoraCaptureSettings.qml

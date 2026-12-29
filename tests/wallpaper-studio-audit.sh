@@ -45,7 +45,9 @@ for contract in \
   'id: paletteProcess' \
   'id: paletteDebounce' \
   'id: fileProbe' \
-  'fileProbe.exec'; do
+  'fileProbe.check(' \
+  'flag: "-f"' \
+  'exec(["test", flag, current.path])'; do
   rg -Fq "$contract" "$wallpapers" || fail "missing wallpaper service contract: $contract"
 done
 

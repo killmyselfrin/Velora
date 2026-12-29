@@ -184,7 +184,7 @@ done
 for contract in \
   'ValoraSettingsTabs {' \
   'ValoraSettingsSummary {' \
-  'ValoraSettingsAction {' \
+  'ValoraActionButton {' \
   'ValoraSettingsControlRow {' \
   'ValoraSettingsChoice {' \
   'ValoraTheme.settingsWidth(list.width)' \

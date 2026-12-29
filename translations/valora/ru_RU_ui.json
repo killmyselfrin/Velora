@@ -1,4 +1,10 @@
 {
+  "This file or folder is no longer available": "Файл или папка больше недоступны",
+  "Wallpaper gallery": "Галерея обоев",
+  "From file…": "Из файла…",
+  "Reload config": "Обновить настройки",
+  "Reload Hyprland and Valora": "Перечитать настройки Hyprland и Valora",
+  "Remove from shelf": "Убрать с полки",
   "Install libqalculate to use the calculator.": "Для калькулятора установите libqalculate.",
   "Check the expression and try again.": "Проверьте выражение и попробуйте ещё раз.",
   "Install cliphist to see clipboard history.": "Для истории буфера обмена установите cliphist.",

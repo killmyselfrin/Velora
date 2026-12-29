@@ -239,7 +239,7 @@ Item {
                     elide: Text.ElideRight
                     Layout.minimumWidth: 0
                 }
-                ValoraSettingsAction {
+                ValoraActionButton {
                     id: editPins
                     objectName: "customize-settings"
                     icon: root.customizing ? "done" : "edit"
@@ -263,7 +263,7 @@ Item {
                     model: root.remaining
                     onModelChanged: currentIndex = 0
                 }
-                ValoraSettingsAction {
+                ValoraActionButton {
                     objectName: "add-pin"
                     icon: "keep"
                     label: qsTr("Pin")

@@ -42,14 +42,16 @@ Window {
             const registry = ValoraSettingsPageRegistry
             const router = ValoraSettingsRouter
             const extensions = ValoraSettingsSectionRegistry
-            router.showDialog(picker)
-            router.showDialog(picker)
-            win.check(router.dialogActive && picker.opened === 1, "duplicate native dialog")
+            ValoraDialogs.show(picker, "settings")
+            ValoraDialogs.show(picker, "settings")
+            win.check(ValoraDialogs.active && picker.opened === 1, "duplicate native dialog")
             picker.close()
-            win.check(!router.dialogActive, "cancel left overlay blocked")
-            router.showDialog(picker)
-            router.closeDialog()
-            win.check(!picker.visible && !router.dialogActive && picker.opened === 2, "dialog leaked after dismissal")
+            win.check(!ValoraDialogs.active, "cancel left overlay blocked")
+            ValoraDialogs.show(picker, "settings")
+            ValoraDialogs.close("wallpaper")
+            win.check(picker.visible && ValoraDialogs.active, "previous surface dismissed the dialog")
+            ValoraDialogs.close("settings")
+            win.check(!picker.visible && !ValoraDialogs.active && picker.opened === 2, "dialog leaked after dismissal")
             const index = registry.searchEntries()
             const seen = new Set()
             const labels = new Set()
@@ -187,7 +189,7 @@ def check(locale):
         SINGLETON(folder, "ValoraActionRegistry", "function hotCornerOptions() { return [] }")
         SINGLETON(folder, "ValoraState", "function setPrimaryOpen(key, value) {}")
         for name in ["ValoraSettingsPageRegistry", "ValoraSettingsSectionRegistry",
-                     "ValoraSettingsRouter", "ValoraDesktopWidgetRegistry"]:
+                     "ValoraDialogs", "ValoraSettingsRouter", "ValoraDesktopWidgetRegistry"]:
             path = folder / (name + ".qml")
             shutil.copy(MODULE / path.name, path)
             if locale == "ru":

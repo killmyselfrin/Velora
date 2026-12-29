@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as tmp:
     fx["singleton"](folder, "ValoraUiFeedback", "function play(effect) {}")
     fx["singleton"](folder, "ValoraState", "function setPrimaryOpen(name, opened) {}")
     for name in ("ValoraBarLayoutEditor", "ValoraBarModuleRegistry", "ValoraQuickControlsStudio",
-                 "ValoraSettingsAction", "ValoraSettingsSummary"):
+                 "ValoraActionButton", "ValoraSettingsSummary"):
         shutil.copy(source / f"{name}.qml", folder)
     with (folder / "qmldir").open("a") as out:
         out.write("singleton ValoraBarModuleRegistry 1.0 ValoraBarModuleRegistry.qml\n")

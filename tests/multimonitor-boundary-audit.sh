@@ -89,7 +89,11 @@ desktop_menu='modules/valora/ValoraDesktopMenu.qml'
 [[ -f "$desktop_menu" ]] || fail "missing desktop menu: $desktop_menu"
 rg -q 'Hyprland\.focusedMonitor\?\.name' "$desktop_menu" \
   || fail 'desktop menu no longer resolves its invocation monitor'
-rg -q 'ValoraState\.desktopMenuScreen[[:space:]]*=[[:space:]]*screen' "$desktop_menu" \
+for source in ValoraDesktopMenu ValoraDesktopWidgets ValoraBackground; do
+  rg -Fq 'ValoraState.openDesktopMenu(' "modules/valora/$source.qml" \
+    || fail "$source bypasses the common desktop menu coordinates"
+done
+rg -Fq 'root.desktopMenuScreen = screen' modules/valora/ValoraState.qml \
   || fail 'desktop menu no longer stores its invocation screen'
 rg -q 'screen:[[:space:]]*ValoraState\.desktopMenuScreen' "$desktop_menu" \
   || fail 'desktop menu window is not pinned to its invocation screen'

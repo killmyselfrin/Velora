@@ -28,36 +28,8 @@ Item {
     readonly property var pages: ValoraSettingsPageRegistry.pages
     readonly property var currentPageInfo: root.pages[root.currentPage] ?? null
     readonly property bool pageOwnsHeader: Boolean(root.currentPageInfo?.hideHeader)
-    readonly property Item focusedControl: root.Window.window?.activeFocusItem ?? null
-    onFocusedControlChanged: Qt.callLater(root.revealFocus)
 
-    // Keep Tab and Shift+Tab visible in long forms. Only move the page's
-    // scroller, leaving the sidebar, search popup and nested lists alone.
-    function revealFocus(): void {
-        const control = root.focusedControl
-        // A Loader can briefly inherit focus as it destroys the previous
-        // page. Scrolling its entire height into view jumps to the last row.
-        if (!control || !control.visible || control instanceof Loader)
-            return
-        let current = control.parent
-        let viewport = null
-        while (current && current !== pageFrame) {
-            if (current instanceof Flickable)
-                viewport = current
-            current = current.parent
-        }
-        if (!current || !viewport || viewport instanceof ListView || viewport instanceof GridView)
-            return
-        const top = control.mapToItem(viewport.contentItem, 0, 0).y
-        const bottom = top + control.height
-        const offset = viewport.contentY
-        const edge = ValoraTheme.spacing
-        if (top >= offset && bottom <= offset + viewport.height)
-            return
-        const next = top < offset ? top - edge : bottom + edge - viewport.height
-        viewport.contentY = Math.max(viewport.originY, Math.min(next,
-            viewport.originY + viewport.contentHeight - viewport.height))
-    }
+    ValoraFocusReveal { boundary: pageFrame }
 
     function showPage(pageKey: string, controlKey: string): void {
         const index = ValoraSettingsPageRegistry.resolvePageIndex(pageKey)

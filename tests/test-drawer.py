@@ -15,7 +15,7 @@ fixtures = runpy.run_path(str(Path(__file__).with_name("test-control-radios.py")
 source = fixtures["SOURCE"]
 singleton = fixtures["singleton"]
 control = (source / "ValoraControlCenter.qml").read_text()
-start = control.index("readonly property Item focusedControl:")
+start = control.index("ValoraFocusReveal {")
 focus = control[start:control.index("Controls.ScrollBar.vertical:", start)]
 
 CHECK = """
@@ -98,7 +98,7 @@ engine.warnings.connect(lambda items: warnings.extend(w.toString() for w in item
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     fixtures["prepare"](folder)
-    for name in ("QuickControls", "SceneSwitcher", "Slider", "NotificationCard", "NotificationCenter"):
+    for name in ("FocusReveal", "QuickControls", "SceneSwitcher", "Slider", "NotificationCard", "NotificationCenter"):
         shutil.copy(source / f"Valora{name}.qml", folder)
     (folder / "ValoraDevicePicker.qml").write_text("""
         import QtQuick

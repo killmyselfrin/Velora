@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import qs.modules.valora.config
 
 ValoraSurface {
     id: root
@@ -9,6 +10,7 @@ ValoraSurface {
     required property string entryPath
     required property int itemIndex
 
+    readonly property string fileUrl: ValoraPaths.fileUrl(root.entryPath)
     readonly property bool imageLike: /\.(png|jpe?g|webp|bmp|gif)$/i.test(root.entryPath)
     readonly property string fileName: root.entryPath.split("/").pop() || root.entryPath
 
@@ -17,14 +19,14 @@ ValoraSurface {
     signal removeRequested(int index)
     signal copyRequested(string path)
 
-    width: 126
-    height: 136
+    width: 141
+    height: 144
     surfaceRadius: ValoraTheme.radiusLarge
     raised: false
     active: root.Drag.active
     interactive: true
-    hovered: dragMouse.containsMouse || actionRow.hovered
-    pressed: dragMouse.pressed
+    hovered: pointer.hovered || actionRow.hovered
+    pressed: openTap.pressed
     showSheen: false
     hoverScale: 1
     pressedScale: 1
@@ -42,10 +44,23 @@ ValoraSurface {
     stateRailWidth: 2
     stateRailLength: Math.max(34, height - 2 * ValoraTheme.spacing)
 
-    Drag.active: dragMouse.drag.active
+    Drag.active: fileDrag.active
     Drag.dragType: Drag.Automatic
-    Drag.mimeData: ({ "text/uri-list": "file://" + root.entryPath })
+    Drag.mimeData: ({ "text/uri-list": root.fileUrl })
     Drag.supportedActions: Qt.CopyAction
+    Drag.proposedAction: Qt.CopyAction
+
+    component FileAction: ValoraIconButton {
+        required property string label
+        Layout.fillWidth: true
+        buttonSize: 28
+        iconSize: 15
+        transparentIdle: true
+        showSheen: false
+        Accessible.role: Accessible.Button
+        Accessible.name: label
+        Accessible.onPressAction: clicked()
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -56,9 +71,9 @@ ValoraSurface {
             id: preview
 
             Layout.fillWidth: true
-            Layout.preferredHeight: 82
+            Layout.preferredHeight: 76
             surfaceRadius: ValoraTheme.radiusSmall
-            active: dragMouse.drag.active
+            active: fileDrag.active
             raised: false
             showSheen: false
             showInnerRim: false
@@ -72,7 +87,8 @@ ValoraSurface {
                 id: previewImage
 
                 anchors.fill: parent
-                source: root.imageLike ? "file://" + root.entryPath : ""
+                source: root.imageLike ? root.fileUrl : ""
+                sourceSize: Qt.size(300, 180)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: true
@@ -84,30 +100,25 @@ ValoraSurface {
                 visible: !previewImage.visible
                 text: root.entryPath.endsWith("/") ? "folder" : "draft"
                 iconSize: 24
-                fill: dragMouse.containsMouse ? 1 : 0
-                symbolWeight: dragMouse.containsMouse ? 520 : 430
-                color: dragMouse.containsMouse ? ValoraTheme.accent : ValoraTheme.textMuted
+                fill: pointer.hovered ? 1 : 0
+                symbolWeight: pointer.hovered ? 520 : 430
+                color: pointer.hovered ? ValoraTheme.accent : ValoraTheme.textMuted
 
                 Behavior on color {
                     ColorAnimation { duration: ValoraMotion.micro }
                 }
             }
 
-            MouseArea {
-                id: dragMouse
-
-                anchors.fill: parent
-                hoverEnabled: true
-                drag.target: root
-                acceptedButtons: Qt.LeftButton
-                cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                onDoubleClicked: root.openRequested(root.entryPath)
-                onReleased: {
-                    if (root.Drag.active)
-                        root.Drag.drop()
-                    root.x = 0
-                    root.y = 0
-                }
+            // The ListView owns delegate geometry. A file drag must never
+            // write the position of a delegate, even after cancellation.
+            DragHandler { id: fileDrag; target: null }
+            HoverHandler {
+                id: pointer
+                cursorShape: fileDrag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+            }
+            TapHandler {
+                id: openTap
+                onDoubleTapped: root.openRequested(root.entryPath)
             }
         }
 
@@ -115,7 +126,9 @@ ValoraSurface {
             Layout.fillWidth: true
             text: root.fileName
             color: ValoraTheme.text
-            font.pixelSize: 8
+            textFormat: Text.PlainText
+            font.family: ValoraTheme.interfaceFont
+            font.pixelSize: ValoraTheme.typeClock
             font.weight: Font.Medium
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideMiddle
@@ -126,58 +139,34 @@ ValoraSurface {
             property bool hovered: openButton.hovered || revealButton.hovered || copyButton.hovered || removeButton.hovered
 
             Layout.fillWidth: true
-            Layout.preferredHeight: 26
+            Layout.preferredHeight: 28
             spacing: 0
 
-            ValoraIconButton {
+            FileAction {
                 id: openButton
-                Layout.fillWidth: true
-                buttonSize: 26
-                iconSize: 12
+                label: qsTr("Open")
                 icon: "open_in_new"
-                transparentIdle: true
-                showSheen: false
-                hoverScale: 1
-                pressedScale: 1
                 onClicked: root.openRequested(root.entryPath)
             }
 
-            ValoraIconButton {
+            FileAction {
                 id: revealButton
-                Layout.fillWidth: true
-                buttonSize: 26
-                iconSize: 12
+                label: qsTr("Parent folder")
                 icon: "folder_open"
-                transparentIdle: true
-                showSheen: false
-                hoverScale: 1
-                pressedScale: 1
                 onClicked: root.revealRequested(root.entryPath)
             }
 
-            ValoraIconButton {
+            FileAction {
                 id: copyButton
-                Layout.fillWidth: true
-                buttonSize: 26
-                iconSize: 12
+                label: qsTr("Copy")
                 icon: "content_copy"
-                transparentIdle: true
-                showSheen: false
-                hoverScale: 1
-                pressedScale: 1
                 onClicked: root.copyRequested(root.entryPath)
             }
 
-            ValoraIconButton {
+            FileAction {
                 id: removeButton
-                Layout.fillWidth: true
-                buttonSize: 26
-                iconSize: 12
+                label: qsTr("Remove from shelf")
                 icon: "close"
-                transparentIdle: true
-                showSheen: false
-                hoverScale: 1
-                pressedScale: 1
                 onClicked: root.removeRequested(root.itemIndex)
             }
         }

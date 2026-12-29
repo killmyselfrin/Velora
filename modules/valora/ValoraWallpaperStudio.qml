@@ -49,7 +49,7 @@ Item {
     }
 
     function chooseDirectory(): void {
-        ValoraSettingsRouter.showDialog(directoryDialog)
+        ValoraDialogs.show(directoryDialog, "settings")
     }
 
     function selectEffect(effectId: string): void {
@@ -60,7 +60,7 @@ Item {
     FolderDialog {
         id: directoryDialog
         title: qsTr("Choose wallpaper directory")
-        onAccepted: ValoraWallpapers.setDirectory(ValoraWallpapers.cleanPath(selectedFolder))
+        onAccepted: ValoraWallpapers.setDirectory(selectedFolder)
     }
 
     property string highlightedControl: ""
@@ -194,7 +194,7 @@ Item {
                                 textFormat: Text.PlainText
                             }
                         }
-                        ValoraSettingsAction {
+                        ValoraActionButton {
                             id: directoryAction
                             dense: true
                             label: qsTr("Choose folder")

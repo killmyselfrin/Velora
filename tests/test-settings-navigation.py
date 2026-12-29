@@ -24,6 +24,7 @@ with tempfile.TemporaryDirectory() as tmp:
     theme = folder / "ValoraTheme.qml"
     theme.write_text(theme.read_text().rstrip()[:-1] + 'property color error: "red"\n}')
     shutil.copy(source / "ValoraSettingsContentV3.qml", folder)
+    shutil.copy(source / "ValoraFocusReveal.qml", folder)
     shutil.copy(source / "ValoraSettingsRouter.qml", folder)
     with (folder / "qmldir").open("a") as manifest:
         manifest.write("singleton ValoraSettingsRouter 1.0 ValoraSettingsRouter.qml\n")

@@ -23,6 +23,12 @@ Singleton {
         }
     }
 
+    function parentDirectory(value: string): string {
+        const path = root.cleanPath(value).replace(/\/+$/, "")
+        const index = path.lastIndexOf("/")
+        return index > 0 ? path.substring(0, index) : "/"
+    }
+
     function join(base: string, child: string): string {
         const left = root.cleanPath(base).replace(/\/+$/, "")
         const right = String(child ?? "").replace(/^\/+/, "")

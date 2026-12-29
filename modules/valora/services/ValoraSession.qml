@@ -15,11 +15,6 @@ Singleton {
             root.run(["bash", "-lc", command])
     }
 
-    function closeAllWindows(): void {
-        // Session termination and systemd power actions already give clients a
-        // chance to exit cleanly. Valora deliberately avoids kill-by-PID here.
-    }
-
     function changePassword(): void {
         root.runShell(ValoraConfig.changePasswordCommand || "passwd")
     }

@@ -43,10 +43,10 @@ Loader {
             actions: Row {
                 spacing: 8
 
-                ValoraSettingsAction {
+                ValoraActionButton {
                     label: qsTr("Choose photo")
                     icon: "add_photo_alternate"
-                    onTriggered: ValoraSettingsRouter.showDialog(chooser)
+                    onTriggered: ValoraDialogs.show(chooser, "settings")
                 }
                 ValoraIconButton {
                     buttonSize: 36
@@ -82,7 +82,7 @@ Loader {
                 : ValoraWeather.loading ? qsTr("Loading…") : qsTr("Check the city name and connection")
             detail: "Open-Meteo" + (ValoraWeather.city ? "  ·  " + ValoraConfig.weatherMinutes + " " + qsTr("min") : "")
             icon: !ValoraConfig.weatherEnabled ? "cloud_off" : "partly_cloudy_day"
-            actions: ValoraSettingsAction {
+            actions: ValoraActionButton {
                 label: qsTr("Refresh")
                 icon: "refresh"
                 enabled: ValoraWeather.city !== "" && !ValoraWeather.loading
@@ -111,7 +111,7 @@ Loader {
                         .reduce((sum, duration) => sum + duration, 0))
                 detail: qsTr("Minutes and seconds · This session only")
                 icon: "timelapse"
-                actions: ValoraSettingsAction {
+                actions: ValoraActionButton {
                     label: qsTr("Clear session")
                     icon: "delete_sweep"
                     enabled: activity.ranking.length > 0
@@ -290,7 +290,7 @@ Loader {
                             font.family: ValoraTheme.interfaceFont
                             font.pixelSize: ValoraTheme.typeClock
                         }
-                        ValoraSettingsAction {
+                        ValoraActionButton {
                             dense: true
                             label: qsTr("Try search")
                             icon: "north_east"

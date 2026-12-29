@@ -25,7 +25,7 @@ Singleton {
     }
 
     function dismiss(): void {
-        if (root.dismissSuppressed || ValoraSettingsRouter.dialogActive)
+        if (root.dismissSuppressed || ValoraDialogs.active)
             return
         root.dismissable = []
         root.dismissed()
@@ -75,7 +75,7 @@ Singleton {
             || root.dismissable.some(window => root.hasActive(window?.contentItem))
             ? [...root.dismissable, ...root.persistent]
             : [...root.dismissable]
-        active: root.dismissable.length > 0 && !root.dismissSuppressed && !ValoraSettingsRouter.dialogActive
+        active: root.dismissable.length > 0 && !root.dismissSuppressed && !ValoraDialogs.active
         onCleared: root.dismiss()
     }
 }

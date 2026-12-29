@@ -269,35 +269,8 @@ Scope {
                 boundsBehavior: Flickable.StopAtBounds
                 contentWidth: width
                 contentHeight: contentLayout.y + contentLayout.height + root.inset
-                readonly property Item focusedControl: panelScroll.Window.window?.activeFocusItem ?? null
-                onFocusedControlChanged: Qt.callLater(panelScroll.revealFocus)
 
-                // Tab can reach a button inside a clipped notification as well
-                // as the outer dashboard. Reveal it from the inside out.
-                function revealFocus(): void {
-                    const item = focusedControl
-                    if (!enabled || !item || !item.visible)
-                        return
-                    const views = []
-                    let ancestor = item.parent
-                    while (ancestor && ancestor !== panelScroll) {
-                        if (ancestor instanceof Flickable)
-                            views.push(ancestor)
-                        ancestor = ancestor.parent
-                    }
-                    if (!ancestor)
-                        return
-                    views.push(panelScroll)
-                    for (const view of views) {
-                        const top = item.mapToItem(view.contentItem, 0, 0).y
-                        const bottom = top + item.height
-                        if (top < view.contentY || bottom > view.contentY + view.height) {
-                            const next = top < view.contentY ? top - root.gap : bottom + root.gap - view.height
-                            view.contentY = Math.max(view.originY,
-                                Math.min(next, view.originY + view.contentHeight - view.height))
-                        }
-                    }
-                }
+                ValoraFocusReveal { boundary: panelScroll; nested: true; margin: root.gap }
 
                 Controls.ScrollBar.vertical: Controls.ScrollBar {
                     policy: panelScroll.contentHeight > panelScroll.height

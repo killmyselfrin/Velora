@@ -85,7 +85,7 @@ ColumnLayout {
             Repeater {
                 id: topics
                 model: root.wide ? root.groups : []
-                delegate: ValoraSettingsAction {
+                delegate: ValoraActionButton {
                     required property int index
                     required property var modelData
                     Layout.fillWidth: true
@@ -179,7 +179,7 @@ ColumnLayout {
                         : qsTr("Choose which monitors show the bar. No selection means all displays.")
                 }
 
-                ValoraSettingsAction {
+                ValoraActionButton {
                     Layout.fillWidth: true
                     alignLeft: true
                     icon: "tv_displays"
@@ -192,7 +192,7 @@ ColumnLayout {
 
                 Repeater {
                     model: root.group.id === "screens" ? root.names.concat(root.offline) : []
-                    delegate: ValoraSettingsAction {
+                    delegate: ValoraActionButton {
                         required property string modelData
                         Layout.fillWidth: true
                         alignLeft: true

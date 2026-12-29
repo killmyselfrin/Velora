@@ -83,7 +83,7 @@ ColumnLayout {
                 Accessible.name: qsTr("Reset layout")
                 onClicked: root.resetLayout()
             }
-            ValoraSettingsAction {
+            ValoraActionButton {
                 icon: "tune"
                 label: qsTr("Open Control Center")
                 onTriggered: ValoraState.setPrimaryOpen("controlCenter", true)
@@ -239,7 +239,7 @@ ColumnLayout {
         spacing: 8
         Repeater {
             model: root.availableTiles
-            delegate: ValoraSettingsAction {
+            delegate: ValoraActionButton {
                 required property string modelData
                 objectName: "add-" + modelData
                 icon: "add"

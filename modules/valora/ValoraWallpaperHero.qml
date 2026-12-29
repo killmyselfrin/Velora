@@ -135,7 +135,7 @@ ValoraSurface {
                 Layout.alignment: root.compact ? Qt.AlignLeft : Qt.AlignRight
                 spacing: ValoraTheme.spacingSmall
 
-                ValoraSettingsAction {
+                ValoraActionButton {
                     objectName: "chooseWallpaper"
                     Layout.fillWidth: root.compact
                     Layout.minimumWidth: 0
@@ -145,7 +145,7 @@ ValoraSurface {
                     onTriggered: root.chooseRequested()
                 }
 
-                ValoraSettingsAction {
+                ValoraActionButton {
                     objectName: "editMaterialYou"
                     Layout.fillWidth: root.compact
                     Layout.minimumWidth: 0

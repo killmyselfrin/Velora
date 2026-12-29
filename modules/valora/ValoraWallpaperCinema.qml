@@ -379,7 +379,9 @@ Item {
                 highlightRangeMode: ListView.StrictlyEnforceRange
                 preferredHighlightBegin: width / 2 - root.cardWidth / 2
                 preferredHighlightEnd: width / 2 + root.cardWidth / 2
-                cacheBuffer: root.cardWidth * 1.5
+                // Preload the edges only while scrolling. Idle incubation
+                // can race destruction of the layer on a quick Escape.
+                cacheBuffer: moving ? Math.round(root.cardWidth) : 0
                 currentIndex: -1
 
                 header: Item { width: Math.max(0, carousel.width / 2 - root.cardWidth / 2); height: 1 }

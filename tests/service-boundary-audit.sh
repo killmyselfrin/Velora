@@ -73,7 +73,7 @@ require_service ValoraIdle 'IdleInhibitor'
 require_service ValoraEasyEffects 'easyeffects'
 require_service ValoraPerformance '\bhyprctl\b'
 require_service ValoraYdotool 'ydotool'
-require_service ValoraDropShelf 'wl-copy --type text/uri-list'
+require_service ValoraDropShelf 'writer\.exec\(\["wl-copy", "--type", "text/uri-list"\]\)'
 require_service ValoraAutostart 'scripts/autostart\.sh'
 
 for package in bluez-utils brightnessctl ddcutil hyprsunset easyeffects ydotool libqalculate; do

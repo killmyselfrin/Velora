@@ -18,11 +18,11 @@ done
 
 for contract in \
   'component ProfileDialog: FileDialog' \
-  'ValoraSettingsRouter\.showDialog\(exportDialog\)' \
-  'ValoraSettingsRouter\.showDialog\(restoreDialog\)' \
+  'ValoraDialogs\.show\(exportDialog, "settings"\)' \
+  'ValoraDialogs\.show\(restoreDialog, "settings"\)' \
   'ValoraBackup\.start\(saving \? "export" : "inspect", selectedFile\)' \
   'ValoraBackup\.start\("restore", ValoraBackup\.lastPath\)' \
-  'ValoraBackup\.canRestore' 'ValoraSettingsSummary' 'ValoraSettingsAction' \
+  'ValoraBackup\.canRestore' 'ValoraSettingsSummary' 'ValoraActionButton' \
   'ValoraTheme\.settingsWidth\(root\.width\)' 'ValoraBackup\.ready'; do
   grep -Eq "$contract" "$backup" || fail "Backup Settings lost contract: $contract"
 done

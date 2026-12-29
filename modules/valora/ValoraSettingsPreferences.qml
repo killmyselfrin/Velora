@@ -179,7 +179,7 @@ Item {
                         if (key) rows.itemAt(root.actions.findIndex(row => row.key === key))?.recorder.forceActiveFocus()
                     }
                 }
-                ValoraSettingsAction {
+                ValoraActionButton {
                     label: root.width < 465 ? qsTr("Reset") : qsTr("Reset shortcuts")
                     icon: "restart_alt"
                     onTriggered: root.resetActions()
@@ -270,7 +270,7 @@ Item {
         }
     }
 
-    component ShortcutRecorder: ValoraSettingsAction {
+    component ShortcutRecorder: ValoraActionButton {
         id: recorder
         required property string configKey
         readonly property string current: root.keybindValue(configKey)
@@ -411,7 +411,7 @@ Item {
                 rowSpacing: 7
                 Repeater {
                     model: root.presets
-                    delegate: ValoraSettingsAction {
+                    delegate: ValoraActionButton {
                         required property var modelData
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1

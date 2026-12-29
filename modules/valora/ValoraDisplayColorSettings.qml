@@ -54,7 +54,7 @@ Flickable {
                 font.weight: Font.DemiBold
                 wrapMode: Text.Wrap
             }
-            ValoraSettingsAction {
+            ValoraActionButton {
                 id: detect
                 dense: true
                 enabled: !ValoraTools.checking

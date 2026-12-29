@@ -90,7 +90,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
 
-        ValoraSettingsAction {
+        ValoraActionButton {
             id: pinToggle
             icon: selected ? "keep" : "keep_off"
             label: qsTr("Pin dock")
@@ -113,7 +113,7 @@ ColumnLayout {
             wrapMode: Text.Wrap
         }
         Item { Layout.fillWidth: true; visible: root.width <= 562 }
-        ValoraSettingsAction {
+        ValoraActionButton {
             id: appsButton
             Layout.maximumWidth: Math.max(62, root.width - pinToggle.implicitWidth - 16)
             icon: selected ? "expand_less" : "add"
@@ -167,7 +167,7 @@ ColumnLayout {
             }
             Repeater {
                 model: picker.results
-                delegate: ValoraSettingsAction {
+                delegate: ValoraActionButton {
                     required property var modelData
                     Layout.fillWidth: true
                     alignLeft: true

@@ -446,9 +446,11 @@ Item {
                 }
             }
 
-            ActionButton {
+            ValoraActionButton {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.preferredWidth: 152
+                dense: true
+                selected: root.entriesExpanded
                 visible: root.standalone && root.radioEnabled
                 icon: root.entriesExpanded ? "expand_less" : "expand_more"
                 label: root.wifiMode ? qsTr("Wi-Fi networks") : qsTr("Devices")
@@ -566,8 +568,7 @@ Item {
                                 font.pixelSize: ValoraTheme.typeCaption
                                 clip: true
                                 onTextChanged: root.wifiPassword = text
-                                Keys.onReturnPressed: connectButton.trigger()
-                                Keys.onEnterPressed: connectButton.trigger()
+                                onAccepted: connectButton.trigger()
 
                                 Text {
                                     anchors.fill: parent
@@ -580,8 +581,11 @@ Item {
                             }
                         }
 
-                        ActionButton {
+                        ValoraActionButton {
                             id: connectButton
+                            dense: true
+                            emphasized: true
+                            feedback: "confirm"
                             icon: "arrow_forward"
                             label: qsTr("Connect")
                             enabled: root.wifiPassword.length > 0 && ValoraNetwork.connectingSsid.length === 0
@@ -764,62 +768,6 @@ Item {
                 return
             if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                 row.triggered()
-                event.accepted = true
-            }
-        }
-    }
-
-    component ActionButton: FocusScope {
-        id: action
-        required property string icon
-        required property string label
-        signal triggered()
-
-        Layout.preferredWidth: 96
-        Layout.preferredHeight: 34
-        activeFocusOnTab: true
-        opacity: enabled ? 1 : 0.45
-
-        ValoraSurface {
-            anchors.fill: parent
-            surfaceRadius: 9
-            active: true
-            showSheen: false
-            hovered: actionMouse.containsMouse || action.activeFocus
-            pressed: actionMouse.pressed
-            interactive: true
-            feedback: "confirm"
-            hoverScale: 1
-            pressedScale: 1
-
-            RowLayout {
-                anchors.centerIn: parent
-                spacing: 6
-                ValoraIcon { text: action.icon; iconSize: 13; color: ValoraTheme.accent }
-                Text { text: action.label; color: ValoraTheme.text; font.pixelSize: ValoraTheme.typeMicro; font.weight: Font.DemiBold }
-            }
-        }
-
-        function trigger(): void {
-            if (action.enabled)
-                action.triggered()
-        }
-
-        MouseArea {
-            id: actionMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            enabled: action.enabled
-            cursorShape: action.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onPressed: action.forceActiveFocus()
-            onClicked: action.trigger()
-        }
-
-        Keys.onPressed: event => {
-            if (!action.enabled)
-                return
-            if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                action.trigger()
                 event.accepted = true
             }
         }

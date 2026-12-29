@@ -82,13 +82,13 @@ Flickable {
             icon: "archive"
             title: qsTr("Create backup")
             detail: qsTr("Save your theme, shortcuts, widgets, display profiles, current wallpapers and avatar. The archive can include notification history. Keep it private.")
-            actions: ValoraSettingsAction {
+            actions: ValoraActionButton {
                 objectName: "backup-export"
                 label: qsTr("Export backup")
                 icon: "save_alt"
                 emphasized: !ValoraBackup.canRestore && !root.restored
                 enabled: ValoraBackup.ready
-                onTriggered: ValoraSettingsRouter.showDialog(exportDialog)
+                onTriggered: ValoraDialogs.show(exportDialog, "settings")
             }
         }
 
@@ -97,12 +97,12 @@ Flickable {
             icon: "restore"
             title: qsTr("Restore backup")
             detail: qsTr("Review the file before replacing your profile. Valora saves a recovery copy first.")
-            actions: ValoraSettingsAction {
+            actions: ValoraActionButton {
                 objectName: "backup-select"
                 label: qsTr("Choose backup")
                 icon: "folder_open"
                 enabled: ValoraBackup.ready
-                onTriggered: ValoraSettingsRouter.showDialog(restoreDialog)
+                onTriggered: ValoraDialogs.show(restoreDialog, "settings")
             }
         }
 
@@ -120,12 +120,12 @@ Flickable {
             actions: RowLayout {
                 visible: !ValoraBackup.busy
                 spacing: 6
-                ValoraSettingsAction {
+                ValoraActionButton {
                     label: qsTr("Cancel")
                     visible: ValoraBackup.canRestore
                     onTriggered: ValoraBackup.dismiss()
                 }
-                ValoraSettingsAction {
+                ValoraActionButton {
                     objectName: "backup-confirm"
                     visible: ValoraBackup.canRestore || root.restored
                     label: root.restored ? qsTr("Restart Valora") : qsTr("Restore selected")

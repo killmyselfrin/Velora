@@ -49,11 +49,13 @@ Item {
 
         FooterButton {
             icon: "restart_alt"
+            Accessible.name: qsTr("Reload Hyprland and Valora")
             onClicked: root.reloadRequested()
         }
 
         FooterButton {
             icon: "close"
+            Accessible.name: qsTr("Close")
             onClicked: root.closeRequested()
         }
     }

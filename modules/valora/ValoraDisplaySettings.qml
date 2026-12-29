@@ -167,7 +167,7 @@ Item {
             wrapMode: Text.Wrap
             text: root.problem || (root.busy ? qsTr("Detecting displays…") : qsTr("No active displays found."))
         }
-        ValoraSettingsAction {
+        ValoraActionButton {
             Layout.alignment: Qt.AlignHCenter
             label: qsTr("Refresh")
             enabled: !root.busy
@@ -581,7 +581,7 @@ Item {
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 spacing: root.gap
-                ValoraSettingsAction {
+                ValoraActionButton {
                     label: root.manager.pending ? qsTr("Revert") : qsTr("Preferred mode")
                     enabled: root.manager.pending || root.canApply
                     onTriggered: {
@@ -589,7 +589,7 @@ Item {
                         else root.manager.resetToPreferred(root.selectedName)
                     }
                 }
-                ValoraSettingsAction {
+                ValoraActionButton {
                     id: applyButton
                     Layout.minimumWidth: 108
                     objectName: "displayApply"

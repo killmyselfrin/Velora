@@ -59,7 +59,7 @@ Column {
             font.pixelSize: ValoraTheme.typeBody + 1
             wrapMode: Text.Wrap
         }
-        ValoraSettingsAction {
+        ValoraActionButton {
             id: refresh
             dense: true
             enabled: !ValoraTools.checking && !worker.running
@@ -85,7 +85,7 @@ Column {
             columns: root.width >= 410 ? 3 : 2
             columnSpacing: 6
             rowSpacing: 6
-            ValoraSettingsAction {
+            ValoraActionButton {
                 dense: true
                 visible: root.qtReady && !root.protectedFile
                 emphasized: !root.managed
@@ -93,14 +93,14 @@ Column {
                 label: root.managed ? qsTr("Update colors") : qsTr("Export colors")
                 onTriggered: root.palette("write")
             }
-            ValoraSettingsAction {
+            ValoraActionButton {
                 dense: true
                 visible: root.qtReady
                 icon: "open_in_new"
                 label: "qt6ct"
                 onTriggered: Quickshell.execDetached(["python3", Quickshell.shellPath("scripts/toolkit_theme.py"), root.flag, "qt6ct"])
             }
-            ValoraSettingsAction {
+            ValoraActionButton {
                 dense: true
                 visible: root.managed
                 enabled: !worker.running

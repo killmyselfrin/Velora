@@ -1,9 +1,7 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 
-import QtCore
 import QtQuick
-import QtQuick.Dialogs
 import Qt.labs.folderlistmodel
 import Quickshell
 import Quickshell.Io
@@ -12,13 +10,12 @@ import qs.modules.valora.config
 Singleton {
     id: root
 
-    readonly property string picturesPath: root.cleanPath(StandardPaths.standardLocations(StandardPaths.PicturesLocation)[0] ?? "")
-    readonly property string fallbackFolderPath: picturesPath.length > 0 ? `${picturesPath}/Wallpapers` : ""
+    readonly property string fallbackFolderPath: ValoraPaths.pictures ? ValoraPaths.join(ValoraPaths.pictures, "Wallpapers") : ""
     readonly property string defaultFolderPath: ValoraConfig.wallpaperDirectory.length > 0
         ? ValoraConfig.wallpaperDirectory
         : ValoraPaths.join(ValoraPaths.bundledWallpaperDirectory, "nature")
     property alias directory: imageFiles.folder
-    readonly property string effectiveDirectory: root.cleanPath(imageFiles.folder.toString())
+    readonly property string effectiveDirectory: ValoraPaths.cleanPath(imageFiles.folder.toString())
     property bool videosOnly: false
     readonly property var folderModel: videosOnly ? (useSamples ? samples : localVideos) : imageFiles
     readonly property bool useSamples: videosOnly && localVideos.status === FolderListModel.Ready
@@ -49,15 +46,11 @@ Singleton {
     property string searchQuery: ""
     property string effectiveSearchQuery: ""
     readonly property list<string> videoExtensions: ["mp4", "webm", "mkv", "mov", "avi"]
-    readonly property list<string> extensions: [
-        "jpg", "jpeg", "png", "webp", "avif", "bmp", "svg",
-        ...root.videoExtensions
-    ]
+    readonly property list<string> imageExtensions: ["jpg", "jpeg", "png", "webp", "avif", "bmp", "svg"]
     property list<string> wallpapers: []
     property string previewPath: ""
     property string previewScreenName: ""
     property bool videoPreviewPaused: false
-    property string confirmedPath: ValoraConfig.wallpaperPath
     // Exact thumbnail locations reported by the existing Python generator.
     // Keep only video posters in memory; their URI may differ from an
     // independently calculated QML hash when browsing a symlinked folder.
@@ -75,7 +68,7 @@ Singleton {
     readonly property bool thumbnailGenerationRunning: thumbnailProcess.running
     property real thumbnailGenerationProgress: 0
 
-    signal changed()
+    signal unavailable()
     signal thumbnailGenerated(directory: string)
     signal thumbnailGeneratedFile(filePath: string)
 
@@ -107,12 +100,8 @@ Singleton {
         return root.bundledTitles[path] || fileName || path.split("/").pop()
     }
 
-    function cleanPath(value): string {
-        return ValoraPaths.cleanPath(value)
-    }
-
     function isVideo(path: string): bool {
-        const clean = root.cleanPath(path).toLowerCase()
+        const clean = ValoraPaths.cleanPath(path).toLowerCase()
         if (!clean.length)
             return false
         return root.videoExtensions.some(extension => clean.endsWith("." + extension))
@@ -120,16 +109,16 @@ Singleton {
 
     function generatedVideoPosterUrl(path: string): string {
         const bundled = ValoraPaths.join(ValoraPaths.bundledWallpaperDirectory, "motion")
-        const clean = root.cleanPath(path)
+        const clean = ValoraPaths.cleanPath(path)
         if (clean === bundled + "/Aurora.mp4" || clean === bundled + "/Ember.mp4")
             return ValoraPaths.fileUrl(clean.slice(0, -4) + ".jpg")
-        const stored = root.generatedVideoPosters[root.cleanPath(path)] ?? ""
+        const stored = root.generatedVideoPosters[ValoraPaths.cleanPath(path)] ?? ""
         return ValoraPaths.fileUrl(stored)
     }
 
     function rememberVideoPoster(path: string, location: string): void {
-        const key = root.cleanPath(path)
-        const file = root.cleanPath(location)
+        const key = ValoraPaths.cleanPath(path)
+        const file = ValoraPaths.cleanPath(location)
         if (!root.isVideo(key) || !file.length || root.generatedVideoPosters[key] === file)
             return
         // Publish a new object to trigger Qt bindings for existing delegates.
@@ -140,16 +129,8 @@ Singleton {
             root.queueWallpaperPalette()
     }
 
-    function parentDirectory(path: string): string {
-        const clean = root.cleanPath(path).replace(/\/+$/, "")
-        if (clean.length === 0 || clean === "/")
-            return "/"
-        const index = clean.lastIndexOf("/")
-        return index <= 0 ? "/" : clean.substring(0, index)
-    }
-
     function startPreview(path: string, screenName): void {
-        const clean = root.cleanPath(path)
+        const clean = ValoraPaths.cleanPath(path)
         if (clean.length > 0) {
             if (root.previewPath !== clean)
                 root.videoPreviewPaused = false
@@ -164,37 +145,28 @@ Singleton {
         root.videoPreviewPaused = false
     }
 
-    function apply(path: string, darkMode = true, screenName = ""): void {
-        const clean = root.cleanPath(path)
-        if (clean.length === 0)
+    function apply(path: string, screenName = ""): void {
+        const clean = ValoraPaths.cleanPath(path)
+        if (!clean.length)
             return
-
-        if (String(screenName ?? "").length > 0)
-            ValoraConfig.setWallpaperForScreen(screenName, clean)
-        else {
-            root.confirmedPath = clean
+        if (!screenName)
             ValoraConfig.wallpaperPath = clean
-        }
-        root.changed()
+        else if (Quickshell.screens.some(screen => screen.name === screenName))
+            ValoraConfig.setWallpaperForScreen(screenName, clean)
     }
 
-    function select(filePath: string, darkMode = true, onFileSelected = null): void {
-        const clean = root.cleanPath(filePath)
-        if (clean.length === 0)
-            return
-
-        selectProbe.filePath = clean
-        selectProbe.darkMode = darkMode
-        selectProbe.onFileSelected = onFileSelected
-        selectProbe.exec(["test", "-d", clean])
+    function select(filePath: string, onFileSelected = null): void {
+        const clean = ValoraPaths.cleanPath(filePath)
+        if (clean.length)
+            fileProbe.check(clean, onFileSelected)
     }
 
     function isFavorite(path: string): bool {
-        return ValoraConfig.wallpaperFavorites.includes(root.cleanPath(path))
+        return ValoraConfig.wallpaperFavorites.includes(ValoraPaths.cleanPath(path))
     }
 
     function toggleFavorite(path: string): void {
-        const clean = root.cleanPath(path)
+        const clean = ValoraPaths.cleanPath(path)
         if (!clean.startsWith("/") || clean.length > 4096)
             return
         const current = ValoraConfig.sanitizeWallpaperPaths(ValoraConfig.wallpaperFavorites)
@@ -217,7 +189,7 @@ Singleton {
     }
 
     function removeCollection(path): void {
-        const target = root.cleanPath(path)
+        const target = ValoraPaths.cleanPath(path)
         ValoraConfig.wallpaperCollections = ValoraConfig.wallpaperCollections
             .filter(entry => entry.path !== target)
     }
@@ -225,32 +197,24 @@ Singleton {
     function autoAdvance(): void {
         const source = ValoraConfig.wallpaperAutoSource === "favorites"
             ? ValoraConfig.wallpaperFavorites : root.wallpapers
-        const previous = ValoraConfig.wallpaperPath
-        const pool = source.filter(path => path && path !== previous)
-        if (pool.length === 0)
-            return
-        root.select(pool[Math.floor(Math.random() * pool.length)])
+        root.select(root.getRandomWallpaperPath(ValoraConfig.wallpaperPath || ValoraPaths.defaultWallpaperPath, source))
     }
 
-    function randomFromCurrentFolder(darkMode = true): void {
-        if (root.wallpapers.length === 0)
-            return
-        const path = root.wallpapers[Math.floor(Math.random() * root.wallpapers.length)]
-        root.apply(path, darkMode)
+    function randomFromCurrentFolder(screenName = ""): void {
+        const previous = ValoraConfig.wallpaperPathForScreen(screenName) || ValoraPaths.defaultWallpaperPath
+        root.select(root.getRandomWallpaperPath(previous), path => root.apply(path, screenName))
     }
 
-    function getRandomWallpaperPath(excludePath = ""): string {
-        const excluded = root.cleanPath(excludePath)
-        const candidates = root.wallpapers.filter(path => path !== excluded)
-        if (candidates.length === 0)
-            return ""
-        return candidates[Math.floor(Math.random() * candidates.length)]
+    function getRandomWallpaperPath(excludePath = "", source = root.wallpapers): string {
+        const excluded = ValoraPaths.cleanPath(excludePath)
+        const candidates = source.filter(path => path && path !== excluded)
+        return candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : ""
     }
 
     function setDirectory(path): void {
-        const clean = root.cleanPath(path).replace(/\/+$/, "") || "/"
-        directoryProbe.pathToCheck = clean
-        directoryProbe.exec(["test", "-d", clean])
+        const clean = ValoraPaths.cleanPath(path)
+        if (clean.length)
+            directoryProbe.check(clean.replace(/\/+$/, "") || "/")
     }
 
     function pushHistory(path): void {
@@ -281,14 +245,6 @@ Singleton {
         root.currentFolderHistoryIndex++
         root.historyNavigationLock = true
         imageFiles.folder = root.folderHistory[root.currentFolderHistoryIndex]
-    }
-
-    function openFallbackPicker(darkMode = true, startDir = ""): void {
-        filePicker.darkMode = darkMode
-        const cleanStart = root.cleanPath(startDir)
-        if (cleanStart.length > 0)
-            filePicker.currentFolder = ValoraPaths.fileUrl(cleanStart)
-        filePicker.open()
     }
 
     function generateThumbnail(size: string): void {
@@ -326,59 +282,67 @@ Singleton {
         onTriggered: root.effectiveSearchQuery = root.searchQuery
     }
 
-    Process {
-        id: directoryProbe
-        property string pathToCheck: ""
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode === 0) {
-                imageFiles.folder = ValoraPaths.fileUrl(directoryProbe.pathToCheck)
-                ValoraConfig.wallpaperDirectory = directoryProbe.pathToCheck
-            }
+    // A second click can arrive before test(1) finishes. Never attach the
+    // old exit status to the new path or hold a discarded page's callback.
+    component PathProbe: Process {
+        id: probe
+
+        required property string flag
+        property var current: null
+        property var pending: null
+        signal valid(string path)
+
+        function check(path: string, callback = null): void {
+            pending = { path, callback }
+            runNext()
         }
-    }
 
-    Process {
-        id: selectProbe
-        property string filePath: ""
-        property bool darkMode: true
-        property var onFileSelected: null
+        function runNext(): void {
+            if (current || !pending || running)
+                return
+            current = pending
+            pending = null
+            exec(["test", flag, current.path])
+        }
 
         onExited: (exitCode, exitStatus) => {
-            if (exitCode === 0) {
-                root.setDirectory(selectProbe.filePath)
+            const finished = current
+            current = null
+            if (pending) {
+                Qt.callLater(probe.runNext)
                 return
             }
-            // A missing favorite and a regular file both fail 'test -d'.
-            // Validate the regular file before changing the active wallpaper.
-            fileProbe.filePath = selectProbe.filePath
-            fileProbe.darkMode = selectProbe.darkMode
-            fileProbe.onFileSelected = selectProbe.onFileSelected
-            fileProbe.exec(["test", "-f", selectProbe.filePath])
-        }
-    }
-
-    Process {
-        id: fileProbe
-        property string filePath: ""
-        property bool darkMode: true
-        property var onFileSelected: null
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0) {
-                console.warn("[Valora] Wallpaper file is missing:", filePath)
+            if (!finished || exitCode !== 0) {
+                root.unavailable()
                 return
             }
-            if (onFileSelected)
-                onFileSelected(filePath)
+            if (finished.callback)
+                finished.callback(finished.path)
             else
-                root.apply(filePath, darkMode)
+                probe.valid(finished.path)
         }
+    }
+
+    PathProbe {
+        id: directoryProbe
+        flag: "-d"
+        onValid: path => {
+            imageFiles.folder = ValoraPaths.fileUrl(path)
+            ValoraConfig.wallpaperDirectory = path
+        }
+    }
+
+    PathProbe {
+        id: fileProbe
+        flag: "-f"
+        onValid: path => root.apply(path)
     }
 
     FolderListModel {
         id: imageFiles
         folder: ValoraPaths.fileUrl(root.defaultFolderPath)
         caseSensitive: false
-        nameFilters: root.extensions.filter(ext => !root.videoExtensions.includes(ext)).map(extension => {
+        nameFilters: root.imageExtensions.map(extension => {
             const query = root.effectiveSearchQuery.trim().replace(/\s+/g, "*")
             return query.length > 0 ? `*${query}*.${extension}` : `*.${extension}`
         })
@@ -394,7 +358,7 @@ Singleton {
             } else {
                 root.pushHistory(folder)
             }
-            const clean = root.cleanPath(folder.toString())
+            const clean = ValoraPaths.cleanPath(folder.toString())
             if (clean.length > 0 && clean !== ValoraConfig.wallpaperDirectory)
                 ValoraConfig.wallpaperDirectory = clean
         }
@@ -407,30 +371,16 @@ Singleton {
         for (let index = 0; index < imageFiles.count; index++) {
             if (imageFiles.get(index, "fileIsDir"))
                 continue
-            const path = root.cleanPath(imageFiles.get(index, "filePath") || imageFiles.get(index, "fileURL"))
+            const path = ValoraPaths.cleanPath(imageFiles.get(index, "filePath") || imageFiles.get(index, "fileURL"))
             if (path.length > 0)
                 next.push(path)
         }
         root.wallpapers = next
     }
 
-    FileDialog {
-        id: filePicker
-        property bool darkMode: true
-        title: qsTr("Choose a wallpaper")
-        fileMode: FileDialog.OpenFile
-        nameFilters: [
-            qsTr("Wallpapers (*.jpg *.jpeg *.png *.webp *.avif *.bmp *.svg *.mp4 *.webm *.mkv *.mov *.avi)"),
-            qsTr("Images (*.jpg *.jpeg *.png *.webp *.avif *.bmp *.svg)"),
-            qsTr("Videos (*.mp4 *.webm *.mkv *.mov *.avi)"),
-            qsTr("All files (*)")
-        ]
-        onAccepted: root.apply(selectedFile.toString(), darkMode)
-    }
-
     // Extract one wallpaper palette after a confirmed wallpaper change, never
     // when hovering a carousel item or during video playback.
-    readonly property string paletteSource: root.cleanPath(ValoraConfig.wallpaperPath || ValoraPaths.defaultWallpaperPath)
+    readonly property string paletteSource: ValoraPaths.cleanPath(ValoraConfig.wallpaperPath || ValoraPaths.defaultWallpaperPath)
     readonly property bool palettePending: paletteDebounce.running || paletteProcess.running
     property bool paletteFailed: false
 
@@ -551,15 +501,13 @@ Singleton {
     Connections {
         target: ValoraConfig
         function onWallpaperPathChanged(): void {
-            root.confirmedPath = ValoraConfig.wallpaperPath
             root.queueWallpaperPalette()
         }
         function onBarChromaticFlowChanged(): void { root.queueWallpaperPalette() }
         function onReadyChanged(): void { root.queueWallpaperPalette() }
-        function onWallpaperMonitorsChanged(): void { root.changed() }
         function onWallpaperDirectoryChanged(): void {
             const configured = ValoraConfig.wallpaperDirectory
-            if (configured.length > 0 && root.cleanPath(imageFiles.folder.toString()) !== configured)
+            if (configured.length > 0 && ValoraPaths.cleanPath(imageFiles.folder.toString()) !== configured)
                 root.setDirectory(configured)
         }
     }
@@ -567,7 +515,7 @@ Singleton {
     IpcHandler {
         target: "valoraWallpapers"
 
-        function apply(path: string): void { root.apply(path) }
+        function apply(path: string): void { root.select(path) }
         function random(): void { root.randomFromCurrentFolder() }
     }
 

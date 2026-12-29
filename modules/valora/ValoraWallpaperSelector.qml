@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -14,13 +15,9 @@ import qs.modules.valora.services
 Scope {
     id: root
 
-    readonly property var focusedScreen: Quickshell.screens.find(screen => screen.name === Hyprland.focusedMonitor?.name)
+    readonly property var focusedScreen: Quickshell.screens.find(screen => screen.name === (ValoraState.wallpaperRequest?.output || Hyprland.focusedMonitor?.name))
         ?? Quickshell.screens[0]
     readonly property string homePath: ValoraPaths.home
-    readonly property string picturesPath: ValoraPaths.pictures
-    readonly property string wallpapersPath: root.picturesPath.length > 0
-        ? root.picturesPath + "/Wallpapers"
-        : ""
     property string pendingPath: ""
     property string targetScreenName: ""
     readonly property var screenNames: Quickshell.screens.map(screen => String(screen.name))
@@ -53,10 +50,6 @@ Scope {
             if (!ValoraWallpapers.thumbnailGenerationRunning)
                 ValoraWallpapers.generateThumbnail("x-large")
         }
-    }
-
-    function isVideo(path: string): bool {
-        return ValoraWallpapers.isVideo(path)
     }
 
     function appliedPath(): string {
@@ -132,6 +125,18 @@ Scope {
         root.applyPending()
     }
 
+    function currentSelection(revision: int): bool {
+        return revision === root.selectionRevision && root.targetAvailable && ValoraState.wallpaperSelectorOpen
+    }
+
+    function acceptFile(path: string, revision: int): bool {
+        if (!path.length || !root.currentSelection(revision))
+            return false
+        root.pendingPath = path
+        root.applyPending()
+        return true
+    }
+
     function applyPending(): void {
         const path = root.pendingPath
         if (!root.targetAvailable || !ValoraState.wallpaperSelectorOpen || !path.length)
@@ -143,14 +148,14 @@ Scope {
         // the previous wallpaper. Discard callbacks from a closed picker.
         // Keep the selector open until the file probe has validated the
         // chosen path; a bad selection must not close the UI.
-        ValoraWallpapers.select(path, true, finalPath => {
-            if (revision !== root.selectionRevision || !root.targetAvailable || !ValoraState.wallpaperSelectorOpen)
+        ValoraWallpapers.select(path, finalPath => {
+            if (!root.currentSelection(revision))
                 return
             // "All monitors" is deliberate: remove per-output overrides
             // only for this explicit Apply, never for auto-rotation.
             if (!screenName.length)
                 ValoraConfig.wallpaperMonitors = ({})
-            ValoraWallpapers.apply(finalPath, true, screenName)
+            ValoraWallpapers.apply(finalPath, screenName)
             root.close()
         })
     }
@@ -161,6 +166,14 @@ Scope {
         sourceComponent: PanelWindow {
             id: panelWindow
 
+            // Snapshot the invocation. Clearing the global request on close
+            // must not instantiate a carousel while its parent is destroyed.
+            property bool directRequest: false
+            readonly property bool dialogReady: directRequest && selector.entered
+                && selector.Window.window?.visible === true && panelWindow.width > 0
+            onDialogReadyChanged: if (dialogReady) Qt.callLater(panelWindow.browse)
+            readonly property bool acceptsInput: ValoraState.wallpaperSelectorOpen && !ValoraState.screenLocked
+                && !directRequest && !ValoraDialogs.active
             screen: root.focusedScreen
             onScreenChanged: ValoraFocusGrab.remapLoadedPanel(panelWindow, "wallpaper")
             color: "transparent"
@@ -168,7 +181,11 @@ Scope {
             exclusiveZone: 0
             WlrLayershell.namespace: "quickshell:valora-wallpaper-selector"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: ValoraState.wallpaperSelectorOpen && !ValoraState.screenLocked
+            mask: Region {
+                width: panelWindow.acceptsInput ? panelWindow.width : 0
+                height: panelWindow.acceptsInput ? panelWindow.height : 0
+            }
+            WlrLayershell.keyboardFocus: panelWindow.acceptsInput
                 ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             anchors {
@@ -179,17 +196,25 @@ Scope {
             }
 
             Component.onCompleted: {
+                const request = ValoraState.wallpaperRequest
+                panelWindow.directRequest = request?.fromFile === true
+                if (request)
+                    root.targetScreenName = request.output
                 ValoraWallpapers.load()
                 root.studioExpanded = false
                 ValoraWallpapers.searchQuery = ""
-                ValoraWallpapers.videosOnly = root.isVideo(root.appliedPath())
+                ValoraWallpapers.videosOnly = ValoraWallpapers.isVideo(root.appliedPath())
                 root.resetPending()
-                ValoraFocusGrab.addDismissable(panelWindow)
+                if (!panelWindow.directRequest)
+                    ValoraFocusGrab.addDismissable(panelWindow)
                 selector.entered = false
                 selector.forceActiveFocus()
+                // Qt needs a mapped parent before it can create a native
+                // dialog. Skip the gallery and its preview for direct opens.
                 Qt.callLater(() => selector.entered = true)
             }
             Component.onDestruction: {
+                ValoraDialogs.close("wallpaper")
                 ++root.selectionRevision
                 root.choosingOption = false
                 ValoraWallpapers.stopPreview()
@@ -202,7 +227,70 @@ Scope {
                 function onDismissed(): void { root.close() }
             }
 
+            function restoreGallery(): void {
+                if (directRequest && ValoraState.wallpaperSelectorOpen) {
+                    directRequest = false
+                    ValoraFocusGrab.addDismissable(panelWindow)
+                    selector.forceActiveFocus()
+                }
+            }
+
+            function browse(): void {
+                if (!ValoraState.wallpaperSelectorOpen || filePicker.visible)
+                    return
+                if (!root.targetAvailable || ValoraDialogs.active) {
+                    restoreGallery()
+                    return
+                }
+                previewDelay.stop()
+                ValoraWallpapers.stopPreview()
+                filePicker.revision = ++root.selectionRevision
+                filePicker.currentFolder = ValoraPaths.fileUrl(ValoraWallpapers.effectiveDirectory
+                    || ValoraWallpapers.defaultFolderPath)
+                ValoraDialogs.show(filePicker, "wallpaper")
+                if (!filePicker.visible)
+                    restoreGallery()
+            }
+
+            FileDialog {
+                id: filePicker
+
+                property int revision: 0
+                readonly property string images: ValoraWallpapers.imageExtensions.map(ext => "*." + ext).join(" ")
+                readonly property string videos: ValoraWallpapers.videoExtensions.map(ext => "*." + ext).join(" ")
+                title: qsTr("Choose a wallpaper")
+                parentWindow: selector.Window.window
+                fileMode: FileDialog.OpenFile
+                nameFilters: [
+                    qsTr("Wallpapers") + " (" + images + " " + videos + ")",
+                    qsTr("Images") + " (" + images + ")",
+                    qsTr("Videos") + " (" + videos + ")"
+                ]
+                onAccepted: {
+                    if (!root.acceptFile(ValoraPaths.cleanPath(selectedFile.toString()), revision))
+                        panelWindow.restoreGallery()
+                }
+                // Let the popup release its parent before destroying the layer.
+                onRejected: if (panelWindow.directRequest) Qt.callLater(filePicker.cancelDirect)
+                function cancelDirect(): void {
+                    if (panelWindow.directRequest && !filePicker.visible)
+                        root.close()
+                }
+            }
+
+            Connections {
+                target: ValoraWallpapers
+                function onUnavailable(): void {
+                    panelWindow.restoreGallery()
+                    ValoraWallpapers.stopPreview()
+                    unavailable.restart()
+                }
+            }
+
+            Timer { id: unavailable; interval: 3500 }
+
             Rectangle {
+                visible: panelWindow.acceptsInput
                 anchors.fill: parent
                 // Let the actual wallpaper show around the selector instead
                 // of covering the desktop in an opaque full-screen scrim.
@@ -216,6 +304,7 @@ Scope {
 
             ValoraSurface {
                 id: selector
+                visible: panelWindow.acceptsInput
                 property bool entered: false
                 readonly property bool cinematicMode: ValoraConfig.wallpaperPickerStyle !== "grid"
                 focus: true
@@ -243,7 +332,7 @@ Scope {
                 }
 
                 Keys.onPressed: event => {
-                    if (root.choosingOption)
+                    if (root.choosingOption || ValoraDialogs.active)
                         return
                     if (event.key === Qt.Key_Escape) {
                         root.close()
@@ -257,6 +346,10 @@ Scope {
                     } else if ((event.modifiers & Qt.AltModifier) && event.key === Qt.Key_Right) {
                         ValoraWallpapers.navigateForward()
                         event.accepted = true
+                    } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_O) {
+                        event.accepted = true
+                        if (!event.isAutoRepeat)
+                            panelWindow.browse()
                     } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_F) {
                         searchField.forceActiveFocus()
                         event.accepted = true
@@ -339,13 +432,19 @@ Scope {
                             FooterButton {
                                 icon: ValoraWallpapers.videosOnly ? "image" : "movie"
                                 label: ValoraWallpapers.videosOnly ? qsTr("Images") : qsTr("Videos")
-                                accent: ValoraWallpapers.videosOnly
+                                selected: ValoraWallpapers.videosOnly
                                 onTriggered: {
                                     ValoraWallpapers.stopPreview()
                                     root.pendingPath = ""
                                     searchField.clear()
                                     ValoraWallpapers.videosOnly = !ValoraWallpapers.videosOnly
                                 }
+                            }
+                            NavButton {
+                                icon: "folder_open"
+                                Accessible.name: qsTr("From file…")
+                                enabled: root.targetAvailable
+                                onTriggered: panelWindow.browse()
                             }
                             NavButton {
                                 icon: "tune"
@@ -523,34 +622,19 @@ Scope {
                                 LibraryButton {
                                     icon: "image"
                                     label: qsTr("Pictures")
-                                    selected: root.picturesPath.length > 0
-                                        && ValoraWallpapers.effectiveDirectory === root.picturesPath
-                                    onTriggered: {
-                                        if (root.picturesPath.length > 0)
-                                            ValoraWallpapers.setDirectory(root.picturesPath)
-                                    }
+                                    directory: ValoraPaths.pictures
                                 }
 
                                 LibraryButton {
                                     icon: "wallpaper"
                                     label: qsTr("Wallpapers")
-                                    selected: root.wallpapersPath.length > 0
-                                        && ValoraWallpapers.effectiveDirectory === root.wallpapersPath
-                                    onTriggered: {
-                                        if (root.wallpapersPath.length > 0)
-                                            ValoraWallpapers.setDirectory(root.wallpapersPath)
-                                    }
+                                    directory: ValoraWallpapers.fallbackFolderPath
                                 }
 
                                 LibraryButton {
                                     icon: "home"
                                     label: qsTr("Home")
-                                    selected: root.homePath.length > 0
-                                        && ValoraWallpapers.effectiveDirectory === root.homePath
-                                    onTriggered: {
-                                        if (root.homePath.length > 0)
-                                            ValoraWallpapers.setDirectory(root.homePath)
-                                    }
+                                    directory: root.homePath
                                 }
 
                                 Rectangle {
@@ -561,16 +645,12 @@ Scope {
                                     color: ValoraTheme.borderFaint
                                 }
 
-                                LibraryButton {
+                                ValoraActionButton {
+                                    Layout.fillWidth: true
+                                    alignLeft: true
                                     icon: "arrow_upward"
                                     label: qsTr("Parent folder")
                                     onTriggered: ValoraWallpapers.navigateUp()
-                                }
-
-                                LibraryButton {
-                                    icon: "folder_open"
-                                    label: qsTr("Browse")
-                                    onTriggered: ValoraWallpapers.openFallbackPicker(true, ValoraWallpapers.effectiveDirectory)
                                 }
 
                                 Item { Layout.fillHeight: true }
@@ -640,7 +720,8 @@ Scope {
                                 Loader {
                                     id: cinemaLoader
                                     anchors.fill: parent
-                                    active: selector.cinematicMode
+                                    active: selector.cinematicMode && selector.entered && !panelWindow.directRequest
+                                        && ValoraState.wallpaperSelectorOpen
                                     visible: selector.cinematicMode
                                     // The URL is constant. Toggling active only
                                     // creates/destroys the item; deriving source
@@ -658,7 +739,7 @@ Scope {
                                             item.height = cinemaLoader.height
                                         }
                                         Qt.callLater(() => {
-                                            if (selector.cinematicMode && cinemaLoader.item)
+                                            if (cinemaLoader.active && cinemaLoader.item)
                                                 cinemaLoader.item.focusCurrent()
                                         })
                                         cinemaHealthCheck.restart()
@@ -848,7 +929,7 @@ Scope {
                                         readonly property bool isDirectory: modelData.fileIsDir ?? false
                                         readonly property string filePath: modelData.filePath ?? ""
                                         readonly property string fileName: ValoraWallpapers.displayName(filePath, modelData.fileName)
-                                        readonly property bool video: root.isVideo(filePath)
+                                        readonly property bool video: ValoraWallpapers.isVideo(filePath)
                                         readonly property bool pointed: cellMouse.containsMouse
                                         readonly property bool selected: !isDirectory && filePath === root.pendingPath
                                         readonly property bool applied: !isDirectory && filePath === root.appliedPath()
@@ -1103,6 +1184,16 @@ Scope {
                                 }
                             }
 
+                            Text {
+                                visible: unavailable.running
+                                Layout.alignment: Qt.AlignHCenter
+                                text: qsTr("This file or folder is no longer available")
+                                font.family: ValoraTheme.interfaceFont
+                                font.pixelSize: ValoraTheme.typeBody
+                                color: ValoraTheme.error
+                                Accessible.role: Accessible.AlertMessage
+                            }
+
                             RowLayout {
                                 Layout.alignment: Qt.AlignHCenter
                                 Layout.preferredHeight: 40
@@ -1131,7 +1222,7 @@ Scope {
                                 }
 
                                 FooterButton {
-                                    visible: root.isVideo(root.pendingPath)
+                                    visible: ValoraWallpapers.isVideo(root.pendingPath)
                                         && ValoraWallpapers.previewPath === root.pendingPath
                                     icon: ValoraWallpapers.videoPreviewPaused ? "play_arrow" : "pause"
                                     label: ValoraWallpapers.videoPreviewPaused
@@ -1153,7 +1244,7 @@ Scope {
                                 FooterButton {
                                     icon: "check"
                                     label: qsTr("Apply")
-                                    accent: true
+                                    emphasized: true
                                     enabled: root.targetAvailable && root.pendingPath.length > 0
                                     onTriggered: root.applyPending()
                                 }
@@ -1331,145 +1422,19 @@ Scope {
         onClicked: button.triggered()
     }
 
-    component LibraryButton: ValoraSurface {
-        id: library
-
-        required property string icon
-        required property string label
-        property bool selected: false
-        signal triggered()
+    component LibraryButton: ValoraActionButton {
+        required property string directory
 
         Layout.fillWidth: true
-        Layout.preferredHeight: 38
-        surfaceRadius: ValoraTheme.radius
-        active: library.selected
-        transparentIdle: !library.selected && !library.hovered
-        showSheen: false
-        showInnerRim: library.selected
-        interactive: true
-        hovered: libraryMouse.containsMouse || activeFocus
-        pressed: libraryMouse.pressed
-        hoverScale: 1
-        pressedScale: 1
-        activeFocusOnTab: true
-        idleBorderColor: "transparent"
-        hoverBorderColor: ValoraTheme.borderStrong
-        pressedBorderColor: ValoraTheme.borderStrong
-        activeBorderColor: ValoraTheme.accentBorder
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: ValoraTheme.spacing
-            anchors.rightMargin: ValoraTheme.spacingSmall + 2
-            spacing: ValoraTheme.spacingSmall + 2
-
-            ValoraIcon {
-                text: library.icon
-                iconSize: 14
-                fill: library.selected ? 1 : library.hovered ? 0.35 : 0
-                color: library.selected || library.hovered
-                    ? ValoraTheme.accent
-                    : ValoraTheme.textMuted
-            }
-
-            Text {
-                Layout.fillWidth: true
-                text: library.label
-                color: library.selected || library.hovered
-                    ? ValoraTheme.text
-                    : ValoraTheme.textMuted
-                font.pixelSize: ValoraTheme.typeTiny
-                font.weight: library.selected ? Font.DemiBold : Font.Medium
-                elide: Text.ElideRight
-            }
-        }
-
-        MouseArea {
-            id: libraryMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onPressed: library.forceActiveFocus()
-            onClicked: library.triggered()
-        }
-
-        Keys.onPressed: event => {
-            if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                library.triggered()
-                event.accepted = true
-            }
-        }
+        alignLeft: true
+        enabled: directory.length > 0
+        selected: enabled && ValoraWallpapers.effectiveDirectory === directory
+        onTriggered: ValoraWallpapers.setDirectory(directory)
     }
 
-    component FooterButton: ValoraSurface {
-        id: footer
-
-        required property string icon
-        required property string label
-        property bool accent: false
-        signal triggered()
-
-        implicitWidth: footerRow.implicitWidth + ValoraTheme.spacingLarge + ValoraTheme.spacingSmall
+    component FooterButton: ValoraActionButton {
+        dense: true
         implicitHeight: 34
-        surfaceRadius: ValoraTheme.radius
-        active: footer.accent && enabled
-        activeColor: ValoraTheme.accent
         idleColor: ValoraTheme.backgroundElevated
-        Accessible.role: Accessible.Button
-        Accessible.name: footer.label
-        Accessible.onPressAction: if (enabled) triggered()
-        showSheen: false
-        showInnerRim: footer.accent
-        interactive: true
-        hovered: footerMouse.containsMouse || activeFocus
-        pressed: footerMouse.pressed
-        hoverScale: 1
-        pressedScale: 1
-        activeFocusOnTab: enabled
-        opacity: enabled ? 1 : 0.82
-        idleBorderColor: ValoraTheme.borderFaint
-        hoverBorderColor: ValoraTheme.borderStrong
-        pressedBorderColor: ValoraTheme.borderStrong
-        activeBorderColor: ValoraTheme.accentBorder
-
-        Row {
-            id: footerRow
-            anchors.centerIn: parent
-            spacing: ValoraTheme.spacingSmall
-
-            ValoraIcon {
-                text: footer.icon
-                iconSize: 13
-                fill: footer.accent ? 1 : footer.hovered ? 0.35 : 0
-                color: footer.active ? ValoraTheme.onAccent : ValoraTheme.textMuted
-            }
-
-            Text {
-                text: footer.label
-                color: footer.active ? ValoraTheme.onAccent : footer.enabled ? ValoraTheme.text : ValoraTheme.textMuted
-                font.family: ValoraTheme.interfaceFont
-                font.pixelSize: ValoraTheme.typeLabel
-                font.weight: Font.Medium
-            }
-        }
-
-        MouseArea {
-            id: footerMouse
-            anchors.fill: parent
-            enabled: footer.enabled
-            hoverEnabled: true
-            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onPressed: footer.forceActiveFocus()
-            onClicked: footer.triggered()
-        }
-
-        Keys.onPressed: event => {
-            if (!footer.enabled)
-                return
-            if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                footer.triggered()
-                event.accepted = true
-            }
-        }
     }
 }

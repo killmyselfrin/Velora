@@ -150,7 +150,7 @@ Flickable {
             Repeater {
                 id: buttons
                 model: root.finishes
-                delegate: ValoraSettingsAction {
+                delegate: ValoraActionButton {
                     required property var modelData
                     required property int index
                     Layout.fillWidth: true
@@ -189,7 +189,7 @@ Flickable {
                 font.pixelSize: ValoraTheme.typeBody
                 font.weight: Font.Medium
             }
-            ValoraSettingsAction {
+            ValoraActionButton {
                 dense: true
                 icon: "restart_alt"
                 label: qsTr("Reset")

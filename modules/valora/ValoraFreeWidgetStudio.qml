@@ -91,7 +91,7 @@ Item {
 
     Component {
         id: desktopAction
-        ValoraSettingsAction {
+        ValoraActionButton {
             label: qsTr("Edit on desktop")
             icon: "open_in_new"
             enabled: root.canEdit && ValoraConfig.desktopWidgetsEnabled
@@ -137,7 +137,7 @@ Item {
                 visible: active
                 sourceComponent: desktopAction
             }
-            ValoraSettingsAction {
+            ValoraActionButton {
                 label: qsTr("Reset monitor")
                 icon: "restart_alt"
                 enabled: !!ValoraConfig.desktopWidgetFreeLayouts[root.monitorName]
@@ -415,7 +415,7 @@ Item {
                     Accessible.name: qsTr("Increase widget size")
                     onClicked: root.adjustSelectedSize(0.05)
                 }
-                ValoraSettingsAction {
+                ValoraActionButton {
                     Layout.fillWidth: true
                     label: qsTr("Reset")
                     icon: "undo"

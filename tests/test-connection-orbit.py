@@ -256,7 +256,7 @@ def prepare_picker(folder):
         for name in ("ValoraState", "ValoraSurfaceRegistry"):
             shutil.copy(source / f"{name}.qml", folder)
             manifest.write(f"singleton {name} 1.0 {name}.qml\n")
-    for name in ("ValoraDevicePicker", "ValoraSwitch"):
+    for name in ("ValoraDevicePicker", "ValoraSwitch", "ValoraActionButton"):
         shutil.copy(source / f"{name}.qml", folder)
 
     bluetooth_module = folder / "Quickshell/Bluetooth"

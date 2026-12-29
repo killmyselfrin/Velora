@@ -82,7 +82,7 @@ Item {
     function edit(role: string): void {
         root.selectedRole = role
         picker.selectedColor = root.colorFor(role)
-        ValoraSettingsRouter.showDialog(picker)
+        ValoraDialogs.show(picker, "settings")
     }
 
     function reveal(item): void {
@@ -384,7 +384,7 @@ Item {
                     Keys.onDownPressed: if (roleList.count) roleList.itemAt(0).forceActiveFocus()
                     onAccepted: if (root.activeRoles.length) root.edit(root.activeRoles[0])
                 }
-                ValoraSettingsAction {
+                ValoraActionButton {
                     visible: root.overrideCount > 0
                     label: root.confirmReset ? qsTr("Confirm reset") : qsTr("Reset overrides")
                     icon: "restart_alt"

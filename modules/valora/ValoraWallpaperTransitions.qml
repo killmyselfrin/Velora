@@ -107,7 +107,7 @@ Item {
                     iconSize: 24
                     color: ValoraTheme.text
                 }
-                ValoraSettingsAction {
+                ValoraActionButton {
                     anchors.left: parent.left
                     anchors.bottom: parent.bottom
                     anchors.margins: 9
@@ -218,7 +218,7 @@ Item {
                 currentIndex = event.key === Qt.Key_Home ? 0 : count - 1
                 event.accepted = true
             }
-            delegate: ValoraSettingsAction {
+            delegate: ValoraActionButton {
                 required property int index
                 required property var modelData
                 objectName: "effect-" + modelData.id

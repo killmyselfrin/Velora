@@ -23,6 +23,8 @@ ValoraSurface {
     pressedScale: 1
     activeFocusOnTab: enabled
     opacity: enabled ? 1 : ValoraMotion.disabledOpacity
+    Accessible.role: Accessible.Button
+    Accessible.onPressAction: if (root.enabled && root.visible) root.clicked()
 
     ValoraIcon {
         id: symbol
@@ -65,7 +67,7 @@ ValoraSurface {
         if (!root.enabled)
             return
         if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            root.clicked()
+            if (!event.isAutoRepeat) root.clicked()
             event.accepted = true
         }
     }
