@@ -28,7 +28,6 @@ optdepends=(
   'ddcutil: external display brightness'
   'slurp: OCR and CLI region selection'
   'cliphist: clipboard search'
-  'imagemagick: image processing'
   'hyprsunset: night light'
   'ydotool: on-screen keyboard'
   'easyeffects: audio effects'

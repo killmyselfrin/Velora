@@ -34,7 +34,7 @@ FEATURES = {
     "ddcutil": "ddcutil", "brightnessctl": "brightnessctl",
     "bluetoothctl": "bluez-utils", "blueman-manager": "blueman",
     "nm-connection-editor": "nm-connection-editor", "cava": "cava",
-    "magick": "imagemagick", "tesseract": "tesseract", "trans": "translate-shell",
+    "tesseract": "tesseract", "trans": "translate-shell",
     "ydotool": "ydotool", "ydotoold": "ydotool", "easyeffects": "easyeffects",
     "fprintd-list": "fprintd", "lspci": "pciutils", "checkupdates": "pacman-contrib",
 }

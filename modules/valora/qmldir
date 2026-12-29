@@ -165,6 +165,7 @@ ValoraWallpaperTransitions 1.0 ValoraWallpaperTransitions.qml
 ValoraWallpaperStudio 1.0 ValoraWallpaperStudio.qml
 ValoraWallpaperHero 1.0 ValoraWallpaperHero.qml
 ValoraWallpaperCinema 1.0 ValoraWallpaperCinema.qml
+ValoraVideoPoster 1.0 ValoraVideoPoster.qml
 ValoraDesktopMenu 1.0 ValoraDesktopMenu.qml
 ValoraSessionScreen 1.0 ValoraSessionScreen.qml
 ValoraLockContext 1.0 ValoraLockContext.qml

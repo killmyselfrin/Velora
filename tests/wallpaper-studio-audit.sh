@@ -111,8 +111,8 @@ assert len(set(effects)) == len(effects) == 22
 assert [e for e in effects if e not in ("fade", "wipe", "circle", "dissolve", "zoom")] == variants
 PYTHON
 rg -q '^ +visible: !selector\.cinematicMode$' "$selector" || fail 'missing standalone wallpaper grid'
-rg -Fq 'thumbnailsReady = ValoraWallpapers.useSamples' modules/valora/ValoraWallpaperCinema.qml || fail 'bundled video posters must not wait for local thumbnails'
-rg -Fq 'ValoraWallpapers.generatedVideoPosterUrl(cell.filePath)' "$selector" || fail 'grid lost video posters'
+rg -Fq 'root.bundledPoster(key) || root.generatedVideoPosters[key]' "$wallpapers" || fail 'built-in video must bypass the queue'
+rg -Fq 'videoPath: cell.video ? cell.filePath : ""' "$selector" || fail 'grid lost video posters'
 
 [[ $(rg -c 'ValoraWallpaperTransitionEffect \{' modules/valora/ValoraWallpaperTransitions.qml) -eq 1 ]] || fail 'one shared transition sample expected'
 rg -q 'sourceComponent: root.transitions' "$studio" || fail 'inactive wallpaper page must unload'
@@ -140,9 +140,7 @@ rg -Fq '"--dry-run"' "$matugen_adapter" || fail 'Matugen invocation must not run
 rg -Fq 'tempfile.TemporaryDirectory' "$matugen_adapter" || fail 'Matugen must use an isolated temporary config'
 rg -Fq '"-c"' "$matugen_adapter" || fail 'Matugen must not read user config.toml'
 rg -Fq '"--source-color-index", "0"' "$matugen_adapter" || fail 'Matugen must choose a source color without an interactive prompt'
-rg -Fq 'matugen_source_image' "$matugen_adapter" || fail 'video wallpapers are not sampled before Matugen'
-rg -Fq 'VIDEO_SUFFIXES' "$matugen_adapter" || fail 'Matugen adapter lost supported video formats'
-rg -Fq 'ffmpeg' "$matugen_adapter" || fail 'Matugen video frame extraction is missing'
+rg -Fq 'wallpaper_still(image)' "$matugen_adapter" || fail 'Matugen is not using the shared still'
 rg -Fq 'binary, "image"' "$matugen_adapter" || fail 'Matugen image generation command is missing'
 rg -Fq 'shutil.which("matugen")' "$matugen_adapter" || fail 'Matugen availability must be checked before video sampling'
 rg -Fq 'builtin_pair' "$matugen_adapter" || fail 'built-in palette fallback is missing'
@@ -162,6 +160,8 @@ done
 python3 - "$matugen_adapter" <<'PY'
 import importlib.util
 import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]).resolve().parent))
 spec = importlib.util.spec_from_file_location("matugen_palette", sys.argv[1])
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
@@ -178,21 +178,9 @@ assert dark["primary_fixed"] == "#eeeeee" and dark["on_primary_fixed"] == "#1111
 assert light["primary"] == "#445566" and light["surface"] == "#fafafa"
 assert "unknown" not in light
 
-# Verify video-to-still routing without invoking a real decoder.
-from pathlib import Path
-from tempfile import TemporaryDirectory
-from types import SimpleNamespace
-from unittest.mock import patch
-with TemporaryDirectory() as temporary:
-    root = Path(temporary)
-    video = root / "wallpaper.mp4"
-    video.write_bytes(b"video fixture")
-    def fake_ffmpeg(command, **kwargs):
-        Path(command[-1]).write_bytes(b"png fixture")
-        return SimpleNamespace(returncode=0)
-    with patch.object(module.shutil, "which", return_value="/usr/bin/ffmpeg"), patch.object(module.subprocess, "run", side_effect=fake_ffmpeg):
-        frame = module.matugen_source_image(video, root)
-    assert frame.name == "wallpaper-frame.png" and frame.stat().st_size > 0
+# Real decoder and cross-provider cache checks live in test-video-posters.py.
+from thumbnails.thumbgen import wallpaper_still
+assert module.wallpaper_still is wallpaper_still
 print("wallpaper-studio-audit: Matugen dark/light roles and video frame routing OK")
 PY
 
@@ -227,7 +215,7 @@ rg -Fq 'root.paletteProbePath =' "$wallpapers" \
   || fail 'applied video cannot be sampled without a pre-existing gallery poster'
 rg -Fq 'paletteProcess.sourcePath !== root.' "$wallpapers" \
   || fail 'stale palette subprocess may recolor newer wallpaper'
-rg -Fq 'VIDEO_SUFFIXES' "$palette" \
+rg -Fq 'wallpaper_still(path)' "$palette" \
   || fail 'wallpaper palette extractor lost video wallpaper support'
 rg -Fq 'ValoraConfig.barChromaticFlow' "$wallpapers" \
   || fail 'two-color Bar glow cannot run with adaptive accent disabled'
@@ -242,7 +230,7 @@ rg -Fq 'ValoraConfig.wallpaperFlowColorB =' "$wallpapers" \
 if rg -Fq 'Process {' "$theme"; then
   fail 'adaptive theme creates a rendering subprocess'
 fi
-rg -Fq 'readonly property string paletteScriptPath:' "$wallpapers" \
+rg -Fq 'readonly property string matugenPaletteScriptPath:' "$wallpapers" \
   || fail 'palette helper is not invoked through the native wallpaper service'
 
 python3 - "$palette" "$defaults" <<'PY'
@@ -301,7 +289,7 @@ PY
       -f lavfi -i 'color=c=#bd4a32:size=96x54:rate=1:duration=7' \
       -c:v mpeg4 -q:v 6 "$temp_dir/warm.mp4" \
       || fail 'cannot produce sample video wallpaper'
-    video_color="$(python3 "$palette" "$temp_dir/warm.mp4")" \
+    video_color="$(XDG_CACHE_HOME="$temp_dir/cache" python3 "$palette" "$temp_dir/warm.mp4")" \
       || fail 'adaptive palette cannot sample a video directly'
     [[ "$video_color" =~ ^#[[:xdigit:]]{6}$ ]] \
       || fail "invalid video wallpaper accent: $video_color"

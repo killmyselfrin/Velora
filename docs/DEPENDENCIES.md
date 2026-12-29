@@ -50,7 +50,7 @@ Arch base utilities including Bash must be available. The [curl bootstrap](../in
 | `brightnessctl`, `ddcutil`, `hyprsunset` | Laptop backlight, external displays with DDC/CI, night light |
 | `slurp` | CLI region selection, OCR and translation. The shell's own selection overlay works without it. |
 | `cliphist`, `libqalculate` | Clipboard history and `qalc` calculations in search |
-| `python-pillow`, `imagemagick` | Thumbnails, local image colors and fallback image processing |
+| `python-pillow` | Built-in wallpaper palette, cover colors and manual still-image thumbnails |
 | `ydotool`, `fprintd` | On-screen keyboard injection and fingerprint PAM support on compatible hardware |
 | `easyeffects`, `cava` | Audio processing and the fullscreen player spectrum |
 | `pciutils`, `pacman-contrib` | GPU information via `lspci` and package checks via `checkupdates` |
@@ -75,6 +75,6 @@ Launch an application normally to stop applying the wrapper. Remove an unchanged
 
 ## Changes since the development preview
 
-The core now explicitly lists the Qt base, declarative runtime and multimedia provider, D-Bus, systemd, util-linux and fontconfig. `grim`, `wf-recorder`, `libpulse` and `ffmpeg` moved into core for the capture shortcuts. `wl-clipboard` and `xdg-user-dirs` remain in core. `cava` is a full-profile feature. `nm-connection-editor` replaces the applet dependency for editing connections. `rsync` is unnecessary with staged Python deployment. SDDM follows the login-theme choice. The six integration and development packages above have separate manifests.
+The core now explicitly lists the Qt base, declarative runtime and multimedia provider, D-Bus, systemd, util-linux and fontconfig. `grim`, `wf-recorder`, `libpulse` and `ffmpeg` moved into core for the capture shortcuts. `wl-clipboard` and `xdg-user-dirs` remain in core. `cava` is a full-profile feature. `nm-connection-editor` replaces the applet dependency for editing connections. `rsync` is unnecessary with staged Python deployment. The video picker and both color samplers reuse one FFmpeg still, so the former ImageMagick fallback is no longer installed. Existing packages are left in place. SDDM follows the login-theme choice. The six integration and development packages above have separate manifests.
 
 For NixOS and Home Manager use the [Nix guide](NIX.md). The Arch package names, pacman checks and profile repair commands apply to Arch-family deployments.

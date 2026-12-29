@@ -30,7 +30,6 @@
   slurp,
   cliphist,
   ffmpeg,
-  imagemagick,
   hyprsunset,
   wf-recorder,
   ydotool,
@@ -66,7 +65,7 @@ let
     bash coreutils findutils gnugrep gnused gawk procps util-linux systemd
     quickshell hyprland networkmanager networkmanagerapplet wireplumber pipewire pulseaudio
     bluez blueman upower polkit xdg-desktop-portal-hyprland brightnessctl ddcutil
-    grim slurp cliphist ffmpeg imagemagick hyprsunset wf-recorder ydotool
+    grim slurp cliphist ffmpeg hyprsunset wf-recorder ydotool
     easyeffects fprintd libqalculate pciutils tesseract translate-shell ripgrep
     jq libnotify wl-clipboard xdg-utils xdg-user-dirs git pythonEnv
     matugen cava dbus xdg-desktop-portal xdg-desktop-portal-gtk

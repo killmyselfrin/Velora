@@ -32,7 +32,7 @@ rg -q 'systemd\.user\.services\.valora' nix/home-module.nix || fail 'Home Manage
 for marker in \
   quickshell hyprland networkmanager networkmanagerapplet wireplumber pipewire bluez blueman upower \
   polkit xdg-desktop-portal-hyprland brightnessctl ddcutil grim slurp cliphist \
-  ffmpeg imagemagick hyprsunset wf-recorder ydotool easyeffects fprintd libqalculate pciutils \
+  ffmpeg hyprsunset wf-recorder ydotool easyeffects fprintd libqalculate pciutils \
   tesseract translate-shell ripgrep jq libnotify wl-clipboard; do
   rg -q "\\b${marker}\\b" nix/package.nix || fail "Nix runtime dependency missing: $marker"
 done

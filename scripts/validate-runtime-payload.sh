@@ -140,10 +140,8 @@ required=(
   scripts/region-ocr.sh
   scripts/region-search.sh
   scripts/screen-translate.sh
-  scripts/thumbnails/thumbgen.sh
   scripts/thumbnails/thumbgen.py
   scripts/wallpaper-palette.py
-  scripts/thumbnails/generate-thumbnails-magick.sh
   scripts/videos/record.sh
   scripts/screenshot.sh
 )

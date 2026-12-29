@@ -19,6 +19,8 @@ Scope {
         ?? Quickshell.screens[0]
     readonly property string homePath: ValoraPaths.home
     property string pendingPath: ""
+    readonly property bool invalidSelection: ValoraWallpapers.invalidVideo(pendingPath)
+    readonly property bool canApply: targetAvailable && pendingPath.length > 0 && !invalidSelection
     property string targetScreenName: ""
     readonly property var screenNames: Quickshell.screens.map(screen => String(screen.name))
     readonly property bool targetAvailable: screenNames.length > 0
@@ -39,18 +41,6 @@ Scope {
             ValoraWallpapers.stopPreview()
     }
     onPendingPathChanged: ++selectionRevision
-
-    Timer {
-        interval: 180
-        running: ValoraState.wallpaperSelectorOpen && ValoraConfig.wallpaperPickerStyle === "grid"
-            && ValoraWallpapers.videosOnly && !ValoraWallpapers.useSamples
-            && ValoraWallpapers.folderModel.count > 0
-            && !ValoraWallpapers.generatedVideoPosterUrl(String(ValoraWallpapers.folderModel.get(0, "filePath"))).length
-        onTriggered: {
-            if (!ValoraWallpapers.thumbnailGenerationRunning)
-                ValoraWallpapers.generateThumbnail("x-large")
-        }
-    }
 
     function appliedPath(): string {
         return ValoraConfig.wallpaperPathForScreen(root.targetScreenName)
@@ -107,7 +97,7 @@ Scope {
     }
 
     function previewPending(): void {
-        if (root.targetAvailable && ValoraState.wallpaperSelectorOpen && root.pendingPath.length > 0)
+        if (root.canApply && ValoraState.wallpaperSelectorOpen)
             ValoraWallpapers.startPreview(root.pendingPath, root.targetScreenName)
     }
 
@@ -134,12 +124,12 @@ Scope {
             return false
         root.pendingPath = path
         root.applyPending()
-        return true
+        return !root.invalidSelection
     }
 
     function applyPending(): void {
         const path = root.pendingPath
-        if (!root.targetAvailable || !ValoraState.wallpaperSelectorOpen || !path.length)
+        if (!root.canApply || !ValoraState.wallpaperSelectorOpen)
             return
 
         const screenName = root.targetScreenName
@@ -225,6 +215,14 @@ Scope {
             Connections {
                 target: ValoraFocusGrab
                 function onDismissed(): void { root.close() }
+            }
+
+            Connections {
+                target: root
+                function onInvalidSelectionChanged(): void {
+                    if (root.invalidSelection)
+                        panelWindow.restoreGallery()
+                }
             }
 
             function restoreGallery(): void {
@@ -966,14 +964,11 @@ Scope {
                                                 cache: false
                                             }
 
-                                            Image {
+                                            ValoraVideoPoster {
                                                 id: gridPoster
                                                 anchors.fill: parent
                                                 sourceSize: gallery.thumbnailSize
-                                                visible: cell.video
-                                                source: cell.video ? ValoraWallpapers.generatedVideoPosterUrl(cell.filePath) : ""
-                                                fillMode: Image.PreserveAspectCrop
-                                                asynchronous: true
+                                                videoPath: cell.video ? cell.filePath : ""
                                             }
 
                                             Rectangle {
@@ -1184,14 +1179,41 @@ Scope {
                                 }
                             }
 
-                            Text {
-                                visible: unavailable.running
+                            Rectangle {
+                                readonly property bool missingDecoder: ValoraWallpapers.videosOnly
+                                    && !ValoraWallpapers.useSamples && ValoraTools.ready && !ValoraTools.has("ffmpeg")
+                                visible: unavailable.running || missingDecoder || root.invalidSelection
                                 Layout.alignment: Qt.AlignHCenter
-                                text: qsTr("This file or folder is no longer available")
-                                font.family: ValoraTheme.interfaceFont
-                                font.pixelSize: ValoraTheme.typeBody
-                                color: ValoraTheme.error
-                                Accessible.role: Accessible.AlertMessage
+                                implicitWidth: Math.min(selector.width - 32, feedback.implicitWidth + 46)
+                                implicitHeight: Math.max(34, feedback.contentHeight + 12)
+                                color: ValoraTheme.backgroundElevated
+                                border.color: ValoraTheme.borderStrong
+                                radius: ValoraTheme.radiusSmall
+
+                                ValoraIcon {
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: 12
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "error"
+                                    iconSize: 17
+                                    color: ValoraTheme.error
+                                }
+                                Text {
+                                    id: feedback
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: 35
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: 11
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    wrapMode: Text.Wrap
+                                    text: unavailable.running ? qsTr("This file or folder is no longer available")
+                                        : parent.missingDecoder ? qsTr("Install ffmpeg to preview local videos")
+                                        : qsTr("Could not read the selected video")
+                                    font.family: ValoraTheme.interfaceFont
+                                    font.pixelSize: ValoraTheme.typeBody
+                                    color: ValoraTheme.text
+                                    Accessible.role: Accessible.AlertMessage
+                                }
                             }
 
                             RowLayout {
@@ -1237,7 +1259,7 @@ Scope {
                                         && ValoraWallpapers.previewPath === root.pendingPath
                                     icon: previewing ? "visibility_off" : "visibility"
                                     label: previewing ? qsTr("Stop preview") : qsTr("Preview")
-                                    enabled: root.targetAvailable && root.pendingPath.length > 0
+                                    enabled: root.canApply
                                     onTriggered: previewing ? ValoraWallpapers.stopPreview() : root.previewPending()
                                 }
 
@@ -1245,7 +1267,7 @@ Scope {
                                     icon: "check"
                                     label: qsTr("Apply")
                                     emphasized: true
-                                    enabled: root.targetAvailable && root.pendingPath.length > 0
+                                    enabled: root.canApply
                                     onTriggered: root.applyPending()
                                 }
                             }

@@ -45,32 +45,27 @@ Singleton {
     }
     property string searchQuery: ""
     property string effectiveSearchQuery: ""
-    readonly property list<string> videoExtensions: ["mp4", "webm", "mkv", "mov", "avi"]
+    readonly property list<string> videoExtensions: ["mp4", "webm", "mkv", "mov", "avi", "m4v"]
     readonly property list<string> imageExtensions: ["jpg", "jpeg", "png", "webp", "avif", "bmp", "svg"]
     property list<string> wallpapers: []
     property string previewPath: ""
     property string previewScreenName: ""
     property bool videoPreviewPaused: false
-    // Exact thumbnail locations reported by the existing Python generator.
-    // Keep only video posters in memory; their URI may differ from an
-    // independently calculated QML hash when browsing a symlinked folder.
+    // Poster paths come from the decoder. A symlink can have a different
+    // canonical URI, so consumers never reconstruct a cache filename.
     property var generatedVideoPosters: ({})
+    readonly property var appliedVideos: [ValoraConfig.wallpaperPath, ...Object.values(ValoraConfig.wallpaperMonitors)]
+        .filter(path => root.isVideo(path))
+    onAppliedVideosChanged: Qt.callLater(root.refreshAppliedVideos)
 
     property list<url> folderHistory: []
     property int currentFolderHistoryIndex: -1
     property bool historyNavigationLock: false
 
-    readonly property string thumbgenScriptPath: Quickshell.shellPath("scripts/thumbnails/thumbgen.sh")
-    readonly property string magickThumbnailScriptPath: Quickshell.shellPath("scripts/thumbnails/generate-thumbnails-magick.sh")
-    readonly property string paletteScriptPath: Quickshell.shellPath("scripts/wallpaper-palette.py")
     readonly property string matugenPaletteScriptPath: Quickshell.shellPath("scripts/matugen-palette.py")
     property string paletteProbePath: ""
-    readonly property bool thumbnailGenerationRunning: thumbnailProcess.running
-    property real thumbnailGenerationProgress: 0
-
     signal unavailable()
-    signal thumbnailGenerated(directory: string)
-    signal thumbnailGeneratedFile(filePath: string)
+    signal posterAvailable(path: string)
 
     // Load titles once, on the first visit to the picker. Personal files keep
     // their original names even when they share a basename with a bundled file.
@@ -107,31 +102,62 @@ Singleton {
         return root.videoExtensions.some(extension => clean.endsWith("." + extension))
     }
 
-    function generatedVideoPosterUrl(path: string): string {
-        const bundled = ValoraPaths.join(ValoraPaths.bundledWallpaperDirectory, "motion")
-        const clean = ValoraPaths.cleanPath(path)
-        if (clean === bundled + "/Aurora.mp4" || clean === bundled + "/Ember.mp4")
-            return ValoraPaths.fileUrl(clean.slice(0, -4) + ".jpg")
-        const stored = root.generatedVideoPosters[ValoraPaths.cleanPath(path)] ?? ""
-        return ValoraPaths.fileUrl(stored)
+    function bundledPoster(path: string): string {
+        const motion = ValoraPaths.join(ValoraPaths.bundledWallpaperDirectory, "motion")
+        return path === motion + "/Aurora.mp4" || path === motion + "/Ember.mp4"
+            ? path.slice(0, -4) + ".jpg" : ""
     }
 
-    function rememberVideoPoster(path: string, location: string): void {
+    function generatedVideoPosterUrl(path: string): string {
         const key = ValoraPaths.cleanPath(path)
-        const file = ValoraPaths.cleanPath(location)
-        if (!root.isVideo(key) || !file.length || root.generatedVideoPosters[key] === file)
+        return ValoraPaths.fileUrl(root.bundledPoster(key) || root.generatedVideoPosters[key] || "")
+    }
+
+    function requestVideoPoster(path: string): void {
+        const key = ValoraPaths.cleanPath(path)
+        if (!key.startsWith("/") || !root.isVideo(key) || root.bundledPoster(key)
+                || posterProcess.batch.includes(key) || posterProcess.pending.includes(key))
             return
-        // Publish a new object to trigger Qt bindings for existing delegates.
+        if (posterProcess.selection?.path === key || root.appliedVideos.includes(key))
+            posterProcess.pending.unshift(key)
+        else
+            posterProcess.pending.push(key)
+        Qt.callLater(posterProcess.drain)
+    }
+
+    function releaseVideoPoster(path: string): void {
+        const index = posterProcess.pending.indexOf(path)
+        if (index >= 0 && !root.appliedVideos.includes(path) && posterProcess.selection?.path !== path)
+            posterProcess.pending.splice(index, 1)
+    }
+
+    function refreshAppliedVideos(): void {
+        if (ValoraConfig.ready)
+            root.appliedVideos.forEach(path => root.requestVideoPoster(path))
+    }
+
+    function invalidVideo(path: string): bool {
+        return root.generatedVideoPosters[ValoraPaths.cleanPath(path)] === null
+    }
+
+    function rememberVideoPoster(key: string, file): void {
+        if (root.generatedVideoPosters[key] === file)
+            return
         const updated = Object.assign({}, root.generatedVideoPosters)
         updated[key] = file
+        const transient = Object.keys(updated).filter(path => !root.appliedVideos.includes(path))
+        if (transient.length > 128)
+            delete updated[transient[0]]
         root.generatedVideoPosters = updated
-        if (key === ValoraConfig.wallpaperPath && (ValoraConfig.wallpaperAdaptiveTheme || ValoraConfig.barChromaticFlow))
-            root.queueWallpaperPalette()
+        if (file)
+            root.posterAvailable(key)
+        else if (file === null && root.previewPath === key)
+            root.stopPreview()
     }
 
     function startPreview(path: string, screenName): void {
         const clean = ValoraPaths.cleanPath(path)
-        if (clean.length > 0) {
+        if (clean.length > 0 && !root.invalidVideo(clean)) {
             if (root.previewPath !== clean)
                 root.videoPreviewPaused = false
             root.previewScreenName = String(screenName ?? "")
@@ -157,8 +183,21 @@ Singleton {
 
     function select(filePath: string, onFileSelected = null): void {
         const clean = ValoraPaths.cleanPath(filePath)
-        if (clean.length)
-            fileProbe.check(clean, onFileSelected)
+        posterProcess.selection = null
+        if (!clean.startsWith("/")) {
+            root.unavailable()
+            return
+        }
+        const commit = onFileSelected ?? (path => root.apply(path))
+        fileProbe.check(clean, path => {
+            if (!root.isVideo(path) || root.bundledPoster(path)) {
+                commit(path)
+                return
+            }
+            // Also validate native-dialog and IPC selections that have no tile.
+            posterProcess.selection = { path, callback: commit }
+            root.requestVideoPoster(path)
+        })
     }
 
     function isFavorite(path: string): bool {
@@ -247,21 +286,6 @@ Singleton {
         imageFiles.folder = root.folderHistory[root.currentFolderHistoryIndex]
     }
 
-    function generateThumbnail(size: string): void {
-        if (!["normal", "large", "x-large", "xx-large"].includes(size))
-            throw new Error("Invalid thumbnail size")
-        if (root.effectiveDirectory.length === 0)
-            return
-
-        thumbnailProcess.directory = root.effectiveDirectory
-        root.thumbnailGenerationProgress = 0
-        thumbnailProcess.command = [
-            "bash", "-c",
-            `bash \"${root.thumbgenScriptPath}\" --size ${size} --machine_progress -d \"${root.effectiveDirectory}\" || \"${root.magickThumbnailScriptPath}\" --size ${size} -d \"${root.effectiveDirectory}\"`
-        ]
-        thumbnailProcess.running = true
-    }
-
     onSearchQueryChanged: {
         // FolderListModel can rescan a large directory when its nameFilters
         // change. Collapse a typing burst into one filter update instead of
@@ -335,7 +359,6 @@ Singleton {
     PathProbe {
         id: fileProbe
         flag: "-f"
-        onValid: path => root.apply(path)
     }
 
     FolderListModel {
@@ -391,9 +414,7 @@ Singleton {
             paletteDebounce.stop()
             return
         }
-        // Extract one representative frame directly from a video when its
-        // poster has not been requested by the picker. This also works at
-        // login and for wallpapers applied by another entry point.
+        // The palette adapter uses the same cached video frame as the picker.
         root.paletteProbePath = root.paletteSource
         if (root.paletteProbePath.length > 0) {
             paletteDebounce.restart()
@@ -462,49 +483,67 @@ Singleton {
         }
     }
 
-    Connections {
-        target: ValoraConfig
-        function onWallpaperPaletteProviderChanged(): void {
-            if (ValoraConfig.ready)
-                root.queueWallpaperPalette()
-        }
-        function onWallpaperAdaptiveThemeChanged(): void {
-            if (ValoraConfig.ready)
-                root.queueWallpaperPalette()
-        }
-    }
-
+    // One sequential decoder. Bound each invocation even if the user scrolls
+    // through hundreds of videos or closes the picker during the first batch.
     Process {
-        id: thumbnailProcess
-        property string directory: ""
+        id: posterProcess
+        property var pending: []
+        property var batch: []
+        property var selection: null
+
+        function complete(path: string, poster: string, invalid: bool): void {
+            root.rememberVideoPoster(path, invalid ? null : poster)
+            if (selection?.path !== path)
+                return
+            const callback = selection.callback
+            selection = null
+            // A missing CLI or unwritable cache need not prevent Qt playback.
+            if (!invalid)
+                callback(path)
+        }
+
+        function drain(): void {
+            if (running || batch.length || !pending.length)
+                return
+            batch = pending.splice(0, 4)
+            command = ["python3", "-E", Quickshell.shellPath("scripts/thumbnails/thumbgen.py"),
+                       "--posters"].concat(batch)
+            running = true
+        }
 
         stdout: SplitParser {
             onRead: data => {
-                let match = data.match(/PROGRESS (\d+)\/(\d+)/)
-                if (match) {
-                    const completed = Number(match[1])
-                    const total = Number(match[2])
-                    root.thumbnailGenerationProgress = total > 0 ? completed / total : 0
+                try {
+                    const result = JSON.parse(data)
+                    const index = posterProcess.batch.indexOf(result.source)
+                    if (index < 0 || typeof result.poster !== "string")
+                        return
+                    posterProcess.batch.splice(index, 1)
+                    posterProcess.complete(result.source, result.poster, result.invalid === true)
+                } catch (error) {
+                    console.warn("[Valora] Invalid wallpaper poster response")
                 }
-                match = data.match(/FILE (.+)/)
-                if (match)
-                    root.thumbnailGeneratedFile(match[1])
-                match = data.match(/^THUMBNAIL ([^\t]+)\t([^\r\n]+)/)
-                if (match)
-                    root.rememberVideoPoster(match[1], match[2])
             }
         }
 
-        onExited: (exitCode, exitStatus) => root.thumbnailGenerated(thumbnailProcess.directory)
+        onExited: {
+            for (const path of batch)
+                posterProcess.complete(path, "", false)
+            batch = []
+            Qt.callLater(posterProcess.drain)
+        }
     }
 
     Connections {
         target: ValoraConfig
-        function onWallpaperPathChanged(): void {
+        function onWallpaperPaletteProviderChanged(): void { root.queueWallpaperPalette() }
+        function onWallpaperAdaptiveThemeChanged(): void { root.queueWallpaperPalette() }
+        function onWallpaperPathChanged(): void { root.queueWallpaperPalette() }
+        function onBarChromaticFlowChanged(): void { root.queueWallpaperPalette() }
+        function onReadyChanged(): void {
+            root.refreshAppliedVideos()
             root.queueWallpaperPalette()
         }
-        function onBarChromaticFlowChanged(): void { root.queueWallpaperPalette() }
-        function onReadyChanged(): void { root.queueWallpaperPalette() }
         function onWallpaperDirectoryChanged(): void {
             const configured = ValoraConfig.wallpaperDirectory
             if (configured.length > 0 && ValoraPaths.cleanPath(imageFiles.folder.toString()) !== configured)
@@ -523,6 +562,7 @@ Singleton {
         root.folderHistory = [imageFiles.folder]
         root.currentFolderHistoryIndex = 0
         root.rebuildWallpaperList()
+        root.refreshAppliedVideos()
         if (ValoraConfig.ready)
             root.queueWallpaperPalette()
     }

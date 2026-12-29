@@ -19,7 +19,7 @@ def section(start, end):
     return dedent(source[offset:source.index(end, offset)])
 
 
-state = section("    property string pendingPath:", "\n    Timer {")
+state = section("    property string pendingPath:", "\n    function appliedPath(")
 handlers = section("    function appliedPath(", "\n    Loader {")
 timer = section("                                    Timer {\n                                        id: previewDelay",
                 "                                    ScrollBar.vertical:")
@@ -65,6 +65,7 @@ Item {
         property var finish
         property bool videosOnly: false
         property int globalRandom: 0
+        function invalidVideo(path) { return path === "damaged.mp4" }
         function stopPreview() { preview = "" }
         function startPreview(path, name) { preview = name + "/" + path }
         function select(path, done) { finish = () => done(path) }
@@ -124,6 +125,11 @@ Item {
         previewDelay.stop()
         previewDelay.triggered()
         if (walls.preview) return "thumbnail behind a popup"
+        const prior = walls.finish
+        selectPath("damaged.mp4", false)
+        applyPending()
+        if (canApply || walls.preview || walls.finish !== prior || !shell.wallpaperSelectorOpen)
+            return "invalid video accepted"
         choosingOption = false
         pendingPath = "mist"
         applyPending()

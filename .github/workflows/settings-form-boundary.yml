@@ -4,6 +4,8 @@ on:
   push:
     paths: &settings_paths
       - 'modules/valora/**'
+      - 'scripts/thumbnails/*.py'
+      - 'scripts/*-palette.py'
       - 'scripts/screenshot.sh'
       - 'scripts/videos/record.sh'
       - 'scripts/prune-runtime.sh'
@@ -40,7 +42,7 @@ jobs:
       - name: Install Qt runtime libraries
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libfontconfig1 fonts-dejavu-core
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libfontconfig1 fonts-dejavu-core ffmpeg
 
       - name: Exercise localized routes, motion and layout in offscreen Qt
         run: |
@@ -61,6 +63,7 @@ jobs:
           python tests/test-polkit-ui.py
           python tests/test-wallpaper-target.py
           python tests/test-wallpaper-hero.py
+          python tests/test-video-posters.py
           python tests/test-vela.py
           python tests/test-system-panel.py
           python tests/test-bar-viewport.py

@@ -319,7 +319,7 @@ assert {"pw-mon": "pipewire", "notify-send": "libnotify"}.items() <= tools["REQU
 assert {
     "bluetoothctl": "bluez-utils", "blueman-manager": "blueman", "nm-connection-editor": "nm-connection-editor",
     "brightnessctl": "brightnessctl", "ddcutil": "ddcutil", "hyprsunset": "hyprsunset", "cliphist": "cliphist",
-    "magick": "imagemagick", "tesseract": "tesseract", "trans": "translate-shell", "ydotool": "ydotool",
+    "tesseract": "tesseract", "trans": "translate-shell", "ydotool": "ydotool",
     "ydotoold": "ydotool", "qalc": "libqalculate", "easyeffects": "easyeffects",
     "fprintd-list": "fprintd", "cava": "cava",
 }.items() <= tools["FEATURES"].items()
