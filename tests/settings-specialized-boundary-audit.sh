@@ -17,16 +17,13 @@ for file in "$backup" "$language"; do
 done
 
 for contract in \
-  'readonly property bool compactLayout:' \
-  'FileDialog[[:space:]]*\{' \
-  'ValoraBackup\.exportBackup\(selectedFile\)' \
-  'ValoraBackup\.restoreBackup\(root\.selectedRestorePath\)' \
-  'columns:[[:space:]]*root\.compactLayout \? 1 : 2' \
-  'showStateRail:[[:space:]]*true' \
-  'stateRailColor:[[:space:]]*root\.statusColor' \
-  'ValoraDivider[[:space:]]*\{' \
-  'surfaceRadius:[[:space:]]*ValoraTheme\.radiusLarge' \
-  'surfaceRadius:[[:space:]]*ValoraTheme\.radiusSmall'; do
+  'component ProfileDialog: FileDialog' \
+  'ValoraSettingsRouter\.showDialog\(exportDialog\)' \
+  'ValoraSettingsRouter\.showDialog\(restoreDialog\)' \
+  'ValoraBackup\.start\(saving \? "export" : "inspect", selectedFile\)' \
+  'ValoraBackup\.start\("restore", ValoraBackup\.lastPath\)' \
+  'ValoraBackup\.canRestore' 'ValoraSettingsSummary' 'ValoraSettingsAction' \
+  'ValoraTheme\.settingsWidth\(root\.width\)' 'ValoraBackup\.ready'; do
   grep -Eq "$contract" "$backup" || fail "Backup Settings lost contract: $contract"
 done
 

@@ -5,12 +5,14 @@ on:
     branches: [main]
     paths:
       - 'scripts/valora-backup.py'
+      - 'tests/test-backup.py'
       - 'modules/valora/services/ValoraBackup.qml'
       - 'modules/valora/ValoraBackupSettings.qml'
       - '.github/workflows/backup-audit.yml'
   pull_request:
     paths:
       - 'scripts/valora-backup.py'
+      - 'tests/test-backup.py'
       - 'modules/valora/services/ValoraBackup.qml'
       - 'modules/valora/ValoraBackupSettings.qml'
       - '.github/workflows/backup-audit.yml'
@@ -30,90 +32,4 @@ jobs:
         run: python3 -m py_compile scripts/valora-backup.py
 
       - name: Exercise portable export and restore
-        shell: bash
-        run: |
-          set -euo pipefail
-          export HOME="$RUNNER_TEMP/valora-home"
-          export XDG_CONFIG_HOME="$HOME/.config"
-          export XDG_STATE_HOME="$HOME/.local/state"
-          export XDG_DATA_HOME="$HOME/.local/share"
-          mkdir -p "$XDG_CONFIG_HOME/valora" "$HOME/Pictures" "$HOME/Downloads"
-
-          printf 'wallpaper-bytes' > "$HOME/Pictures/current-wallpaper.png"
-          printf 'avatar-bytes' > "$HOME/Pictures/avatar.png"
-
-          cat > "$XDG_CONFIG_HOME/valora/native.json" <<EOF
-          {
-            "schemaVersion": 12,
-            "wallpaper": {
-              "path": "$HOME/Pictures/current-wallpaper.png",
-              "lockPath": "$HOME/Pictures/current-wallpaper.png",
-              "directory": "$HOME/Pictures"
-            },
-            "profile": {
-              "avatarPath": "$HOME/Pictures/avatar.png"
-            },
-            "keybinds": {
-              "launcher": "SUPER + R"
-            },
-            "style": {
-              "accentMode": "custom",
-              "customAccent": "#657987"
-            }
-          }
-          EOF
-
-          cat > "$XDG_CONFIG_HOME/valora/monitors.json" <<'EOF'
-          {
-            "schemaVersion": 1,
-            "monitors": {
-              "DP-1": {
-                "name": "DP-1",
-                "mode": "1920x1080@144.00",
-                "position": "0x0",
-                "scale": 1,
-                "transform": 0,
-                "vrr": 1,
-                "bitdepth": 8
-              }
-            }
-          }
-          EOF
-
-          python3 scripts/valora-backup.py export --output "$HOME/Downloads/test"
-          test -f "$HOME/Downloads/test.valora-backup"
-          python3 scripts/valora-backup.py inspect --input "$HOME/Downloads/test.valora-backup" >/dev/null
-
-          python3 - <<'PY'
-          import json
-          import os
-          import pathlib
-          config = pathlib.Path(os.environ['XDG_CONFIG_HOME']) / 'valora'
-          path = config / 'native.json'
-          data = json.loads(path.read_text())
-          data['style']['customAccent'] = '#ffffff'
-          data['keybinds']['launcher'] = 'SUPER + X'
-          path.write_text(json.dumps(data))
-          (config / 'monitors.json').unlink()
-          PY
-
-          python3 scripts/valora-backup.py restore --input "$HOME/Downloads/test.valora-backup"
-
-          python3 - <<'PY'
-          import json
-          import os
-          import pathlib
-          config = pathlib.Path(os.environ['XDG_CONFIG_HOME']) / 'valora'
-          native = json.loads((config / 'native.json').read_text())
-          monitors = json.loads((config / 'monitors.json').read_text())
-          assert native['style']['customAccent'] == '#657987'
-          assert native['keybinds']['launcher'] == 'SUPER + R'
-          assert monitors['monitors']['DP-1']['vrr'] == 1
-          wallpaper = pathlib.Path(native['wallpaper']['path'])
-          avatar = pathlib.Path(native['profile']['avatarPath'])
-          assert wallpaper.is_file() and wallpaper.read_bytes() == b'wallpaper-bytes'
-          assert avatar.is_file() and avatar.read_bytes() == b'avatar-bytes'
-          state = pathlib.Path(os.environ['XDG_STATE_HOME']) / 'valora'
-          restore_points = list((state / 'restore-points').glob('*.valora-backup'))
-          assert restore_points, 'pre-restore safety archive was not created'
-          PY
+        run: python3 tests/test-backup.py

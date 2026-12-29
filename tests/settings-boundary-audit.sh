@@ -209,7 +209,7 @@ rg -q 'ValoraLocale\.supportedLanguages' "$language" || fail 'Language page lost
 rg -q 'ValoraLocale\.language' "$language" || fail 'Language page lost selected-state binding'
 rg -q 'ValoraLocale\.setLanguage' "$language" || fail 'Language page cannot apply language'
 rg -q 'FileDialog[[:space:]]*\{' "$backup" || fail 'Backup page lost native file workflow'
-rg -q 'ValoraBackup\.(exportBackup|restoreBackup)' "$backup" || fail 'Backup page bypasses native backup service'
+rg -q 'ValoraBackup\.start\(' "$backup" || fail 'Backup page bypasses native backup service'
 
 if rg -n 'id:[[:space:]]*commandStrip|ValoraSettingsRouter\.request\("(backup|keybinds|motion|language)", ""\)' "$settings"; then
   fail 'Settings reintroduced duplicated top-chrome quick actions'
