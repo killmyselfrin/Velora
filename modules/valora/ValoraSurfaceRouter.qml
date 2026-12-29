@@ -124,6 +124,37 @@ Scope {
         }
     }
 
+    // One hold per seat, even when both Super keys are down. A change of
+    // orientation or output must not restart the delay or lose the release.
+    readonly property bool superHeld: (leftSuper.pressed || rightSuper.pressed)
+        && ValoraConfig.barShowOnSuper && !ValoraState.screenLocked && !ValoraState.authenticating
+    onSuperHeldChanged: {
+        if (root.superHeld) {
+            revealDelay.restart()
+        } else {
+            revealDelay.stop()
+            ValoraState.superDown = false
+        }
+    }
+
+    Timer {
+        id: revealDelay
+        interval: ValoraConfig.barShowOnSuperDelay
+        onTriggered: ValoraState.superDown = root.superHeld
+    }
+
+    CompositorGlobalShortcut {
+        id: leftSuper
+        name: "barRevealLeft"
+        description: "Reveal the bar while holding left Super"
+    }
+
+    CompositorGlobalShortcut {
+        id: rightSuper
+        name: "barRevealRight"
+        description: "Reveal the bar while holding right Super"
+    }
+
     CompositorGlobalShortcut {
         name: "barToggle"
         description: "Toggles the Valora bar"

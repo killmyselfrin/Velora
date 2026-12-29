@@ -74,7 +74,6 @@ ValoraControlCenterHeader 1.0 ValoraControlCenterHeader.qml
 ValoraProfileAvatar 1.0 ValoraProfileAvatar.qml
 ValoraHint 1.0 ValoraHint.qml
 ValoraControlCenterFooter 1.0 ValoraControlCenterFooter.qml
-ValoraControlCenterStatusStrip 1.0 ValoraControlCenterStatusStrip.qml
 ValoraControlCenterActionDock 1.0 ValoraControlCenterActionDock.qml
 ValoraControlCenterMediaCard 1.0 ValoraControlCenterMediaCard.qml
 ValoraQuickControls 1.0 ValoraQuickControls.qml

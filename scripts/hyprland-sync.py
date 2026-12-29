@@ -181,8 +181,18 @@ def bindings(config: dict[str, str]):
         yield combo, action, argument, description
 
 
+# Observe modifier holds without consuming the key or changing a user's
+# Super-based shortcuts. These bindings stay installed when the UI option
+# changes so enabling the bar never requires a live compositor reload.
+REVEAL_KEYS = (("Super_L", "barRevealLeft"), ("Super_R", "barRevealRight"))
+
+
 def lua_bind_lines(config: dict[str, str]) -> list[str]:
-    lines = []
+    lines = [
+        f'hl.bind("SUPER + {key}", hl.dsp.global("quickshell:{name}"), '
+        '{ non_consuming = true, transparent = true })'
+        for key, name in REVEAL_KEYS
+    ]
     for combo, action, argument, description in bindings(config):
         if action == "killactive":
             dispatcher = "hl.dsp.window.close()"
@@ -261,7 +271,7 @@ def legacy_unbind_lines(config: dict[str, str]) -> list[str]:
 
 
 def legacy_bind_lines(config: dict[str, str]) -> list[str]:
-    lines = []
+    lines = [f"bindnt = SUPER, {key}, global, quickshell:{name}" for key, name in REVEAL_KEYS]
     for combo, action, argument, _ in bindings(config):
         modifiers, key = legacy_parts(combo)
         lines.append(f"bind = {modifiers}, {key}, {action}, {argument}")

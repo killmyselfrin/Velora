@@ -10,11 +10,16 @@ import qs.modules.valora.config
 Singleton {
     id: root
 
+    function desktopEntry(value: string): var {
+        const id = String(value ?? "").trim()
+        return id ? DesktopEntries.byId(id) ?? DesktopEntries.heuristicLookup(id) ?? null : null
+    }
+
     readonly property var pinnedApps: {
         if (!ValoraConfig.launcherPinned) return []
         const pinnedIds = Array.from(ValoraConfig.dockPinnedApps ?? []).slice(0, 6)
         const entries = pinnedIds
-            .map(id => DesktopEntries.byId(String(id)) ?? DesktopEntries.heuristicLookup(String(id)))
+            .map(id => root.desktopEntry(id))
             .filter(entry => !!entry)
         return entries.length > 0 ? entries : root.applications.slice(0, 6)
     }

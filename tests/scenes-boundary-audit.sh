@@ -150,8 +150,12 @@ fi
 rg -q 'exec wf-recorder' "$RECORD_SCRIPT" \
   || fail 'native recorder no longer delegates to the validated recording script'
 
-rg -q 'ValoraSceneSwitcher[[:space:]]*\{' "$QUICK_CONTROLS" \
-  || fail 'runtime Quick Controls no longer exposes the scene switcher'
+[[ "$(rg -Fc 'ValoraSceneSwitcher {' modules/valora/ValoraControlCenter.qml)" == 1 ]] ||
+  fail 'Control Center must own a single scene switcher component'
+rg -Fq 'sourceComponent: root.sceneControls' "$QUICK_CONTROLS" ||
+  fail 'Quick Controls lost the shared scene switcher'
+rg -Fq 'active: !root.pickerOpen && !root.drawer' "$QUICK_CONTROLS" ||
+  fail 'Quick Controls still loads hidden scene controls'
 for contract in \
   'property string activationSource: "control-center"' \
   'ValoraScenes\.activate\(sceneId, root\.activationSource\)' \

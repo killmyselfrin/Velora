@@ -5,6 +5,7 @@ import tempfile
 
 from PySide6.QtCore import QCoreApplication, QUrl
 from PySide6.QtQml import QQmlEngine, QQmlComponent
+from PySide6.QtTest import QTest
 
 tests = Path(__file__).resolve().parent
 scripts = tests.parent / "scripts"
@@ -44,6 +45,13 @@ assert keys["calendar"] == "SUPER + S"
 for mode in ("legacy", "lua"):
     generate = sync[mode + "_bind_lines"]
     assert sum("quickshell:calendarToggle" in line for line in generate(keys)) == 1
+    for key, action in (("Super_L", "barRevealLeft"), ("Super_R", "barRevealRight")):
+        rows = [line for line in generate(keys) if "quickshell:" + action in line]
+        assert len(rows) == 1 and key in rows[0]
+        if mode == "legacy":
+            assert rows[0].startswith("bindnt = ")
+        else:
+            assert "non_consuming = true" in rows[0] and "transparent = true" in rows[0]
     repeated = dict(keys, app1Keys="WIN + r", app1Command="duplicate", app2Keys="SHIFT+META+s",
                     app2Command="duplicate2", app3Keys="Control + K", app3Command="unique")
     assert len(generate(repeated)) == len(generate(keys)) + 1
@@ -64,6 +72,50 @@ with tempfile.TemporaryDirectory() as test:
 
 app = QCoreApplication([])
 engine = QQmlEngine()
+# Drive the resident shortcut policy without a Wayland global-shortcuts server.
+router = (tests.parent / "modules/valora/ValoraSurfaceRouter.qml").read_text()
+hold = router[router.index("readonly property bool superHeld:"):]
+hold = hold[:hold.index("CompositorGlobalShortcut {")].replace("Timer {", "property Timer delay: Timer {")
+for owner in ("ValoraState", "ValoraConfig"):
+    hold = hold.replace(owner + ".", "root.")
+component = QQmlComponent(engine)
+component.setData(("""import QtQml
+QtObject {
+    id: root
+    property bool left: false
+    property bool right: false
+    property QtObject leftSuper: QtObject { property bool pressed: root.left }
+    property QtObject rightSuper: QtObject { property bool pressed: root.right }
+    property bool barShowOnSuper: true
+    property int barShowOnSuperDelay: 40
+    property bool screenLocked: false
+    property bool authenticating: false
+    property bool superDown: false
+""" + hold + "}").encode(), QUrl())
+assert component.isReady(), component.errorString()
+seat = component.create()
+seat.setProperty("left", True)
+assert seat.property("superHeld") and not seat.property("superDown")
+seat.setProperty("left", False)
+QTest.qWait(95)
+assert not seat.property("superDown")
+seat.setProperty("right", True)
+QTest.qWait(95)
+assert seat.property("superDown")
+seat.setProperty("left", True)
+seat.setProperty("right", False)
+assert seat.property("superDown")
+seat.setProperty("left", False)
+assert not seat.property("superDown")
+for key, blocked in (("screenLocked", True), ("authenticating", True), ("barShowOnSuper", False)):
+    seat.setProperty("left", True)
+    seat.setProperty(key, blocked)
+    QTest.qWait(95)
+    assert not seat.property("superDown")
+    seat.setProperty("left", False)
+    seat.setProperty(key, not blocked)
+print("Super hold, dual-key release, cancellation and lock gating passed")
+
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     helpers = runpy.run_path(str(tests / "test-control-radios.py"))

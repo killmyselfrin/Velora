@@ -1074,7 +1074,7 @@ Singleton {
         root.assignIfPresent(bar, "autoHide", value => root.barAutoHide = Boolean(value))
         root.assignIfPresent(bar, "autoHidePushWindows", value => root.barAutoHidePushWindows = Boolean(value))
         root.assignIfPresent(bar, "showOnSuper", value => root.barShowOnSuper = Boolean(value))
-        root.assignIfPresent(bar, "showOnSuperDelay", value => root.barShowOnSuperDelay = Math.max(0, Math.min(2000, Number(value) || 140)))
+        root.assignIfPresent(bar, "showOnSuperDelay", value => root.barShowOnSuperDelay = Math.round(root.clampNumber(value, 0, 2000, 140)))
         root.assignIfPresent(bar, "screenList", value => root.barScreenList = Array.isArray(value) ? value.map(item => String(item)) : [])
         root.assignIfPresent(bar, "showDate", value => root.barShowDate = Boolean(value))
         root.assignIfPresent(bar, "modules", value => root.barModuleLayout = root.sanitizeBarModuleLayout(value))

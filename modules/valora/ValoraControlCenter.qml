@@ -216,12 +216,18 @@ Scope {
                 }
             }
 
-            // A single content tree adapts to output changes without cloning
-            // controls or leaving off-screen, unreachable actions.
-            ValoraSceneSwitcher {
+            // The switcher moves between the dashboard, fixed footer and
+            // scrollable footer. Only the visible placement instantiates it.
+            Component {
+                id: sceneSwitcherComponent
+                ValoraSceneSwitcher { enabled: powerStrip.pending < 0 }
+            }
+
+            Loader {
                 id: sceneDock
-                visible: !root.expanded && !quickControls.pickerOpen && root.panelHeight >= 400
-                enabled: powerStrip.pending < 0
+                active: !root.expanded && !quickControls.pickerOpen && root.panelHeight >= 400
+                visible: active
+                sourceComponent: sceneSwitcherComponent
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: root.inset
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -390,6 +396,7 @@ Scope {
 
                                 ValoraQuickControls {
                                     id: quickControls
+                                    sceneControls: sceneSwitcherComponent
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: implicitHeight
                                     screen: panelWindow.screen
@@ -397,10 +404,6 @@ Scope {
                                     drawer: !root.expanded
                                     showTileLabels: root.panelHeight >= 610
                                     onPickerModeChanged: panelScroll.contentY = 0
-                                    onPasswordRequested: Qt.callLater(() => {
-                                        if (quickControls.pickerMode === "wifi")
-                                            panelScroll.contentY = Math.max(0, panelScroll.contentHeight - panelScroll.height)
-                                    })
                                 }
 
                                 Item { Layout.fillHeight: true }
@@ -480,8 +483,10 @@ Scope {
                         }
                     }
 
-                    ValoraSceneSwitcher {
-                        visible: !root.expanded && !quickControls.pickerOpen && !sceneDock.visible
+                    Loader {
+                        active: !root.expanded && !quickControls.pickerOpen && !sceneDock.active
+                        visible: active
+                        sourceComponent: sceneSwitcherComponent
                         Layout.fillWidth: true
                         Layout.preferredHeight: visible ? implicitHeight : 0
                     }

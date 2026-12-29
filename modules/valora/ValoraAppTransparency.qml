@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Quickshell
 import Quickshell.Wayland
 import qs.modules.valora.config
 import qs.modules.valora.services
@@ -20,7 +19,7 @@ Flickable {
     readonly property var rules: ValoraAppBackgrounds.rules
     readonly property var windows: ToplevelManager.toplevels.values.map(window => String(window.appId ?? ""))
         .filter(id => !!Apps.appId(id)).map(id => ({ runningId: id,
-            entry: DesktopEntries.byId(id) ?? DesktopEntries.heuristicLookup(id) }))
+            entry: ValoraSearch.desktopEntry(id) }))
     readonly property var catalog: Apps.catalog(windows, ValoraSearch.applications.map(entry => ({entry: entry})))
     readonly property var suggestions: Apps.matches(searching ? catalog
         : catalog.filter(item => item.supported && Apps.indexOf(rules, item.appId) < 0), query.text)

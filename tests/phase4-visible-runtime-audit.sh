@@ -100,11 +100,13 @@ rg -q 'function status\(\): string' modules/valora/ValoraLock.qml \
 rg -q 'PamContext[[:space:]]*\{' modules/valora/ValoraLockContext.qml \
   || fail 'native Lock lost PAM transaction'
 
+for token in 'ValoraConfig.barShowOnSuper' 'leftSuper.pressed || rightSuper.pressed' 'revealDelay.stop()' 'ValoraState.superDown = false'; do
+  rg -Fq "$token" modules/valora/ValoraSurfaceRouter.qml || fail "missing shared Super hold policy: $token"
+done
 for file in modules/valora/ValoraBar.qml modules/valora/ValoraVerticalBar.qml; do
   for symbol in \
     'monitorHasFullscreen' \
     'fullscreenSuppressed' \
-    'ValoraConfig\.barShowOnSuper' \
     'ValoraState\.superDown'; do
     rg -q "$symbol" "$file" || fail "$file lost Phase 4 bar contract: $symbol"
   done

@@ -550,7 +550,6 @@ done
 for symbol in \
   'ValoraConfig\.barAutoHide' \
   'ValoraConfig\.barAutoHidePushWindows' \
-  'ValoraConfig\.barShowOnSuper' \
   'ValoraState\.superDown' \
   'Behavior on x' \
   'ValoraConfig\.barVerticalModuleLayout' \
