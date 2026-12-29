@@ -41,7 +41,8 @@ Item {
         if (!ValoraUpdater.latestRevision)
             return qsTr("Channel · %1").arg(ValoraUpdater.channel)
         const current = ValoraUpdater.currentShortRevision.length > 0 ? ValoraUpdater.currentShortRevision : "—"
-        const latest = ValoraUpdater.latestShortRevision.length > 0 ? ValoraUpdater.latestShortRevision : "—"
+        const latest = (ValoraUpdater.latestVersion ? ValoraUpdater.latestVersion + " · " : "")
+            + (ValoraUpdater.latestShortRevision || "—")
         const checked = ValoraUpdater.lastCheckedText.length > 0
             ? qsTr(" · checked %1").arg(ValoraUpdater.lastCheckedText)
             : ""
@@ -155,7 +156,8 @@ Item {
                 id: logo
                 Layout.fillWidth: true
                 title: "Valora · " + root.version
-                detail: "Éther  /  Hyprland · Quickshell"
+                detail: "Éther  /  Hyprland · Quickshell" + (ValoraUpdater.currentShortRevision
+                    ? "  ·  " + ValoraUpdater.currentShortRevision : "")
                 artwork: Item {
                     implicitWidth: 54
                     implicitHeight: 54

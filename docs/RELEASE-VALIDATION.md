@@ -4,15 +4,18 @@ Valora's standalone source/runtime boundary is automated. A stable release still
 
 ## 1. Install the release candidate
 
-From an existing checkout:
+Download the source package and its SHA-256 file from the same candidate. Verify the checksum against the release notes before running anything. In a disposable account on a physical Hyprland machine, start from the directory containing both files.
 
 ```bash
-git checkout main
-git pull --ff-only
-./install-valora.sh --deps
-hyprctl reload
-valora restart
+sha256sum -c Valora-2.0.0-rc.1.tar.gz.sha256
+tar -xzf Valora-2.0.0-rc.1.tar.gz
+cd Valora-2.0.0-rc.1
+bash install.sh --no-login-theme
+valora version
+valora doctor all
 ```
+
+Record the revision, Quickshell/Qt versions, GPU, compositor and monitor layout. Test SDDM separately on hardware with a recovery path. For upgrades, back up the profile first and confirm that `valora rollback` restores the previous CLI and runtime.
 
 For runtime debugging, stop the user service and run Quickshell in the foreground:
 

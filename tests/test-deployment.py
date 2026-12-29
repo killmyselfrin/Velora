@@ -38,9 +38,12 @@ def fail_on(*errors):
 
 
 def exercise(home):
-    assert updater._version_key("2.0.0-dev") < updater._version_key("2.0.0-rc.1")
-    assert updater._version_key("2.0.0-rc.2") < updater._version_key("2.0.0-rc.10") < updater._version_key("2.0.0")
-    assert updater._version_key("2.0.0") < updater._version_key("2.0.1-dev")
+    assert deploy.version_key("2.0.0-dev") < deploy.version_key("2.0.0-rc.1")
+    assert deploy.version_key("2.0.0-rc.2") < deploy.version_key("2.0.0-rc.10") < deploy.version_key("2.0.0")
+    assert deploy.version_key("2.0.0") < deploy.version_key("2.0.1-dev")
+    for invalid in ("", "2-dev", "2.0.0-rc", "2.0.0-rc.0", "2.0.0-rc.01", "2.0.0-dev.1", "2.0.0\n2.0.0"):
+        with fail_on(RuntimeError):
+            updater._can_upgrade(invalid)
     config = home / "Desktop settings"
     profile = config / "valora"
     state = home / "state"
@@ -133,6 +136,25 @@ echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
         deploy.activate(work, stage, ROOT / "scripts/valora")
         (runtime / "scripts/localize-runtime.py").write_bytes(original_localizer)
     assert updater._profile() == "minimal" and updater._installed_revision() == "b" * 40
+    assert deploy.source_revision(runtime) == "b" * 40
+    original = (runtime / "VERSION").read_bytes()
+    (runtime / "VERSION").write_text("2.0.0-rc.1\n")
+    for candidate, status, available, older in [
+            ("2.0.0-dev", 0, False, True), ("2.0.0-rc.1", 0, True, False),
+            ("2.0.0-rc.2", 0, True, False), ("2.0.0", 0, True, False), ("preview", 1, False, False)]:
+        with patch.object(updater, "_latest_revision", return_value="c" * 40), \
+                patch.object(updater, "_channel_version", return_value=candidate), \
+                patch.object(updater, "_emit") as output:
+            assert updater.check() == status
+            result = output.call_args.args[0]
+            assert result["ok"] == (status == 0)
+            if result["ok"]:
+                assert (result["available"], result["older"], result["latest_version"]) == (available, older, candidate)
+    with patch.object(updater, "_latest_revision", return_value="b" * 40), \
+            patch.object(updater, "_channel_version") as lookup, patch.object(updater, "_emit") as output:
+        assert updater.check() == 0 and not output.call_args.args[0]["available"]
+        lookup.assert_not_called()
+    (runtime / "VERSION").write_bytes(original)
     assert "old command" not in cli.read_text() and (home / "running").exists()
     assert deploy.is_recovery(deploy.recovery_path())
     upgraded = json.loads(native.read_text())
@@ -158,11 +180,11 @@ echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
     assert (home / "running").exists() and native.read_text() == "{bad json"
     native.write_bytes(data)
     with patch.object(updater, "_run", return_value=subprocess.CompletedProcess([], 0, "grim\nwf-recorder\n")) as run:
-        assert updater._missing_dependencies(ROOT) == ["grim", "wf-recorder"]
+        assert updater._missing_dependencies(ROOT, updater._profile()) == ["grim", "wf-recorder"]
         assert "--full" in run.call_args.args[0]
     with patch.object(updater, "_run", return_value=subprocess.CompletedProcess([], 0, "--overwrite\n")):
         with fail_on(RuntimeError):
-            updater._missing_dependencies(ROOT)
+            updater._missing_dependencies(ROOT, updater._profile())
     with patch.object(updater, "_latest_revision", return_value="b" * 40), patch.object(updater, "_download_archive") as download:
         assert updater.apply("c" * 40) == 1 and not download.called
     with patch.object(updater.shutil, "which", side_effect=lambda command: "/usr/bin/" + command), \

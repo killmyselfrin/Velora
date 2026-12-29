@@ -1,9 +1,6 @@
 # Valora roadmap — stabilization and design polish
 
-This document tracks stabilization and product work for the current `2.0.0-dev`
-development line. `VERSION` is authoritative; see [CHANGELOG](CHANGELOG.md)
-for the committed feature history. The development build is not a validated
-stable release.
+Éther `2.0.0-rc.1` is the current release candidate. [VERSION](../VERSION) identifies the source package. [CHANGELOG](CHANGELOG.md) covers the changes. The physical checks below remain open until a matching [validation report](RELEASE-VALIDATION.md) is available.
 
 ## P0 — Make daily use predictable
 

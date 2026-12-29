@@ -60,12 +60,47 @@ esac
 
     core = packages("required")
     features = packages("features")
+    guide = (ROOT / "docs/DEPENDENCIES.md").read_text()
+    for profile in ("required", "features", "appearance", "effects", "development"):
+        manifest = (ROOT / f"install/arch/{profile}.txt").read_text()
+        for line in manifest.splitlines():
+            for provider in line.split("#")[0].strip().split("|"):
+                if provider:
+                    assert f"`{provider}`" in guide, provider
     assert set(PROBES["REQUIRED"].values()) <= set(core)
     assert set(PROBES["FEATURES"].values()) <= set(features)
     assert not PROBES["FEATURES"].keys() & PROBES["REQUIRED"].keys()
     capture = list(dict.fromkeys(pkg for _, pkg, _ in TOOLS))
     assert set(capture) <= set(core + features)
     assert set(capture) - set(core) == {"slurp"}
+    assert invoke("--profile") == ["full"]
+    marker = tmp / "DEPENDENCY_PROFILE"
+    marker.write_text("minimal\n")
+    assert invoke("--profile") == ["minimal"]
+    assert invoke("--print") == core
+    assert invoke("--full", "--print") == core + features
+    marker.write_text("custom\n")
+    invoke("--profile", expected=1)
+    assert invoke("--minimal", "--profile") == ["minimal"]
+    marker.unlink()
+    runtime = tmp / "config/quickshell/valora"
+    runtime.mkdir(parents=True)
+    for entry in ("guided", "direct"):
+        def plan(*args):
+            return subprocess.check_output(["bash", "-ec",
+                'ROOT=$1; source "$ROOT/install/options.sh"; shift; valora_setup_options "$@"; '
+                'valora_activation_options; printf "%s\\n" "${activation_args[@]}"',
+                "bash", ROOT, entry, *args], env=dict(env, XDG_CONFIG_HOME=str(tmp / "config")), text=True).splitlines()
+        assert plan() == ["--no-deps", "--full", "--login-theme"]
+        assert plan("--minimal") == ["--no-deps", "--minimal", "--no-login-theme"]
+        (runtime / "shell.qml").touch()
+        assert plan() == ["--no-deps", "--full", "--no-login-theme"]
+        (runtime / "DEPENDENCY_PROFILE").write_text("minimal\n")
+        assert plan() == ["--no-deps", "--minimal", "--no-login-theme"]
+        assert plan("--full") == ["--no-deps", "--full", "--no-login-theme"]
+        assert plan("--login-theme", "--no-start") == ["--no-deps", "--minimal", "--login-theme", "--no-start"]
+        (runtime / "shell.qml").unlink()
+        (runtime / "DEPENDENCY_PROFILE").unlink()
     assert invoke("--minimal", "--print") == core
     assert invoke("--capture", "--missing") == capture
     assert invoke("--full", "--missing") == core + features
@@ -123,5 +158,20 @@ esac
     assert "[!!] nmcli" in report("--doctor", "minimal", expected=1)
     pkgbuild = subprocess.check_output(["bash", "-c",
         'source "$1"; printf "%s\\n" "${depends[@]}"', "bash", ROOT / "install/aur/PKGBUILD"], text=True)
-    assert set(core) <= set(pkgbuild.splitlines())
+    assert set(core) | {"bash"} == set(pkgbuild.splitlines())
+    optional = subprocess.check_output(["bash", "-c",
+        'source "$1"; printf "%s\\n" "${optdepends[@]%%:*}"', "bash", ROOT / "install/aur/PKGBUILD"], text=True)
+    assert set(optional.splitlines()) == set(features + packages("effects") + packages("appearance") + ["fish", "sddm"])
+    assert not set(packages("development")) & set(core + optional.splitlines())
+
+    # VCS packages must keep the RC number and distinguish it from both
+    # development snapshots and a final release on the same revision.
+    source = tmp / "Valora"
+    source.mkdir()
+    save(commands / "git", '#!/bin/sh\ncase "$1" in rev-list) echo 42 ;; rev-parse) echo aaaaaaa ;; *) exit 2 ;; esac\n')
+    for suffix, phase in [("-dev", "dev"), ("-rc.2", "rc2"), ("-rc.10", "rc10"), ("", "stable")]:
+        (source / "VERSION").write_text(f"2.0.0{suffix}\n")
+        result = subprocess.check_output(["bash", "-c", 'source "$1"; pkgver', "bash", ROOT / "install/aur/PKGBUILD"],
+                                         text=True, env=dict(env, srcdir=temp))
+        assert result == f"2.0.0.r42.{phase}.gaaaaaaa"
 print("Arch profiles, providers, GPU guard, command diagnostics and package repair passed.")

@@ -7,6 +7,9 @@ on:
       - 'install.sh'
       - 'install-online.sh'
       - 'install/install-valora.sh'
+      - 'install/options.sh'
+      - 'docs/DEPENDENCIES.md'
+      - 'VERSION'
       - 'install/bootstrap.sh'
       - 'install/menu.py'
       - 'scripts/uninstall.py'
@@ -35,6 +38,9 @@ on:
       - 'install.sh'
       - 'install-online.sh'
       - 'install/install-valora.sh'
+      - 'install/options.sh'
+      - 'docs/DEPENDENCIES.md'
+      - 'VERSION'
       - 'install/bootstrap.sh'
       - 'install/menu.py'
       - 'scripts/uninstall.py'
@@ -79,6 +85,7 @@ jobs:
           bash -n install-online.sh
           bash -n install-valora.sh
           bash -n install/install-valora.sh
+          bash -n install/options.sh
           bash -n scripts/hyprland-config-mode.sh
           bash -n tests/test-hyprland-config-mode.sh
 

@@ -22,7 +22,7 @@ MARKER = "Valora runtime recovery v1\n"
 
 
 def config_home():
-    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
 
 
 def runtime_path():
@@ -92,8 +92,19 @@ def transaction():
         os.close(fd)
 
 
+def version_key(version):
+    """Order development, numbered candidates and final releases numerically."""
+    match = re.fullmatch(r"([0-9]+)\.([0-9]+)\.([0-9]+)(?:-(dev|rc\.([1-9][0-9]*)))?", version.strip())
+    if not match:
+        raise RuntimeError("Unsupported Valora VERSION")
+    major, minor, patch, label, build = match.groups()
+    phase = 2 if label is None else 0 if label == "dev" else 1
+    return int(major), int(minor), int(patch), phase, int(build or 0)
+
+
 def build(source, work, revision="", profile="full"):
     """Build on the destination filesystem. Do not migrate a running profile."""
+    version_key((source / "VERSION").read_text(encoding="ascii"))
     if revision and not re.fullmatch(r"[a-f0-9]{40}", revision):
         raise ValueError("Invalid source revision")
     if profile not in ("full", "minimal"):
@@ -244,12 +255,16 @@ def rollback():
     print("Restored the previous Valora runtime and CLI. Automatic updates are paused.")
 
 
-def install(source, profile, options):
-    revision = ""
+def source_revision(source):
+    """Use the same identity in a checkout, a release archive and the installer."""
     if (source / ".git").exists():
-        revision = subprocess.check_output(["git", "-C", source, "rev-parse", "HEAD"], text=True).strip()
-    elif (source / "REVISION").is_file():
-        revision = (source / "REVISION").read_text().strip()
+        return subprocess.check_output(["git", "-C", source, "rev-parse", "HEAD"], text=True).strip()
+    marker = source / "REVISION"
+    return marker.read_text(encoding="ascii").strip() if marker.is_file() else ""
+
+
+def install(source, profile, options):
+    revision = source_revision(source)
     with transaction() as work:
         stage = build(source, work, revision, profile)
         def configure():
@@ -257,7 +272,9 @@ def install(source, profile, options):
                            env={**os.environ, "VALORA_SETUP_PHASE": "configure"}, check=True)
         start = "--no-start" not in options and bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"))
         activate(work, stage, source / "scripts/valora", configure=configure, start=start)
-    print(f"[Valora] Installed {(source / 'VERSION').read_text().strip()}.")
+    version = (source / "VERSION").read_text().strip()
+    display = f"{version} ({revision[:7]})" if revision else version
+    print(f"[Valora] Installed {display}.")
     if recovery_path().exists():
         print("[Valora] Restore the previous version with: valora rollback")
 

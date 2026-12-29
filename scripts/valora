@@ -221,17 +221,18 @@ print_version() {
     revision=$(git -C "$base" rev-parse HEAD 2>/dev/null || true)
   fi
   printf 'Valora %s' "$version"
-  if [[ "$revision" =~ ^[0-9a-f]{40}$ ]]; then printf ' (%s)' "${revision:0:8}"; fi
+  if [[ "$revision" =~ ^[0-9a-f]{40}$ ]]; then printf ' (%s)' "${revision:0:7}"; fi
   printf '\n'
 }
 
 print_dependency_report() {
   local failures=0
   local installer=""
-  local profile=full
-  if [[ -f "$RUNTIME/DEPENDENCY_PROFILE" && $(<"$RUNTIME/DEPENDENCY_PROFILE") == minimal ]]; then profile=minimal; fi
+  local profile
+  installer="$(find_script install-deps.sh)" || return 1
+  profile="$(VALORA_RUNTIME="$RUNTIME" bash "$installer" --profile)" || return 1
 
-  if installer="$(find_script install-deps.sh)" && command -v pacman >/dev/null 2>&1; then
+  if command -v pacman >/dev/null 2>&1; then
     echo 'Valora package manifest'
     bash "$installer" "--$profile" --check || failures=$((failures + 1))
     echo
@@ -440,7 +441,7 @@ case "${1:-help}" in
   deps)
     shift
     installer="$(find_script install-deps.sh)" || exit 1
-    exec bash "$installer" "$@"
+    exec env VALORA_RUNTIME="$RUNTIME" bash "$installer" "$@"
     ;;
   themed)
     shift

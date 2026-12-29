@@ -1,5 +1,7 @@
 # Valora documentation
 
+[Arch and CachyOS package guide](DEPENDENCIES.md)
+
 [English](../README.md) · [Русский](README.ru.md) · [Changelog](CHANGELOG.md)
 
 ## Set up your desktop

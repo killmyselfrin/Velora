@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 MANIFEST_DIR="$ROOT/install/arch"
-MODE="full"
+MODE=""
 ACTION="install"
 ASSUME_YES=0
 LOGIN_THEME=0
@@ -17,7 +17,7 @@ Usage:
 
 Modes:
   --minimal   Core shell and its default shortcuts, including screen capture.
-  --full      Install required packages plus Valora desktop features (default).
+  --full      Install core and desktop features. The default follows your installed profile.
 
   --capture   Only screen capture, clipboard, selection and recording tools.
   --appearance  Optional Qt and GTK theme providers.
@@ -26,6 +26,7 @@ Modes:
   --login-theme  Include SDDM when requested by the installer.
 
 Actions:
+  --profile   Print the selected profile without querying pacman.
   --check     Report missing requirements without installing anything.
   --print     Print the currently resolved provider for each requirement.
   --missing   Print only preferred package names that are currently missing.
@@ -51,6 +52,7 @@ while (($#)); do
     --minimal) MODE="minimal" ;;
     --full|--capture|--appearance|--effects|--development) MODE="${1#--}" ;;
     --login-theme) LOGIN_THEME=1 ;;
+    --profile) ACTION="profile" ;;
     --preflight) ACTION="preflight" ;;
     --check) ACTION="check" ;;
     --print) ACTION="print" ;;
@@ -61,6 +63,19 @@ while (($#)); do
   esac
   shift
 done
+
+if [[ -z "$MODE" ]]; then
+  runtime="${VALORA_RUNTIME:-${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/valora}"
+  MODE=full
+  if [[ -f "$runtime/DEPENDENCY_PROFILE" ]]; then
+    MODE=$(<"$runtime/DEPENDENCY_PROFILE")
+    case "$MODE" in
+      minimal|full) ;;
+      *) echo '[Valora] Unknown dependency profile. Select --minimal or --full.' >&2; exit 1 ;;
+    esac
+  fi
+fi
+if [[ "$ACTION" == profile ]]; then printf '%s\n' "$MODE"; exit 0; fi
 
 if [[ ${EUID:-$(id -u)} -eq 0 && "$ACTION" == "install" ]]; then
   echo '[Valora] Do not run this installer as root; sudo is requested by pacman.' >&2

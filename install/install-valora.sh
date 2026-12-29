@@ -23,11 +23,6 @@ VALORA_THEME_CATALOG="$VALORA_CONFIG/themes.json"
 PREVIOUS_VALORA_CONFIG="$VALORA_CONFIG/config.json"
 LEGACY_CONFIG_FILE="$CONFIG_HOME/illogical-impulse/config.json"
 LEGACY_HYPR_AUTOSTART="$HYPR_DIR/valora-autostart.conf"
-INSTALL_DEPS=1
-INSTALL_LOGIN_THEME=1
-START_AFTER_INSTALL=1
-MIGRATE_LEGACY=0
-DEPENDENCY_PROFILE=full
 LOGIN_THEME_STATUS="skipped"
 
 usage() {
@@ -39,13 +34,14 @@ Usage:
 
 By default this is a complete Valora desktop installation: it installs the
 Valora-owned dependency set, shell/runtime integration and the Valora SDDM
-login theme. Re-running the installer is safe and updates the same installation.
+login theme. Re-running the installer preserves your package profile and login theme.
 
 Options:
-  --deps            Install the full Valora dependency set (default; retained
-                    for backwards compatibility).
+  --deps            Install missing dependencies for this profile (default).
   --minimal         Only install and maintain the core profile.
   --no-deps         Skip automatic dependency installation for this run.
+  --full            Add desktop features. By default upgrades keep the installed profile.
+  --login-theme     Explicitly install/select the Valora SDDM theme on upgrade.
   --no-login-theme  Skip automatic Valora SDDM login-theme installation.
   --migrate-legacy  Import the directly supported subset of an existing
                     illogical-impulse config into Valora native settings.
@@ -60,23 +56,9 @@ Examples:
 EOF
 }
 
-while (($#)); do
-  case "$1" in
-    --deps) INSTALL_DEPS=1 ;;
-    --no-deps) INSTALL_DEPS=0 ;;
-    --minimal) DEPENDENCY_PROFILE=minimal; INSTALL_LOGIN_THEME=0 ;;
-    --no-login-theme) INSTALL_LOGIN_THEME=0 ;;
-    --migrate-legacy) MIGRATE_LEGACY=1 ;;
-    --no-start) START_AFTER_INSTALL=0 ;;
-    -h|--help) usage; exit 0 ;;
-    *)
-      echo "[Valora] Unknown installer option: $1" >&2
-      usage >&2
-      exit 2
-      ;;
-  esac
-  shift
-done
+# shellcheck source=install/options.sh
+source "$ROOT/install/options.sh"
+valora_setup_options direct "$@"
 
 if [[ ${EUID:-$(id -u)} -eq 0 ]]; then
   echo '[Valora] Do not run the installer as root.' >&2
@@ -89,8 +71,8 @@ if ((INSTALL_DEPS)); then
     echo '[Valora] scripts/install-deps.sh is missing.' >&2
     exit 1
   }
-  printf '[Valora] Resolving %s dependencies...\n\n' "$DEPENDENCY_PROFILE"
-  local -a deps=("--$DEPENDENCY_PROFILE")
+  printf '[Valora] Resolving %s dependencies...\n\n' "$PROFILE"
+  local -a deps=("--$PROFILE")
   ((INSTALL_LOGIN_THEME == 0)) || deps+=(--login-theme)
   bash "$ROOT/scripts/install-deps.sh" "${deps[@]}"
   printf '\n[Valora] Valora dependencies installed.\n\n'
@@ -238,12 +220,9 @@ fi
 # setup inside its transaction so a failed unit or launch restores the old pair.
 if [[ ${VALORA_SETUP_PHASE:-} != configure ]]; then
   preflight
-  options=(--no-deps)
-  ((INSTALL_LOGIN_THEME)) || options+=(--no-login-theme)
-  ((START_AFTER_INSTALL)) || options+=(--no-start)
-  ((MIGRATE_LEGACY == 0)) || options+=(--migrate-legacy)
+  valora_activation_options
   export HYPRLAND_VERSION_OUTPUT HYPRLAND_CONFIG_MODE
-  exec python3 "$ROOT/scripts/runtime_transaction.py" install "$DEPENDENCY_PROFILE" "${options[@]}"
+  exec python3 "$ROOT/scripts/runtime_transaction.py" install "$PROFILE" "${activation_args[@]}"
 fi
 [[ -f "$RUNTIME/shell.qml" && -n "$HYPRLAND_CONFIG_MODE" ]] || exit 1
 
@@ -605,7 +584,7 @@ if [[ -n "$previous_profile" ]]; then
   fi
 fi
 systemctl --user daemon-reload
-systemctl --user enable valora.service >/dev/null 2>&1 || true
+systemctl --user enable valora.service >/dev/null || systemctl --user --quiet is-enabled valora.service
 systemctl --user reset-failed valora.service >/dev/null 2>&1 || true
 
 printf 'Runtime: %s\n' "$RUNTIME"

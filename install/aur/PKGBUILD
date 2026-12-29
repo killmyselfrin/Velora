@@ -1,6 +1,6 @@
 # Build as an unprivileged user with makepkg -si. Run valora-setup afterwards.
 pkgname=valora-shell-git
-pkgver=2.0.0.r1.gfb0b198
+pkgver=2.0.0.r1.rc1
 pkgrel=1
 pkgdesc='Valora Quickshell desktop and per-user setup for Hyprland'
 arch=('any')
@@ -20,9 +20,43 @@ optdepends=(
   'adw-gtk-theme: GTK 3 light and dark application themes'
   'qt6-lottie: optional vector motion'
   'qt6-canvaspainter: experimental accelerated drawing on Qt 6.12+'
+  'bluez: Bluetooth service'
+  'bluez-utils: Bluetooth status and device commands'
+  'blueman: advanced Bluetooth settings'
+  'nm-connection-editor: connection profiles'
+  'brightnessctl: laptop backlight'
+  'ddcutil: external display brightness'
   'slurp: OCR and CLI region selection'
-  'cava: fullscreen music visualizer'
   'cliphist: clipboard search'
+  'imagemagick: image processing'
+  'hyprsunset: night light'
+  'ydotool: on-screen keyboard'
+  'easyeffects: audio effects'
+  'fprintd: fingerprint authentication on supported devices'
+  'cava: fullscreen music visualizer'
+  'libqalculate: launcher calculator'
+  'pciutils: GPU identification'
+  'pacman-contrib: available package updates'
+  'python-pillow: image previews'
+  'tesseract: OCR in screen translator'
+  'tesseract-data-eng: English OCR'
+  'tesseract-data-rus: Russian OCR'
+  'translate-shell: screen translation'
+  'inter-font: optional interface typeface'
+  'ttf-dejavu: optional interface typeface'
+  'ttf-fira-sans: optional interface typeface'
+  'ttf-ibm-plex: optional interface typeface'
+  'ttf-jetbrains-mono: optional interface typeface'
+  'ttf-lato: optional interface typeface'
+  'ttf-roboto: optional interface typeface'
+  'ttf-ubuntu-font-family: optional interface typeface'
+  'ttf-fira-code: optional interface typeface'
+  'ttf-0xproto-nerd: optional interface typeface'
+  'ttf-agave-nerd: optional interface typeface'
+  'ttf-inconsolata-go-nerd: optional interface typeface'
+  'ttf-daddytime-mono-nerd: optional interface typeface'
+  'otf-comicshanns-nerd: optional interface typeface'
+  'otf-opendyslexic-nerd: optional interface typeface'
   'fish: Nocturne terminal prompt'
   'sddm: optional login theme'
 )
@@ -31,7 +65,14 @@ sha256sums=('SKIP')
 
 pkgver() {
     cd "$srcdir/Valora" || return 1
-    printf '%s.r%s.g%s' "$(cut -d- -f1 VERSION)" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+    local version core phase count revision
+    IFS= read -r version < VERSION || return 1
+    [[ $version =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-(dev|rc\.([1-9][0-9]*)))?$ ]] || return 1
+    core=${BASH_REMATCH[1]}
+    phase=${BASH_REMATCH[3]:-stable}
+    count=$(git rev-list --count HEAD) || return 1
+    revision=$(git rev-parse --short HEAD) || return 1
+    printf '%s.r%s.%s.g%s' "$core" "$count" "${phase//./}" "$revision"
 }
 
 package() {

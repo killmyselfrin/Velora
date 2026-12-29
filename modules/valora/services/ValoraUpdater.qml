@@ -18,6 +18,7 @@ Singleton {
     property bool channelOlder: false
     property string currentRevision: ""
     property string latestRevision: ""
+    property string latestVersion: ""
     property string channel: "main"
     property string errorText: ""
     property string lastApplyError: ""
@@ -47,6 +48,7 @@ Singleton {
         root.updateAvailable = false
         root.channelOlder = false
         root.latestRevision = ""
+        root.latestVersion = ""
         root.lastCheckedText = ""
     }
 
@@ -101,6 +103,7 @@ Singleton {
             }
             root.currentRevision = String(data.current ?? "")
             root.latestRevision = String(data.latest ?? "")
+            root.latestVersion = String(data.latest_version ?? "")
             root.channelOlder = data.older
             root.updateAvailable = data.available && !data.older && root.currentRevision !== root.latestRevision
             root.lastCheckedText = Qt.formatDateTime(new Date(), "HH:mm")
@@ -116,6 +119,19 @@ Singleton {
         ensureStateDirectory.running = true
         startupCheck.start()
         periodicCheck.start()
+    }
+
+    // An unpacked checkout may have no revision marker. Reading it locally
+    // keeps the diagnostic summary useful even before the first online check.
+    FileView {
+        id: revisionFile
+        printErrors: false
+        path: Quickshell.shellPath("REVISION")
+        onLoaded: {
+            const value = revisionFile.text().trim()
+            if (/^[0-9a-f]{40}$/.test(value))
+                root.currentRevision = value
+        }
     }
 
     Process {
