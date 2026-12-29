@@ -167,7 +167,7 @@ Scope {
             screen: root.focusedScreen
             onScreenChanged: ValoraFocusGrab.remapLoadedPanel(panelWindow, "wallpaper")
             color: "transparent"
-            exclusionMode: ExclusionMode.Ignore
+            exclusionMode: ExclusionMode.Normal
             exclusiveZone: 0
             WlrLayershell.namespace: "quickshell:valora-wallpaper-selector"
             WlrLayershell.layer: WlrLayer.Overlay
@@ -308,7 +308,7 @@ Scope {
                 focus: true
 
                 width: Math.max(1, Math.min(parent.width - 32, cinematicMode ? 1400 : 1040))
-                height: Math.max(1, Math.min(parent.height - 48, cinematicMode ? 790 : 720))
+                height: Math.max(1, Math.min(parent.height - (parent.height < 630 ? 12 : 48), cinematicMode ? 790 : 720))
                 anchors.centerIn: parent
                 surfaceRadius: ValoraTheme.radiusHero
                 raised: false
@@ -373,7 +373,7 @@ Scope {
 
                     Item {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 68
+                        Layout.preferredHeight: selector.height < 540 ? 52 : 68
 
                         RowLayout {
                             anchors.fill: parent
@@ -447,6 +447,7 @@ Scope {
                             NavButton {
                                 icon: "tune"
                                 Accessible.name: qsTr("Studio")
+                                emphasized: root.studioExpanded
                                 onTriggered: root.studioExpanded = !root.studioExpanded
                             }
                             NavButton {
@@ -495,36 +496,41 @@ Scope {
                             spacing: 8
 
                             StudioChip {
-                                glyph: ValoraWallpapers.isFavorite(root.pendingPath) ? "star" : "star_border"
-                                title: qsTr("Favorite")
-                                enabled: root.pendingPath.startsWith("/")
+                                selected: ValoraWallpapers.isFavorite(root.pendingPath)
+                                icon: selected ? "star" : "star_border"
+                                label: qsTr("Favorite")
+                                enabled: root.pendingPath.startsWith("/") && !root.invalidSelection
                                 onTriggered: ValoraWallpapers.toggleFavorite(root.pendingPath)
                             }
                             StudioChip {
-                                glyph: "create_new_folder"
-                                title: qsTr("Save collection")
-                                onTriggered: ValoraWallpapers.saveCurrentCollection()
+                                selected: ValoraConfig.wallpaperCollections.some(entry =>
+                                    entry.path === ValoraWallpapers.effectiveDirectory)
+                                icon: selected ? "folder_off" : "create_new_folder"
+                                label: selected ? qsTr("Remove collection") : qsTr("Save collection")
+                                onTriggered: selected
+                                    ? ValoraWallpapers.removeCollection(ValoraWallpapers.effectiveDirectory)
+                                    : ValoraWallpapers.saveCurrentCollection()
                             }
 
                             Item { Layout.fillWidth: true }
                             PickerChoice {
                                 glyph: "timer"
                                 Accessible.name: qsTr("Change interval")
-                                Layout.preferredWidth: 120
+                                Layout.preferredWidth: 144
+                                Layout.minimumWidth: 106
                                 Layout.preferredHeight: 30
+                                readonly property var intervals: [0, 300000, 900000, 3600000]
                                 model: [qsTr("Off"), qsTr("5 min"), qsTr("15 min"), qsTr("1 hour")]
-                                currentIndex: ValoraConfig.wallpaperChangeInterval === 300000 ? 1
-                                    : ValoraConfig.wallpaperChangeInterval === 900000 ? 2
-                                    : ValoraConfig.wallpaperChangeInterval === 3600000 ? 3 : 0
-                                onActivated: index => {
-                                    const intervals = [0, 300000, 900000, 3600000]
-                                    ValoraConfig.wallpaperChangeInterval = intervals[index]
-                                }
+                                currentIndex: intervals.indexOf(ValoraConfig.wallpaperChangeInterval)
+                                displayText: currentIndex >= 0 ? currentText
+                                    : qsTr("%1 s").arg(ValoraConfig.wallpaperChangeInterval / 1000)
+                                onActivated: index => ValoraConfig.wallpaperChangeInterval = intervals[index]
                             }
                             PickerChoice {
                                 glyph: "folder"
                                 Accessible.name: qsTr("Wallpaper source")
-                                Layout.preferredWidth: 148
+                                Layout.preferredWidth: 144
+                                Layout.minimumWidth: 104
                                 Layout.preferredHeight: 30
                                 model: [qsTr("Folder"), qsTr("Favorites")]
                                 currentIndex: ValoraConfig.wallpaperAutoSource === "favorites" ? 1 : 0
@@ -550,8 +556,9 @@ Scope {
                                     model: ValoraConfig.wallpaperCollections
                                     delegate: StudioChip {
                                         required property var modelData
-                                        glyph: "folder"
-                                        title: modelData.name
+                                        icon: "folder"
+                                        removable: true
+                                        label: modelData.name
                                         onTriggered: ValoraWallpapers.setDirectory(modelData.path)
                                         onRemoveRequested: ValoraWallpapers.removeCollection(modelData.path)
                                     }
@@ -560,8 +567,9 @@ Scope {
                                     model: ValoraConfig.wallpaperFavorites
                                     delegate: StudioChip {
                                         required property string modelData
-                                        glyph: "star"
-                                        title: modelData.split("/").pop()
+                                        icon: "star"
+                                        removable: true
+                                        label: modelData.split("/").pop()
                                         onTriggered: root.selectPath(modelData, false)
                                         onRemoveRequested: ValoraWallpapers.toggleFavorite(modelData)
                                     }
@@ -677,8 +685,18 @@ Scope {
                                 Layout.preferredHeight: 34
                                 spacing: ValoraTheme.spacingSmall
 
-                                NavButton { icon: "arrow_back"; onTriggered: ValoraWallpapers.navigateBack() }
-                                NavButton { icon: "arrow_forward"; onTriggered: ValoraWallpapers.navigateForward() }
+                                NavButton {
+                                    icon: "arrow_back"
+                                    Accessible.name: qsTr("Back")
+                                    enabled: ValoraWallpapers.currentFolderHistoryIndex > 0
+                                    onTriggered: ValoraWallpapers.navigateBack()
+                                }
+                                NavButton {
+                                    icon: "arrow_forward"
+                                    Accessible.name: qsTr("Forward")
+                                    enabled: ValoraWallpapers.currentFolderHistoryIndex + 1 < ValoraWallpapers.folderHistory.length
+                                    onTriggered: ValoraWallpapers.navigateForward()
+                                }
 
                                 Rectangle {
                                     Layout.fillWidth: true
@@ -1146,35 +1164,33 @@ Scope {
                                     }
                                 }
 
-                                Column {
+                                ValoraSurface {
                                     anchors.centerIn: parent
-                                    visible: !selector.cinematicMode && ValoraWallpapers.folderModel.count === 0
-                                    spacing: ValoraTheme.spacingSmall + 1
-
-                                    ValoraSurface {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        width: 42
-                                        height: 42
-                                        surfaceRadius: ValoraTheme.radiusLarge
-                                        raised: false
-                                        showSheen: false
-                                        showInnerRim: false
-                                        idleColor: ValoraTheme.surfaceSubtle
-                                        idleBorderColor: ValoraTheme.borderFaint
-
+                                    visible: ValoraWallpapers.folderModel.count === 0
+                                    width: Math.min(parent.width, emptyLabel.implicitWidth + 56)
+                                    height: 40
+                                    solidBase: true
+                                    showSheen: false
+                                    showInnerRim: false
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 12
+                                        anchors.rightMargin: 12
+                                        spacing: 8
                                         ValoraIcon {
-                                            anchors.centerIn: parent
                                             text: "image_not_supported"
-                                            iconSize: 22
-                                            color: ValoraTheme.textFaint
+                                            iconSize: 19
+                                            color: ValoraTheme.textMuted
                                         }
-                                    }
-
-                                    Text {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        text: qsTr("No wallpapers found")
-                                        color: ValoraTheme.textMuted
-                                        font.pixelSize: ValoraTheme.typeMicro
+                                        Text {
+                                            id: emptyLabel
+                                            Layout.fillWidth: true
+                                            text: qsTr("No wallpapers found")
+                                            font.family: ValoraTheme.interfaceFont
+                                            font.pixelSize: ValoraTheme.typeBody
+                                            color: ValoraTheme.text
+                                            elide: Text.ElideRight
+                                        }
                                     }
                                 }
                             }
@@ -1316,6 +1332,7 @@ Scope {
         contentItem: RowLayout {
             spacing: ValoraTheme.spacingSmall
             ValoraIcon {
+                visible: choice.width >= 132
                 text: choice.glyph
                 iconSize: 15
                 color: choice.needsChoice ? ValoraTheme.warning : ValoraTheme.accent
@@ -1385,49 +1402,23 @@ Scope {
         }
     }
 
-    component StudioChip: ValoraSurface {
+    component StudioChip: FooterButton {
         id: chip
-        required property string glyph
-        required property string title
-        signal triggered()
+        property bool removable: false
         signal removeRequested()
-        implicitWidth: Math.min(200, chipLabel.implicitWidth + 43)
+        width: Math.min(200, implicitWidth)
+        Layout.maximumWidth: 200
         implicitHeight: 30
-        surfaceRadius: 10
-        showSheen: false
-        raised: false
-        idleColor: ValoraTheme.surfaceDeep
-        idleBorderColor: ValoraTheme.borderFaint
-
-        Row {
-            anchors.centerIn: parent
-            spacing: 6
-            ValoraIcon {
-                text: chip.glyph
-                iconSize: 14
-                color: ValoraTheme.accent
-            }
-            Text {
-                id: chipLabel
-                text: chip.title
-                textFormat: Text.PlainText
-                color: ValoraTheme.text
-                font.pixelSize: ValoraTheme.typeCaption
-                elide: Text.ElideRight
-                width: Math.min(155, implicitWidth)
-            }
+        Accessible.description: removable ? qsTr("Delete or right-click to remove") : ""
+        Keys.onDeletePressed: event => {
+            if (removable && !event.isAutoRepeat)
+                removeRequested()
+            event.accepted = removable
         }
-        MouseArea {
-            anchors.fill: parent
-            enabled: chip.enabled
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            cursorShape: Qt.PointingHandCursor
-            onClicked: mouse => {
-                if (mouse.button === Qt.RightButton)
-                    chip.removeRequested()
-                else
-                    chip.triggered()
-            }
+        TapHandler {
+            enabled: chip.removable
+            acceptedButtons: Qt.RightButton
+            onTapped: chip.removeRequested()
         }
     }
 
@@ -1435,6 +1426,7 @@ Scope {
         id: button
         signal triggered()
 
+        solidBase: true
         buttonSize: 30
         iconSize: 15
         transparentIdle: false
@@ -1455,6 +1447,7 @@ Scope {
     }
 
     component FooterButton: ValoraActionButton {
+        solidBase: true
         dense: true
         implicitHeight: 34
         idleColor: ValoraTheme.backgroundElevated

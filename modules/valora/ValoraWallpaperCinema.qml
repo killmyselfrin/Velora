@@ -38,7 +38,8 @@ Item {
     signal applyRequested()
 
     readonly property int cardWidth: root.galleryMode ? Math.max(172, Math.round(width * 0.24)) : Math.min(388, Math.max(174, Math.round(width * 0.30)))
-    readonly property int cardHeight: root.galleryMode ? Math.round(height * 0.55) : Math.max(180, Math.min(458, Math.round(height * 0.70)))
+    readonly property int cardHeight: Math.max(1, Math.min(carousel.height - 6, root.galleryMode
+        ? Math.round(height * 0.55) : Math.max(180, Math.min(458, Math.round(height * 0.70)))))
     readonly property int cardCount: carousel.count
     readonly property bool hasCurrentCard: carousel.count === 0
         || (carousel.currentItem !== null && carousel.currentItem.filePath.length > 0)
@@ -227,18 +228,14 @@ Item {
         anchors.margins: Math.max(10, Math.min(22, width * 0.035))
         spacing: 8
 
-        // A small floating glass toolbar, not a second row of decorative
-        // controls. Every arrow directly navigates the real wallpaper model.
         ValoraSurface {
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: Math.min(root.width - 28, 174)
             Layout.preferredHeight: 38
-            surfaceRadius: 16
-            raised: true
-            showSheen: true
-            idleColor: Qt.rgba(ValoraTheme.background.r,
-                ValoraTheme.background.g, ValoraTheme.background.b,
-                ValoraTheme.dark ? 0.64 : 0.84)
+            visible: carousel.count > 0 && root.height >= 170
+            surfaceRadius: ValoraTheme.radiusLarge
+            solidBase: true
+            showSheen: false
             idleBorderColor: ValoraTheme.borderStrong
 
             RowLayout {
@@ -247,30 +244,33 @@ Item {
                 anchors.rightMargin: 12
                 spacing: 9
 
-                NavigationButton {
-                    glyph: "chevron_left"
+                ValoraIconButton {
+                    icon: "chevron_left"
+                    iconSize: 20
+                    Accessible.name: qsTr("Previous wallpaper")
                     enabled: carousel.currentIndex > 0
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 32
-                    onTriggered: root.step(-1)
+                    onClicked: root.step(-1)
                 }
 
                 Item { Layout.fillWidth: true }
                 Text {
-                    text: carousel.count > 0
-                        ? qsTr("%1 / %2").arg(carousel.currentIndex + 1).arg(carousel.count)
-                        : qsTr("No images")
-                    font.pixelSize: 10
+                    text: qsTr("%1 / %2").arg(carousel.currentIndex + 1).arg(carousel.count)
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeClock
                     color: ValoraTheme.textMuted
                 }
 
-                NavigationButton {
-                    glyph: "chevron_right"
+                ValoraIconButton {
+                    icon: "chevron_right"
+                    iconSize: 20
+                    Accessible.name: qsTr("Next wallpaper")
                     enabled: carousel.currentIndex >= 0
                         && carousel.currentIndex < carousel.count - 1
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 32
-                    onTriggered: root.step(1)
+                    onClicked: root.step(1)
                 }
             }
         }
@@ -464,7 +464,8 @@ Item {
                                     text: tile.title
                                     textFormat: Text.PlainText
                                     color: "#ffffff"
-                                    font.pixelSize: 12
+                                    font.family: ValoraTheme.interfaceFont
+                                    font.pixelSize: ValoraTheme.typeClock
                                     font.weight: Font.DemiBold
                                     elide: Text.ElideMiddle
                                 }
@@ -503,56 +504,6 @@ Item {
                 }
             }
 
-            Column {
-                anchors.centerIn: parent
-                visible: carousel.count === 0
-                spacing: 8
-
-                ValoraIcon {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: "image_not_supported"
-                    iconSize: 34
-                    color: ValoraTheme.textFaint
-                }
-
-                Text {
-                    text: qsTr("No wallpapers found in this folder")
-                    color: ValoraTheme.textMuted
-                    font.pixelSize: 11
-                }
-            }
-
-        }
-    }
-
-    component NavigationButton: ValoraSurface {
-        id: nav
-        required property string glyph
-        signal triggered()
-
-        implicitWidth: 38
-        implicitHeight: 38
-        surfaceRadius: 11
-        opacity: enabled ? 1 : 0.4
-        raised: false
-        showSheen: false
-        idleColor: Qt.rgba(ValoraTheme.background.r,
-            ValoraTheme.background.g, ValoraTheme.background.b,
-            ValoraTheme.dark ? 0.60 : 0.80)
-        border.color: ValoraTheme.borderFaint
-
-        ValoraIcon {
-            anchors.centerIn: parent
-            text: nav.glyph
-            iconSize: 20
-            color: ValoraTheme.text
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            enabled: nav.enabled
-            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onClicked: nav.triggered()
         }
     }
 }

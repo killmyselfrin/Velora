@@ -145,9 +145,9 @@ Singleton {
             return
         const updated = Object.assign({}, root.generatedVideoPosters)
         updated[key] = file
-        const transient = Object.keys(updated).filter(path => !root.appliedVideos.includes(path))
-        if (transient.length > 128)
-            delete updated[transient[0]]
+        const unused = Object.keys(updated).filter(path => !root.appliedVideos.includes(path))
+        if (unused.length > 128)
+            delete updated[unused[0]]
         root.generatedVideoPosters = updated
         if (file)
             root.posterAvailable(key)
@@ -184,6 +184,8 @@ Singleton {
     function select(filePath: string, onFileSelected = null): void {
         const clean = ValoraPaths.cleanPath(filePath)
         posterProcess.selection = null
+        if (!clean.length)
+            return
         if (!clean.startsWith("/")) {
             root.unavailable()
             return

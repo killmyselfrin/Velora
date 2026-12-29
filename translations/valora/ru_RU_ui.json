@@ -1,4 +1,9 @@
 {
+  "Remove collection": "Убрать коллекцию",
+  "Next wallpaper": "Следующие обои",
+  "Previous wallpaper": "Предыдущие обои",
+  "Forward": "Вперёд",
+  "Delete or right-click to remove": "Для удаления нажмите Delete или правую кнопку мыши",
   "Install ffmpeg to preview local videos": "Для предпросмотра видео установите ffmpeg",
   "Could not read the selected video": "Не удалось прочитать выбранное видео",
   "This file or folder is no longer available": "Файл или папка больше недоступны",
