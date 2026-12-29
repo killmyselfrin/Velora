@@ -50,8 +50,8 @@ fi
 
 grep -Eq 'scripts/runtime-smoke-check\.sh' "$payload" \
   || fail 'runtime payload does not require runtime-smoke-check.sh'
-grep -Eq 'runtime-smoke-check\.sh has invalid shell syntax' "$payload" \
-  || fail 'runtime payload does not syntax-check runtime-smoke-check.sh'
+grep -Fq 'bash -n "$TARGET/$path"' "$payload" \
+  || fail 'runtime payload does not syntax-check required shell helpers'
 grep -Eq 'runtime-smoke-check\.sh' "$pruner" \
   || fail 'runtime pruner does not protect runtime-smoke-check.sh'
 grep -Eq 'runtime_smoke=' "$phase4_audit" \

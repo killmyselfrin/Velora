@@ -197,7 +197,7 @@ def activate(work, stage, command, *, configure=None, start=True):
         installed = True
         _replace(command, cli, 0o755)
         # Migrate only once the old process has stopped saving its settings.
-        subprocess.run(["bash", active / "scripts/prune-runtime.sh", active],
+        subprocess.run(["bash", active / "scripts/prune-runtime.sh", active, "--profile-only"],
                        stdout=sys.stderr, check=True)
         if configure:
             configure()

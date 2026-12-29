@@ -3,8 +3,8 @@ set -euo pipefail
 
 TARGET="${1:-}"
 
-if [[ -z "$TARGET" ]]; then
-  echo 'Usage: prune-runtime.sh <installed-valora-runtime>' >&2
+if [[ -z "$TARGET" || $# -gt 2 || ( -n "${2:-}" && "$2" != --profile-only ) ]]; then
+  echo 'Usage: prune-runtime.sh <installed-valora-runtime> [--profile-only]' >&2
   exit 2
 fi
 
@@ -49,9 +49,10 @@ NATIVE_DEFAULTS="$TARGET/defaults/native.json"
 # value (and unknown forward-compatible key) is preserved. This makes upgrades
 # deterministic and avoids waiting for an asynchronous QML save before doctor.
 if [[ -f "$NATIVE_CONFIG" && -f "$NATIVE_DEFAULTS" ]]; then
-  python3 - "$NATIVE_CONFIG" "$NATIVE_DEFAULTS" <<'PY'
+  python3 - "$NATIVE_CONFIG" "$NATIVE_DEFAULTS" "$(dirname -- "$0")/hyprland-sync.py" <<'PY'
 import json
 import pathlib
+import runpy
 import sys
 
 config_path = pathlib.Path(sys.argv[1])
@@ -91,13 +92,9 @@ previous = current.get("keybinds", {})
 if (isinstance(current_schema, int) and current_schema < 19
         and isinstance(bindings, dict) and isinstance(previous, dict)
         and not str(previous.get("regionRecord", "")).strip()):
-    def keys(combo):
-        aliases = {"WIN": "SUPER", "META": "SUPER"}
-        parts = (part.strip().upper() for part in str(combo).split("+"))
-        return {aliases.get(part, part) for part in parts if part}
-
+    normalize = runpy.run_path(sys.argv[3])["normalize_combo"]
     shortcut = defaults.get("keybinds", {}).get("regionRecord", "")
-    used = any(keys(value) == keys(shortcut) for key, value in previous.items()
+    used = any(normalize(value).casefold() == normalize(shortcut).casefold() for key, value in previous.items()
                if not key.endswith(("Name", "Command")))
     bindings["regionRecord"] = "" if used else shortcut
 
@@ -112,6 +109,10 @@ pathlib.Path(file.name).replace(config_path)
 print(f"[Valora] Upgraded native config schema v{current_schema} -> v{target_schema}.")
 PY
 fi
+
+# The deployment transaction already prepared and validated this tree with
+# an empty XDG_CONFIG_HOME. Activation may now touch the stopped user's profile.
+[[ "${2:-}" != --profile-only ]] || exit 0
 
 # Retired runtime trees from pre-standalone installs.
 rm -rf -- \

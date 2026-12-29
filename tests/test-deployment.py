@@ -123,7 +123,13 @@ echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
         assert json.loads(native.read_text()) == initial and mode.read_text().strip() == "manual"
     with deploy.transaction() as work:
         stage = deploy.build(ROOT, work, "b" * 40, "minimal")
+        # A second staging pass during activation would now fail. The installed
+        # profile must still be upgraded after the old shell has stopped.
+        localizer = stage / "scripts/localize-runtime.py"
+        original_localizer = localizer.read_bytes()
+        localizer.write_text('raise RuntimeError("localization ran twice")')
         deploy.activate(work, stage, ROOT / "scripts/valora")
+        (runtime / "scripts/localize-runtime.py").write_bytes(original_localizer)
     assert updater._profile() == "minimal" and updater._installed_revision() == "b" * 40
     assert "old command" not in cli.read_text() and (home / "running").exists()
     assert deploy.is_recovery(deploy.recovery_path())
