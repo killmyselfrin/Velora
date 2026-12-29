@@ -116,7 +116,6 @@ Singleton {
     }
 
     Component.onCompleted: {
-        ensureStateDirectory.running = true
         startupCheck.start()
         periodicCheck.start()
     }
@@ -134,31 +133,24 @@ Singleton {
         }
     }
 
-    Process {
-        id: ensureStateDirectory
-        command: ["mkdir", "-p", ValoraPaths.stateDirectory]
-        onExited: (exitCode, exitStatus) => {
-            root.preferenceReady = exitCode === 0
-            if (root.preferenceReady)
-                preferenceFile.reload()
-        }
-    }
-
-    FileView {
+    ValoraUserFile {
         id: preferenceFile
-        path: root.preferencePath
+        location: root.preferencePath
 
         onLoaded: {
+            const mode = preferenceFile.text().trim()
+            root.channel = mode === "experimental" ? "experimental" : "main"
+            root.automaticUpdates = mode === "automatic"
             root.preferenceReady = true
-            root.channel = preferenceFile.text().trim() === "experimental" ? "experimental" : "main"
-            root.automaticUpdates = preferenceFile.text().trim() === "automatic"
         }
-
         onLoadFailed: error => {
-            if (!root.preferenceReady)
-                return
+            root.preferenceReady = error === FileViewError.FileNotFound
             root.automaticUpdates = false
-            preferenceFile.setText("manual\n")
+        }
+        onSaveFailed: {
+            root.automaticUpdates = false
+            root.preferenceReady = false
+            preferenceFile.reload()
         }
     }
 

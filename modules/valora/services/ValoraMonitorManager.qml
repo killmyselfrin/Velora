@@ -293,25 +293,11 @@ Singleton {
         onExited: exitCode => root.finishWrite(exitCode, writeOutput.text, writeErrors.text)
     }
 
-    Process {
-        id: ensureDirectory
-        command: ["mkdir", "-p", ValoraPaths.configDirectory]
-        onExited: exitCode => {
-            if (exitCode === 0)
-                profileFile.reload()
-            else {
-                root.profilesReady = false
-                root.profileError = qsTr("Could not prepare the Valora config directory.")
-            }
-        }
-    }
-
-    FileView {
+    ValoraUserFile {
         id: profileFile
-        path: ValoraPaths.monitorConfigFile
+        location: ValoraPaths.monitorConfigFile
         watchChanges: true
-        atomicWrites: true
-
+        onUnavailable: root.profileError = qsTr("Could not prepare the Valora config directory.")
         onLoaded: {
             try {
                 const parsed = JSON.parse(profileFile.text())
@@ -418,8 +404,5 @@ Singleton {
         }
     }
 
-    Component.onCompleted: {
-        ensureDirectory.running = true
-        root.refresh()
-    }
+    Component.onCompleted: root.refresh()
 }

@@ -90,3 +90,80 @@ assert [unquote(url) for url in urls] == ["file:///tmp/Лето %20 #1?.jpg", "f
 assert json.loads(Path(sys.argv[1]).read_text())["wallpaper"]["path"] == "/tmp/Лето %20 #1?.jpg"
 print("Config watcher, file URI transfer, rapid wallpaper selection and failed checks passed")
 PY
+
+# Four consumers on a clean profile must share two preparations. Exercise
+# both failure directions without relying on the host's POSIX permissions.
+cat >"$work/bin/mkdir" <<'MKDIR'
+#!/usr/bin/env bash
+dir="${!#}"
+case "$dir" in
+  "$XDG_CONFIG_HOME/valora") side=config ;;
+  "$XDG_STATE_HOME/"*valora) side=state ;;
+  *) exec /usr/bin/mkdir "$@" ;;
+esac
+printf '%s\n' "$side" >>"$XDG_RUNTIME_DIR/preparations"
+if [[ "$side" == "$FAIL_SIDE" ]]; then exit 1; fi
+exec /usr/bin/mkdir "$@"
+MKDIR
+chmod +x "$work/bin/mkdir"
+cat > "$work/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.modules.valora.config
+
+ShellRoot {
+    id: check
+    property int responses: 0
+    property bool failed: false
+    readonly property string fail: Quickshell.env("FAIL_SIDE")
+
+    component Probe: ValoraUserFile {
+        required property string side
+        required property string name
+        location: ValoraPaths.join(side === "state" ? ValoraPaths.stateDirectory : ValoraPaths.configDirectory, name)
+        onUnavailable: {
+            if (check.fail !== side || path !== "") check.failed = true
+            check.responses++
+        }
+        onLoadFailed: error => {
+            if (check.fail === side || error !== FileViewError.FileNotFound) check.failed = true
+            check.responses++
+        }
+        onLoaded: check.failed = true
+    }
+    Probe { side: "state"; name: "one" }
+    Probe { side: "config"; name: "two" }
+    Probe { side: "state"; name: "three" }
+    // A component instantiated after the process has finished must also
+    // receive exactly one terminal event, including for unavailable folders.
+    Timer {
+        interval: 80
+        running: check.responses === 3
+        onTriggered: late.createObject(check)
+    }
+    Component {
+        id: late
+        Probe { side: check.fail === "state" ? "state" : "config"; name: "four" }
+    }
+    Timer {
+        interval: 200
+        running: check.responses >= 4
+        onTriggered: {
+            if (!check.failed && check.responses === 4) console.log("DIRECTORIES_OK")
+            Qt.quit()
+        }
+    }
+}
+QML
+for FAIL_SIDE in none state config; do
+  export FAIL_SIDE XDG_CONFIG_HOME="$work/config-$FAIL_SIDE" XDG_STATE_HOME="$work/state-$FAIL_SIDE"
+  : >"$XDG_RUNTIME_DIR/preparations"
+  timeout 10 quickshell -p "$work/shell.qml" >"$work/log" 2>&1 || { cat "$work/log"; exit 1; }
+  grep -q DIRECTORIES_OK "$work/log" || { cat "$work/log"; exit 1; }
+  [[ $(sort "$XDG_RUNTIME_DIR/preparations") == $'config\nstate' ]] || { cat "$XDG_RUNTIME_DIR/preparations"; exit 1; }
+  if [[ "$FAIL_SIDE" != config ]]; then
+    [[ $(stat -c %a "$XDG_CONFIG_HOME/valora") == 700 ]]
+  fi
+done
+echo "Shared profile preparation, late subscribers and independent failure paths passed"

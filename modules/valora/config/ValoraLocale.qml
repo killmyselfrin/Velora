@@ -36,7 +36,8 @@ Singleton {
         if (root.chosen && code === root.language && !root.saveFailed) return
         root.saveFailed = false
         root.apply(code)
-        preference.setText(code + "\n")
+        if (preference.directoryReady) preference.setText(code + "\n")
+        else root.saveFailed = true
     }
 
     function tr(source: string): string {
@@ -66,9 +67,9 @@ Singleton {
         onLoadFailed: root.catalogFailed = true
     }
 
-    FileView {
+    ValoraUserFile {
         id: preference
-        path: ValoraPaths.configDirectory + "/language"
+        location: ValoraPaths.configDirectory + "/language"
         watchChanges: true
         onFileChanged: reload()
         onLoaded: {
@@ -76,16 +77,15 @@ Singleton {
             root.saveFailed = false
             root.apply(preference.text())
         }
-        onLoadFailed: error => {
+        onUnavailable: {
+            root.saveFailed = true
+            root.apply("en_US")
+        }
+        onLoadFailed: {
             root.chosen = false
-            if (error !== FileViewError.FileNotFound)
-                console.warn("[ValoraLocale] Cannot read language preference", error)
             root.apply("en_US")
         }
         onSaved: root.chosen = true
-        onSaveFailed: error => {
-            root.saveFailed = true
-            console.warn("[ValoraLocale] Cannot save language preference", error)
-        }
+        onSaveFailed: root.saveFailed = true
     }
 }

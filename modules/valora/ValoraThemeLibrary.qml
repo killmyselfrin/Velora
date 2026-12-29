@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
 
 import qs.modules.valora.config
 
@@ -73,18 +72,12 @@ Singleton {
         userCatalog.reload()
     }
 
-    FileView {
+    ValoraUserFile {
         id: userCatalog
-        path: ValoraPaths.themeCatalogFile
+        location: ValoraPaths.themeCatalogFile
         watchChanges: true
         onLoaded: root.userPresets = root.parseCatalog(userCatalog.text(), "user theme catalog")
         onFileChanged: reload()
-        onLoadFailed: error => {
-            root.userPresets = []
-            if (error !== FileViewError.FileNotFound)
-                console.warn("[ValoraThemeLibrary] User catalog unavailable:", error)
-        }
+        onLoadFailed: root.userPresets = []
     }
-
-    Component.onCompleted: root.refresh()
 }

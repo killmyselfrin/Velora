@@ -1249,7 +1249,7 @@ Singleton {
     }
 
     function scheduleSave(): void {
-        if (!root.loading && root.ready)
+        if (!root.loading && root.ready && configFile.directoryReady)
             saveTimer.restart()
     }
 
@@ -1265,6 +1265,7 @@ Singleton {
     }
 
     function saveNow(): void {
+        if (!configFile.directoryReady) return
         // File notifications from the previous write can arrive between
         // consecutive selections. Never reload over the newer local edit.
         if (root.writing) {
@@ -1486,25 +1487,11 @@ Singleton {
         }
     }
 
-    Process {
-        id: ensureDirectory
-        command: ["mkdir", "-p", root.configDirectory]
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0) {
-                console.warn("[ValoraConfig] Could not create config directory")
-                root.ready = true
-                return
-            }
-            configFile.reload()
-        }
-    }
-
-    FileView {
+    ValoraUserFile {
         id: configFile
-        path: root.filePath
+        location: root.filePath
         watchChanges: true
-
-        atomicWrites: true
+        onUnavailable: root.ready = true
         onSaved: {
             root.writing = false
             root.pendingInitialWrite = false
@@ -1518,7 +1505,6 @@ Singleton {
                 root.hyprlandApplyStatus = 2
                 root.lastHyprlandSignature = ""
             }
-            console.warn("[ValoraConfig] Failed to save native config:", error)
         }
         onLoaded: {
             if (!root.localChangesPending)
@@ -1534,11 +1520,8 @@ Singleton {
                 saveTimer.restart()
                 root.scheduleHyprlandApply()
             } else {
-                console.warn("[ValoraConfig] Failed to load native config:", error)
                 root.ready = true
             }
         }
     }
-
-    Component.onCompleted: ensureDirectory.running = true
 }

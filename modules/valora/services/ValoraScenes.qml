@@ -516,7 +516,7 @@ Singleton {
     }
 
     function saveNow(): void {
-        if (!root.ready)
+        if (!root.ready || !stateFile.directoryReady)
             return
         stateFile.setText(JSON.stringify(root.snapshot(), null, 2) + "\n")
     }
@@ -589,22 +589,10 @@ Singleton {
         onTriggered: root.evaluateAutoScene()
     }
 
-    Process {
-        id: ensureStateDirectory
-        command: ["mkdir", "-p", ValoraPaths.stateDirectory]
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0) {
-                console.warn("[ValoraScenes] Could not create state directory")
-                root.ready = true
-                return
-            }
-            stateFile.reload()
-        }
-    }
-
-    FileView {
+    ValoraUserFile {
         id: stateFile
-        path: ValoraPaths.sceneStateFile
+        location: ValoraPaths.sceneStateFile
+        onUnavailable: root.ready = true
         onLoaded: root.loadState(stateFile.text())
         onLoadFailed: error => {
             if (error === FileViewError.FileNotFound) {
@@ -612,7 +600,6 @@ Singleton {
                 saveTimer.restart()
                 startupApply.restart()
             } else {
-                console.warn("[ValoraScenes] Could not load scene state:", error)
                 root.ready = true
             }
         }
@@ -704,6 +691,4 @@ Singleton {
             return "ok"
         }
     }
-
-    Component.onCompleted: ensureStateDirectory.running = true
 }

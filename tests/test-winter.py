@@ -57,7 +57,7 @@ with tempfile.TemporaryDirectory() as tmp:
     policy = policy.replace("pragma Singleton", "").replace("import Quickshell.Io", "")
     policy = policy.replace("import Quickshell", "").replace("Singleton {", "Item {")
     # Replace filesystem and process I/O only. Don't depend on today's date.
-    start = policy.index("    Process {")
+    start = policy.index("    ValoraUserFile {")
     end = policy.index("    ValoraTimeSource {")
     policy = policy[:start] + """
     property string saved: ""
@@ -66,7 +66,6 @@ with tempfile.TemporaryDirectory() as tmp:
         function setText(contents) { root.saved = contents }
     }
     """ + policy[end:]
-    policy = policy.replace("Component.onCompleted: ensureDirectory.running = true", "")
     policy = policy.replace("new Date()", "new Date(2027, 0, 1, 0, 0)").replace("root.checkAt(now)", "root.checkNow()")
     (folder / "Calendar.qml").write_text(policy)
     (folder / "Check.qml").write_text("""

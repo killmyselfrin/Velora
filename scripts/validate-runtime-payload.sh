@@ -44,6 +44,8 @@ required=(
   translations
   translations/ru_RU.json
   modules/valora/config/ValoraLocale.qml
+  modules/valora/config/ValoraUserFile.qml
+  modules/valora/config/ValoraStorage.qml
   modules/valora/services/ValoraBackup.qml
   modules/valora/ValoraBackupSettings.qml
   modules/valora/ValoraShortcuts.js

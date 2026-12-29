@@ -16,18 +16,14 @@ Singleton {
     ].map(color => color.toString().slice(-6)).join(" ")
 
     // A data file read at Fish startup. No shell code is generated or sourced.
-    FileView {
+    ValoraUserFile {
         id: palette
-        path: ValoraPaths.join(ValoraPaths.configDirectory, "fish.palette")
-        onLoadFailed: error => {
-            if (error !== FileViewError.FileNotFound)
-                console.warn("[Valora] Cannot read Fish palette", error)
-        }
+        location: ValoraPaths.join(ValoraPaths.configDirectory, "fish.palette")
     }
     Timer {
         id: saveColors
         interval: 300
-        onTriggered: if (root.ready && palette.text().trim() !== root.colors)
+        onTriggered: if (root.ready && palette.directoryReady && palette.text().trim() !== root.colors)
             palette.setText(root.colors + "\n")
     }
 

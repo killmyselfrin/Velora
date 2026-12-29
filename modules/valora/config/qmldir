@@ -2,3 +2,5 @@ module qs.modules.valora.config
 singleton ValoraConfig 1.0 ValoraConfig.qml
 singleton ValoraPaths 1.0 ValoraPaths.qml
 singleton ValoraLocale 1.0 ValoraLocale.qml
+singleton ValoraStorage 1.0 ValoraStorage.qml
+ValoraUserFile 1.0 ValoraUserFile.qml
