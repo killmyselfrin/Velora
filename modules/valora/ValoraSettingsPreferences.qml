@@ -38,7 +38,8 @@ Item {
         }
         const destination = item.mapToItem(viewport.contentItem, 0, 0).y - 10
         viewport.contentY = Math.max(0, Math.min(destination, viewport.contentHeight - viewport.height))
-        if (item.enabled) item.forceActiveFocus(Qt.ShortcutFocusReason)
+        if (item instanceof ValoraSettingsControlRow) item.focusEditor()
+        else if (item.enabled) item.forceActiveFocus(Qt.ShortcutFocusReason)
     }
 
     function keybindValue(key: string): string {

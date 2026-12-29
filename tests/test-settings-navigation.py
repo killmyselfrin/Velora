@@ -7,7 +7,7 @@ import tempfile
 import time
 
 os.environ.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQuick import QQuickItem, QQuickView
 from PySide6.QtTest import QTest
@@ -146,3 +146,108 @@ ValoraSettingsContentV3 {
     view.close()
 
 print("Settings header, loaded page and requested control agree with motion on and off")
+
+# Real section loader, registered panel groups and input controls. Stub only
+# the desktop preview and the editors outside the Panel tab.
+with tempfile.TemporaryDirectory() as tmp:
+    folder = Path(tmp)
+    fixture["prepare"](folder)
+    for name in ("SettingsSectionPage", "SettingsTabs", "ActionButton", "SettingsControlRow",
+                 "SettingsSummary", "Slider", "Switch", "SettingsChoice", "BarStudio",
+                 "BarStudioShell", "BarAppearanceSettings", "Divider"):
+        shutil.copy(source / f"Valora{name}.qml", folder)
+    for name in ("ValoraSettingsPageRegistry", "ValoraSettingsSectionRegistry", "ValoraBarModuleRegistry"):
+        shutil.copy(source / f"{name}.qml", folder)
+        with (folder / "qmldir").open("a") as out:
+            out.write(f"singleton {name} 1.0 {name}.qml\n")
+    shutil.copy(source / "ValoraShortcuts.js", folder)
+    single(folder, "ValoraActionRegistry", "function hotCornerOptions() { return [] }")
+    single(folder, "ValoraUiFeedback", "function play(effect) {}")
+    single(folder / "Quickshell", "Quickshell", 'property var screens: [{name:"DP-1"}]')
+    for name in ("BarPreview", "BarStyles", "BarLayoutEditor", "WinterSettings"):
+        (folder / f"Valora{name}.qml").write_text("""
+import QtQuick
+Item {
+    property string wallpaperPreviewUrl
+    property string orientation
+    property string wallpaper
+    property string target
+    implicitHeight: 84
+}""")
+
+    def extend(path, content):
+        path.write_text(path.read_text().rstrip()[:-1] + "\n" + content + "\n}")
+
+    extend(folder / "ValoraMotion.qml", "property int standard: 0")
+    extend(folder / "ValoraTheme.qml", """
+        property int spacingLarge: 16
+        property int panelPadding: 14
+        property color error: "red"
+    """)
+    extend(folder / "qs/modules/valora/config/ValoraConfig.qml", """
+        property var lastControlEdit: null
+        property bool barBottom: false
+        property bool barRight: false
+        property bool barVertical: false
+        property bool barShadow: false
+        property bool barShowBackground: true
+        property int barModuleSpacing: 4
+        property int barHeight: 46
+        property int barRadius: 12
+        property real barOpacity: 1
+        property int barEdgeMargin: 5
+        property int barHorizontalPadding: 9
+        property string barGroupStyle: "pills"
+        property string barSurfaceStyle: "hug"
+        property string barStylePreset: "custom"
+        property var barScreenList: []
+        property color wallpaperFlowColorA: "red"
+        property color wallpaperFlowColorB: "blue"
+    """)
+    (folder / "Panel.qml").write_text("""
+import QtQuick
+import qs.modules.valora.config
+ValoraSettingsSectionPage {
+    width: 660
+    height: 340
+    readonly property bool shadow: ValoraConfig.barShadow
+    readonly property int gap: ValoraConfig.barModuleSpacing
+    function reachable(): bool {
+        if (!revealTarget?.visible) return false
+        let child = revealTarget.Window.window.activeFocusItem
+        while (child && child !== revealTarget) child = child.parent
+        let view = revealTarget.parent
+        while (view && !(view instanceof Flickable)) view = view.parent
+        if (!view || !child) return false
+        const top = revealTarget.mapToItem(view, 0, 0).y
+        return top >= -1 && top + revealTarget.height <= view.height + 1
+    }
+}
+""")
+    view = QQuickView()
+    view.engine().addImportPath(tmp)
+    warnings = []
+    view.engine().warnings.connect(lambda errors: warnings.extend(e.toString() for e in errors))
+    view.setSource(QUrl.fromLocalFile(str(folder / "Panel.qml")))
+    view.show()
+    page = view.rootObject()
+    assert page, warnings
+    for width in (660, 380, 930):
+        page.setWidth(width)
+        for target in ("barShadow", "barModuleSpacing", "barShadow", "barEdgeMargin", "barHeight"):
+            page.openSection("bar", target)
+            QTest.qWait(85)
+            assert page.property("highlightedControl") == target
+            assert page.reachable(), (width, target, warnings)
+            if target == "barShadow":
+                before = page.property("shadow")
+                QTest.keyClick(view, Qt.Key_Space)
+                assert page.property("shadow") != before
+            if target == "barModuleSpacing":
+                before = page.property("gap")
+                QTest.keyClick(view, Qt.Key_Right)
+                assert page.property("gap") == before + 1
+    assert not warnings, warnings
+    view.close()
+
+print("Deep links into changing panel groups reveal and focus the requested editor")

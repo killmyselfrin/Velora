@@ -160,6 +160,10 @@ ColumnLayout {
     readonly property bool keepLayout: ValoraConfig.barKeepLayout
     Component.onCompleted: page = Math.max(0, collections.findIndex(c => c.ids.includes(ValoraConfig.barStylePreset)))
 
+    function controlTarget(key: string): Item {
+        return key === "barKeepLayout" ? keep : null
+    }
+
     function step(delta: int): void {
         page = (page + delta + collections.length) % collections.length
     }

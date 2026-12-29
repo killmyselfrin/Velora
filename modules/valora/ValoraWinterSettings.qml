@@ -9,6 +9,14 @@ ColumnLayout {
     id: root
     spacing: 8
 
+    property string target: ""
+
+    function controlTarget(key: string): Item {
+        if (key === painter.entry.key) return painter
+        const index = root.options.findIndex(item => item.key === key)
+        return index >= 0 ? choices.itemAt(index) : null
+    }
+
     readonly property bool hasPainter: ValoraTools.has("QtCanvas2D")
     readonly property bool blocked: ValoraSeasonalEvents.presentationBlocked
     readonly property var options: [
@@ -111,6 +119,7 @@ ColumnLayout {
     }
 
     Repeater {
+        id: choices
         model: root.options
         delegate: ValoraSettingsControlRow {
             required property var modelData
@@ -118,6 +127,7 @@ ColumnLayout {
             Layout.fillWidth: true
             objectName: modelData.key
             entry: modelData
+            highlighted: root.target === modelData.key
             standalone: true
             enabled: index === 0 || ValoraConfig.barWinter
             opacity: enabled ? 1 : 0.62
@@ -126,6 +136,8 @@ ColumnLayout {
     }
 
     ValoraSettingsControlRow {
+        id: painter
+        highlighted: root.target === entry.key
         Layout.fillWidth: true
         standalone: true
         lastRow: true

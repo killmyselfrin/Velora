@@ -133,7 +133,7 @@ Item {
                 else if (control === "wallpaperPickerStyle") {
                     const selected = ["classic", "grid", "gallery"].indexOf(ValoraConfig.wallpaperPickerStyle)
                     styles.itemAt(Math.max(0, selected))?.forceActiveFocus()
-                } else target?.forceActiveFocus()
+                } else if (index >= 0) target?.focusEditor()
             }
 
             ColumnLayout {

@@ -28,6 +28,7 @@ Item {
 
     function reveal(item): void {
         if (!item || !item.visible) return
+        if (item instanceof ValoraSettingsControlRow) item.focusEditor()
         studioColumn.forceLayout()
         const top = item.mapToItem(list.contentItem, 0, 0).y
         if (top < list.contentY || top + item.height > list.contentY + list.height)

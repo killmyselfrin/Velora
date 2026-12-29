@@ -22,6 +22,8 @@ ColumnLayout {
 
     function controlTarget(group: string, key: string): var {
         current = Math.max(0, groups.findIndex(item => item.id === group))
+        if (group === "position" && ["barVertical", "barRight", "barBottom"].includes(key)) return edge
+        if (group === "screens") return allDisplays
         const index = root.group.entries.findIndex(entry => entry.key === key)
         return index >= 0 ? rows.itemAt(index) : null
     }
@@ -180,6 +182,7 @@ ColumnLayout {
                 }
 
                 ValoraActionButton {
+                    id: allDisplays
                     Layout.fillWidth: true
                     alignLeft: true
                     icon: "tv_displays"

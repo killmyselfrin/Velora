@@ -45,7 +45,7 @@ Flickable {
             const item = index < 0 ? null : editors.itemAt(index)
             root.contentY = item ? Math.max(0, Math.min(root.contentHeight - root.height,
                 item.mapToItem(content, 0, 0).y - 10)) : 0
-            if (item) item.forceActiveFocus()
+            if (item) item.focusEditor()
             else buttons.itemAt(root.finishes.indexOf(root.current))?.forceActiveFocus()
         })
     }
