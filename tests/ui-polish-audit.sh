@@ -598,12 +598,18 @@ if rg -n 'property bool active:[[:space:]]*false' \
 fi
 
 # Require the shared typography scale and legible text in both editors.
-for wallpaper_ui in "$wallpaper_studio" "$wallpaper_selector" modules/valora/ValoraWallpaperTransitions.qml; do
+wallpaper_cinema='modules/valora/ValoraWallpaperCinema.qml'
+for wallpaper_ui in "$wallpaper_studio" "$wallpaper_selector" "$wallpaper_cinema" modules/valora/ValoraWallpaperTransitions.qml; do
   if rg -n 'font\.pixelSize:[[:space:]]*[0-9]+' "$wallpaper_ui"; then
     fail "Wallpaper UI reintroduced hard-coded font sizes: $wallpaper_ui"
   fi
   roles=(typeBody typeClock)
-  if [[ $wallpaper_ui == "$wallpaper_selector" ]]; then roles=(typeTiny typeMicro typeCaption typeTitle); fi
+  if [[ $wallpaper_ui == "$wallpaper_selector" ]]; then roles=(typeBody typeLabel typeTitle); fi
+  if [[ $wallpaper_ui == "$wallpaper_cinema" ]]; then roles=(typeClock); fi
+  if [[ $wallpaper_ui == "$wallpaper_selector" || $wallpaper_ui == "$wallpaper_cinema" ]]; then
+    ! rg -q 'font\.pixelSize: ValoraTheme\.type(Tiny|Micro|Caption)' "$wallpaper_ui" \
+      || fail "Keep gallery labels readable over the live desktop: $wallpaper_ui"
+  fi
   for role in "${roles[@]}"; do
     rg -Fq "ValoraTheme.$role" "$wallpaper_ui" \
       || fail "Wallpaper UI no longer consumes shared typography role $role: $wallpaper_ui"

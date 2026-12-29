@@ -587,7 +587,7 @@ Scope {
                                         anchors.centerIn: parent
                                         text: qsTr("Star an image or save a folder to build your library")
                                         color: ValoraTheme.textMuted
-                                        font.pixelSize: ValoraTheme.typeCaption
+                                        font.pixelSize: ValoraTheme.typeLabel
                                     }
                                 }
                             }
@@ -1012,7 +1012,7 @@ Scope {
                                                         text: cell.fileName
                                                         textFormat: Text.PlainText
                                                         color: ValoraTheme.textMuted
-                                                        font.pixelSize: ValoraTheme.typeTiny
+                                                        font.pixelSize: ValoraTheme.typeLabel
                                                         horizontalAlignment: Text.AlignHCenter
                                                         elide: Text.ElideMiddle
                                                     }
@@ -1043,7 +1043,7 @@ Scope {
                                                         text: cell.fileName
                                                         textFormat: Text.PlainText
                                                         color: ValoraTheme.text
-                                                        font.pixelSize: ValoraTheme.typeTiny
+                                                        font.pixelSize: ValoraTheme.typeLabel
                                                         font.weight: Font.Medium
                                                         horizontalAlignment: Text.AlignHCenter
                                                         elide: Text.ElideMiddle

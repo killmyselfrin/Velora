@@ -460,7 +460,6 @@ Item {
 
                                 Text {
                                     Layout.fillWidth: true
-                                    minimumPixelSize: 9
                                     text: tile.title
                                     textFormat: Text.PlainText
                                     color: "#ffffff"
