@@ -258,6 +258,8 @@ echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
     with patch.object(updater, "_run", return_value=subprocess.CompletedProcess([], 0, "grim\nwf-recorder\n")) as run:
         assert updater._missing_dependencies(ROOT, updater._profile()) == ["grim", "wf-recorder"]
         assert "--full" in run.call_args.args[0]
+        assert updater._missing_dependencies(ROOT, "minimal", preflight=True) == ["grim", "wf-recorder"]
+        assert run.call_args.args[0][-2:] == ["--minimal", "--preflight"]
     with patch.object(updater, "_run", return_value=subprocess.CompletedProcess([], 0, "--overwrite\n")):
         with fail_on(RuntimeError):
             updater._missing_dependencies(ROOT, updater._profile())

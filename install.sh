@@ -141,20 +141,23 @@ command -v pacman >/dev/null 2>&1 || { fail 'pacman is required.'; exit 1; }
 ok 'Package manager ready'
 
 section 'Dependencies'
-read_plan() {
-  local data
-  data="$(bash "$DEPS" "$@")" || return 1
-  plan=()
-  if [[ -n "$data" ]]; then mapfile -t plan <<< "$data"; fi
-}
-read_plan --minimal --print
-core_packages=("${plan[@]}")
-read_plan "--$PROFILE" --print
-full_packages=("${plan[@]}")
-read_plan "--$PROFILE" --missing
-missing_packages=("${plan[@]}")
-
-core_count=${#core_packages[@]}
+# Read the selected providers and their status together. Keep the optional
+# login theme separate until the user has made their choice in the menu.
+plan="$(bash "$DEPS" "--$PROFILE" --login-theme --plan)"
+core_count=0
+full_packages=()
+missing_packages=()
+login_status=""
+while IFS=$'\t' read -r group package status; do
+  case "$group" in
+    required) ((core_count += 1)) ;;
+    features) ;;
+    login) login_status="$status"; continue ;;
+    *) fail 'Invalid dependency plan.'; exit 1 ;;
+  esac
+  full_packages+=("$package")
+  if [[ "$status" == missing ]]; then missing_packages+=("$package"); fi
+done <<< "$plan"
 total_count=${#full_packages[@]}
 feature_count=$((total_count - core_count))
 missing_count=${#missing_packages[@]}
@@ -182,7 +185,7 @@ if ((INSTALL_LOGIN_THEME)); then
   deps+=(--login-theme)
   ((total_count += 1))
   ((feature_count += 1))
-  if pacman -Qq sddm >/dev/null 2>&1; then
+  if [[ "$login_status" == installed ]]; then
     ((installed_count += 1))
   else
     missing_packages+=(sddm)
@@ -241,7 +244,7 @@ if [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.lua" ]]; then
   else
     warn 'Hyprland Lua integration could not be verified.'
   fi
-elif grep -Fq 'source = ~/.config/hypr/valora.conf' "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.conf" 2>/dev/null; then
+elif grep -Fxq -e 'source = ~/.config/hypr/valora.conf' -e 'source = ./valora.conf' "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.conf" 2>/dev/null; then
   ok 'Hyprland integration installed'
 else
   warn 'Hyprland integration could not be verified.'

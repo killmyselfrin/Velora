@@ -13,7 +13,7 @@ usage() {
 Valora dependency installer
 
 Usage:
-  scripts/install-deps.sh [--minimal|--full|--capture|--appearance|--effects|--development] [--check|--print|--missing] [--yes]
+  scripts/install-deps.sh [--minimal|--full|--capture|--appearance|--effects|--development] [--check|--print|--missing|--plan|--preflight] [--yes]
 
 Modes:
   --minimal   Core shell and its default shortcuts, including screen capture.
@@ -26,6 +26,8 @@ Modes:
   --login-theme  Include SDDM when requested by the installer.
 
 Actions:
+  --plan      Print group, selected provider and installation status separated by tabs.
+  --preflight Print missing packages only after checking the proposed pacman transaction.
   --profile   Print the selected profile without querying pacman.
   --check     Report missing requirements without installing anything.
   --print     Print the currently resolved provider for each requirement.
@@ -53,6 +55,7 @@ while (($#)); do
     --full|--capture|--appearance|--effects|--development) MODE="${1#--}" ;;
     --login-theme) LOGIN_THEME=1 ;;
     --profile) ACTION="profile" ;;
+    --plan) ACTION="plan" ;;
     --preflight) ACTION="preflight" ;;
     --check) ACTION="check" ;;
     --print) ACTION="print" ;;
@@ -102,45 +105,69 @@ read_manifest() {
   sed -E 's/[[:space:]]*#.*$//' "$file" | awk 'NF { print $1 }'
 }
 
-preferred_provider() {
-  local requirement="$1"
-  printf '%s\n' "${requirement%%|*}"
-}
-
-installed_provider() {
-  local requirement="$1"
-  local provider
-  local -a providers=()
-  IFS='|' read -r -a providers <<< "$requirement"
-
-  for provider in "${providers[@]}"; do
-    if pacman -Qq "$provider" >/dev/null 2>&1; then
-      printf '%s\n' "$provider"
-      return 0
-    fi
-  done
-  return 1
-}
-
-requirement_label() {
-  local requirement="$1"
-  printf '%s\n' "${requirement//|/ or }"
-}
-
-# Resolve a profile in a checked subshell. A missing manifest must not be
-# mistaken for an empty list (mapfile with process substitution masks errors).
-profile() {
-  case "$MODE" in
-    minimal) read_manifest "$MANIFEST_DIR/required.txt" ;;
-    full) read_manifest "$MANIFEST_DIR/required.txt"; read_manifest "$MANIFEST_DIR/features.txt" ;;
-    capture) python3 "$ROOT/scripts/runtime-tools.py" --packages ;;
-    appearance|effects|development) read_manifest "$MANIFEST_DIR/$MODE.txt" ;;
+# Resolve every requirement against a single snapshot. A failed local
+# database query must not look like a machine with no installed packages.
+requirements=()
+groups=()
+declare -A known=()
+add_manifest() {
+  local group="$1" data requirement
+  case "$group" in
+    capture) data="$(python3 "$ROOT/scripts/runtime-tools.py" --packages)" || return 1 ;;
+    login) data=sddm ;;
+    *) data="$(read_manifest "$MANIFEST_DIR/$group.txt")" || return 1 ;;
   esac
-  if ((LOGIN_THEME)); then printf '%s\n' sddm; fi
+  while read -r requirement; do
+    if [[ ! "$requirement" =~ ^[a-z0-9][a-z0-9@._+-]*(\|[a-z0-9][a-z0-9@._+-]*)*$ ]]; then
+      printf '[Valora] Invalid requirement in %s: %s\n' "$group" "$requirement" >&2
+      return 1
+    fi
+    if [[ -z "${known[$requirement]:-}" ]]; then
+      known["$requirement"]=1
+      requirements+=("$requirement")
+      groups+=("$group")
+    fi
+  done <<< "$data"
 }
-resolved="$(profile | awk '!seen[$0]++')"
-[[ -n "$resolved" ]] || { echo "[Valora] Empty dependency profile: $MODE" >&2; exit 1; }
-mapfile -t requirements <<< "$resolved"
+
+case "$MODE" in
+  minimal) add_manifest required ;;
+  full) add_manifest required; add_manifest features ;;
+  *) add_manifest "$MODE" ;;
+esac
+if ((LOGIN_THEME)); then add_manifest login; fi
+
+resolve_packages() {
+  local snapshot name requirement provider
+  local -a providers=()
+  local -A installed=()
+  snapshot="$(pacman -Qq)" || {
+    echo '[Valora] Could not query the installed package database. No packages installed.' >&2
+    return 1
+  }
+  while read -r name; do
+    [[ -z "$name" ]] || installed["$name"]=1
+  done <<< "$snapshot"
+  resolved=()
+  status=()
+  missing=()
+  install_packages=()
+  for requirement in "${requirements[@]}"; do
+    IFS='|' read -r -a providers <<< "$requirement"
+    for provider in "${providers[@]}"; do
+      if [[ -n "${installed[$provider]:-}" ]]; then
+        resolved+=("$provider")
+        status+=(installed)
+        continue 2
+      fi
+    done
+    resolved+=("${providers[0]}")
+    status+=(missing)
+    install_packages+=("${providers[0]}")
+    missing+=("${requirement//|/ or }")
+  done
+}
+resolve_packages
 
 # Inspect the actual transaction (including providers pulled in by pacman).
 # Never refresh the database, perform a system upgrade or change GPU drivers.
@@ -152,7 +179,8 @@ check_transaction() {
   }
   while read -r name; do
     case "${name#lib32-}" in
-      mesa|mesa-*|nvidia|nvidia-*|nvidia[0-9]*|vulkan-radeon|vulkan-intel|vulkan-nouveau|xf86-video-*)
+      mesa|mesa-*|nvidia*|linux*-nvidia*|vulkan-radeon*|vulkan-intel*|vulkan-nouveau*|\
+      amdvlk|amdvlk-*|vulkan-amdgpu-pro*|xf86-video-*)
         printf '[Valora] Would change a GPU package (%s). No packages installed. Review this separately.\n' "$name" >&2
         return 1 ;;
     esac
@@ -160,57 +188,32 @@ check_transaction() {
 }
 
 case "$ACTION" in
+  plan)
+    for i in "${!resolved[@]}"; do
+      printf '%s\t%s\t%s\n' "${groups[i]}" "${resolved[i]}" "${status[i]}"
+    done
+    exit 0 ;;
   print)
-    for requirement in "${requirements[@]}"; do
-      if provider="$(installed_provider "$requirement")"; then
-        printf '%s\n' "$provider"
-      else
-        preferred_provider "$requirement"
-      fi
-    done
-    exit 0
-    ;;
-
-  missing)
-    for requirement in "${requirements[@]}"; do
-      installed_provider "$requirement" >/dev/null || preferred_provider "$requirement"
-    done
-    exit 0
-    ;;
-
+    printf '%s\n' "${resolved[@]}"
+    exit 0 ;;
+  missing|preflight)
+    if ((${#install_packages[@]})); then
+      if [[ "$ACTION" == preflight ]]; then check_transaction "${install_packages[@]}"; fi
+      printf '%s\n' "${install_packages[@]}"
+    fi
+    exit 0 ;;
   check)
-    missing=()
-    for requirement in "${requirements[@]}"; do
-      installed_provider "$requirement" >/dev/null || missing+=("$requirement")
-    done
-
     if ((${#missing[@]} == 0)); then
       echo "[Valora] All $MODE dependency requirements are satisfied."
       exit 0
     fi
-
     echo "[Valora] Missing $MODE requirements:"
-    for requirement in "${missing[@]}"; do
-      printf '  - %s\n' "$(requirement_label "$requirement")"
-    done
-    exit 1
-    ;;
-
-  install|preflight)
-    missing=()
-    install_packages=()
-
-    for requirement in "${requirements[@]}"; do
-      if ! installed_provider "$requirement" >/dev/null; then
-        missing+=("$requirement")
-        install_packages+=("$(preferred_provider "$requirement")")
-      fi
-    done
-
+    printf '  - %s\n' "${missing[@]}"
+    exit 1 ;;
+  install)
     if ((${#install_packages[@]})); then
       check_transaction "${install_packages[@]}"
     fi
-    if [[ "$ACTION" == preflight ]]; then exit 0; fi
     echo "[Valora] Resolving standalone $MODE dependency set (${#requirements[@]} requirements)."
     echo '[Valora] Source: install/arch/*.txt in this repository.'
     echo '[Valora] Existing compatible providers are preserved.'
@@ -228,17 +231,13 @@ case "$ACTION" in
       sudo pacman "${pacman_args[@]}" -- "${install_packages[@]}"
     fi
 
-    unresolved=()
-    for requirement in "${requirements[@]}"; do
-      installed_provider "$requirement" >/dev/null || unresolved+=("$requirement")
-    done
-
-    if ((${#unresolved[@]} > 0)); then
-      echo '[Valora] Dependency verification failed for:' >&2
-      for requirement in "${unresolved[@]}"; do
-        printf '  - %s\n' "$(requirement_label "$requirement")" >&2
-      done
-      exit 1
+    if ((${#install_packages[@]})); then
+      resolve_packages
+      if ((${#missing[@]})); then
+        printf '[Valora] Dependency verification failed for:\n' >&2
+        printf '  - %s\n' "${missing[@]}" >&2
+        exit 1
+      fi
     fi
 
     echo

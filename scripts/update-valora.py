@@ -300,8 +300,9 @@ def _profile() -> str:
                                    env={**os.environ, "VALORA_RUNTIME": str(deploy.runtime_path())}).strip()
 
 
-def _missing_dependencies(root: pathlib.Path, profile: str) -> list[str]:
-    result = _run(["bash", str(root / "scripts/install-deps.sh"), "--" + profile, "--missing"])
+def _missing_dependencies(root: pathlib.Path, profile: str, *, preflight=False) -> list[str]:
+    action = "--preflight" if preflight else "--missing"
+    result = _run(["bash", str(root / "scripts/install-deps.sh"), "--" + profile, action])
     packages = [line.strip() for line in result.stdout.splitlines() if line.strip()]
     if any(not re.fullmatch(r"[a-z0-9][a-z0-9@._+-]*", name) for name in packages):
         raise RuntimeError("Unexpected package name in dependency manifest")
@@ -345,9 +346,8 @@ def apply(revision: str) -> int:
                 raise RuntimeError("The channel is older than this installation. Use valora rollback for recovery.")
 
             profile = _profile()
-            missing = _missing_dependencies(source_root, profile)
+            missing = _missing_dependencies(source_root, profile, preflight=True)
             if missing:
-                _run(["bash", str(source_root / "scripts/install-deps.sh"), "--" + profile, "--preflight"])
                 _install_dependencies(missing)
                 unresolved = _missing_dependencies(source_root, profile)
                 if unresolved:

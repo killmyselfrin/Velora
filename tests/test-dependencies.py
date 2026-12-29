@@ -38,7 +38,10 @@ with tempfile.TemporaryDirectory() as temp:
     env = dict(os.environ, HOME=temp, PATH=f"{commands}:{os.environ['PATH']}", VALORA_RUNTIME=temp)
     save(commands / "pacman", """#!/bin/bash
 case $1 in
-  -Qq) grep -Fxq -- "$2" "$HOME/installed" ;;
+  -Qq) [[ $# == 1 ]] || exit 11
+       echo query >> "$HOME/queries"
+       [[ -z "$UNREADABLE_DB" ]] || exit 12
+       cat "$HOME/installed" ;;
   -Sp) echo "${PLAN:-grim}" ;;
   -S) printf '%s\\n' "$@" >> "$HOME/transaction"
       shift 2
@@ -114,8 +117,17 @@ esac
     packages_file.write_text("\n".join(providers + [p for p in core + features if
                              p not in {"grim", "wf-recorder", "qt6-multimedia-ffmpeg",
                                        "ttf-material-symbols-variable"}]) + "\n")
+    (tmp / "queries").write_text("")
+    plan = [line.split("\t") for line in invoke("--full", "--login-theme", "--plan")]
+    assert (tmp / "queries").read_text().splitlines() == ["query"]
+    assert [row[0] for row in plan] == ["required"] * len(core) + ["features"] * len(features) + ["login"]
+    assert all(["required", name, "installed"] in plan for name in providers)
+    assert [name for group, name, status in plan if status == "missing"] == ["grim", "wf-recorder", "sddm"]
+    assert not invoke("--full", "--preflight", UNREADABLE_DB="yes", expected=1)
     assert set(invoke("--full", "--missing")) == {"grim", "wf-recorder"}
-    invoke("--full", "--preflight", PLAN="grim\nnvidia-open", expected=1)
+    assert invoke("--full", "--preflight") == ["grim", "wf-recorder"]
+    for driver in ("nvidia-open", "linux-cachyos-nvidia-open", "lib32-vulkan-radeon", "lib32-mesa", "amdvlk"):
+        assert not invoke("--full", "--preflight", PLAN="grim\n" + driver, expected=1)
     assert not (tmp / "transaction").exists()
     invoke("--full", "--yes")
     planned = (tmp / "transaction").read_text().splitlines()
@@ -124,6 +136,14 @@ esac
     assert not invoke("--minimal", "--missing")
     invoke("--full", "--check")
     assert (tmp / "transaction").read_text().splitlines() == planned
+    required = tmp / "install/arch/required.txt"
+    original = required.read_text()
+    for invalid in ("", "grim\n--overwrite\n", "qt6-multimedia-ffmpeg|\n"):
+        required.write_text(invalid)
+        assert not invoke("--full", "--plan", expected=1)
+    required.unlink()
+    assert not invoke("--full", "--missing", expected=1)
+    required.write_text(original)
     (tmp / "install/arch/features.txt").unlink()
     invoke("--full", "--missing", expected=1)
 
