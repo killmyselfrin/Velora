@@ -555,12 +555,14 @@ Item {
         id: verticalAudioComponent
 
         VerticalButton {
-            readout: root.showReadout ? Math.round(ValoraAudio.volume * 100) + "%" : ""
-            icon: ValoraAudio.muted ? "volume_off"
-                : (ValoraAudio.volume > 0.66 ? "volume_up"
-                    : ValoraAudio.volume > 0.05 ? "volume_down" : "volume_mute")
+            readout: root.showReadout ? ValoraAudio.volumePercent : ""
+            icon: ValoraAudio.volumeIcon
+            Accessible.description: ValoraAudio.ready ? ValoraAudio.volumeLabel : qsTr("No output device")
             emphasized: !ValoraAudio.muted && ValoraAudio.volume > 0
-            onTriggered: ValoraAudio.toggleMute()
+            onTriggered: {
+                if (ValoraAudio.ready) ValoraAudio.toggleMute()
+                else ValoraState.togglePrimary("controlCenter")
+            }
         }
     }
 

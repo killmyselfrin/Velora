@@ -106,6 +106,11 @@ Window {
             tileId = "network"
             triggerPrimary()
             check(picked === "wifi" && ValoraNetwork.wifiEnabled, "drawer Wi-Fi picker")
+            ValoraNetwork.canManage = false
+            triggerSecondary()
+            check(!enabled && !filled && ValoraNetwork.wifiEnabled && Accessible.description === "nmcli",
+                "missing service must not look or act like Wi-Fi off")
+            ValoraNetwork.canManage = true
             tileId = "bluetooth"
             ValoraBluetooth.available = false
             triggerPrimary()

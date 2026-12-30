@@ -33,6 +33,14 @@ Singleton {
         ? Boolean(root.sourceNode.audio.muted)
         : false
 
+    // A real zero is still adjustable. Keep it distinct from a missing sink
+    // across both bar orientations, the desktop and the control drawer.
+    readonly property string volumePercent: root.ready ? Math.round(root.volume * 100) + "%" : "—"
+    readonly property string volumeLabel: root.muted ? qsTr("Muted") : root.volumePercent
+    readonly property string volumeIcon: !root.ready || root.muted ? "volume_off"
+        : root.volume > 0.66 ? "volume_up"
+        : root.volume > 0 ? "volume_down" : "volume_mute"
+
     readonly property string sinkName: root.nodeLabel(root.sinkNode)
     readonly property string sourceName: root.nodeLabel(root.sourceNode)
     readonly property string lastError: Pipewire.ready && root.sinkNode === null

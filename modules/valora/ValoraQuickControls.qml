@@ -78,11 +78,11 @@ Item {
                 ControlSlider {
                     Layout.fillWidth: true
                     visible: ValoraConfig.quickSliderBrightness
-                    enabled: !!root.brightnessMonitor?.ready
-                    opacity: enabled ? 1 : ValoraMotion.disabledOpacity
+                    available: !!root.brightnessMonitor?.ready
+                    unavailableText: qsTr("Brightness unavailable")
                     icon: ValoraDisplay.gamma === 100 ? "brightness_medium" : "wb_twilight"
                     title: ValoraDisplay.gamma === 100 ? qsTr("Brightness") : qsTr("Gamma")
-                    displayText: !enabled ? "—" : ValoraDisplay.gamma === 100
+                    displayText: !available ? "—" : ValoraDisplay.gamma === 100
                         ? Math.round((root.brightnessMonitor?.brightness ?? 0.5) * 100) + "%"
                         : Math.round(ValoraDisplay.gamma) + "%"
                     contextText: root.brightnessMonitor?.name ?? ""
@@ -93,13 +93,16 @@ Item {
                 ControlSlider {
                     Layout.fillWidth: true
                     visible: ValoraConfig.quickSliderVolume
-                    icon: ValoraAudio.muted ? "volume_off" : "volume_up"
-                    iconEnabled: true
+                    available: ValoraAudio.ready
+                    unavailableText: qsTr("No output device")
+                    muted: ValoraAudio.muted
+                    icon: ValoraAudio.volumeIcon
+                    iconEnabled: available
                     title: qsTr("Volume")
-                    displayText: Math.round(ValoraAudio.volume * 100) + "%"
+                    displayText: ValoraAudio.volumePercent
                     contextText: ValoraAudio.sinkName
                     liveValue: ValoraAudio.volume
-                    pickerEnabled: true
+                    pickerEnabled: available || ValoraAudio.outputDevices.length > 0
                     pickerActive: root.pickerMode === "output"
                     onValueChangedByUser: value => ValoraAudio.setVolume(value)
                     onIconTriggered: ValoraAudio.toggleMute()
@@ -109,13 +112,16 @@ Item {
                 ControlSlider {
                     Layout.fillWidth: true
                     visible: ValoraConfig.quickSliderMic
-                    icon: ValoraAudio.microphoneMuted ? "mic_off" : "mic"
-                    iconEnabled: true
+                    available: ValoraAudio.microphoneReady
+                    unavailableText: qsTr("No input device")
+                    muted: ValoraAudio.microphoneMuted
+                    icon: !available || ValoraAudio.microphoneMuted ? "mic_off" : "mic"
+                    iconEnabled: available
                     title: qsTr("Microphone")
                     displayText: Math.round(ValoraAudio.microphoneVolume * 100) + "%"
                     contextText: ValoraAudio.sourceName
                     liveValue: ValoraAudio.microphoneVolume
-                    pickerEnabled: true
+                    pickerEnabled: available || ValoraAudio.inputDevices.length > 0
                     pickerActive: root.pickerMode === "input"
                     onValueChangedByUser: value => ValoraAudio.setMicrophoneVolume(value)
                     onIconTriggered: ValoraAudio.toggleMicrophoneMute()
@@ -186,10 +192,13 @@ Item {
 
         required property string icon
         required property string title
+        required property bool available
+        required property string unavailableText
         property string displayText: ""
         property string contextText: ""
         property real liveValue: 0
         property bool iconEnabled: false
+        property bool muted: false
         property bool pickerEnabled: false
         property bool pickerActive: false
         signal valueChangedByUser(real value)
@@ -204,7 +213,8 @@ Item {
         ValoraHint {
             visible: control.visible && root.drawer && (control.rowHovered || valueSlider.activeFocus)
             delay: valueSlider.activeFocus ? 0 : 450
-            text: control.title + (control.width < 260 ? " · " + control.displayText : "")
+            text: control.title + (!control.available ? " · " + control.unavailableText
+                : control.width < 260 ? " · " + control.displayText : "")
                 + (control.contextText ? " · " + control.contextText : "")
         }
         implicitHeight: root.drawer ? 32 : 42
@@ -250,7 +260,7 @@ Item {
                     iconSize: 18
                     icon: control.icon
                     Accessible.role: Accessible.Button
-                    Accessible.name: control.title + " · " + qsTr("Mute or unmute")
+                    Accessible.name: control.title + " · " + (control.muted ? qsTr("Unmute") : qsTr("Mute"))
                     Accessible.onPressAction: clicked()
                     emphasized: control.rowHovered && !control.pickerActive
                     transparentIdle: true
@@ -262,7 +272,7 @@ Item {
             }
 
             ColumnLayout {
-                visible: !root.drawer
+                visible: !root.drawer && control.available
                 Layout.preferredWidth: control.width < 340 ? 100 : 128
                 Layout.alignment: Qt.AlignVCenter
                 spacing: 0
@@ -298,24 +308,40 @@ Item {
                 }
             }
 
+            Text {
+                visible: !control.available
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                text: control.unavailableText
+                Accessible.name: control.title + " · " + text
+                color: ValoraTheme.textMuted
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeClock
+                elide: Text.ElideRight
+            }
+
             ValoraSlider {
                 id: valueSlider
+                visible: control.available
+                enabled: control.available
                 Layout.fillWidth: true
                 Layout.minimumWidth: Math.min(118, Math.max(48, control.width - 236))
                 Layout.preferredHeight: 24
                 Accessible.name: control.title
-                Accessible.description: control.displayText
+                Accessible.description: (control.muted ? qsTr("Muted") + " · " : "") + control.displayText
+                fillColor: control.muted ? ValoraTheme.textMuted : ValoraTheme.accent
                 from: 0
                 to: 1
                 stepSize: 0.01
                 trackHeight: root.drawer ? 16 : 7
+                handleSize: root.drawer ? 16 : 14
                 value: control.clampedLiveValue
-                showHandle: control.rowHovered || activeFocus || control.pickerActive
+                showHandle: root.drawer || control.rowHovered || activeFocus || control.pickerActive
                 onMoved: value => control.valueChangedByUser(value)
             }
 
             Text {
-                visible: root.drawer && control.width >= 260
+                visible: root.drawer && control.width >= 260 && control.available
                 Layout.preferredWidth: 42
                 horizontalAlignment: Text.AlignRight
                 color: control.rowHovered || valueSlider.activeFocus ? ValoraTheme.text : ValoraTheme.textMuted

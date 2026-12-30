@@ -18,7 +18,8 @@ ValoraSurface {
     // A known tile remains visible even when its backing device/service is
     // absent, so the user can distinguish "unavailable" from "not configured".
     readonly property bool available: root.definition !== null
-    readonly property bool serviceAvailable: root.tileId === "bluetooth" ? ValoraBluetooth.available
+    readonly property bool serviceAvailable: root.tileId === "network" ? ValoraNetwork.canManage
+        : root.tileId === "bluetooth" ? ValoraBluetooth.available
         : root.tileId === "nightLight" ? ValoraDisplay.nightLightAvailable
         : root.tileId === "easyEffects" ? ValoraEasyEffects.available
         : root.tileId === "gameMode" ? !ValoraPerformance.probeError
@@ -27,7 +28,7 @@ ValoraSurface {
         : root.tileBusy ? "busy"
         : root.tileError ? "error"
         : root.tileActive ? "active" : "inactive"
-    readonly property bool tileActive: root.tileId === "network" ? ValoraNetwork.wifiEnabled
+    readonly property bool tileActive: root.tileId === "network" ? (root.serviceAvailable && ValoraNetwork.wifiEnabled)
         : root.tileId === "bluetooth" ? ValoraBluetooth.enabled
         : root.tileId === "nightLight" ? ValoraDisplay.temperatureActive
         : root.tileId === "gameMode" ? ValoraPerformance.gameModeActive
@@ -50,7 +51,8 @@ ValoraSurface {
         : root.tileId === "bluetooth" ? (ValoraBluetooth.connected ? "bluetooth_connected" : ValoraBluetooth.enabled ? "bluetooth" : "bluetooth_disabled")
         : root.tileId === "nightLight" ? (ValoraConfig.nightLightAutomatic ? "night_sight_auto" : "bedtime")
         : root.definition?.icon ?? "tune"
-    readonly property string subtitle: root.tileId === "network" ? (root.tileBusy
+    readonly property string subtitle: root.tileId === "network" && !root.serviceAvailable ? qsTr("Unavailable")
+        : root.tileId === "network" ? (root.tileBusy
             ? qsTr("Applying…")
             : root.tileError
                 ? qsTr("Wi-Fi action failed")
@@ -99,13 +101,14 @@ ValoraSurface {
 
     Accessible.role: Accessible.CheckBox
     Accessible.name: root.title
-    Accessible.description: root.subtitle
+    Accessible.description: root.tileId === "network" && !root.serviceAvailable
+        ? ValoraNetwork.unavailableMessage : root.subtitle
     Accessible.checked: root.tileActive
     Accessible.onPressAction: root.triggerPrimary()
     ValoraHint {
         visible: root.visible && (root.unavailableHover
             || (root.hovered && (root.iconOnly || detail.truncated || root.tileError)))
-        text: root.title + (root.subtitle ? " · " + root.subtitle : "")
+        text: root.title + (root.Accessible.description ? " · " + root.Accessible.description : "")
     }
 
     visible: root.available
