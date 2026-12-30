@@ -26,7 +26,9 @@ bash -n "$smoke"
 bash -n "$cli"
 
 for contract in \
-  'qs -c "\$QS_CONFIG" ipc call runtime phase4' \
+  'live-probe\.sh' \
+  'payload=.*phase4_json' \
+  'probe_runtime' \
   'ActiveEnterTimestamp' \
   'journalctl --user -u "\$SERVICE"' \
   '--log-file' \

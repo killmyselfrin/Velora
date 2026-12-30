@@ -25,7 +25,9 @@ Scope {
         || root.activeLayout.center.includes("context")
         || root.activeLayout.right.includes("context")
 
+    readonly property alias panels: windows.instances
     Variants {
+        id: windows
         model: ValoraBarModuleRegistry.selectBarScreens(
             Quickshell.screens,
             ValoraConfig.barScreenList,
@@ -35,6 +37,7 @@ Scope {
         PanelWindow {
             id: barWindow
             required property ShellScreen modelData
+            readonly property Item panelContent: barContent
 
             screen: modelData
             color: "transparent"

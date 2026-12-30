@@ -74,6 +74,8 @@ jobs:
           bash -n tests/source-lineage-audit.sh
           bash -n scripts/package-release.sh
           bash -n scripts/release-live-check.sh
+          bash -n scripts/live-probe.sh
+          python3 tests/test-live-probes.py
           bash -n tests/runtime-payload-audit.sh
           bash -n scripts/prune-runtime.sh
           bash -n scripts/validate-runtime-payload.sh

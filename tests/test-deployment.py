@@ -124,6 +124,20 @@ echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
         # Starting capture, locking or losing IPC while downloading must
         # leave the original unit, settings and recovery slot untouched.
         ready = {"monitors": ["DP-1"], "settings": {}, "ready": True}
+        # systemd can report active while the bar layer is still missing.
+        # Wait for the chosen outputs, bound the retry and keep legacy rollback.
+        pending = {**ready, "bar": {"ready": False}}
+        healthy = {**ready, "bar": {"ready": True}}
+        with patch.object(deploy, "_systemctl", return_value=True), patch.object(deploy.time, "sleep"):
+            with patch.object(deploy, "_runtime_snapshot", side_effect=[pending, healthy]) as probe:
+                deploy._start()
+                assert probe.call_count == 2
+            with patch.object(deploy, "_runtime_snapshot", return_value=pending) as probe:
+                with fail_on(RuntimeError):
+                    deploy._start()
+                assert probe.call_count == 24
+            with patch.object(deploy, "_runtime_snapshot", return_value=ready):
+                deploy._start()
         snapshot = home / "snapshot"
         for state_json in ("unreadable", "{}", json.dumps({**ready, "ready": "false"}),
                            json.dumps({**ready, "lock": {"locked": True}}),

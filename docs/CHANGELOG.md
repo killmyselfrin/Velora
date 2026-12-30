@@ -8,6 +8,7 @@
 - Use one launcher results list, one device picker per radio and a single file-selection flow tied to the active output.
 - Keep local lyrics offline by default. Online lookups require explicit opt-in. The SDDM cache no longer publishes a source filename.
 - Select only the Qt and GTK integrations you use. Shipped shaders work without an editor. Core capture tools are part of the minimal Arch profile.
+- Check each selected bar window before accepting a new runtime. Live validation reports omit session IDs, window titles, monitor serials and playback metadata.
 - Stage updates before activation, keep the installed profile and roll back the runtime and CLI together with `valora rollback`.
 
 **Кандидат в релиз.** Для стабильного выпуска нужны длительный сеанс на реальном Hyprland, проверка видеокарты, устройств и аутентификации.
@@ -16,6 +17,7 @@
 - Поиск приложений, выбор устройств и работа с файлами используют общие компоненты. Выбор обоев привязан к нужному монитору.
 - Локальные тексты песен работают без сети. Обращения к LRCLIB требуют разрешения. Кэш SDDM больше не раскрывает имя исходного файла.
 - Темы приложений и дополнительные эффекты устанавливаются по выбору. Редактор шейдеров не нужен для запуска. Базовый захват включён в минимальный профиль Arch.
+- При запуске проверяется панель на каждом выбранном экране. Отчёт проверки исключает идентификаторы сеанса, названия окон и треков, серийные номера мониторов.
 - Обновление сохраняет профиль и проверяет новую копию перед запуском. Команда `valora rollback` возвращает оболочку и CLI предыдущей версии.
 
 ## 2.0.0-dev — Éther

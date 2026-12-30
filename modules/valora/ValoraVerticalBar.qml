@@ -19,7 +19,9 @@ Scope {
     )
     readonly property bool showDateConfigured: ValoraConfig.barShowDate
 
+    readonly property alias panels: windows.instances
     Variants {
+        id: windows
         model: ValoraBarModuleRegistry.selectBarScreens(
             Quickshell.screens,
             ValoraConfig.barScreenList,
@@ -29,6 +31,7 @@ Scope {
         PanelWindow {
             id: barWindow
             required property ShellScreen modelData
+            readonly property Item panelContent: barContent
 
             screen: modelData
             implicitWidth: barWindow.barThickness + barWindow.outerGap

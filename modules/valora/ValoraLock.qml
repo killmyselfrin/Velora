@@ -77,6 +77,9 @@ Scope {
 
         function activate(): void { root.lock() }
         function focus(): void { lockContext.shouldRefocus() }
+        // "locked" records intent. Only the compositor can confirm that
+        // every output is secured by the session-lock protocol.
+        function secure(): bool { return sessionLock.secure }
         function status(): string { return ValoraState.screenLocked ? "locked" : "unlocked" }
     }
 

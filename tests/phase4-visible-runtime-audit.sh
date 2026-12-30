@@ -216,7 +216,9 @@ for symbol in \
 done
 
 for symbol in \
-  'qs -c "\$QS_CONFIG" ipc call runtime phase4' \
+  'live-probe\.sh' \
+  'payload=.*phase4_json' \
+  'probe_runtime' \
   'ActiveEnterTimestamp' \
   '--log-file' \
   '--strict-logs' \
@@ -229,10 +231,17 @@ for symbol in \
   rg -q -- "$symbol" "$runtime_smoke" || fail "runtime smoke validator lost contract: $symbol"
 done
 bash -n "$runtime_smoke"
+bash -n scripts/live-probe.sh
+for symbol in 'timeout 5 qs -c "$QS_CONFIG" ipc call "$@"' 'ipc runtime phase4' 'bar.get("ready") is not True'; do
+  rg -Fq -- "$symbol" scripts/live-probe.sh || fail "shared live validator lost contract: $symbol"
+done
 
 for symbol in \
   'phase4_json' \
-  'ipc runtime phase4' \
+  'live-probe\.sh' \
+  'probe_available' \
+  'probe_runtime' \
+  'ipc lock secure' \
   '--exercise' \
   '--vertical' \
   '--lock' \

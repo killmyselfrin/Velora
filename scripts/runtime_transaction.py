@@ -191,7 +191,10 @@ def _start():
     for _ in range(24):
         if not _systemctl("--quiet", "is-active", check=False):
             break
-        if _runtime_snapshot():
+        state = _runtime_snapshot()
+        # Pre-RC builds can still be rolled back. New builds publish the
+        # readiness of the actual horizontal or vertical panel delegates.
+        if state and state.get("bar", {}).get("ready", True) is True:
             return
         time.sleep(0.5)
     raise RuntimeError("Valora did not become ready. See journalctl --user -u valora.service")

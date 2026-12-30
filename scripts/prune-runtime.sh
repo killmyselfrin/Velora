@@ -192,6 +192,10 @@ fi
   echo 'Pruning removed the native lyrics resolver unexpectedly.' >&2
   exit 1
 }
+[[ -f "$TARGET/scripts/live-probe.sh" ]] || {
+  echo 'Pruning removed the shared live probe unexpectedly.' >&2
+  exit 1
+}
 [[ -f "$TARGET/scripts/product-live-check.sh" ]] || {
   echo 'Pruning removed the current product live validator unexpectedly.' >&2
   exit 1

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-QS_CONFIG="${VALORA_QS_CONFIG:-valora}"
+# shellcheck source=scripts/live-probe.sh
+source "$(dirname -- "$0")/live-probe.sh"
 SERVICE="${VALORA_SERVICE:-valora.service}"
 SINCE="${VALORA_SMOKE_SINCE:-}"
 LOG_FILE="${VALORA_SMOKE_LOG_FILE:-}"
@@ -84,22 +85,11 @@ if ! have python3; then
 fi
 
 printf 'Live runtime\n'
-payload="$(qs -c "$QS_CONFIG" ipc call runtime phase4 2>/dev/null || true)"
+payload="$(phase4_json || true)"
 if [[ -z "$payload" ]]; then
   bad "runtime IPC unavailable for config '$QS_CONFIG'"
 else
-  if printf '%s' "$payload" | python3 -c '
-import json, sys
-raw = sys.stdin.read().strip()
-try:
-    data = json.loads(raw)
-    if isinstance(data, str):
-        data = json.loads(data)
-except Exception:
-    raise SystemExit(1)
-required = ("ready", "monitors", "bar", "lock", "settings", "chrome", "capture")
-raise SystemExit(0 if isinstance(data, dict) and all(key in data for key in required) and data.get("monitors") else 1)
-'; then
+  if probe_runtime <<<"$payload"; then
     ok 'runtime IPC returned a complete Phase 4 snapshot'
   else
     bad 'runtime IPC returned invalid/incomplete Phase 4 JSON'

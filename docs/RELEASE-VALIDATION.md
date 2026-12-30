@@ -32,13 +32,15 @@ Use the installed CLI:
 valora validate release --full
 ```
 
-From a source checkout the same validator can be invoked directly:
+From a matching source checkout, run the validator directly.
 
 ```bash
 ./scripts/release-live-check.sh --full
 ```
 
-The release validator now runs three layers.
+Close open Valora panels and finish any recording before running the live exercises. Use a track with a matching local LRC file to test karaoke without a network lookup. Missing synchronized lyrics leave this check partial.
+
+The release validator runs three layers.
 
 ### Installed-runtime integrity
 
@@ -56,7 +58,8 @@ It verifies that the installed payload contains the current standalone product, 
 
 `product-live-check.sh` performs non-destructive runtime checks against the running shell:
 
-- reads the live `ValoraRuntimeProbe` snapshot;
+- reads the live `ValoraRuntimeProbe` snapshot and checks the actual panel windows on the selected outputs, including intentional hiding and vertical mode
+- declines to take over the desktop if a primary panel, capture, lock or pending write is active
 - opens the native Task Manager through IPC;
 - waits for a real current-user process snapshot;
 - closes Task Manager and confirms coordinator state returns to closed;
@@ -76,17 +79,20 @@ valora validate release
 `--full` additionally runs:
 
 ```bash
-phase4-live-check.sh --full
+bash "$HOME/.config/quickshell/valora/scripts/phase4-live-check.sh" --full
 ```
 
-That sequence exercises the real vertical Bar, Lock/PAM path, screenshot/capture flow and screen translation path. It can enter `WlSessionLock`; unlock normally. Capture/translation checks use real region selection and must be completed on screen.
+The full run temporarily tests the vertical bar and restores its orientation and visibility. Screenshot validation replaces the clipboard with the selected image. Translation is optional and asks before invoking an online provider. Only select public test text. Declining translation leaves the report partial. Unlock normally when the lock screen appears. The check requires a secure lock acknowledgement from the compositor. Running without a terminal skips the interactive operations.
 
 The release validator then asks for human confirmation of the parts that cannot be judged reliably from scripts:
 
 - clean/fresh installation context;
 - visible graphics/render stability;
 - native Task Manager presentation and safe End/Force-stop UX;
-- correct lyrics for a known LRCLIB-supported track, including synchronization when synced LRC is available;
+- correct line timing with a known synchronized track
+- preservation of the user profile through upgrade and rollback
+- extended GPU and memory stability, hotplug and suspend/resume
+- real audio, Wi-Fi, Bluetooth, brightness, video capture, keyboard navigation and fractional scale
 - multi-monitor placement/focus when at least two outputs are present;
 - fullscreen/game behavior for Bar/Dock, Command Deck and Media Overlay.
 
@@ -113,7 +119,7 @@ valora validate release --full
 Raw current-product probe only:
 
 ```bash
-~/.config/quickshell/valora/scripts/product-live-check.sh
+bash "$HOME/.config/quickshell/valora/scripts/product-live-check.sh"
 ```
 
 ## 4. Reports and result codes
@@ -121,10 +127,12 @@ Raw current-product probe only:
 Reports are saved by default under:
 
 ```text
-~/.local/state/valora/reports/release-validation-YYYYMMDD-HHMMSS.txt
+~/.local/state/valora/reports/release-validation-YYYYMMDD-HHMMSS-XXXXXX.txt
 ```
 
-A custom report path can be supplied:
+Each run creates a private file (0600). Existing files and links are refused. Reports include package versions, vendor and device IDs when available, numeric display geometry, fullscreen state and test outcomes. They omit window titles, EDID serials, workspace names, session identifiers, track names, lyrics, clipboard content and process arguments. Review reports before sharing them. Raw logs from a separate smoke check can contain paths.
+
+Choose a new path for a custom report.
 
 ```bash
 valora validate release --full --report ~/valora-release-test.txt
@@ -133,7 +141,8 @@ valora validate release --full --report ~/valora-release-test.txt
 Result codes:
 
 - `0` — every gate exercised by that run passed;
-- `1` — at least one hard gate failed;
+- `1` — at least one hard gate failed
+- `2` — invalid arguments or an existing report destination
 - `3` — no hard failure, but at least one required live gate remains unsupported/unvalidated.
 
 For example, a single-monitor machine must produce a partial multi-monitor result instead of claiming multi-monitor validation.
@@ -198,4 +207,4 @@ cd dist
 sha256sum -c Valora-<VERSION>.tar.gz.sha256
 ```
 
-`0.10.0-dev` must remain a development version until the required real-session reports are collected. Static CI proves source/integration/release boundaries; it cannot substitute for compositor, PAM, GPU, monitor or fullscreen evidence.
+Keep `2.0.0-rc.1` marked as a release candidate while required hardware evidence is missing. Publish Stable only after reviewing the real-session reports and resolving blocking issues.

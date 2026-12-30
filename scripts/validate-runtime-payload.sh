@@ -117,6 +117,7 @@ required=(
   scripts/prune-runtime.sh
   scripts/validate-runtime-payload.sh
   scripts/runtime-smoke-check.sh
+  scripts/live-probe.sh
   scripts/phase4-live-check.sh
   scripts/product-live-check.sh
   scripts/release-live-check.sh

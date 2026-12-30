@@ -79,9 +79,10 @@ timeout = max(5, min(60, int(timeout_text)))
 
 try:
     completed = subprocess.run(
-        ["trans", "-no-ansi", "-brief", f":{target}", source],
+        ["trans", "-no-ansi", "-brief", f":{target}"],
+        input=source + "\n",
         stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
         text=True,
         timeout=timeout,
         check=False,
@@ -90,8 +91,6 @@ except subprocess.TimeoutExpired:
     raise SystemExit(124)
 
 if completed.returncode != 0:
-    if completed.stderr:
-        sys.stderr.write(completed.stderr)
     raise SystemExit(completed.returncode)
 
 pathlib.Path(translation_path).write_text(completed.stdout, encoding="utf-8")

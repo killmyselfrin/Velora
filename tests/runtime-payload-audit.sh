@@ -13,7 +13,7 @@ for path in \
   shell.qml qmldir VERSION assets translations \
   modules/valora panelFamilies/ValoraFamily.qml defaults/native.json \
   install/arch scripts scripts/prune-runtime.sh scripts/validate-runtime-payload.sh \
-  scripts/lyrics-resolve.py scripts/product-live-check.sh \
+  scripts/lyrics-resolve.py scripts/live-probe.sh scripts/product-live-check.sh \
   scripts/phase4-live-check.sh scripts/release-live-check.sh; do
   [[ -e "$path" ]] || fail "missing source path required for staging: $path"
 done
@@ -54,7 +54,7 @@ XDG_CONFIG_HOME="$config_home" bash scripts/prune-runtime.sh "$runtime" >/dev/nu
 bash scripts/validate-runtime-payload.sh "$runtime" >/dev/null
 
 # Fail activation on broken helpers, including the diagnostic tools themselves.
-for helper in runtime-smoke-check.sh screenshot.sh valora-backup.py hyprland-sync.py hyprland_entry.py; do
+for helper in live-probe.sh runtime-smoke-check.sh screenshot.sh valora-backup.py hyprland-sync.py hyprland_entry.py; do
   file="$runtime/scripts/$helper"
   mv "$file" "$tmp_root/$helper"
   printf 'broken syntax (\n' >"$file"
