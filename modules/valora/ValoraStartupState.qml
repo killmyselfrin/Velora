@@ -26,7 +26,7 @@ Singleton {
 
     function tryStart(): void {
         if (!root.ready || root.started || !ValoraConfig.ready
-                || !ValoraI18n.ready)
+                || !ValoraLocale.ready)
             return
         root.started = true
         if (ValoraState.screenLocked) {
@@ -87,40 +87,19 @@ Singleton {
 
     property bool stateDirectoryReady: false
 
-    Process {
-        id: ensureDirectory
-        command: ["mkdir", "-p", ValoraPaths.stateDirectory]
-        onExited: (exitCode, exitStatus) => {
-            root.stateDirectoryReady = exitCode === 0
-            if (!root.stateDirectoryReady) {
-                console.warn("[ValoraStartup] Could not prepare state directory; continuing without persistence")
-                root.ready = true
-                root.tryStart()
-                return
-            }
-            stateFile.reload()
-        }
+    function initialize(value: string, writable: bool): void {
+        root.stateDirectoryReady = writable
+        root.parseState(value)
+        root.ready = true
+        root.tryStart()
     }
 
-    FileView {
+    ValoraUserFile {
         id: stateFile
-        path: root.statePath
-        onLoaded: {
-            if (!root.stateDirectoryReady)
-                return
-            root.parseState(stateFile.text())
-            root.ready = true
-            root.tryStart()
-        }
-        onLoadFailed: error => {
-            if (!root.stateDirectoryReady)
-                return
-            if (error !== FileViewError.FileNotFound)
-                console.warn("[ValoraStartup] Could not read startup state:", error)
-            root.parseState("")
-            root.ready = true
-            root.tryStart()
-        }
+        location: root.statePath
+        onLoaded: root.initialize(stateFile.text(), true)
+        onUnavailable: root.initialize("", false)
+        onLoadFailed: error => root.initialize("", error === FileViewError.FileNotFound)
     }
 
     Connections {
@@ -128,7 +107,7 @@ Singleton {
         function onReadyChanged(): void { root.tryStart() }
     }
     Connections {
-        target: ValoraI18n
+        target: ValoraLocale
         function onReadyChanged(): void { root.tryStart() }
     }
     Connections {
@@ -148,6 +127,4 @@ Singleton {
             }
         }
     }
-
-    Component.onCompleted: ensureDirectory.running = true
 }

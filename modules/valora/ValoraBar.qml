@@ -25,22 +25,9 @@ Scope {
         || root.activeLayout.center.includes("context")
         || root.activeLayout.right.includes("context")
 
-    function styleValue(key: string, fallback): var {
-        const style = ValoraConfig.style
-        if (!style || !Object.prototype.hasOwnProperty.call(style, key))
-            return fallback
-        return style[key]
-    }
-
-    function togglePrimarySurface(surfaceId: string): void {
-        ValoraState.togglePrimary(surfaceId)
-    }
-
-    function toggleTransientSurface(surfaceId: string): void {
-        ValoraState.toggleSurface(surfaceId)
-    }
-
+    readonly property alias panels: windows.instances
     Variants {
+        id: windows
         model: ValoraBarModuleRegistry.selectBarScreens(
             Quickshell.screens,
             ValoraConfig.barScreenList,
@@ -50,13 +37,14 @@ Scope {
         PanelWindow {
             id: barWindow
             required property ShellScreen modelData
+            readonly property Item panelContent: barContent
 
             screen: modelData
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             implicitHeight: dockGeometry.baseHeight + (canDockLauncher ? dockGeometry.launcherStretch : 0)
 
-            property bool superShow: false
+            readonly property bool superShow: ValoraState.superDown
             readonly property bool autoHide: ValoraConfig.barAutoHide
             readonly property bool contextAttention: root.contextConfigured
                 && (ValoraContext.mode === "event"
@@ -72,7 +60,7 @@ Scope {
             readonly property bool contentShown: !fullscreenSuppressed && mustShow
             readonly property bool liveContent: visible && contentShown
                 && modelData.name !== ValoraSettingsRouter.coveredOutputName
-            readonly property real podScale: Number(root.styleValue("barScale", 1.0))
+            readonly property real podScale: Number(ValoraTheme.styleValue("barScale", 1.0))
             readonly property var dockGeometry: Placement.horizontalBar(ValoraConfig.barHeight, podScale, surfaceStyle)
             readonly property int podHeight: dockGeometry.podHeight
             readonly property bool canDockLauncher: Placement.launcherCanDock(ValoraConfig.barVertical,
@@ -157,27 +145,6 @@ Scope {
                 bottom: ValoraConfig.barBottom
                 left: true
                 right: true
-            }
-
-            Timer {
-                id: superRevealTimer
-                interval: ValoraConfig.barShowOnSuperDelay
-                repeat: false
-                onTriggered: barWindow.superShow = true
-            }
-
-            Connections {
-                target: ValoraState
-                function onSuperDownChanged(): void {
-                    if (!ValoraConfig.barShowOnSuper)
-                        return
-                    if (ValoraState.superDown) {
-                        superRevealTimer.restart()
-                    } else {
-                        superRevealTimer.stop()
-                        barWindow.superShow = false
-                    }
-                }
             }
 
             MouseArea {
@@ -397,8 +364,6 @@ Scope {
                                     groupStyle: barWindow.groupStyle
                                     showBackground: ValoraConfig.barShowBackground
                                     zoneBackgroundVisible: barWindow.zoneBackgroundVisible
-                                    primaryAction: root.togglePrimarySurface
-                                    transientAction: root.toggleTransientSurface
                                     Layout.alignment: Qt.AlignVCenter
                                 }
                             }
@@ -489,8 +454,6 @@ Scope {
                                 groupStyle: barWindow.groupStyle
                                 showBackground: ValoraConfig.barShowBackground
                                 zoneBackgroundVisible: centerIsland.ownsBackdrop
-                                primaryAction: root.togglePrimarySurface
-                                transientAction: root.toggleTransientSurface
                                 Layout.alignment: Qt.AlignVCenter
                             }
                         }
@@ -580,8 +543,6 @@ Scope {
                                     groupStyle: barWindow.groupStyle
                                     showBackground: ValoraConfig.barShowBackground
                                     zoneBackgroundVisible: barWindow.zoneBackgroundVisible
-                                    primaryAction: root.togglePrimarySurface
-                                    transientAction: root.toggleTransientSurface
                                     Layout.alignment: Qt.AlignVCenter
                                 }
                             }

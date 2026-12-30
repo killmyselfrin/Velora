@@ -25,6 +25,8 @@ Scope {
     readonly property bool blocked: ValoraState.screenLocked || ValoraState.authenticating
     readonly property bool busy: root.selecting || root.ticket.length > 0 || busyReset.running
 
+    Binding { target: ValoraUpdater; property: "captureSelecting"; value: root.busy }
+
     function prepareCapture(preserveShell: bool): void {
         if (!preserveShell)
             ValoraState.closePrimarySurfaces("")

@@ -26,8 +26,10 @@ Installation selects Valora in `/etc/sddm.conf.d/99-valora-theme.conf` and
 `/etc/sddm.conf` (backed up once to `/etc/sddm.conf.valora.bak` if present).
 It removes older Valora drop-ins. The selected desktop wallpaper is copied
 to `/var/cache/valora-login/wallpaper`, readable before user login. Existing
-shell wallpaper synchronization keeps this cache updated. Video wallpapers use
-a still frame when ffmpeg is available. Preview uses a separate user cache.
+shell wallpaper synchronization keeps this cache updated. The image is public
+to local users. The cache marker is owner-only and stores no source path.
+Video wallpapers use a still frame when ffmpeg is available. Preview uses a
+separate user cache.
 
 Set `ReduceMotion=true` in the installed theme's `theme.conf.user` under
 `[General]` to disable transitions. The greeter uses system fonts.

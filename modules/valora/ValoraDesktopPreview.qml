@@ -110,7 +110,7 @@ ValoraSurface {
                     wrapMode: Text.Wrap
                 }
             }
-            ValoraSettingsAction {
+            ValoraActionButton {
                 Layout.fillWidth: !root.narrow
                 icon: "view_quilt"
                 label: qsTr("Open Spaces")

@@ -100,11 +100,13 @@ rg -q 'function status\(\): string' modules/valora/ValoraLock.qml \
 rg -q 'PamContext[[:space:]]*\{' modules/valora/ValoraLockContext.qml \
   || fail 'native Lock lost PAM transaction'
 
+for token in 'ValoraConfig.barShowOnSuper' 'leftSuper.pressed || rightSuper.pressed' 'revealDelay.stop()' 'ValoraState.superDown = false'; do
+  rg -Fq "$token" modules/valora/ValoraSurfaceRouter.qml || fail "missing shared Super hold policy: $token"
+done
 for file in modules/valora/ValoraBar.qml modules/valora/ValoraVerticalBar.qml; do
   for symbol in \
     'monitorHasFullscreen' \
     'fullscreenSuppressed' \
-    'ValoraConfig\.barShowOnSuper' \
     'ValoraState\.superDown'; do
     rg -q "$symbol" "$file" || fail "$file lost Phase 4 bar contract: $symbol"
   done
@@ -214,7 +216,9 @@ for symbol in \
 done
 
 for symbol in \
-  'qs -c "\$QS_CONFIG" ipc call runtime phase4' \
+  'live-probe\.sh' \
+  'payload=.*phase4_json' \
+  'probe_runtime' \
   'ActiveEnterTimestamp' \
   '--log-file' \
   '--strict-logs' \
@@ -227,10 +231,17 @@ for symbol in \
   rg -q -- "$symbol" "$runtime_smoke" || fail "runtime smoke validator lost contract: $symbol"
 done
 bash -n "$runtime_smoke"
+bash -n scripts/live-probe.sh
+for symbol in 'timeout 5 qs -c "$QS_CONFIG" ipc call "$@"' 'ipc runtime phase4' 'bar.get("ready") is not True'; do
+  rg -Fq -- "$symbol" scripts/live-probe.sh || fail "shared live validator lost contract: $symbol"
+done
 
 for symbol in \
   'phase4_json' \
-  'ipc runtime phase4' \
+  'live-probe\.sh' \
+  'probe_available' \
+  'probe_runtime' \
+  'ipc lock secure' \
   '--exercise' \
   '--vertical' \
   '--lock' \
@@ -256,10 +267,10 @@ bash -n "$live_check"
 for symbol in \
   'doctor \[all\|graphics\|deps\|capture\|services\|runtime\|performance\|phase4\]' \
   'validate phase4' \
-  'find_phase4_validator' \
-  'run_phase4_validator' \
+  'find_script' \
+  '^run_validator\(\)' \
   '^[[:space:]]*phase4\)' \
-  'run_phase4_validator "\$@"'; do
+  'run_validator phase4-live-check\.sh "\$@"'; do
   rg -q "$symbol" "$cli" || fail "Valora CLI lost Phase 4 route: $symbol"
 done
 

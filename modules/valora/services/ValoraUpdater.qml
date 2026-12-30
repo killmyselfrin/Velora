@@ -18,6 +18,7 @@ Singleton {
     property bool channelOlder: false
     property string currentRevision: ""
     property string latestRevision: ""
+    property string latestVersion: ""
     property string channel: "main"
     property string errorText: ""
     property string lastApplyError: ""
@@ -25,6 +26,20 @@ Singleton {
     property bool autoApplyAfterCheck: false
 
     readonly property string preferencePath: ValoraPaths.join(ValoraPaths.stateDirectory, "updater-mode.state")
+    // A check can finish after the user starts a sensitive operation. The
+    // same reason is read again over IPC immediately before the service stop.
+    property bool captureSelecting: false
+    readonly property string restartBlocker: ValoraRecorder.blocked
+        ? qsTr("Unlock the session and finish authentication before restarting Valora.")
+        : root.captureSelecting || ValoraRecorder.busy
+            ? qsTr("Finish the screen capture before restarting Valora.")
+        : ValoraMonitorManager.pending || ValoraMonitorManager.writing || ValoraMonitorManager.verifying
+            ? qsTr("Confirm or undo the display change before restarting Valora.")
+        : ValoraBackup.busy
+            ? qsTr("Wait for the backup or restore to finish.")
+        : !ValoraConfig.ready || ValoraConfig.localChangesPending || ValoraConfig.applyingHyprland
+            ? qsTr("Wait for Valora to finish saving settings.") : ""
+
     readonly property string updaterScript: Quickshell.shellPath("scripts/update-valora.py")
     readonly property string currentShortRevision: root.currentRevision.length >= 7 ? root.currentRevision.slice(0, 7) : root.currentRevision
     readonly property string latestShortRevision: root.latestRevision.length >= 7 ? root.latestRevision.slice(0, 7) : root.latestRevision
@@ -47,6 +62,7 @@ Singleton {
         root.updateAvailable = false
         root.channelOlder = false
         root.latestRevision = ""
+        root.latestVersion = ""
         root.lastCheckedText = ""
     }
 
@@ -61,7 +77,7 @@ Singleton {
     }
 
     function applyUpdate(): void {
-        if (root.applying || root.checking || !root.updateAvailable || root.channelOlder
+        if (root.applying || root.checking || root.restartBlocker || !root.updateAvailable || root.channelOlder
                 || !/^[0-9a-f]{40}$/.test(root.latestRevision))
             return
         root.errorText = ""
@@ -71,6 +87,7 @@ Singleton {
         applyProcess.command = [
             "systemd-run",
             "--user",
+            "--quiet",
             "--wait",
             "--pipe",
             "--collect",
@@ -101,6 +118,7 @@ Singleton {
             }
             root.currentRevision = String(data.current ?? "")
             root.latestRevision = String(data.latest ?? "")
+            root.latestVersion = String(data.latest_version ?? "")
             root.channelOlder = data.older
             root.updateAvailable = data.available && !data.older && root.currentRevision !== root.latestRevision
             root.lastCheckedText = Qt.formatDateTime(new Date(), "HH:mm")
@@ -113,36 +131,41 @@ Singleton {
     }
 
     Component.onCompleted: {
-        ensureStateDirectory.running = true
         startupCheck.start()
         periodicCheck.start()
     }
 
-    Process {
-        id: ensureStateDirectory
-        command: ["mkdir", "-p", ValoraPaths.stateDirectory]
-        onExited: (exitCode, exitStatus) => {
-            root.preferenceReady = exitCode === 0
-            if (root.preferenceReady)
-                preferenceFile.reload()
+    // An unpacked checkout may have no revision marker. Reading it locally
+    // keeps the diagnostic summary useful even before the first online check.
+    FileView {
+        id: revisionFile
+        printErrors: false
+        path: Quickshell.shellPath("REVISION")
+        onLoaded: {
+            const value = revisionFile.text().trim()
+            if (/^[0-9a-f]{40}$/.test(value))
+                root.currentRevision = value
         }
     }
 
-    FileView {
+    ValoraUserFile {
         id: preferenceFile
-        path: root.preferencePath
+        location: root.preferencePath
 
         onLoaded: {
+            const mode = preferenceFile.text().trim()
+            root.channel = mode === "experimental" ? "experimental" : "main"
+            root.automaticUpdates = mode === "automatic"
             root.preferenceReady = true
-            root.channel = preferenceFile.text().trim() === "experimental" ? "experimental" : "main"
-            root.automaticUpdates = preferenceFile.text().trim() === "automatic"
         }
-
         onLoadFailed: error => {
-            if (!root.preferenceReady)
-                return
+            root.preferenceReady = error === FileViewError.FileNotFound
             root.automaticUpdates = false
-            preferenceFile.setText("manual\n")
+        }
+        onSaveFailed: {
+            root.automaticUpdates = false
+            root.preferenceReady = false
+            preferenceFile.reload()
         }
     }
 

@@ -60,7 +60,37 @@ rg -q -F '$ROOT/display-manager/sddm/valora' scripts/install-login-theme.sh || f
 rg -q -F 'exec bash "$ROOT/scripts/install-login-theme.sh" "$@"' scripts/install-sddm-theme.sh || fail 'legacy entry point diverged'
 bash -n scripts/install-login-theme.sh
 bash -n scripts/install-sddm-theme.sh
+bash -n scripts/sync-login-wallpaper.sh
 bash -n scripts/play-ui-sound.sh
+
+(
+  work=$(mktemp -d)
+  trap 'rm -rf -- "$work"' EXIT
+  export VALORA_LOGIN_CACHE_DIR="$work/login"
+  mkdir "$VALORA_LOGIN_CACHE_DIR"
+  source_image="$work/Лето %20 #1.png"
+  target="$VALORA_LOGIN_CACHE_DIR/wallpaper"
+  marker="$target.source-state"
+  printf '%s\n' "$source_image" > "$marker"
+  chmod 0644 "$marker"
+  bash scripts/sync-login-wallpaper.sh "$source_image"
+  [[ "$(stat -c '%a' "$marker")" == 600 ]] || fail 'old login metadata remained public'
+  cp "$theme/background.png" "$source_image"
+  bash scripts/sync-login-wallpaper.sh "$source_image"
+  cmp "$source_image" "$target"
+  [[ "$(stat -c '%a' "$target")" == 644 ]] || fail 'SDDM cannot read the wallpaper'
+  [[ "$(stat -c '%a' "$marker")" == 600 ]] || fail 'new login metadata is public'
+  ! grep -Fq "$source_image" "$marker" || fail 'login metadata exposes the source path'
+  inode=$(stat -c '%i' "$target")
+  bash scripts/sync-login-wallpaper.sh "$source_image"
+  [[ "$(stat -c '%i' "$target")" == "$inode" ]] || fail 'unchanged wallpaper was recopied'
+  if command -v ffmpeg >/dev/null; then
+    ffmpeg -nostdin -loglevel error -i "$source_image" -vf scale=64:48 -frames:v 1 -c:v mpeg4 "$work/clip.mp4"
+    bash scripts/sync-login-wallpaper.sh "$work/clip.mp4"
+    [[ -s "$target" ]] || fail 'a short clip left the greeter without a frame'
+    ffmpeg -nostdin -loglevel error -i "$target" -f null -
+  fi
+)
 
 if command -v qmlformat >/dev/null 2>&1; then
   qmlformat "$theme/Main.qml" >/dev/null

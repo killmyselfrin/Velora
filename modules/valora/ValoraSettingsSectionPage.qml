@@ -12,6 +12,8 @@ Item {
     property string outputName: ""
     property string wallpaperPreviewUrl: ""
     property string highlightedControl: ""
+    property Item revealTarget: null
+    onHighlightedControlChanged: if (!highlightedControl) revealTarget = null
 
     readonly property var pageInfo: ValoraSettingsPageRegistry.page(root.sectionKey)
     readonly property var entries: ValoraSettingsPageRegistry.sectionEntries(root.sectionKey)
@@ -48,7 +50,21 @@ Item {
     }
 
     function reveal(item): void {
-        if (!item || !item.visible)
+        root.revealTarget = item ?? null
+        const editor = item?.row ?? item
+        if (typeof editor?.focusEditor === "function" && editor.enabled)
+            editor.focusEditor()
+        else if (editor?.activeFocusOnTab && editor.enabled)
+            editor.forceActiveFocus(Qt.TabFocusReason)
+        root.revealCurrent()
+        highlightTimer.restart()
+    }
+
+    // A group change populates a Repeater before its surrounding layouts have
+    // calculated their heights. Follow that one target through layout changes.
+    function revealCurrent(): void {
+        const item = root.revealTarget
+        if (!item || !item.visible || settingsFlick.moving)
             return
         sectionColumn.forceLayout()
         const top = item.mapToItem(sectionColumn, 0, 0).y + sectionColumn.y
@@ -58,32 +74,26 @@ Item {
             top - ValoraTheme.spacingLarge))
     }
 
+    Connections {
+        target: root.revealTarget
+        function onYChanged(): void { Qt.callLater(root.revealCurrent) }
+        function onHeightChanged(): void { Qt.callLater(root.revealCurrent) }
+    }
+
     function goTo(search: string): void {
         const needle = String(search ?? "").trim()
-        if (needle === "")
-            return
-        if (ValoraSettingsSectionRegistry.previewOwns(root.sectionKey, needle)) {
-            root.selectTab(root.baseTab)
+        if (!needle) return
+        if (ValoraSettingsSectionRegistry.ownsControl(root.sectionKey, needle)) {
+            const preview = ValoraSettingsSectionRegistry.previewOwns(root.sectionKey, needle)
+            const group = ValoraSettingsSectionRegistry.controlGroup(root.sectionKey, needle)
+            root.selectTab(preview ? root.baseTab : (root.extension?.groupTabs?.[group] ?? (root.tabs.length ? 1 : 0)))
             root.highlightedControl = needle
             Qt.callLater(() => {
                 if (root.highlightedControl !== needle) return
-                const item = previewLoader.item
-                root.reveal(typeof item?.controlTarget === "function" ? item.controlTarget(needle) : previewLoader)
-                highlightTimer.restart()
-            })
-            return
-        }
-        if (ValoraSettingsSectionRegistry.ownsControl(root.sectionKey, needle)) {
-            const group = ValoraSettingsSectionRegistry.controlGroup(root.sectionKey, needle)
-            root.selectTab(root.extension?.groupTabs?.[group] ?? (root.tabs.length ? 1 : 0))
-            root.highlightedControl = needle
-            Qt.callLater(() => {
-                if (root.highlightedControl !== needle)
-                    return
-                const editor = extensionLoader.item
-                const target = typeof editor?.controlTarget === "function" ? editor.controlTarget(group, needle) : null
-                root.reveal(target ?? extensionHost)
-                highlightTimer.restart()
+                const editor = preview ? previewLoader.item : extensionLoader.item
+                const target = typeof editor?.controlTarget !== "function" ? null
+                    : preview ? editor.controlTarget(needle) : editor.controlTarget(group, needle)
+                root.reveal(target ?? (preview ? previewLoader : extensionHost))
             })
             return
         }
@@ -93,19 +103,15 @@ Item {
         if (index < 0)
             index = root.entries.findIndex(entry => entry.label.toLowerCase().includes(normalized)
                 || entry.key.toLowerCase().includes(normalized))
-        if (index < 0)
-            return
+        if (index < 0) return
         const key = root.entries[index].key
         root.highlightedControl = key
         Qt.callLater(() => {
-            if (root.highlightedControl !== key)
-                return
+            if (root.highlightedControl !== key) return
             settingsList.forceLayout()
             root.reveal(settingsRows.itemAt(index))
-            highlightTimer.restart()
         })
     }
-
 
     Timer {
         id: highlightTimer
@@ -161,6 +167,9 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         flickDeceleration: 2600
+        onContentHeightChanged: if (root.revealTarget) Qt.callLater(root.revealCurrent)
+        onHeightChanged: if (root.revealTarget) Qt.callLater(root.revealCurrent)
+        onMovementStarted: root.revealTarget = null
 
         ScrollBar.vertical: ScrollBar {
             policy: ScrollBar.AsNeeded

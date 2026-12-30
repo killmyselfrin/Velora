@@ -10,22 +10,6 @@ QtObject {
     // Set only while the opaque desktop layer covers this exact output.
     property string coveredOutputName: ""
 
-    // Qt file, folder and color pickers are normal compositor windows.
-    // Keep Settings mounted behind them, without its overlay or input mask.
-    property QtObject nativeDialog: null
-    readonly property bool dialogActive: nativeDialog?.visible === true
-
-    function showDialog(dialog): void {
-        if (root.dialogActive || !dialog) return
-        root.nativeDialog = dialog
-        dialog.open()
-    }
-
-    function closeDialog(): void {
-        if (root.dialogActive) root.nativeDialog.close()
-        root.nativeDialog = null
-    }
-
     // Keep the last native Settings route outside the presentation lifetime.
     // This makes cold on-demand opens deterministic and lets Settings restore
     // the last page after its window has been destroyed. A deep-link control is

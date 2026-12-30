@@ -42,6 +42,15 @@ required=(
   assets/wallpapers/licenses/CC-BY-SA-3.0.txt
   assets/wallpapers/licenses/CC0-1.0.txt
   translations
+  translations/ru_RU.json
+  modules/valora/config/ValoraLocale.qml
+  modules/valora/config/ValoraUserFile.qml
+  modules/valora/config/ValoraStorage.qml
+  modules/valora/services/ValoraBackup.qml
+  modules/valora/ValoraBackupSettings.qml
+  modules/valora/ValoraShortcuts.js
+  modules/valora/optional/ValoraVelaLottie.qml
+  modules/valora/optional/vela.json
   defaults/native.json
   install/arch/required.txt
   install/arch/features.txt
@@ -108,6 +117,7 @@ required=(
   scripts/prune-runtime.sh
   scripts/validate-runtime-payload.sh
   scripts/runtime-smoke-check.sh
+  scripts/live-probe.sh
   scripts/phase4-live-check.sh
   scripts/product-live-check.sh
   scripts/release-live-check.sh
@@ -118,20 +128,31 @@ required=(
   scripts/update-valora.py
   scripts/runtime_transaction.py
   scripts/theme-catalog.py
+  scripts/localize-runtime.py
+  scripts/hyprland-sync.py
+  scripts/hyprland_entry.py
+  scripts/current-weather.py
+  scripts/generate-ui-sounds.py
+  scripts/play-ui-sound.sh
+  scripts/matugen-palette.py
+  scripts/spectrum.conf
+  scripts/sync-login-wallpaper.sh
+  scripts/valora-backup.py
   scripts/graphics-driver-check.py
   scripts/region-ocr.sh
   scripts/region-search.sh
   scripts/screen-translate.sh
-  scripts/thumbnails/thumbgen.sh
   scripts/thumbnails/thumbgen.py
   scripts/wallpaper-palette.py
-  scripts/thumbnails/generate-thumbnails-magick.sh
   scripts/videos/record.sh
   scripts/screenshot.sh
 )
 
 for path in "${required[@]}"; do
   [[ -e "$TARGET/$path" ]] || fail "missing $path"
+  if [[ "$path" == *.sh ]]; then
+    bash -n "$TARGET/$path" || fail "$path has invalid shell syntax"
+  fi
 done
 
 [[ "$(tr -d '\r\n' < "$TARGET/qmldir")" == 'module qs' ]] \
@@ -185,19 +206,14 @@ valid = (
 raise SystemExit(0 if valid else 1)
 PY
 
-python3 - "$TARGET/scripts/process-snapshot.py" "$TARGET/scripts/lyrics-resolve.py" "$TARGET/scripts/cover-accent.py" "$TARGET/scripts/wallpaper-palette.py" "$TARGET/scripts/update-valora.py" "$TARGET/scripts/runtime_transaction.py" "$TARGET/scripts/theme-catalog.py" "$TARGET/scripts/graphics-driver-check.py" <<'PY' || fail 'native Python runtime helper is invalid'
+python3 - "$TARGET" "${required[@]}" <<'PY' || fail 'native Python runtime helper is invalid'
 import pathlib
 import sys
-for raw in sys.argv[1:]:
-    path = pathlib.Path(raw)
-    compile(path.read_text(encoding="utf-8"), str(path), "exec")
+for raw in sys.argv[2:]:
+    if raw.endswith(".py"):
+        path = pathlib.Path(sys.argv[1]) / raw
+        compile(path.read_bytes(), str(path), "exec")
 PY
-
-bash -n "$TARGET/scripts/runtime-smoke-check.sh" || fail 'runtime-smoke-check.sh has invalid shell syntax'
-bash -n "$TARGET/scripts/phase4-live-check.sh" || fail 'phase4-live-check.sh has invalid shell syntax'
-bash -n "$TARGET/scripts/product-live-check.sh" || fail 'product-live-check.sh has invalid shell syntax'
-bash -n "$TARGET/scripts/release-live-check.sh" || fail 'release-live-check.sh has invalid shell syntax'
-bash -n "$TARGET/scripts/screen-share.sh" || fail 'screen-share.sh has invalid shell syntax'
 
 source_only=(
   .git

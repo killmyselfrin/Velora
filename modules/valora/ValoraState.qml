@@ -26,6 +26,16 @@ QtObject {
     property string mediaOverlayOutput: ""
     property bool calendarOpen: false
     property bool wallpaperSelectorOpen: false
+    property var wallpaperRequest: null
+    onWallpaperSelectorOpenChanged: if (!wallpaperSelectorOpen) wallpaperRequest = null
+
+    function openWallpaperMenu(output: string, fromFile: bool): void {
+        if (root.screenLocked)
+            return
+        root.wallpaperRequest = { output, fromFile }
+        root.setPrimaryOpen("wallpaper", true)
+    }
+
     property bool overviewOpen: false
 
     property bool barOpen: true
@@ -72,7 +82,16 @@ QtObject {
     // Blank desktop clicks leave widgetId empty. Widget context actions target
     // the originating output rather than whichever monitor has focus later.
     property string desktopMenuWidgetId: ""
-    property string desktopMenuWidgetMonitor: ""
+
+    function openDesktopMenu(screen, x: real, y: real, widgetId = ""): void {
+        if (!screen || root.screenLocked)
+            return
+        root.desktopMenuScreen = screen
+        root.desktopMenuX = x
+        root.desktopMenuY = y
+        root.desktopMenuWidgetId = widgetId
+        root.setPrimaryOpen("desktopMenu", true)
+    }
 
     // Transient on-desktop widget editing; placements remain in ValoraConfig.
     property double focusDeadline: 0

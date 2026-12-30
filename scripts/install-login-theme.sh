@@ -204,7 +204,7 @@ if ((SYNC_ONLY)); then
     exit 1
   fi
   sync_to_cache "$wallpaper"
-  printf '[Valora] Login wallpaper synced from %s\n' "$wallpaper"
+  echo '[Valora] Login wallpaper synchronized.'
   exit 0
 fi
 
@@ -218,7 +218,7 @@ if ((PREVIEW)); then
 
   if [[ -f "$STAGE_DIR/assets/wallpaper" ]]; then
     set_stage_wallpaper 'assets/wallpaper'
-    printf '[Valora] Preview wallpaper: %s\n' "$wallpaper"
+    echo '[Valora] Preview uses the selected wallpaper.'
   else
     set_stage_wallpaper ''
     echo '[Valora] Preview uses the fallback background; no readable image wallpaper was found.'
@@ -252,7 +252,7 @@ fi
 
 if [[ -f "$LOGIN_CACHE_DIR/wallpaper" ]]; then
   set_stage_wallpaper 'file:///var/cache/valora-login/wallpaper'
-  printf '[Valora] Login wallpaper: %s\n' "$wallpaper"
+  echo '[Valora] The selected wallpaper is visible before login.'
 else
   set_stage_wallpaper ''
   echo '[Valora] No readable desktop image was available; the fallback background will be used.'

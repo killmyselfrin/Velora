@@ -99,7 +99,7 @@ Flickable {
                 onAccepted: if (root.themes.length > 0) root.choose(root.themes[0])
             }
 
-            ValoraSettingsAction {
+            ValoraActionButton {
                 objectName: "theme-management"
                 icon: "bookmarks"
                 label: qsTr("User presets")

@@ -79,7 +79,7 @@ ValoraSurface {
 
     function exportActive(): void {
         root.pendingExportPreset = root.activePreset
-        ValoraSettingsRouter.showDialog(exportDialog)
+        ValoraDialogs.show(exportDialog, "settings")
     }
 
     Connections {
@@ -151,7 +151,7 @@ ValoraSurface {
                 onTextChanged: root.presetName = text
                 onAccepted: if (save.enabled) save.triggered()
             }
-            ValoraSettingsAction {
+            ValoraActionButton {
                 id: save
                 objectName: "save-theme"
                 icon: "bookmark_add"
@@ -173,19 +173,19 @@ ValoraSurface {
             Layout.fillWidth: true
             spacing: 8
 
-            ValoraSettingsAction {
+            ValoraActionButton {
                 icon: "file_open"
                 label: qsTr("Import")
                 enabled: !ValoraThemePresets.busy
-                onTriggered: ValoraSettingsRouter.showDialog(importDialog)
+                onTriggered: ValoraDialogs.show(importDialog, "settings")
             }
-            ValoraSettingsAction {
+            ValoraActionButton {
                 icon: "ios_share"
                 label: qsTr("Export selected")
                 enabled: !ValoraThemePresets.busy && !!root.activePreset
                 onTriggered: root.exportActive()
             }
-            ValoraSettingsAction {
+            ValoraActionButton {
                 visible: root.activeIsUser
                 enabled: !ValoraThemePresets.busy
                 icon: "delete"

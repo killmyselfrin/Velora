@@ -119,7 +119,7 @@ Item {
                 actions: root.resumable ? resume : null
                 Component {
                     id: resume
-                    ValoraSettingsAction {
+                    ValoraActionButton {
                         label: qsTr("Resume automatic switching")
                         icon: "auto_mode"
                         onTriggered: ValoraScenes.clearManualOverride()
@@ -154,7 +154,7 @@ Item {
                     Accessible.name: qsTr("Edit without switching")
                     onActivated: index => root.behaviorScene = model[index].id
                 }
-                ValoraSettingsAction {
+                ValoraActionButton {
                     label: qsTr("Reset defaults")
                     icon: "restart_alt"
                     enabled: ValoraScenes.hasPolicyOverride(root.behaviorScene)
@@ -230,7 +230,7 @@ Item {
                     : root.activeMatchRule
                     ? qsTr("Matching rule · %1").arg(ValoraScenes.describe(root.activeMatchRule.scene).label)
                     : qsTr("No scene rule matches this application")
-                actions: ValoraSettingsAction {
+                actions: ValoraActionButton {
                     label: qsTr("Use current app")
                     icon: "add"
                     enabled: !!ValoraScenes.activeAppId
@@ -275,7 +275,7 @@ Item {
                     Accessible.name: qsTr("Scene")
                     onActivated: index => root.ruleScene = model[index].id
                 }
-                ValoraSettingsAction {
+                ValoraActionButton {
                     Layout.columnSpan: form.columns === 2 ? 2 : 1
                     Layout.fillWidth: form.columns === 2
                     enabled: !!root.normalized && !root.full

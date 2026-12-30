@@ -6,12 +6,11 @@ import os
 from pathlib import Path
 import platform
 import sys
-import subprocess
-import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
-OLD = CONFIG / 'quickshell/valora/VERSION'
+sys.path.insert(0, str(ROOT / 'scripts'))
+import runtime_transaction as deploy
+
 RU = (locale.getlocale()[0] or '').startswith('ru')
 WINGS = [
     '  ⢀⣀             ⣀⡀  ',
@@ -39,16 +38,16 @@ def menu(win, login, start, packages, missing):
         for i, ink in enumerate([6, 4, 5, 2, 1]):
             curses.init_pair(i + 1, ink, -1)
             colors[i] = curses.color_pair(i + 1) | curses.A_BOLD
+    old = deploy.runtime_path() / 'VERSION'
+    previous = old.read_text().strip() if old.is_file() else ''
     version = (ROOT / 'VERSION').read_text().strip()
-    previous = OLD.read_text().strip() if OLD.is_file() else ''
-    if (ROOT / '.git').exists() and shutil.which('git'):
-        revision = subprocess.run(['git', '-C', ROOT, 'rev-parse', '--short', 'HEAD'],
-                                  capture_output=True, text=True)
-        if revision.returncode == 0:
-            version += '  ·  ' + revision.stdout.strip()
+    revision = deploy.source_revision(ROOT)
     action = tr('Install', 'Установить')
     if previous:
-        action = tr('Reinstall', 'Переустановить') if version.split()[0] == previous else tr('Update', 'Обновить')
+        changed = previous != version or (revision and revision != deploy.source_revision(old.parent))
+        action = tr('Update', 'Обновить') if changed else tr('Reinstall', 'Переустановить')
+    if revision:
+        version += '  ·  ' + revision[:7]
     distro = platform.freedesktop_os_release().get('PRETTY_NAME', 'Linux')
     focus, offset, details = 3, 0, False
     while True:

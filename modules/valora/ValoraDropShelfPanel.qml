@@ -22,7 +22,7 @@ Scope {
         screen: root.targetScreen
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
-        implicitWidth: 450
+        implicitWidth: Math.min(484, Math.max(220, (screen?.width ?? 520) - 36))
         implicitHeight: 266
 
         anchors {
@@ -39,7 +39,7 @@ Scope {
 
         WlrLayershell.namespace: "quickshell:valora-dropshelf"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 
         onVisibleChanged: {
             if (visible) {
@@ -59,13 +59,14 @@ Scope {
                     drop.accepted = false
                     return
                 }
-                ValoraDropShelf.addItems(drop.urls)
-                drop.accept()
+                drop.accepted = ValoraDropShelf.addItems(drop.urls)
             }
         }
 
         ValoraSurface {
             id: shelfPanel
+            focus: true
+            Keys.onEscapePressed: ValoraDropShelf.hide()
             property bool entered: false
 
             anchors.fill: parent
@@ -112,11 +113,13 @@ Scope {
                         Layout.fillWidth: true
                         text: qsTr("Drop Shelf")
                         color: ValoraTheme.text
-                        font.pixelSize: 11
+                        font.family: ValoraTheme.interfaceFont
+                        font.pixelSize: ValoraTheme.typeBody
                         font.weight: Font.DemiBold
                     }
 
                     ValoraSurface {
+                        Layout.maximumWidth: shelfWindow.width * 0.58
                         implicitWidth: itemCount.implicitWidth + ValoraTheme.spacingLarge
                         implicitHeight: 24
                         surfaceRadius: ValoraTheme.radiusSmall
@@ -126,10 +129,13 @@ Scope {
 
                         Text {
                             id: itemCount
+                            width: Math.min(implicitWidth, parent.width - 12)
+                            elide: Text.ElideRight
                             anchors.centerIn: parent
-                            text: qsTr("%1 items").arg(ValoraDropShelf.items.length)
+                            text: ValoraDropShelf.message || qsTr("%1 items").arg(ValoraDropShelf.items.length)
                             color: ValoraTheme.textFaint
-                            font.pixelSize: 8
+                            font.family: ValoraTheme.interfaceFont
+                            font.pixelSize: ValoraTheme.typeClock
                             font.weight: Font.Medium
                         }
                     }
@@ -149,7 +155,7 @@ Scope {
                     orientation: ListView.Horizontal
                     spacing: ValoraTheme.spacingSmall + 2
                     clip: true
-                    model: ValoraDropShelf.items
+                    model: ValoraDropShelf.open ? ValoraDropShelf.items : []
                     boundsBehavior: Flickable.StopAtBounds
                     flickDeceleration: 2500
 
@@ -161,7 +167,7 @@ Scope {
                         itemIndex: index
                         onOpenRequested: path => ValoraDropShelf.openPath(path)
                         onRevealRequested: path => ValoraDropShelf.revealPath(path)
-                        onCopyRequested: path => ValoraDropShelf.copyPath(path)
+                        onCopyRequested: path => ValoraDropShelf.copyPaths([path])
                         onRemoveRequested: index => ValoraDropShelf.removeAt(index)
                     }
 
@@ -193,7 +199,8 @@ Scope {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: qsTr("Drop files here")
                             color: ValoraTheme.textMuted
-                            font.pixelSize: 9
+                            font.family: ValoraTheme.interfaceFont
+                            font.pixelSize: ValoraTheme.typeClock
                             font.weight: Font.Medium
                         }
                     }
@@ -203,21 +210,24 @@ Scope {
                     Layout.fillWidth: true
                     spacing: ValoraTheme.spacingSmall
 
-                    ShelfButton {
-                        title: qsTr("Copy")
+                    ValoraActionButton {
+                        Layout.fillWidth: true
+                        label: qsTr("Copy")
                         icon: "content_copy"
-                        primary: true
+                        emphasized: true
                         enabled: ValoraDropShelf.items.length > 0
-                        onTriggered: ValoraDropShelf.copyAll()
+                        onTriggered: ValoraDropShelf.copyPaths(ValoraDropShelf.items)
                     }
-                    ShelfButton {
-                        title: qsTr("Clear")
+                    ValoraActionButton {
+                        Layout.fillWidth: true
+                        label: qsTr("Clear")
                         icon: "delete_sweep"
                         enabled: ValoraDropShelf.items.length > 0
                         onTriggered: ValoraDropShelf.clear()
                     }
-                    ShelfButton {
-                        title: qsTr("Close")
+                    ValoraActionButton {
+                        Layout.fillWidth: true
+                        label: qsTr("Close")
                         icon: "close"
                         onTriggered: ValoraDropShelf.hide()
                     }
@@ -231,78 +241,6 @@ Scope {
         function open(): void { ValoraDropShelf.open = true }
         function close(): void { ValoraDropShelf.hide() }
         function clear(): void { ValoraDropShelf.clear() }
-        function copyAll(): void { ValoraDropShelf.copyAll() }
-    }
-
-    component ShelfButton: ValoraSurface {
-        id: button
-        required property string title
-        required property string icon
-        property bool primary: false
-        signal triggered()
-
-        Layout.fillWidth: true
-        Layout.preferredHeight: 36
-        surfaceRadius: ValoraTheme.radiusSmall
-        active: primary
-        transparentIdle: !primary && !hovered
-        showSheen: false
-        showInnerRim: primary
-        interactive: true
-        hovered: buttonMouse.containsMouse || activeFocus
-        pressed: buttonMouse.pressed
-        hoverScale: 1
-        pressedScale: 1
-        activeFocusOnTab: enabled
-        opacity: button.enabled ? 1 : ValoraMotion.disabledOpacity
-        idleBorderColor: ValoraTheme.borderFaint
-        hoverBorderColor: ValoraTheme.borderStrong
-        pressedBorderColor: ValoraTheme.borderStrong
-        activeBorderColor: ValoraTheme.accentBorder
-
-        Row {
-            anchors.centerIn: parent
-            spacing: ValoraTheme.spacingSmall
-
-            ValoraIcon {
-                text: button.icon
-                iconSize: 13
-                fill: button.primary || button.hovered ? 1 : 0
-                symbolWeight: button.pressed ? 560 : button.primary || button.hovered ? 520 : 430
-                color: button.primary ? ValoraTheme.accent
-                    : button.hovered ? ValoraTheme.text : ValoraTheme.textMuted
-
-                Behavior on color { ColorAnimation { duration: ValoraMotion.micro } }
-            }
-            Text {
-                text: button.title
-                color: button.primary ? ValoraTheme.accent : ValoraTheme.text
-                font.pixelSize: 8
-                font.weight: Font.DemiBold
-            }
-        }
-
-        MouseArea {
-            id: buttonMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            enabled: button.enabled
-            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onPressed: button.forceActiveFocus()
-            onClicked: button.triggered()
-        }
-
-        Keys.onPressed: event => {
-            if (!button.enabled)
-                return
-            if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                button.triggered()
-                event.accepted = true
-            }
-        }
-
-        Behavior on opacity {
-            NumberAnimation { duration: ValoraMotion.micro; easing.type: ValoraMotion.easeStandard }
-        }
+        function copyAll(): void { ValoraDropShelf.copyPaths(ValoraDropShelf.items) }
     }
 }

@@ -187,14 +187,8 @@ Item {
     }
 
     function openWidgetContext(widgetId: string, x: real, y: real): void {
-        if (!root.shown || !root.screen || ValoraState.screenLocked)
-            return
-        ValoraState.desktopMenuScreen = root.screen
-        ValoraState.desktopMenuX = x
-        ValoraState.desktopMenuY = y
-        ValoraState.desktopMenuWidgetId = widgetId
-        ValoraState.desktopMenuWidgetMonitor = root.monitorName
-        ValoraState.setPrimaryOpen("desktopMenu", true)
+        if (root.shown)
+            ValoraState.openDesktopMenu(root.screen, x, y, widgetId)
     }
 
     // The visibility fade belongs to the canvas. The user's opacity applies

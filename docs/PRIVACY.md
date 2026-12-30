@@ -6,7 +6,8 @@ the compositor, installed packages, external programs or user commands.
 | Feature | Data and destination |
 | --- | --- |
 | Weather | When configured, Open-Meteo receives the city for geocoding and coordinates for forecasts. |
-| Lyrics | Online lookups send track metadata, including artist and title, to LRCLIB. |
+| Lyrics | Local LRC and TXT files work offline. Enabling online lookups under Sound and media sends track metadata, including artist and title, to LRCLIB. The default is off. |
+| Profile backups | Local, unencrypted archives can contain notification history, autostart commands, user paths, host name, the avatar and active wallpapers. The file is created with mode 0600. Keep it private and restore only a trusted archive. The recovery copy stays under `$XDG_STATE_HOME/valora/restore-points`. |
 | Media art | A remote MPRIS artwork URL may contact the host supplied by the player. That host sees the request and IP address. |
 | Displays | Confirmed modes and connector, make and model are saved in the local Valora profile. Monitor serial numbers are omitted. |
 | Winter theme | Optional. The local calendar and a year marker in `seasonal-v1.state` prevent repeat greetings. Pointer sweeps stay in memory on the current bar. The greeting uses the configured wallpaper or its video poster. No screenshot is taken. |
@@ -21,8 +22,11 @@ the compositor, installed packages, external programs or user commands.
 
 Ordinary notifications, including message bodies, can persist in
 `$XDG_CONFIG_HOME/valora/notifications.json` (normally under `~/.config`).
-Clear the notification list before sharing a profile. Transient notifications
-are excluded from new history writes. Existing backups may retain older data.
+Valora keeps the latest 100 ordinary notifications received since RC1.
+Messages from older profiles stay available until dismissed. Temporary
+popups and capture feedback never enter the saved history or the lock
+dashboard. Clear notifications before sharing a profile. Backups may
+still contain earlier messages.
 The lock dashboard can show the profile, weather location, notifying app names
 and track metadata. It omits notification bodies.
 

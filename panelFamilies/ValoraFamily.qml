@@ -34,12 +34,17 @@ Scope {
 
     Component.onCompleted: ValoraAutostart.runOnce()
 
-    ValoraPanelLoader { component: ValoraRuntimeProbe {} }
+    ValoraPanelLoader {
+        component: ValoraRuntimeProbe {
+            horizontalHost: horizontal.active ? horizontal.item : null
+            verticalHost: vertical.active ? vertical.item : null
+        }
+    }
     ValoraPanelLoader { component: ValoraSurfaceRouter {} }
     ValoraPanelLoader { component: ValoraBackground {} }
     ValoraPanelLoader { component: ValoraDesktopCanvas {} }
-    ValoraPanelLoader { extraCondition: !ValoraConfig.barVertical; component: ValoraBar {} }
-    ValoraPanelLoader { extraCondition: ValoraConfig.barVertical; component: ValoraVerticalBar {} }
+    ValoraPanelLoader { id: horizontal; extraCondition: !ValoraConfig.barVertical; component: ValoraBar {} }
+    ValoraPanelLoader { id: vertical; extraCondition: ValoraConfig.barVertical; component: ValoraVerticalBar {} }
     ValoraPanelLoader { extraCondition: ValoraConfig.dockEnabled; component: ValoraDock {} }
     ValoraPanelLoader { component: ValoraLock {} }
     ValoraPanelLoader { component: ValoraNotificationPopup {} }
@@ -58,7 +63,6 @@ Scope {
     ValoraPanelLoader { surfaceId: "settings"; component: ValoraSettings {} }
     ValoraPanelLoader { component: ValoraIntro {} }
     ValoraPanelLoader { component: ValoraNewYearCelebration {} }
-    ValoraPanelLoader { component: ValoraLanguageWelcome {} }
     ValoraPanelLoader { surfaceId: "mediaOverlay"; component: ValoraMediaOverlay {} }
     ValoraPanelLoader { surfaceId: "calendar"; component: ValoraDayPanel {} }
     ValoraPanelLoader { surfaceId: "wallpaper"; component: ValoraWallpaperSelector {} }

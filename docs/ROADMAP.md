@@ -1,15 +1,12 @@
 # Valora roadmap — stabilization and design polish
 
-This document tracks stabilization and product work for the current `2.0.0-dev`
-development line. `VERSION` is authoritative; see [CHANGELOG](CHANGELOG.md)
-for the committed feature history. The development build is not a validated
-stable release.
+Éther `2.0.0-rc.1` is the current release candidate. [VERSION](../VERSION) identifies the source package. [CHANGELOG](CHANGELOG.md) covers the changes. The physical checks below remain open until a matching [validation report](RELEASE-VALIDATION.md) is available.
 
 ## P0 — Make daily use predictable
 
 - [ ] Reproduce and profile CPU/RSS growth in long sessions (static and video
   wallpapers, music, opening/closing Settings and Overview, gaming/fullscreen).
-  Use `valora doctor performance` at idle and while the problem is visible,
+  Use `valora doctor performance --seconds 60 --interval 5` at idle and while the problem is visible,
   together with `valora validate smoke`. Record machine specs and elapsed time.
 - [ ] Confirm horizontal **and** vertical Bar reappear after fullscreen exit,
   workspace moves, display hotplug, suspend/resume, and display reconfiguration.

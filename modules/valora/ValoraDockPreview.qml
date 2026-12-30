@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import qs.modules.valora.config
 import qs.modules.valora.services
 
@@ -20,10 +19,6 @@ ColumnLayout {
         root.editing = key === "dockPinnedApps"
         if (root.editing) Qt.callLater(() => editor.item?.focusSearch())
         return options
-    }
-
-    function resolve(id: string): var {
-        return DesktopEntries.byId(id) ?? DesktopEntries.heuristicLookup(id) ?? null
     }
 
     ValoraPreviewFrame {
@@ -71,7 +66,7 @@ ColumnLayout {
                     model: root.pins.slice(0, root.iconLimit)
                     delegate: ValoraAdaptiveIcon {
                         required property string modelData
-                        readonly property var app: root.resolve(modelData)
+                        readonly property var app: ValoraSearch.desktopEntry(modelData)
                         anchors.verticalCenter: parent.verticalCenter
                         iconSource: app?.icon || modelData
                         iconSize: root.previewSize
@@ -95,7 +90,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
 
-        ValoraSettingsAction {
+        ValoraActionButton {
             id: pinToggle
             icon: selected ? "keep" : "keep_off"
             label: qsTr("Pin dock")
@@ -118,7 +113,7 @@ ColumnLayout {
             wrapMode: Text.Wrap
         }
         Item { Layout.fillWidth: true; visible: root.width <= 562 }
-        ValoraSettingsAction {
+        ValoraActionButton {
             id: appsButton
             Layout.maximumWidth: Math.max(62, root.width - pinToggle.implicitWidth - 16)
             icon: selected ? "expand_less" : "add"
@@ -142,7 +137,7 @@ ColumnLayout {
             readonly property string query: ValoraSearch.normalized(filter.text.trim())
             readonly property var results: {
                 if (!query)
-                    return root.pins.map(id => ({ id, name: root.resolve(id)?.name || id, pinned: true }))
+                    return root.pins.map(id => ({ id, name: ValoraSearch.desktopEntry(id)?.name || id, pinned: true }))
                 const pinned = new Set(root.pins.map(id => id.toLowerCase()))
                 return ValoraSearch.indexedApplications.filter(app => app.haystack.includes(query)).slice(0, 10)
                     .map(app => ({ id: app.entry.id, name: app.entry.name, pinned: pinned.has(app.entry.id.toLowerCase()) }))
@@ -172,7 +167,7 @@ ColumnLayout {
             }
             Repeater {
                 model: picker.results
-                delegate: ValoraSettingsAction {
+                delegate: ValoraActionButton {
                     required property var modelData
                     Layout.fillWidth: true
                     alignLeft: true

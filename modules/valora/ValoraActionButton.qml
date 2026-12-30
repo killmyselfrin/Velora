@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 
-// One keyboard and pointer contract for labelled actions across Settings.
+// One keyboard and pointer contract for labelled actions across the shell.
 ValoraSurface {
     id: root
 
@@ -12,9 +12,15 @@ ValoraSurface {
     property bool emphasized: false
     property bool selected: false
     property bool alignLeft: false
+    property real trailingInset: 0
     property bool destructive: false
     property bool dense: false
     signal triggered()
+
+    function trigger(): void {
+        if (root.enabled && root.visible)
+            root.triggered()
+    }
 
     activeFocusOnTab: enabled
     implicitWidth: contents.implicitWidth + (dense ? 18 : 24)
@@ -40,13 +46,13 @@ ValoraSurface {
         : emphasized ? "transparent" : selected ? ValoraTheme.accentBorder : hovered ? ValoraTheme.borderStrong : ValoraTheme.borderFaint
     Accessible.role: Accessible.Button
     Accessible.name: label
-    Accessible.onPressAction: if (enabled) triggered()
+    Accessible.onPressAction: root.trigger()
 
     RowLayout {
         id: contents
         anchors.verticalCenter: parent.verticalCenter
         x: root.alignLeft ? 10 : Math.round((parent.width - width) / 2)
-        width: Math.max(0, Math.min(implicitWidth, parent.width - (root.alignLeft ? 20 : 14)))
+        width: Math.max(0, Math.min(implicitWidth, parent.width - (root.alignLeft ? 20 : 14) - root.trailingInset))
         spacing: 7
 
         ValoraIcon {
@@ -78,14 +84,14 @@ ValoraSurface {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onPressed: root.forceActiveFocus(Qt.MouseFocusReason)
-        onClicked: root.triggered()
+        onClicked: root.trigger()
     }
 
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
             event.accepted = true
-            if (root.enabled && !event.isAutoRepeat)
-                root.triggered()
+            if (!event.isAutoRepeat)
+                root.trigger()
         }
     }
 }

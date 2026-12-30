@@ -1,22 +1,492 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import qs.modules.valora.config
+import "ValoraShortcuts.js" as Shortcuts
 
 Item {
     id: root
 
+    property string section: "keybinds"
+    property string target: ""
+    property string feedback: ""
+    readonly property var actions: ValoraSettingsPageRegistry.shellBindings
+    readonly property var presets: [
+        { id: "zen", label: qsTr("Zen"), icon: "spa", scale: 0.92, timing: [240, 300, 220, 170, 14] },
+        { id: "snappy", label: qsTr("Snappy"), icon: "bolt", scale: 0.78, timing: [170, 220, 160, 120, 10] },
+        { id: "fluid", label: qsTr("Fluid"), icon: "waves", scale: 1.05, timing: [330, 420, 300, 240, 18] },
+        { id: "off", label: qsTr("Off"), icon: "motion_photos_off", scale: 0 }
+    ]
+
     function goTo(control: string): void {
-        const requested = String(control ?? "").trim().toLowerCase()
-        if (requested === "settingstransition")
-            preferences.focusOpening()
-        else if (requested === "motion" || requested === "keybinds")
-            preferences.section = requested
+        const name = control.toLowerCase()
+        section = name === "motion" || name === "settingstransition" || name.startsWith("timing-")
+            ? "motion" : name === "applications" ? "applications" : "keybinds"
+        target = name === "settingstransition" ? "settingsTransition" : control
+        feedback = ""
+        viewport.contentY = 0
+        Qt.callLater(root.reveal)
     }
 
-    ValoraPreferencesHub {
-        id: preferences
+    function reveal(): void {
+        const item = body.item?.select(root.target)
+        if (!item || !item.visible) {
+            viewport.contentY = 0
+            return
+        }
+        const destination = item.mapToItem(viewport.contentItem, 0, 0).y - 10
+        viewport.contentY = Math.max(0, Math.min(destination, viewport.contentHeight - viewport.height))
+        if (item instanceof ValoraSettingsControlRow) item.focusEditor()
+        else if (item.enabled) item.forceActiveFocus(Qt.ShortcutFocusReason)
+    }
+
+    function keybindValue(key: string): string {
+        return String(ValoraConfig.keybinds?.[key] ?? "")
+    }
+
+    function ownerName(key: string): string {
+        const action = root.actions.find(row => row.key === key)
+        if (action) return action.label
+        return root.keybindValue(key.replace(/Keys$/, "Name")) || qsTr("Application shortcuts")
+    }
+
+    function editBinding(key: string, value: string): void {
+        const next = Object.assign({}, ValoraConfig.keybinds)
+        next[key] = value.trim()
+        ValoraConfig.editGroup({ keybinds: ValoraConfig.sanitizeKeybinds(next) })
+    }
+
+    function resetActions(): void {
+        // Reset only shell actions. An app command must keep both its text and its binding.
+        const next = ValoraConfig.defaultKeybinds()
+        for (const key of Object.keys(next)) {
+            if (key.startsWith("app")) next[key] = root.keybindValue(key)
+        }
+        for (const row of root.actions) {
+            const owner = Shortcuts.owner(next, row.key, next[row.key])
+            if (owner) {
+                root.feedback = qsTr("%1 is already used by %2").arg(next[row.key]).arg(root.ownerName(owner))
+                return
+            }
+        }
+        ValoraConfig.editGroup({ keybinds: next })
+        root.feedback = ""
+    }
+
+    function animationsFor(preset): var {
+        if (preset.id === "off")
+            return Object.assign({}, ValoraConfig.animations, { enabled: false })
+        const [windowMs, workspaceMs, layerMs, fadeMs, workspaceDistance] = preset.timing
+        return ValoraConfig.sanitizeAnimations({ enabled: true, windowMs, workspaceMs, layerMs, fadeMs, workspaceDistance })
+    }
+
+    function matches(preset): bool {
+        const settings = root.animationsFor(preset)
+        return Math.abs(Number(ValoraConfig.style.motionScale) - preset.scale) < 0.001
+            && Object.keys(settings).every(key => ValoraConfig.animations[key] === settings[key])
+    }
+
+    function applyMotionPreset(preset): void {
+        const next = Object.assign({}, ValoraConfig.style)
+        next.motionScale = preset.scale
+        ValoraConfig.editGroup({ animations: root.animationsFor(preset), style: ValoraConfig.sanitizeStyle(next) })
+    }
+
+    function setAnimation(key: string, value): void {
+        const next = Object.assign({}, ValoraConfig.animations)
+        next[key] = value
+        ValoraConfig.editGroup({ animations: ValoraConfig.sanitizeAnimations(next) })
+    }
+
+    ValoraSettingsTabs {
+        id: tabs
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(ValoraTheme.settingsWidth(root.width), 590)
+        y: 8
+        labels: [qsTr("Keybinds"), qsTr("Apps"), qsTr("Motion")]
+        currentIndex: root.section === "keybinds" ? 0 : root.section === "motion" ? 2 : 1
+        onChosen: index => root.goTo(["keybinds", "applications", "motion"][index])
+    }
+
+    Flickable {
+        id: viewport
         anchors.fill: parent
-        section: "keybinds"
-        onCloseRequested: ValoraSettingsRouter.request("home", "")
+        anchors.topMargin: tabs.y + tabs.height + 2
+        contentWidth: width
+        contentHeight: body.implicitHeight + 24
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+        Loader {
+            id: body
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: ValoraTheme.settingsWidth(root.width)
+            y: 10
+            sourceComponent: root.section === "keybinds" ? shellPage
+                : root.section === "motion" ? motionPage : applicationsPage
+        }
+    }
+
+    component Hint: Text {
+        property bool warning: false
+        Layout.fillWidth: true
+        color: warning ? ValoraTheme.critical : ValoraTheme.textMuted
+        font.family: ValoraTheme.interfaceFont
+        font.pixelSize: ValoraTheme.typeClock
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+    }
+
+    Component {
+        id: shellPage
+
+        ColumnLayout {
+            id: bindings
+            spacing: 9
+
+            readonly property var matches: {
+                const text = filter.text.trim()
+                if (!text) return null
+                const entries = root.actions.map(entry => ValoraSettingsPageRegistry.indexEntry(
+                    entry, [entry.category, root.keybindValue(entry.key), Shortcuts.canonical(root.keybindValue(entry.key))]))
+                return ValoraSettingsPageRegistry.rankedSearch(entries, text).map(row => row.key)
+            }
+
+            function select(key: string): Item {
+                filter.clear()
+                if (!key.startsWith("bind-")) return null
+                const i = root.actions.findIndex(row => row.key === key.slice(5))
+                return rows.itemAt(i)?.recorder ?? null
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                ValoraSettingsFilter {
+                    id: filter
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 40
+                    placeholderText: qsTr("Find an action or a shortcut")
+                    onTextChanged: {
+                        root.feedback = ""
+                        root.target = ""
+                        viewport.contentY = 0
+                    }
+                    onAccepted: {
+                        const key = bindings.matches?.[0]
+                        if (key) rows.itemAt(root.actions.findIndex(row => row.key === key))?.recorder.forceActiveFocus()
+                    }
+                }
+                ValoraActionButton {
+                    label: root.width < 465 ? qsTr("Reset") : qsTr("Reset shortcuts")
+                    icon: "restart_alt"
+                    onTriggered: root.resetActions()
+                }
+            }
+
+            Hint {
+                text: root.feedback || (bindings.matches?.length === 0 ? qsTr("No matching shortcuts")
+                    : qsTr("Press a shortcut to edit it. Backspace clears it. Esc cancels."))
+                warning: root.feedback !== ""
+            }
+
+            ValoraSurface {
+                Layout.fillWidth: true
+                visible: bindings.matches?.length !== 0
+                implicitHeight: actionColumn.implicitHeight + 10
+                showSheen: false
+                showInnerRim: false
+                idleColor: ValoraTheme.surfaceDeep
+                surfaceRadius: ValoraTheme.radiusLarge
+
+                Column {
+                    id: actionColumn
+                    width: parent.width - 18
+                    anchors.centerIn: parent
+                    Repeater {
+                        id: rows
+                        model: root.actions
+                        delegate: Rectangle {
+                            id: row
+                            required property var modelData
+                            property alias recorder: shortcut
+                            visible: !bindings.matches || bindings.matches.includes(modelData.key)
+                            width: actionColumn.width
+                            height: labels.implicitHeight + 16
+                            radius: ValoraTheme.radiusSmall
+                            color: shortcut.activeFocus || root.target === "bind-" + modelData.key
+                                ? ValoraTheme.accentSoft : hover.hovered ? ValoraTheme.surfaceHover : "transparent"
+                            HoverHandler { id: hover }
+                            GridLayout {
+                                id: labels
+                                anchors.centerIn: parent
+                                width: parent.width - 14
+                                columns: width < 330 ? 1 : 2
+                                columnSpacing: 12
+                                rowSpacing: 6
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 11
+                                    ValoraIcon {
+                                        visible: row.width > 452
+                                        text: row.modelData.icon
+                                        color: shortcut.activeFocus ? ValoraTheme.accent : ValoraTheme.textMuted
+                                        iconSize: 18
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 3
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: row.modelData.label
+                                            color: ValoraTheme.text
+                                            font.family: ValoraTheme.interfaceFont
+                                            font.pixelSize: ValoraTheme.typeBody
+                                            font.weight: Font.DemiBold
+                                            wrapMode: Text.Wrap
+                                        }
+                                        Hint {
+                                            text: shortcut.warning || row.modelData.detail
+                                            warning: shortcut.warning !== ""
+                                            visible: warning || row.width >= 525 || shortcut.recording
+                                        }
+                                    }
+                                }
+
+                                ShortcutRecorder {
+                                    id: shortcut
+                                    Layout.preferredWidth: Math.min(204, labels.width * 0.52)
+                                    Layout.fillWidth: labels.columns === 1
+                                    configKey: row.modelData.key
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    component ShortcutRecorder: ValoraActionButton {
+        id: recorder
+        required property string configKey
+        readonly property string current: root.keybindValue(configKey)
+        readonly property string owner: Shortcuts.owner(ValoraConfig.keybinds, configKey, current)
+        readonly property bool recording: capture.activeFocus
+        property string refused: ""
+        readonly property string warning: refused || (owner ? qsTr("%1 is already used by %2")
+            .arg(current).arg(root.ownerName(owner)) : "")
+
+        objectName: "shortcut-" + configKey
+        label: recording ? qsTr("Press shortcut…") : current || qsTr("Disabled")
+        icon: recording ? "keyboard_alt" : warning ? "warning" : "keyboard"
+        selected: recording
+        destructive: warning !== ""
+        Accessible.name: root.ownerName(configKey) + " · " + label
+        Accessible.description: warning
+        onTriggered: {
+            refused = ""
+            capture.forceActiveFocus()
+        }
+
+        // Keep navigation and shortcut capture separate. Losing focus to
+        // another row or page cancels the recording without saving anything.
+        Item {
+            id: capture
+            anchors.fill: parent
+            Keys.onShortcutOverride: event => event.accepted = true
+            Keys.onPressed: event => {
+                event.accepted = true
+                if (event.isAutoRepeat) return
+                const plain = event.modifiers === Qt.NoModifier
+                if (plain && event.key === Qt.Key_Escape) {
+                    recorder.forceActiveFocus()
+                    return
+                }
+                const clear = plain && event.key === Qt.Key_Backspace
+                const combo = clear ? "" : Shortcuts.fromEvent(event)
+                if (!clear && !combo) return
+                const owner = Shortcuts.owner(ValoraConfig.keybinds, recorder.configKey, combo)
+                if (owner)
+                    recorder.refused = qsTr("%1 is already used by %2").arg(combo).arg(root.ownerName(owner))
+                else
+                    root.editBinding(recorder.configKey, combo)
+                recorder.forceActiveFocus()
+            }
+        }
+    }
+
+    Component {
+        id: applicationsPage
+        ColumnLayout {
+            spacing: 10
+            function select(key: string): Item { return null }
+            Hint {
+                text: qsTr("Give each command a shortcut. Clear the shortcut with Backspace to keep the command for later.")
+            }
+            Repeater {
+                model: 4
+                delegate: ValoraSurface {
+                    id: app
+                    required property int index
+                    readonly property string prefix: "app" + (index + 1)
+                    implicitHeight: appFields.implicitHeight + 20
+                    Layout.fillWidth: true
+                    surfaceRadius: ValoraTheme.radiusLarge
+                    showInnerRim: false
+                    showSheen: false
+                    idleColor: ValoraTheme.surfaceDeep
+                    ColumnLayout {
+                        id: appFields
+                        anchors.centerIn: parent
+                        width: parent.width - 22
+                        spacing: 3
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                Layout.fillWidth: true
+                                color: ValoraTheme.text
+                                font.family: ValoraTheme.interfaceFont
+                                font.pixelSize: ValoraTheme.typeBody
+                                font.weight: Font.DemiBold
+                                text: qsTr("Application %1").arg(app.index + 1)
+                                wrapMode: Text.Wrap
+                            }
+                            ShortcutRecorder {
+                                id: appKey
+                                Layout.preferredWidth: Math.min(204, appFields.width * 0.56)
+                                configKey: app.prefix + "Keys"
+                            }
+                        }
+                        Hint {
+                            visible: text !== ""
+                            warning: true
+                            text: appKey.warning || (appKey.current && !root.keybindValue(app.prefix + "Command")
+                                ? qsTr("Add a command to activate this shortcut.") : "")
+                        }
+                        Repeater {
+                            model: ["Name", "Command"]
+                            delegate: ValoraSettingsControlRow {
+                                id: field
+                                required property string modelData
+                                readonly property bool command: modelData === "Command"
+                                Layout.fillWidth: true
+                                lastRow: command
+                                entry: ({
+                                    key: app.prefix + modelData, type: "text", icon: command ? "terminal" : "apps",
+                                    label: command ? qsTr("Command") : qsTr("Application name"),
+                                    placeholder: command ? qsTr("Command, e.g. firefox or kitty") : qsTr("Application name")
+                                })
+                                serviceBinding: ({
+                                    value: root.keybindValue(field.entry.key),
+                                    write: value => root.editBinding(field.entry.key, value)
+                                })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
+        id: motionPage
+        ColumnLayout {
+            spacing: 9
+
+            function select(key: string): Item {
+                if (key === "settingsTransition") return opening
+                const rows = ValoraSettingsPageRegistry.animationRows
+                const index = rows.findIndex(row => "timing-" + row.key === key)
+                return index < 0 ? null : timings.itemAt(index)
+            }
+
+            GridLayout {
+                Layout.fillWidth: true
+                columns: width < 515 ? 2 : 4
+                columnSpacing: 7
+                rowSpacing: 7
+                Repeater {
+                    model: root.presets
+                    delegate: ValoraActionButton {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        label: modelData.label
+                        icon: modelData.icon
+                        selected: root.matches(modelData)
+                        onTriggered: root.applyMotionPreset(modelData)
+                    }
+                }
+            }
+
+            ValoraSettingsControlRow {
+                id: opening
+                Layout.fillWidth: true
+                standalone: true
+                highlighted: root.target === "settingsTransition"
+                entry: ({
+                    key: "settingsTransition", type: "choice", style: true, icon: "picture_in_picture",
+                    label: qsTr("Opening settings"),
+                    detail: ValoraConfig.style.settingsTransition === "off"
+                        ? qsTr("Open settings directly over your desktop.")
+                        : ValoraConfig.style.settingsTransition === "wallpaper"
+                        ? qsTr("Animate the wallpaper without capturing open windows.")
+                        : qsTr("Zoom out and blur one frame of this display. The frame stays in memory during the transition."),
+                    options: [
+                        { value: "desktop", label: qsTr("Desktop view") },
+                        { value: "wallpaper", label: qsTr("Wallpaper only") },
+                        { value: "off", label: qsTr("No backdrop") }
+                    ]
+                })
+            }
+
+            ValoraSettingsControlRow {
+                Layout.fillWidth: true
+                standalone: true
+                entry: ({
+                    key: "motionScale", style: true, type: "number", icon: "speed",
+                    label: qsTr("Valora shell motion"),
+                    detail: qsTr("Scale QML surface transitions independently from Hyprland"),
+                    min: 0, max: 1.4, step: 0.05, unit: "percent"
+                })
+            }
+
+            ValoraSurface {
+                Layout.fillWidth: true
+                implicitHeight: details.implicitHeight + 10
+                idleColor: ValoraTheme.surfaceDeep
+                surfaceRadius: ValoraTheme.radiusLarge
+                showSheen: false
+                showInnerRim: false
+                Column {
+                    id: details
+                    anchors.centerIn: parent
+                    width: parent.width - 12
+                    Repeater {
+                        id: timings
+                        model: ValoraSettingsPageRegistry.animationRows
+                        delegate: ValoraSettingsControlRow {
+                            id: timing
+                            required property int index
+                            required property var modelData
+                            width: details.width
+                            entry: modelData
+                            highlighted: root.target === "timing-" + modelData.key
+                            lastRow: index === timings.count - 1
+                            enabled: modelData.type === "toggle" || Boolean(ValoraConfig.animations.enabled)
+                            serviceBinding: ({
+                                value: ValoraConfig.animations[modelData.key],
+                                write: value => root.setAnimation(timing.modelData.key, value)
+                            })
+                        }
+                    }
+                }
+            }
+        }
     }
 }

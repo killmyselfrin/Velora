@@ -20,11 +20,29 @@ TOOLS = (
 )
 
 
-DESKTOP = {
-    "nmcli": "networkmanager", "hyprsunset": "hyprsunset",
+# Keep one command → package map for the CLI and the QML availability snapshot.
+REQUIRED = {
+    "qs": "quickshell", "hyprctl": "hyprland", "python3": "python",
+    "nmcli": "networkmanager", "wpctl": "wireplumber", "pw-mon": "pipewire",
+    "matugen": "matugen", "systemd-run": "systemd", "pkexec": "polkit",
+    "notify-send": "libnotify", "xdg-open": "xdg-utils", "git": "git",
+    "rg": "ripgrep", "jq": "jq", "ps": "procps-ng", "fc-list": "fontconfig",
+}
+
+FEATURES = {
+    "qalc": "libqalculate", "cliphist": "cliphist", "hyprsunset": "hyprsunset",
     "ddcutil": "ddcutil", "brightnessctl": "brightnessctl",
-    "nm-connection-editor": "nm-connection-editor", "blueman-manager": "blueman",
-    "qt6ct": "qt6ct", "matugen": "matugen",
+    "bluetoothctl": "bluez-utils", "blueman-manager": "blueman",
+    "nm-connection-editor": "nm-connection-editor", "cava": "cava",
+    "tesseract": "tesseract", "trans": "translate-shell",
+    "ydotool": "ydotool", "ydotoold": "ydotool", "easyeffects": "easyeffects",
+    "fprintd-list": "fprintd", "lspci": "pciutils", "checkupdates": "pacman-contrib",
+}
+
+INTEGRATIONS = {
+    "appearance": {"qt6ct": "qt6ct", "adw-gtk3": "adw-gtk-theme", "adw-gtk3-dark": "adw-gtk-theme"},
+    "effects": {"Qt/labs/lottieqt": "qt6-lottie", "QtCanvas2D": "qt6-canvaspainter"},
+    "development": {"qsb": "qt6-shadertools", "qqem": "qt6-quickeffectmaker"},
 }
 
 
@@ -35,30 +53,30 @@ def qml_module(name):
     return any((Path(base) / name / "qmldir").is_file() for base in paths)
 
 
-def desktop():
+def optional_missing():
     from toolkit_theme import gtk_available, qt_available
 
-    missing = {tool: package for tool, package in DESKTOP.items() if not shutil.which(tool)}
-    if not qt_available():
-        missing["qt6ct"] = "qt6ct"
-    for theme in ("adw-gtk3", "adw-gtk3-dark"):
-        if not gtk_available(theme):
-            missing[theme] = "adw-gtk-theme"
-    for module, package in (("Qt/labs/lottieqt", "qt6-lottie"), ("QtCanvas2D", "qt6-canvaspainter")):
+    missing = {}
+    for tool, package in INTEGRATIONS["appearance"].items():
+        if not (qt_available() if tool == "qt6ct" else gtk_available(tool)):
+            missing[tool] = package
+    for module, package in INTEGRATIONS["effects"].items():
         if not qml_module(module):
             missing[module] = package
     return missing
 
 
+def desktop():
+    commands = REQUIRED | FEATURES
+    missing = {tool: package for tool, package in commands.items() if not shutil.which(tool)}
+    return missing | optional_missing()
+
+
 def integrations():
-    missing = desktop()
+    missing = optional_missing()
     print("Optional appearance and development tools")
-    for profile, items in (
-        ("appearance", (("qt6ct", "qt6ct"), ("adw-gtk3", "adw-gtk-theme"), ("adw-gtk3-dark", "adw-gtk-theme"))),
-        ("effects", (("Qt/labs/lottieqt", "qt6-lottie"), ("QtCanvas2D", "qt6-canvaspainter"))),
-        ("development", (("qsb", "qt6-shadertools"), ("qqem", "qt6-quickeffectmaker"))),
-    ):
-        for tool, package in items:
+    for profile, items in INTEGRATIONS.items():
+        for tool, package in items.items():
             if profile == "development":
                 found = (shutil.which(tool) or shutil.which(tool + "6")
                          or shutil.which(f"/usr/lib/qt6/bin/{tool}"))
@@ -67,9 +85,30 @@ def integrations():
             print(f"  [{'ok' if found else '--'}] {tool:20} {package:24} valora deps --{profile}")
 
 
+def doctor():
+    failures = False
+    for title, commands, required in (
+        ("Runtime commands", REQUIRED, True),
+        ("Native feature backends", FEATURES | {"fish": "fish"}, False),
+    ):
+        print(title)
+        for command, package in commands.items():
+            path = shutil.which(command)
+            if path:
+                print(f"  [ok] {command:20} {path}")
+            elif required:
+                print(f"  [!!] {command:20} missing ({package})")
+                failures = True
+            else:
+                print(f"  [--] {command:20} optional ({package})")
+    integrations()
+    return failures
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
+    group.add_argument("--doctor", choices=["minimal", "full"])
     group.add_argument("--runtime", action="store_true", help="one read-only shell capability snapshot")
     group.add_argument("--integrations", action="store_true")
     group.add_argument("--json", action="store_true")
@@ -82,7 +121,9 @@ def main():
     if args.packages:
         print(*dict.fromkeys(package for _, package, _ in TOOLS), sep="\n")
         return 0
-    tools = [item for item in TOOLS if not args.core or item[0] != "slurp"]
+    failed = doctor() if args.doctor else False
+    core = args.core or args.doctor == "minimal"
+    tools = [item for item in TOOLS if not core or item[0] != "slurp"]
     missing = {tool: package for tool, package, _ in tools if not shutil.which(tool)}
     if args.runtime:
         print(json.dumps({"capture": missing, "desktop": desktop()}))
@@ -97,7 +138,7 @@ def main():
         print("Missing packages:", " ".join(dict.fromkeys(missing.values())))
         print("Arch / CachyOS: valora deps --capture")
         print("The graphical selector does not require slurp. System audio requires a sink monitor.")
-    return int(bool(missing))
+    return int(failed or bool(missing))
 
 
 if __name__ == "__main__":

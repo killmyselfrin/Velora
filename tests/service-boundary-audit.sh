@@ -73,7 +73,7 @@ require_service ValoraIdle 'IdleInhibitor'
 require_service ValoraEasyEffects 'easyeffects'
 require_service ValoraPerformance '\bhyprctl\b'
 require_service ValoraYdotool 'ydotool'
-require_service ValoraDropShelf 'wl-copy --type text/uri-list'
+require_service ValoraDropShelf 'writer\.exec\(\["wl-copy", "--type", "text/uri-list"\]\)'
 require_service ValoraAutostart 'scripts/autostart\.sh'
 
 for package in bluez-utils brightnessctl ddcutil hyprsunset easyeffects ydotool libqalculate; do
@@ -306,35 +306,30 @@ for contract in '\bcliphist list\b' '\bcliphist decode\b' '\bwl-copy\b'; do
   rg -q "$contract" "$SEARCH" || fail "launcher clipboard mode lost backend contract: $contract"
 done
 
-# Doctor must report the same native feature backends that the product invokes.
-for probe in \
-  'check_cmd pw-mon pipewire' \
-  'check_cmd bluetoothctl bluez-utils optional' \
-  'check_cmd blueman-manager blueman optional' \
-  'check_cmd nm-connection-editor nm-connection-editor optional' \
-  'check_cmd brightnessctl brightnessctl optional' \
-  'check_cmd ddcutil ddcutil optional' \
-  'check_cmd hyprsunset hyprsunset optional' \
-  'check_cmd cliphist cliphist optional' \
-  'check_cmd magick imagemagick optional' \
-  'check_cmd notify-send libnotify ||' \
-  'check_cmd tesseract tesseract optional' \
-  'check_cmd trans translate-shell optional' \
-  'check_cmd ydotool ydotool optional' \
-  'check_cmd ydotoold ydotool optional' \
-  'check_cmd qalc libqalculate optional' \
-  'check_cmd easyeffects easyeffects optional' \
-  'check_cmd fprintd-list fprintd optional'; do
-  rg -Fq "$probe" "$CLI" || fail "doctor deps lost native backend probe: $probe"
-done
-rg -q 'python3 "\$script" "\$@"' "$CLI" && rg -q 'runtime-tools.py' "$CLI" || fail 'CLI must call shared capture probes'
-for probe in 'grim", "grim' 'slurp", "slurp' 'wf-recorder", "wf-recorder' 'pactl", "libpulse' 'wl-copy", "wl-clipboard' 'ffmpeg", "ffmpeg' 'ffprobe", "ffmpeg'; do
-  rg -Fq "$probe" scripts/runtime-tools.py || fail "doctor capture lost tool mapping: $probe"
-done
-rg -q 'exec cava -p' modules/valora/ValoraSpectrum.qml && rg -q '^cava$' "$FEATURES" && rg -q 'check_cmd cava cava optional' "$CLI" || fail 'spectrum backend and doctor must agree on cava'
-if rg -n 'check_cmd (ffplay|btop)\b' "$CLI"; then
-  fail 'doctor deps still advertises retired/non-runtime ffplay or btop probes'
-fi
+# QML and CLI read the same command map. Check providers and which missing
+# commands must make doctor fail, instead of matching the formatter's output.
+rg -Fq 'tool_report --doctor "$profile"' "$CLI" || fail 'doctor bypasses the selected package profile'
+rg -Fq 'find_script runtime-tools.py' "$CLI" || fail 'CLI does not resolve the shared probes'
+rg -q 'exec cava -p' modules/valora/ValoraSpectrum.qml && rg -q '^cava$' "$FEATURES" \
+  || fail 'spectrum backend and package manifest disagree on cava'
+python3 - <<'PY'
+import runpy
+tools = runpy.run_path("scripts/runtime-tools.py")
+assert {"pw-mon": "pipewire", "notify-send": "libnotify"}.items() <= tools["REQUIRED"].items()
+assert {
+    "bluetoothctl": "bluez-utils", "blueman-manager": "blueman", "nm-connection-editor": "nm-connection-editor",
+    "brightnessctl": "brightnessctl", "ddcutil": "ddcutil", "hyprsunset": "hyprsunset", "cliphist": "cliphist",
+    "tesseract": "tesseract", "trans": "translate-shell", "ydotool": "ydotool",
+    "ydotoold": "ydotool", "qalc": "libqalculate", "easyeffects": "easyeffects",
+    "fprintd-list": "fprintd", "cava": "cava",
+}.items() <= tools["FEATURES"].items()
+capture = {name: package for name, package, _ in tools["TOOLS"]}
+assert {
+    "grim": "grim", "slurp": "slurp", "wf-recorder": "wf-recorder", "pactl": "libpulse",
+    "wl-copy": "wl-clipboard", "ffmpeg": "ffmpeg", "ffprobe": "ffmpeg",
+}.items() <= capture.items()
+assert not {"ffplay", "btop"} & (tools["REQUIRED"].keys() | tools["FEATURES"].keys() | capture.keys())
+PY
 
 for service in ValoraSession.qml ValoraDisplay.qml ValoraWallpapers.qml; do
   rg -q 'qs\.modules\.valora\.config' "$MODULE/$service" \
@@ -396,6 +391,7 @@ rg -Fq '"--ask"' "$network" && rg -Fq 'networkConnect.write(secret' "$network" \
 if rg 'command.push\("password"|connect.*"password", secret' "$network"; then
   fail 'Wi-Fi secret exposed in process arguments'
 fi
-rg -Fq 'filter(entry => !entry.isTransient).map(root.serializable)' modules/valora/services/ValoraNotifications.qml \
+rg -Fq 'history: root.list.filter(entry => !entry.isTransient)' modules/valora/services/ValoraNotifications.qml \
+  && rg -Fq 'root.history.map(root.serializable)' modules/valora/services/ValoraNotifications.qml \
   || fail 'transient notifications can reach the history file'
 printf 'valora-service-audit: native services, procfs Task Manager, native PipeWire graph ownership, throttled Game Mode state, registry-backed Quick Controls, verified EasyEffects actions, launcher modes, doctor probes, recorder and autostart contracts are valid\n'

@@ -56,6 +56,13 @@ ValoraSurface {
         : serviceBinding ? serviceBinding.value
         : entry.style ? ValoraConfig.style[entry.key] : ValoraConfig[entry.key]
 
+    function focusEditor(): void {
+        if (!root.enabled || !root.visible) return
+        const editor = root.toggleRow ? root : control.item
+        if (root.textRow) editor?.focusInput()
+        else editor?.forceActiveFocus(Qt.TabFocusReason)
+    }
+
     function writeValue(value): void {
         if (!entry || value === root.currentValue) return
         if (root.serviceBinding) {
@@ -283,6 +290,7 @@ ValoraSurface {
     Component {
         id: textEditor
         ValoraSurface {
+            function focusInput(): void { field.forceActiveFocus(Qt.TabFocusReason) }
             surfaceRadius: ValoraTheme.radiusSmall
             raised: false
             active: field.activeFocus

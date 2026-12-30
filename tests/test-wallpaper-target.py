@@ -19,8 +19,8 @@ def section(start, end):
     return dedent(source[offset:source.index(end, offset)])
 
 
-state = section("    property string pendingPath:", "\n    Timer {")
-handlers = section("    function isVideo(", "\n    Loader {")
+state = section("    property string pendingPath:", "\n    function appliedPath(")
+handlers = section("    function appliedPath(", "\n    Loader {")
 timer = section("                                    Timer {\n                                        id: previewDelay",
                 "                                    ScrollBar.vertical:")
 picker = section("                                PickerChoice {\n                                    id: targetMonitorChoice",
@@ -65,10 +65,11 @@ Item {
         property var finish
         property bool videosOnly: false
         property int globalRandom: 0
+        function invalidVideo(path) { return path === "damaged.mp4" }
         function stopPreview() { preview = "" }
         function startPreview(path, name) { preview = name + "/" + path }
-        function select(path, dark, done) { finish = () => done(path) }
-        function apply(path, dark, name) { applied = name + "/" + path }
+        function select(path, done) { finish = () => done(path) }
+        function apply(path, name) { applied = name + "/" + path }
         function getRandomWallpaperPath(exclude) { return "other-" + exclude }
         function randomFromCurrentFolder() { globalRandom++ }
     }
@@ -97,6 +98,18 @@ Item {
     function check(): string {
         const choice = targetMonitorChoice
         choice.activated(1)
+        const revisionBeforeDialog = ++selectionRevision
+        outputs.screens = [{name:"B"}]
+        outputs.screens = [{name:"A"}, {name:"B"}]
+        acceptFile("should-be-ignored", revisionBeforeDialog)
+        if (walls.finish || walls.applied) return "stale file dialog after monitor reconnected"
+        acceptFile("selected-file", ++selectionRevision)
+        walls.finish()
+        if (walls.applied !== "A/selected-file" || shell.wallpaperSelectorOpen ||
+                config.wallpaperMonitors.B !== "beta") return "native file picked on wrong output"
+        shell.wallpaperSelectorOpen = true
+        walls.applied = ""
+        resetPending()
         if (pendingPath !== "alpha" || choice.displayText !== "A") return "initial selection"
         previewDelay.queue("mist")
         previewDelay.stop()
@@ -112,6 +125,11 @@ Item {
         previewDelay.stop()
         previewDelay.triggered()
         if (walls.preview) return "thumbnail behind a popup"
+        const prior = walls.finish
+        selectPath("damaged.mp4", false)
+        applyPending()
+        if (canApply || walls.preview || walls.finish !== prior || !shell.wallpaperSelectorOpen)
+            return "invalid video accepted"
         choosingOption = false
         pendingPath = "mist"
         applyPending()

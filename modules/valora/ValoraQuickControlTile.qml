@@ -12,7 +12,6 @@ ValoraSurface {
     property bool iconOnly: false
     property bool unavailableHover: false
     property string tileId: ""
-    property string pickerMode: ""
     signal pickerRequested(string mode)
 
     readonly property var definition: ValoraQuickControlRegistry.definition(root.tileId)
@@ -46,8 +45,6 @@ ValoraSurface {
         || (root.tileId === "bluetooth" && ValoraBluetooth.lastError.length > 0)
         || (root.tileId === "easyEffects" && ValoraEasyEffects.lastError.length > 0)
     readonly property bool showMenu: root.tileId === "network" || root.tileId === "bluetooth"
-    readonly property bool menuOpen: (root.tileId === "network" && root.pickerMode === "wifi")
-        || (root.tileId === "bluetooth" && root.pickerMode === "bluetooth")
     readonly property string currentIcon: root.tileBusy ? "progress_activity"
         : root.tileId === "network" ? (!ValoraNetwork.wifiEnabled ? "signal_wifi_off" : ValoraNetwork.wifiConnected ? ValoraNetwork.signalIcon(ValoraNetwork.networkStrength) : "wifi_find")
         : root.tileId === "bluetooth" ? (ValoraBluetooth.connected ? "bluetooth_connected" : ValoraBluetooth.enabled ? "bluetooth" : "bluetooth_disabled")
@@ -225,7 +222,7 @@ ValoraSurface {
             surfaceRadius: ValoraTheme.radiusLarge
             showSheen: false
             showInnerRim: false
-            active: !root.iconOnly && (root.tileActive || root.menuOpen || root.tileError)
+            active: !root.iconOnly && (root.tileActive || root.tileError)
             transparentIdle: root.iconOnly
             idleColor: root.iconOnly ? "transparent" : root.hovered ? ValoraTheme.surfaceHover : ValoraTheme.surfaceSubtle
             activeColor: root.tileError
@@ -243,7 +240,7 @@ ValoraSurface {
                 symbolWeight: root.tileActive || root.tileError ? 560 : root.hovered ? 500 : 430
                 grade: root.tileActive ? 40 : 0
                 color: root.tileError ? ValoraTheme.critical
-                    : root.filled ? root.ink : root.tileActive || root.hovered || root.menuOpen ? ValoraTheme.accent : ValoraTheme.textMuted
+                    : root.filled ? root.ink : root.tileActive || root.hovered ? ValoraTheme.accent : ValoraTheme.textMuted
 
                 Behavior on color { enabled: root.transformMotionAllowed; ColorAnimation { duration: ValoraMotion.micro } }
 

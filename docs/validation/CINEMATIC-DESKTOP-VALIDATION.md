@@ -103,17 +103,15 @@ Verify:
    the preview debounce in about 70 ms, and the background image crossfade
    in about 120 ms. Check that rapid scrolling does not launch a flurry
    of expensive intermediate wallpaper decodes.
-3. Open a folder with a `.mp4` or `.webm` video. The existing
-   existing thumbnail generator should produce an x-large poster frame at
-   ~5 seconds (falling back to 1/0 seconds for short videos); the carousel
-   should show that actual extracted frame **inside the video card and behind
-   the carousel**, instead of a permanently dark video-icon placeholder.
-   The decoder uses the installed FFmpeg CLI and Python Pillow. The
-   generator now reports its **actual cached PNG path** to Valora, which
-   also works for symlinked and Cyrillic folder paths. The same poster
-   image powers the video card and translucent in-picker crossfade.
-   If FFmpeg/Pillow are missing or the file is corrupt, only the fallback
-   video icon remains.
+3. Open a folder containing a short video, a long video, a symlink and a
+   broken clip. Visible tiles request one x-large FFmpeg poster per source.
+   Frames normally come from 5 seconds in, falling back to 1 or 0 seconds.
+   Run `python3 tests/test-video-posters.py` to check this without Pillow.
+   The grid, carousel and both color samplers read the same cached PNG.
+   Confirm that the poster still appears after a restart, including in
+   Cyrillic folders. Confirm that an invalid selection leaves the previous
+   wallpaper in place. Without FFmpeg, check that the picker names the
+   missing package and that built-in poster images are still available.
    Double-click an image to apply it; click/double-click a folder to navigate.
    Make sure browsing past a folder does not navigate by itself.
 4. Switch Grid → Cinematic → Grid. Verify folder navigation, search, thumbnail

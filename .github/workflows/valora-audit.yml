@@ -118,9 +118,11 @@ jobs:
         run: |
           set -euo pipefail
           snapshot="$(bash scripts/valora doctor performance)"
-          printf '%s\\n' "$snapshot"
+          printf '%s\n' "$snapshot"
           [[ "$snapshot" == *"Valora performance snapshot"* ]]
           [[ "$snapshot" == *"Running qs processes (all configs):"* ]]
+          [[ "$snapshot" == *"No samples collected"* ]]
+          python3 tests/test-process-metrics.py
           python3 -c 'import pathlib,sys; [compile(pathlib.Path(p).read_text(encoding="utf-8"), p, "exec") for p in sys.argv[1:]]' scripts/process-snapshot.py scripts/lyrics-resolve.py
 
       - name: Parse Valora QML

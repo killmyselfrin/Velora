@@ -11,63 +11,38 @@ Singleton {
     id: root
 
     property bool busy: false
-    property bool lastSucceeded: false
     property string operation: ""
     property string lastPath: ""
-    property string statusMessage: ""
-    property string detailMessage: ""
-    property string processOutput: ""
+    property var result: ({})
+    readonly property bool succeeded: !busy && result.ok === true
+    readonly property bool canRestore: succeeded && operation === "inspect" && !!result.revision
+    readonly property bool ready: !busy && ValoraConfig.ready && !ValoraConfig.localChangesPending
 
-    signal completed(string operation, bool success, string path)
-
-    function cleanPath(value): string {
-        return ValoraPaths.cleanPath(value)
-    }
-
-    function suggestedFileName(): string {
-        const now = new Date()
-        const pad = value => String(value).padStart(2, "0")
-        return `valora-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.valora-backup`
-    }
-
-    function exportBackup(target): void {
-        const clean = root.cleanPath(target)
-        if (root.busy || clean.length === 0)
+    function start(action: string, value): void {
+        const path = ValoraPaths.cleanPath(value)
+        if (!root.ready || !path || !["export", "inspect", "restore"].includes(action))
             return
+        const args = ["python3", Quickshell.shellPath("scripts/valora-backup.py"), action,
+                      action === "export" ? "--output" : "--input", path]
+        if (action === "restore") {
+            if (!root.canRestore || root.lastPath !== path)
+                return
+            args.push("--revision", root.result.revision)
+        } else if (action === "inspect") {
+            args.push("--summary")
+        }
         root.busy = true
-        root.lastSucceeded = false
-        root.operation = "export"
-        root.lastPath = clean
-        root.statusMessage = qsTr("Creating Valora backup…")
-        root.detailMessage = ""
-        root.processOutput = ""
-        worker.exec([
-            "python3",
-            Quickshell.shellPath("scripts/valora-backup.py"),
-            "export",
-            "--output",
-            clean
-        ])
+        root.operation = action
+        root.lastPath = path
+        root.result = {}
+        worker.exec(args)
     }
 
-    function restoreBackup(source): void {
-        const clean = root.cleanPath(source)
-        if (root.busy || clean.length === 0)
-            return
-        root.busy = true
-        root.lastSucceeded = false
-        root.operation = "restore"
-        root.lastPath = clean
-        root.statusMessage = qsTr("Restoring Valora settings…")
-        root.detailMessage = qsTr("A safety restore point is created before your current settings are replaced.")
-        root.processOutput = ""
-        worker.exec([
-            "python3",
-            Quickshell.shellPath("scripts/valora-backup.py"),
-            "restore",
-            "--input",
-            clean
-        ])
+    function dismiss(): void {
+        if (root.busy && root.operation !== "inspect") return
+        root.operation = ""
+        root.lastPath = ""
+        root.result = {}
     }
 
     function restartShell(): void {
@@ -76,38 +51,24 @@ Singleton {
 
     Process {
         id: worker
-
         stdout: StdioCollector {
-            onStreamFinished: root.processOutput = text.trim()
-        }
-
-        onExited: (exitCode, exitStatus) => {
-            root.busy = false
-            root.lastSucceeded = exitCode === 0
-
-            if (exitCode === 0) {
-                if (root.operation === "export") {
-                    root.statusMessage = qsTr("Backup created")
-                    root.detailMessage = root.lastPath
-                } else {
-                    root.statusMessage = qsTr("Settings restored")
-                    root.detailMessage = qsTr("Restart Valora to ensure every restored service and monitor profile is reloaded.")
-                }
-            } else {
-                root.statusMessage = root.operation === "export"
-                    ? qsTr("Backup failed")
-                    : qsTr("Restore failed")
+            onStreamFinished: {
                 try {
-                    const parsed = JSON.parse(root.processOutput)
-                    root.detailMessage = String(parsed?.error ?? root.processOutput)
+                    const data = JSON.parse(text)
+                    if (data && typeof data === "object")
+                        root.result = data
                 } catch (error) {
-                    root.detailMessage = root.processOutput.length > 0
-                        ? root.processOutput
-                        : qsTr("The backup tool exited with an error.")
+                    root.result = {}
                 }
             }
-
-            root.completed(root.operation, root.lastSucceeded, root.lastPath)
+        }
+        onExited: (exitCode, exitStatus) => {
+            if (!root.operation)
+                root.result = {}
+            else if (exitCode !== 0 || !root.result.ok)
+                root.result = {ok: false, code: root.result.code,
+                    error: root.result.error || qsTr("The backup tool exited with an error.")}
+            root.busy = false
         }
     }
 }

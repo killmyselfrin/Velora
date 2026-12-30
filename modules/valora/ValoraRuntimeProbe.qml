@@ -11,6 +11,48 @@ import qs.modules.valora.services
 Scope {
     id: root
 
+    required property var horizontalHost
+    required property var verticalHost
+
+    // Sample the live delegates only when a client asks. The configured
+    // orientation alone cannot tell whether a layer survived a hotplug.
+    function panelSnapshot(): var {
+        const selected = ValoraBarModuleRegistry.selectBarScreens(
+            Quickshell.screens, ValoraConfig.barScreenList, Hyprland.focusedMonitor?.name ?? "")
+        const expected = selected.map(screen => screen.name)
+        const visible = ValoraState.barOpen && !ValoraState.screenLocked
+        const panels = []
+        for (const host of [root.horizontalHost, root.verticalHost]) {
+            if (!host) continue
+            for (const panel of host.panels) {
+                const item = panel.panelContent
+                const inView = panel.visible && item?.visible && item.width > 0 && item.height > 0
+                    && item.x < panel.width && item.y < panel.height
+                    && item.x + item.width > 0 && item.y + item.height > 0
+                panels.push({
+                    name: panel.screen?.name ?? "",
+                    vertical: host === root.verticalHost,
+                    visible: panel.visible,
+                    width: panel.width,
+                    height: panel.height,
+                    contentShown: panel.contentShown,
+                    inView: Boolean(inView),
+                    fullscreenSuppressed: panel.fullscreenSuppressed
+                })
+            }
+        }
+        const ready = expected.length > 0 && panels.length === expected.length
+            && expected.every(name => panels.some(p => p.name === name && p.vertical === ValoraConfig.barVertical
+                && p.visible === visible && (!visible || (p.width > 0 && p.height > 0 && (!p.contentShown || p.inView)))))
+        return {
+            open: ValoraState.barOpen,
+            vertical: ValoraConfig.barVertical,
+            autoHide: ValoraConfig.barAutoHide,
+            showOnSuper: ValoraConfig.barShowOnSuper,
+            ready, expected, panels
+        }
+    }
+
     function monitorSnapshot(): var {
         return Quickshell.screens.map(screen => {
             const monitor = Hyprland.monitorFor(screen)
@@ -29,6 +71,8 @@ Scope {
     function phase4Snapshot(): var {
         return {
             ready: ValoraConfig.ready,
+            primaryOpen: ValoraSurfaceRegistry.primarySurfaceIds.some(name => ValoraState.primaryOpen(name)),
+            restartBlocker: ValoraUpdater.restartBlocker,
             monitors: root.monitorSnapshot(),
             focusedMonitor: String(Hyprland.focusedMonitor?.name ?? ""),
             scenes: {
@@ -44,12 +88,7 @@ Scope {
                 manualOverride: ValoraScenes.manualOverride,
                 policy: ValoraScenes.activePolicy
             },
-            bar: {
-                open: ValoraState.barOpen,
-                vertical: ValoraConfig.barVertical,
-                autoHide: ValoraConfig.barAutoHide,
-                showOnSuper: ValoraConfig.barShowOnSuper
-            },
+            bar: root.panelSnapshot(),
             controlCenter: {
                 open: ValoraState.controlCenterOpen,
                 dnd: ValoraNotifications.silent
@@ -130,6 +169,8 @@ Scope {
             capture: {
                 regionSelectorOpen: ValoraState.regionSelectorOpen,
                 screenTranslatorOpen: ValoraState.screenTranslatorOpen,
+                translationReady: !ValoraScreenTranslation.busy && !ValoraScreenTranslation.awaitingResult
+                    && !ValoraScreenTranslation.errorText && ValoraScreenTranslation.translatedText.length > 0,
                 recorder: {
                     available: ValoraRecorder.available,
                     recording: ValoraRecorder.recording,

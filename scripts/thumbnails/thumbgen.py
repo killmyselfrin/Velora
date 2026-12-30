@@ -1,209 +1,194 @@
 #!/usr/bin/env python3
-"""Valora Freedesktop thumbnail generator.
+"""Local wallpaper stills shared by the picker, lock screen and color samplers.
 
-Uses only the Python standard library plus Pillow. Video frames are extracted
-with ffmpeg when available. The output follows the common
-~/.cache/thumbnails/<size>/<md5(file-uri)>.png layout and embeds URI/mtime PNG
-metadata so desktop consumers can validate the cache entry.
+The picker supplies explicit paths. Only the standalone directory command
+scans a folder or uses the optional Pillow image thumbnailer.
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 from pathlib import Path
-from typing import Iterable
-from urllib.parse import quote
 
-try:
-    from PIL import Image, PngImagePlugin
-except ImportError as exc:
-    raise SystemExit(
-        "Pillow is required for Valora thumbnails (Arch package: python-pillow)."
-    ) from exc
-
-
-SIZE_MAP = {
-    "normal": 128,
-    "large": 256,
-    "x-large": 512,
-    "xx-large": 1024,
-}
-
-IMAGE_SUFFIXES = {
-    ".jpg", ".jpeg", ".png", ".webp", ".avif", ".bmp", ".gif", ".tif", ".tiff", ".svg"
-}
+SIZE_MAP = {"normal": 128, "large": 256, "x-large": 512, "xx-large": 1024}
+IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".avif", ".bmp", ".gif", ".tif", ".tiff", ".svg"}
 VIDEO_SUFFIXES = {".mp4", ".webm", ".mkv", ".mov", ".avi", ".m4v"}
+PNG = b"\x89PNG\r\n\x1a\n"
+END = b"\x00\x00\x00\x00IEND\xaeB\x60\x82"
 
 
-def file_uri(path: Path) -> str:
-    return "file://" + quote(str(path.resolve()), safe="/")
+def thumbnail_path(source: Path, size_name: str) -> Path:
+    # Desktop thumbnail keys use the canonical file URI, including for links.
+    uri = source.resolve().as_uri()
+    digest = hashlib.md5(uri.encode("ascii"), usedforsecurity=False).hexdigest()
+    root = Path(os.environ.get("XDG_CACHE_HOME", ""))
+    if not root.is_absolute():
+        root = Path.home() / ".cache"
+    return root / "thumbnails" / size_name / f"{digest}.png"
 
 
-def thumbnail_path(path: Path, size_name: str) -> Path:
-    uri = file_uri(path)
-    digest = hashlib.md5(uri.encode("utf-8"), usedforsecurity=False).hexdigest()
-    cache_root = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
-    return cache_root / "thumbnails" / size_name / f"{digest}.png"
+def metadata(source: Path) -> bytes:
+    info = source.stat()
+    fields = {
+        "Thumb::URI": source.resolve().as_uri(),
+        "Thumb::MTime": str(info.st_mtime_ns // 1_000_000_000),
+        "Thumb::Size": str(info.st_size),
+        "Valora::MTimeNS": str(info.st_mtime_ns),
+        "Software": "Valora",
+    }
+    # Insert standard PNG text chunks before IEND without re-encoding a video
+    # frame or depending on Pillow in the core profile.
+    chunks = bytearray()
+    for key, value in fields.items():
+        data = f"{key}\0{value}".encode("ascii")
+        chunks += struct.pack(">I", len(data)) + b"tEXt" + data
+        chunks += struct.pack(">I", zlib.crc32(b"tEXt" + data))
+    return bytes(chunks)
 
 
-def cache_is_fresh(source: Path, target: Path) -> bool:
+def cached(target: Path, tags: bytes) -> bool:
     try:
-        return target.is_file() and target.stat().st_mtime >= source.stat().st_mtime
+        if target.is_symlink():
+            return False
+        with target.open("rb") as stream:
+            if stream.read(len(PNG)) != PNG:
+                return False
+            stream.seek(-len(tags) - len(END), os.SEEK_END)
+            return stream.read() == tags + END
     except OSError:
         return False
 
 
-def save_thumbnail(image: Image.Image, source: Path, target: Path, size: int) -> None:
-    image = image.convert("RGBA") if image.mode not in {"RGB", "RGBA"} else image.copy()
-    image.thumbnail((size, size), Image.Resampling.LANCZOS)
-
-    target.parent.mkdir(parents=True, exist_ok=True)
-    pnginfo = PngImagePlugin.PngInfo()
-    pnginfo.add_text("Thumb::URI", file_uri(source))
-    pnginfo.add_text("Thumb::MTime", str(int(source.stat().st_mtime)))
-    pnginfo.add_text("Software", "Valora")
-
-    temporary = target.with_suffix(".png.tmp")
-    with temporary.open("wb") as handle:
-        image.save(handle, format="PNG", pnginfo=pnginfo, optimize=True)
-    os.replace(temporary, target)
+class InvalidVideo(ValueError):
+    """FFmpeg found no decodable stream. Missing tools and I/O errors differ."""
 
 
-def image_thumbnail(source: Path, target: Path, size: int) -> bool:
-    try:
-        with Image.open(source) as image:
-            try:
-                image.seek(0)
-            except EOFError:
-                pass
-            save_thumbnail(image, source, target, size)
-        return True
-    except (OSError, ValueError):
-        return False
-
-
-def extract_video_frame(ffmpeg: str, source: Path, destination: Path, seek_seconds: str, size: int) -> bool:
-    command = [
-        ffmpeg,
-        "-loglevel", "error",
-        "-y",
-        "-ss", seek_seconds,
-        "-i", str(source),
-        "-frames:v", "1",
-        "-vf", f"scale='min({size},iw)':-2",
-        str(destination),
-    ]
-    completed = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return completed.returncode == 0 and destination.is_file() and destination.stat().st_size > 0
-
-
-def video_thumbnail(source: Path, target: Path, size: int) -> bool:
+def video_frame(source: Path, size: int) -> bytes:
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
-        return False
+        raise RuntimeError("Install ffmpeg for video wallpaper previews")
+    # Prefer a frame after the opening fade. Tiny loops may be shorter than
+    # one second. A stalled or invalid decoder must not block later requests.
+    for second in ("5", "1", "0"):
+        command = [
+            ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error",
+            "-protocol_whitelist", "file,pipe", "-threads", "1",
+            "-ss", second, "-i", str(source.absolute()), "-map", "0:v:0",
+            "-frames:v", "1", "-an", "-sn", "-filter_threads", "1",
+            "-vf", f"scale='min({size},iw)':'min({size},ih)':force_original_aspect_ratio=decrease",
+            "-threads", "1", "-f", "image2pipe", "-vcodec", "png", "pipe:1",
+        ]
+        try:
+            result = subprocess.run(command, stdout=subprocess.PIPE,
+                                    stderr=subprocess.DEVNULL, timeout=6)
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError("Video wallpaper preview timed out") from exc
+        if result.returncode == 0 and result.stdout.startswith(PNG) and result.stdout.endswith(END):
+            return result.stdout
+        if result.returncode:
+            break
+    raise InvalidVideo("Cannot decode a video wallpaper frame")
 
-    fd, temp_name = tempfile.mkstemp(prefix="valora-thumb-", suffix=".png")
-    os.close(fd)
-    temp = Path(temp_name)
-    temp.unlink(missing_ok=True)
+
+def image_frame(source: Path, size: int) -> bytes:
+    from io import BytesIO
     try:
-        # Video wallpapers often begin with a black fade. Prefer a frame
-        # several seconds in, then fall back to shorter clips. This file is
-        # generated once per source mtime and reused by every QML preview.
-        if not extract_video_frame(ffmpeg, source, temp, "5", size):
-            temp.unlink(missing_ok=True)
-            if not extract_video_frame(ffmpeg, source, temp, "1", size):
-                temp.unlink(missing_ok=True)
-                if not extract_video_frame(ffmpeg, source, temp, "0", size):
-                    return False
-        with Image.open(temp) as image:
-            save_thumbnail(image, source, target, size)
-        return True
-    except (OSError, ValueError):
-        return False
-    finally:
-        temp.unlink(missing_ok=True)
+        from PIL import Image
+    except ImportError as exc:
+        raise RuntimeError("Install python-pillow for image thumbnails") from exc
+    with Image.open(source) as image:
+        image.thumbnail((size, size), Image.Resampling.LANCZOS)
+        buffer = BytesIO()
+        image.convert("RGBA").save(buffer, format="PNG")
+        return buffer.getvalue()
 
 
-def generate(source: Path, size_name: str, size: int, only_images: bool) -> bool:
+def thumbnail(source: Path, size_name: str = "x-large", *, images: bool = False) -> Path:
     if not source.is_file():
-        return False
-
-    target = thumbnail_path(source, size_name)
-    if cache_is_fresh(source, target):
-        return True
-
+        raise ValueError("Missing wallpaper file")
     suffix = source.suffix.lower()
-    if suffix in IMAGE_SUFFIXES:
-        return image_thumbnail(source, target, size)
-    if not only_images and suffix in VIDEO_SUFFIXES:
-        return video_thumbnail(source, target, size)
-    return False
+    if suffix not in VIDEO_SUFFIXES and not (images and suffix in IMAGE_SUFFIXES):
+        raise ValueError("Unsupported wallpaper format")
+    target = thumbnail_path(source, size_name)
+    tags = metadata(source)
+    if cached(target, tags):
+        return target
+
+    render = video_frame if suffix in VIDEO_SUFFIXES else image_frame
+    frame = render(source, SIZE_MAP[size_name])
+    if metadata(source) != tags:
+        raise RuntimeError("Wallpaper changed while reading")
+    target.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as pending:
+        temporary = Path(pending.name)
+        try:
+            pending.write(frame[:-len(END)])
+            pending.write(tags + END)
+            pending.close()
+            os.replace(temporary, target)
+        finally:
+            temporary.unlink(missing_ok=True)
+    return target
 
 
-def iter_files(directories: Iterable[Path], recursive: bool) -> list[Path]:
-    files: list[Path] = []
-    for directory in directories:
-        if not directory.is_dir():
-            raise ValueError(f"{directory} is not a directory")
-        iterator = directory.rglob("*") if recursive else directory.glob("*")
-        files.extend(path for path in iterator if path.is_file())
-    return files
-
-
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Generate Valora/Freedesktop thumbnails")
-    parser.add_argument(
-        "-d", "--img_dirs", "--directory",
-        dest="directories",
-        action="append",
-        required=True,
-        help="Directory to scan. May be supplied more than once.",
-    )
-    parser.add_argument("-s", "--size", choices=SIZE_MAP, default="normal")
-    parser.add_argument("-w", "--workers", type=int, default=1, help="Accepted for compatibility; generation is deterministic and sequential")
-    parser.add_argument("-i", "--only_images", action="store_true")
-    parser.add_argument("-r", "--recursive", action="store_true")
-    parser.add_argument("--machine_progress", action="store_true")
-    return parser.parse_args()
+def wallpaper_still(source: Path) -> Path:
+    if source.suffix.lower() in VIDEO_SUFFIXES:
+        return thumbnail(source)
+    if source.stat().st_size > 200_000_000:
+        raise RuntimeError("Wallpaper image exceeds the 200 MB sampling limit")
+    return source
 
 
 def main() -> int:
-    args = parse_args()
-    size = SIZE_MAP[args.size]
-    directories = [Path(value).expanduser() for value in args.directories]
+    parser = argparse.ArgumentParser(description="Generate Valora/Freedesktop thumbnails")
+    inputs = parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--posters", nargs="+", type=Path, help="Local video paths, JSON lines out")
+    inputs.add_argument("-d", "--img_dirs", "--directory", dest="directories", action="append", type=Path)
+    parser.add_argument("-s", "--size", choices=SIZE_MAP)
+    parser.add_argument("-w", "--workers", type=int, default=1, help=argparse.SUPPRESS)
+    parser.add_argument("-i", "--only_images", action="store_true")
+    parser.add_argument("-r", "--recursive", action="store_true")
+    parser.add_argument("--machine_progress", action="store_true")
+    args = parser.parse_args()
+    size = args.size or ("x-large" if args.posters else "normal")
+    files = args.posters or []
+    for directory in args.directories or []:
+        directory = directory.expanduser()
+        if not directory.is_dir():
+            parser.error(f"{directory} is not a directory")
+        formats = IMAGE_SUFFIXES if args.only_images else IMAGE_SUFFIXES | VIDEO_SUFFIXES
+        files.extend(p for p in directory.glob("**/*" if args.recursive else "*")
+                     if p.suffix.lower() in formats and p.is_file())
 
-    try:
-        files = iter_files(directories, args.recursive)
-    except ValueError as exc:
-        print(f"[Valora] {exc}", file=sys.stderr)
-        return 2
-
-    total = len(files)
     failures = 0
-    supported = IMAGE_SUFFIXES | VIDEO_SUFFIXES
-    for index, source in enumerate(files, start=1):
-        ok = generate(source, args.size, size, args.only_images)
-        if not ok and source.suffix.lower() in supported:
+    for index, source in enumerate(files, 1):
+        invalid = False
+        try:
+            poster = thumbnail(source, size, images=not args.posters)
+        except (OSError, RuntimeError, ValueError) as error:
+            invalid = isinstance(error, InvalidVideo)
+            poster = None
             failures += 1
-        if args.machine_progress:
-            print(f"PROGRESS {index}/{total} FILE {source}", flush=True)
-            if ok:
-                # Send the actual resolved cache filename to the Qt service.
-                # It may differ from a QML-computed MD5 for symlinked
-                # folders; don't make the view reconstruct its location.
-                print(f"THUMBNAIL {source}\t{thumbnail_path(source, args.size)}", flush=True)
-
-    if not args.machine_progress:
-        print(f"Valora thumbnails: {total - failures}/{total} processed")
-
-    return 1 if failures else 0
+            if not args.posters:
+                print(f"[Valora] {error}", file=sys.stderr)
+        if args.posters:
+            print(json.dumps({"source": str(source), "poster": str(poster or ""), "invalid": invalid}), flush=True)
+        elif args.machine_progress:
+            print(f"PROGRESS {index}/{len(files)} FILE {source}", flush=True)
+            if poster:
+                print(f"THUMBNAIL {source}\t{poster}", flush=True)
+    if not args.posters and not args.machine_progress:
+        print(f"Valora thumbnails: {len(files) - failures}/{len(files)} processed")
+    return int(bool(failures))
 
 
 if __name__ == "__main__":

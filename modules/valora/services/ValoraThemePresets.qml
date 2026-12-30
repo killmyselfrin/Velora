@@ -21,10 +21,6 @@ Singleton {
 
     signal completed(string operation, bool success, string themeId, string path)
 
-    function cleanPath(value): string {
-        return ValoraPaths.cleanPath(value)
-    }
-
     function begin(nextOperation: string, themeId: string, path: string, status: string): bool {
         if (root.busy)
             return false
@@ -49,7 +45,7 @@ Singleton {
     }
 
     function importTheme(source): void {
-        const clean = root.cleanPath(source)
+        const clean = ValoraPaths.cleanPath(source)
         if (clean.length === 0 || !root.begin("import", "", clean, qsTr("Importing theme…")))
             return
         worker.exec(root.command(["import", clean]))
@@ -67,7 +63,7 @@ Singleton {
     function exportPreset(preset, destination): void {
         if (!preset || typeof preset !== "object")
             return
-        const clean = root.cleanPath(destination)
+        const clean = ValoraPaths.cleanPath(destination)
         if (clean.length === 0)
             return
         const themeId = String(preset.id ?? "")

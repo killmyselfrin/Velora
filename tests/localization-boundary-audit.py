@@ -18,7 +18,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 CATALOG_DIR = ROOT / "translations"
 
 CALL_RE = re.compile(
-    r"(?:\bqsTr|\bValoraI18n\.tr|\bValoraLocale\.tr)\(\s*(\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*')",
+    r"(?:\bqsTr|\bValoraLocale\.tr)\(\s*(\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*')",
     re.DOTALL,
 )
 PLACEHOLDER_RE = re.compile(r"%\d+")

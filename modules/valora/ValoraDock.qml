@@ -21,19 +21,6 @@ Scope {
     // user's auto-hide or pinned preferences, and hover/forced-open still win.
     readonly property bool sceneHidePolicy: String(ValoraScenes.activePolicy?.dockPolicy ?? "inherit") === "hide"
 
-    function styleValue(key: string, fallback): var {
-        const style = ValoraConfig.style
-        if (!style || !Object.prototype.hasOwnProperty.call(style, key))
-            return fallback
-        return style[key]
-    }
-
-    function appEntry(appId: string): var {
-        if (!appId || appId.length === 0)
-            return null
-        return DesktopEntries.byId(appId) ?? DesktopEntries.heuristicLookup(appId) ?? null
-    }
-
     function iconName(appId: string, entry): string {
         if (entry?.icon && entry.icon.length > 0)
             return entry.icon
@@ -55,21 +42,13 @@ Scope {
             return
         }
 
-        if (app?.desktopEntry) {
-            app.desktopEntry.execute()
-            return
-        }
-
-        if (app?.id)
-            Quickshell.execDetached([app.id])
+        root.launchNew(app)
     }
 
     function launchNew(app): void {
-        if (app?.desktopEntry) {
-            app.desktopEntry.execute()
-            return
-        }
-        if (app?.id)
+        if (app?.desktopEntry)
+            ValoraSearch.executeApplication(app.desktopEntry)
+        else if (app?.id && root.isPinned(app.id))
             Quickshell.execDetached([app.id])
     }
 
@@ -106,7 +85,7 @@ Scope {
                     const key = appId.toLowerCase()
 
                     if (!apps.has(key)) {
-                        const entry = root.appEntry(appId)
+                        const entry = ValoraSearch.desktopEntry(appId)
                         apps.set(key, {
                             id: appId,
                             name: entry?.name ?? toplevel.title ?? appId,
@@ -146,7 +125,7 @@ Scope {
                         continue
                     }
 
-                    const entry = root.appEntry(pinnedId)
+                    const entry = ValoraSearch.desktopEntry(pinnedId)
                     result.push({
                         id: pinnedId,
                         name: entry?.name ?? pinnedId,
@@ -192,7 +171,7 @@ Scope {
                 - fixedControlCount * (ValoraConfig.dockEffectiveIconSize + 10)
                 - separatorCount - (fixedControlCount + separatorCount) * rowGap)
             readonly property int hiddenHoverHeight: 5
-            readonly property real appHoverScale: Number(root.styleValue("dockHoverScale", 1.04))
+            readonly property real appHoverScale: Number(ValoraTheme.styleValue("dockHoverScale", 1.04))
 
             screen: modelData
             visible: ValoraConfig.dockEnabled
@@ -491,7 +470,7 @@ Scope {
         hovered: controlMouse.containsMouse || activeFocus
         pressed: controlMouse.pressed
         interactive: true
-        hoverScale: Number(root.styleValue("dockHoverScale", 1.04))
+        hoverScale: Number(ValoraTheme.styleValue("dockHoverScale", 1.04))
         pressedScale: ValoraMotion.pressScale
         activeFocusOnTab: true
 

@@ -50,7 +50,6 @@ coordinated_surfaces=(
   modules/valora/ValoraTaskManager.qml
   modules/valora/ValoraDesktopMenu.qml
   modules/valora/ValoraBarModule.qml
-  modules/valora/ValoraVerticalBar.qml
   modules/valora/ValoraDock.qml
 )
 for file in "${coordinated_surfaces[@]}"; do
@@ -59,8 +58,13 @@ for file in "${coordinated_surfaces[@]}"; do
     || fail "$file does not route primary navigation through ValoraState coordinator"
 done
 
-rg -q 'ValoraBarModule[[:space:]]*\{' "$bar" \
-  || fail 'horizontal bar no longer delegates primary actions through the coordinated module host'
+for host in "$bar" modules/valora/ValoraVerticalBar.qml; do
+  rg -q 'ValoraBarModule[[:space:]]*\{' "$host" \
+    || fail "$host no longer delegates primary actions through the coordinated module host"
+  if rg -q 'primaryAction:|transientAction:|ValoraState\.(toggleSurface|togglePrimary)\(' "$host"; then
+    fail "$host duplicates the shared module routing"
+  fi
+done
 
 rg -q 'property bool taskManagerOpen:' "$state" \
   || fail 'ValoraState does not own native Task Manager visibility'

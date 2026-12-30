@@ -69,9 +69,13 @@ Rectangle {
             : hovered
                 ? root.hoverColor
                 : root.idleColor
-    // Change the coating without attenuating labels, icons or cover art.
-    color: materialOpacity === 1 ? stateFill
-        : Qt.alpha(stateFill, stateFill.a * Math.max(0, Math.min(1, materialOpacity)))
+    // Controls floating directly over a wallpaper need a predictable base
+    // under their hover, selected and pressed colors. No extra scene node.
+    property bool solidBase: false
+    readonly property color coating: solidBase
+        ? Qt.tint(Qt.alpha(ValoraTheme.backgroundElevated, 1), stateFill) : stateFill
+    color: materialOpacity === 1 ? coating
+        : Qt.alpha(coating, coating.a * Math.max(0, Math.min(1, materialOpacity)))
     border.width: transparentIdle && !active && !hovered && !pressed ? 0 : 1
     border.color: active
         ? root.activeBorderColor

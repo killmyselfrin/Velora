@@ -43,7 +43,7 @@ Flickable {
             title: ValoraTheme.interfaceFont
             detail: "Aa Bb  ·  Аа Бб  ·  0123456789"
             icon: "text_fields"
-            actions: ValoraSettingsAction {
+            actions: ValoraActionButton {
                 icon: "restart_alt"
                 label: qsTr("Reset style")
                 onTriggered: {
@@ -141,7 +141,7 @@ Flickable {
                 ValoraIconButton {
                     icon: "folder_open"
                     Accessible.name: qsTr("Choose a font file")
-                    onClicked: ValoraSettingsRouter.showDialog(localFont)
+                    onClicked: ValoraDialogs.show(localFont, "settings")
                 }
                 ValoraIconButton {
                     icon: "restart_alt"

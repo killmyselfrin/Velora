@@ -7,10 +7,9 @@ blueman
 nm-connection-editor
 brightnessctl
 ddcutil
-# Additional CLI selection, history and image tools
+# Additional CLI selection, history and desktop tools
 slurp
 cliphist
-imagemagick
 hyprsunset
 ydotool
 easyeffects

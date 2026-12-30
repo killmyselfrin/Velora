@@ -3,8 +3,11 @@ import json
 import os
 from pathlib import Path
 import runpy
+import sys
 import tempfile
 from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from PySide6.QtCore import QCoreApplication
 from PySide6.QtQml import QJSEngine

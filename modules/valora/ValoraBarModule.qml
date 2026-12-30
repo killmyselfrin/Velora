@@ -26,8 +26,6 @@ Item {
     property string groupStyle: ValoraConfig.barGroupStyle
     property bool showBackground: ValoraConfig.barShowBackground
     property bool zoneBackgroundVisible: false
-    property var primaryAction: null
-    property var transientAction: null
 
     readonly property bool mosaic: !root.vertical && ValoraConfig.barStylePreset === "mosaic"
     readonly property bool showReadout: root.mosaic && root.densityMode === "full"
@@ -94,14 +92,6 @@ Item {
         && (moduleId !== "bluetooth" || ValoraBluetooth.available)
         && (moduleId !== "tray" || loadedWidth > 0)
 
-    function requestPrimary(surfaceId: string): void {
-        if (typeof root.primaryAction === "function") {
-            root.primaryAction(surfaceId)
-            return
-        }
-        ValoraState.togglePrimary(surfaceId)
-    }
-
     function requestRadioPanel(mode: string): void {
         // Layer-shell already reserves the normal bar area. Only compensate
         // for its thickness in modes where the bar does not reserve space.
@@ -111,34 +101,22 @@ Item {
         ValoraState.showRadioPicker(mode, root.screen?.name ?? "", inset)
     }
 
-    function requestControlCenter(): void {
-        root.requestPrimary("controlCenter")
-    }
-
-    function requestTransient(surfaceId: string): void {
-        if (typeof root.transientAction === "function") {
-            root.transientAction(surfaceId)
-            return
-        }
-        ValoraState.toggleSurface(surfaceId)
-    }
-
     function activateContextPrimary(): void {
         switch (ValoraContext.mode) {
         case "recording":
             if (ValoraRecorder.ownedRecording)
                 ValoraRecorder.stop()
             else
-                root.requestControlCenter()
+                ValoraState.togglePrimary("controlCenter")
             break
         case "media":
-            root.requestTransient("mediaOverlay")
+            ValoraState.toggleSurface("mediaOverlay")
             break
         case "window":
-            root.requestPrimary("overview")
+            ValoraState.togglePrimary("overview")
             break
         default:
-            root.requestControlCenter()
+            ValoraState.togglePrimary("controlCenter")
             break
         }
     }
@@ -243,7 +221,7 @@ Item {
             }
             transparentIdle: true
             emphasized: ValoraState.launcherOpen
-            onClicked: root.requestPrimary("launcher")
+            onClicked: ValoraState.togglePrimary("launcher")
         }
     }
 
@@ -362,7 +340,7 @@ Item {
             openRadio: ValoraState.radioPanelOpen && ValoraState.radioPanelOutput === root.screen?.name
                 ? ValoraState.radioPanelMode : ""
             onRadioRequested: mode => root.requestRadioPanel(mode)
-            onActivated: root.requestControlCenter()
+            onActivated: ValoraState.togglePrimary("controlCenter")
         }
     }
 
@@ -375,7 +353,7 @@ Item {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.requestPrimary("calendar")
+                    onClicked: ValoraState.togglePrimary("calendar")
                 }
                 showDate: root.showDate
                 compactMode: root.compactClock
@@ -416,7 +394,7 @@ Item {
             idleColor: Qt.tint(ValoraTheme.surfaceRaised, Qt.alpha(ValoraTheme.accent, 0.19))
             idleBorderColor: ValoraTheme.accentBorder
             emphasized: ValoraState.controlCenterOpen
-            onClicked: root.requestControlCenter()
+            onClicked: ValoraState.togglePrimary("controlCenter")
         }
     }
 
@@ -446,7 +424,7 @@ Item {
         VerticalButton {
             icon: "apps"
             emphasized: ValoraState.launcherOpen
-            onTriggered: root.requestPrimary("launcher")
+            onTriggered: ValoraState.togglePrimary("launcher")
         }
     }
 
@@ -515,7 +493,7 @@ Item {
             icon: ValoraNotifications.silent ? "notifications_off" : "notifications"
             emphasized: ValoraNotifications.unread > 0
             badgeCount: ValoraNotifications.unread
-            onTriggered: root.requestControlCenter()
+            onTriggered: ValoraState.togglePrimary("controlCenter")
         }
     }
 
@@ -527,7 +505,7 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.requestPrimary("calendar")
+                onClicked: ValoraState.togglePrimary("calendar")
             }
             readonly property date now: timeSource.now
 
@@ -592,7 +570,7 @@ Item {
         VerticalButton {
             icon: "tune"
             emphasized: ValoraState.controlCenterOpen
-            onTriggered: root.requestControlCenter()
+            onTriggered: ValoraState.togglePrimary("controlCenter")
         }
     }
 

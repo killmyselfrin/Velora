@@ -14,7 +14,7 @@ Valora CLI
 Usage: valora <command> [args]
 
 Shell:
-  run | start | stop | restart | status | logs
+  version | run | start | stop | restart | status | logs
   rollback
   deps [--full|--minimal|--capture|--appearance|--effects|--development] [--check]
   uninstall | deinstall [--dry-run | --yes]
@@ -26,6 +26,7 @@ Shell:
 
 Diagnostics:
   doctor [all|graphics|deps|capture|services|runtime|performance|phase4]
+  doctor performance [--seconds N] [--interval N]
   validate smoke [--since WHEN] [--log-file FILE] [--strict-logs]
   validate phase4 [--exercise] [--lock] [--capture] [--translate] [--full]
   validate release [--phase4|--full] [--report PATH]
@@ -81,6 +82,16 @@ service_failure_report() {
 }
 
 service_start() {
+  local pids
+  pids="$(shell_instances)" || return 1
+  if [[ "$pids" == *$'\n'* ]]; then
+    echo "[Valora] Multiple instances are already running." >&2
+    return 1
+  fi
+  if [[ -n "$pids" ]] && ! systemctl --user --quiet is-active "$SERVICE"; then
+    echo "[Valora] A foreground shell is already running. Exit it before starting $SERVICE." >&2
+    return 1
+  fi
   systemctl --user reset-failed "$SERVICE" >/dev/null 2>&1 || true
   if ! systemctl --user start "$SERVICE"; then
     service_failure_report
@@ -96,44 +107,40 @@ service_start() {
   echo "[Valora] $SERVICE is active."
 }
 
-service_restart() {
-  systemctl --user stop "$SERVICE" >/dev/null 2>&1 || true
+service_stop() {
+  if systemctl --user --quiet is-active "$SERVICE"; then
+    local helper
+    helper="$(find_script runtime_transaction.py)" || return 1
+    python3 "$helper" check-restart "$QS_CONFIG" || return 1
+  fi
+  systemctl --user stop "$SERVICE" || return 1
   systemctl --user reset-failed "$SERVICE" >/dev/null 2>&1 || true
+}
+
+service_restart() {
+  service_stop || return 1
   service_start
 }
 
-foreground_shell_pid() {
-  local pid=""
-  local i=0
-  local -a argv=()
-
-  while IFS= read -r pid; do
-    [[ -r "/proc/$pid/cmdline" ]] || continue
-    argv=()
-    mapfile -d '' -t argv < "/proc/$pid/cmdline" 2>/dev/null || continue
-    [[ "${argv[0]##*/}" == "qs" ]] || continue
-
-    for ((i = 1; i + 1 < ${#argv[@]}; i++)); do
-      if [[ "${argv[$i]}" == "-c" && "${argv[$((i + 1))]}" == "$QS_CONFIG" ]]; then
-        printf '%s\n' "$pid"
-        return 0
-      fi
-    done
-  done < <(pgrep -u "$(id -u)" -x qs 2>/dev/null || true)
-
-  return 1
+shell_instances() {
+  local helper
+  helper="$(find_script runtime_transaction.py)" || return 1
+  python3 "$helper" instances "$QS_CONFIG"
 }
 
 print_shell_runtime_status() {
-  local pid=""
-
+  local pids
+  pids="$(shell_instances)" || return 1
+  if [[ "$pids" == *$'\n'* ]]; then
+    echo "  [!!] multiple instances of $QS_CONFIG are running"
+    return 1
+  fi
   if systemctl --user --quiet is-active "$SERVICE"; then
     echo "  [ok] $SERVICE active"
     return 0
   fi
-
-  if pid="$(foreground_shell_pid)"; then
-    echo "  [ok] foreground Valora runtime active (pid $pid; $SERVICE inactive)"
+  if [[ -n "$pids" ]]; then
+    echo "  [ok] foreground Valora runtime active (pid $pids, $SERVICE inactive)"
     return 0
   fi
 
@@ -147,206 +154,87 @@ print_shell_runtime_status() {
 }
 
 print_performance_report() {
-  printf 'Valora performance snapshot\n'
-  local pid=""
-  local restarts=""
-
-  if command -v systemctl >/dev/null 2>&1; then
-    pid="$(systemctl --user show "$SERVICE" -p MainPID --value 2>/dev/null || true)"
-    restarts="$(systemctl --user show "$SERVICE" -p NRestarts --value 2>/dev/null || true)"
+  local pid helper restarts="" total
+  helper="$(find_script process-snapshot.py)" || return 1
+  if [[ "${1:-}" == -h || "${1:-}" == --help ]]; then
+    python3 "$helper" --performance 0 --help
+    return
   fi
-
-  if [[ ! "$pid" =~ ^[1-9][0-9]*$ ]] || [[ ! -d "/proc/$pid" ]]; then
-    pid="$(foreground_shell_pid || true)"
-  fi
-
-  if [[ "$pid" =~ ^[1-9][0-9]*$ ]] && [[ -d "/proc/$pid" ]]; then
-    printf '  Runtime PID: %s\n' "$pid"
-    if command -v ps >/dev/null 2>&1; then
-      echo '  Process sample (CPU is lifetime average; RSS is in KiB):'
-      ps -p "$pid" -o pid,ppid,etime,%cpu,rss,nlwp,stat,comm | sed 's/^/    /' || true
-    fi
-    if [[ -r "/proc/$pid/status" ]]; then
-      awk '/^(VmPeak|VmSize|VmRSS|VmHWM|Threads):/ {print "  " $0}' "/proc/$pid/status" || true
-    fi
-  else
-    echo '  [--] No running Valora process found.'
-  fi
-
-  if [[ "$restarts" =~ ^[0-9]+$ ]]; then
-    printf '  Service restarts (systemd counter): %s\n' "$restarts"
-  fi
+  echo 'Valora performance snapshot'
+  # Include the legacy all-config count for diagnostics. Measure only
+  # the selected configuration, never the first qs process we find.
   if command -v pgrep >/dev/null 2>&1; then
-    local qs_count
-    qs_count="$(pgrep -u "$(id -u)" -x qs 2>/dev/null | wc -l || true)"
-    printf '  Running qs processes (all configs): %s\n' "${qs_count//[[:space:]]/}"
+    total="$(pgrep -cu "$(id -u)" -r R,S,D,T,t,I -x 'qs|quickshell' 2>/dev/null || true)"
+    printf 'Running qs processes (all configs): %s\n' "${total:-unknown}"
   fi
-
-  echo '  Re-run this command during a lag spike to compare RSS, CPU and thread counts.'
-  echo '  For QML errors use: valora validate smoke'
-}
-
-check_cmd() {
-  local command_name="$1"
-  local package_hint="${2:-}"
-  local level="${3:-required}"
-
-  if command -v "$command_name" >/dev/null 2>&1; then
-    printf '  [ok] %-20s %s\n' "$command_name" "$(command -v "$command_name")"
+  pid="$(shell_instances)" || return 1
+  if [[ "$pid" == *$'\n'* ]]; then
+    echo "[Valora] More than one instance is running. Stop the duplicate before measuring." >&2
+    return 1
+  fi
+  if command -v systemctl >/dev/null 2>&1; then
+    restarts="$(systemctl --user show "$SERVICE" -p NRestarts --value 2>/dev/null || true)"
+    if [[ -z "$pid" ]]; then
+      pid="$(systemctl --user show "$SERVICE" -p MainPID --value 2>/dev/null || true)"
+    fi
+  fi
+  if [[ ! "$pid" =~ ^[1-9][0-9]*$ ]]; then
+    echo '[--] No running Valora process found. No samples collected.'
     return 0
   fi
-
-  if [[ "$level" == "optional" ]]; then
-    printf '  [--] %-20s optional%s\n' "$command_name" "${package_hint:+ ($package_hint)}"
-    return 0
+  if [[ "$restarts" =~ ^[0-9]+$ ]]; then
+    printf 'Service restarts (systemd counter) %s\n' "$restarts"
   fi
-
-  printf '  [!!] %-20s missing%s\n' "$command_name" "${package_hint:+ ($package_hint)}"
-  return 1
+  python3 "$helper" --performance "$pid" "$@"
 }
 
-find_dependency_installer() {
-  local candidate
-  for candidate in \
-    "$RUNTIME/scripts/install-deps.sh" \
-    "$SCRIPT_DIR/install-deps.sh" \
-    "$SCRIPT_DIR/../scripts/install-deps.sh"; do
-    if [[ -f "$candidate" ]]; then
-      printf '%s\n' "$candidate"
+# Installed scripts take precedence over a checkout. Only internal command
+# routes choose a filename. User arguments are forwarded without evaluation.
+find_script() {
+  local name="$1" directory
+  for directory in "$RUNTIME/scripts" "$SCRIPT_DIR" "$SCRIPT_DIR/../scripts"; do
+    if [[ -f "$directory/$name" ]]; then
+      printf '%s\n' "$directory/$name"
       return 0
     fi
   done
+  printf '[Valora] Missing %s. Reinstall from an up-to-date checkout.\n' "$name" >&2
   return 1
 }
 
-find_runtime_payload_validator() {
-  local candidate
-  for candidate in \
-    "$RUNTIME/scripts/validate-runtime-payload.sh" \
-    "$SCRIPT_DIR/validate-runtime-payload.sh" \
-    "$SCRIPT_DIR/../scripts/validate-runtime-payload.sh"; do
-    if [[ -f "$candidate" ]]; then
-      printf '%s\n' "$candidate"
-      return 0
-    fi
-  done
-  return 1
-}
-
-find_runtime_smoke_validator() {
-  local candidate
-  for candidate in \
-    "$RUNTIME/scripts/runtime-smoke-check.sh" \
-    "$SCRIPT_DIR/runtime-smoke-check.sh" \
-    "$SCRIPT_DIR/../scripts/runtime-smoke-check.sh"; do
-    if [[ -f "$candidate" ]]; then
-      printf '%s\n' "$candidate"
-      return 0
-    fi
-  done
-  return 1
-}
-
-run_runtime_smoke_validator() {
-  local validator=""
-  if ! validator="$(find_runtime_smoke_validator)"; then
-    echo '[Valora] Runtime smoke validator is missing. Reinstall from an up-to-date checkout.' >&2
-    return 1
-  fi
+run_validator() {
+  local validator
+  validator="$(find_script "$1")" || return 1
+  shift
   bash "$validator" "$@"
 }
 
-find_phase4_validator() {
-  local candidate
-  for candidate in \
-    "$RUNTIME/scripts/phase4-live-check.sh" \
-    "$SCRIPT_DIR/phase4-live-check.sh" \
-    "$SCRIPT_DIR/../scripts/phase4-live-check.sh"; do
-    if [[ -f "$candidate" ]]; then
-      printf '%s\n' "$candidate"
-      return 0
-    fi
-  done
-  return 1
-}
-
-run_phase4_validator() {
-  local validator=""
-  if ! validator="$(find_phase4_validator)"; then
-    echo '[Valora] Phase 4 validator is missing. Reinstall from an up-to-date checkout.' >&2
+print_version() {
+  local base="$RUNTIME" version revision=''
+  [[ -f "$base/VERSION" ]] || base="$SCRIPT_DIR/.."
+  if [[ ! -s "$base/VERSION" ]]; then
+    echo '[Valora] VERSION is missing. Run valora doctor runtime.' >&2
     return 1
   fi
-  bash "$validator" "$@"
-}
-
-find_release_validator() {
-  local candidate
-  for candidate in \
-    "$RUNTIME/scripts/release-live-check.sh" \
-    "$SCRIPT_DIR/release-live-check.sh" \
-    "$SCRIPT_DIR/../scripts/release-live-check.sh"; do
-    if [[ -f "$candidate" ]]; then
-      printf '%s\n' "$candidate"
-      return 0
-    fi
-  done
-  return 1
-}
-
-run_release_validator() {
-  local validator=""
-  if ! validator="$(find_release_validator)"; then
-    echo '[Valora] Release validator is missing. Reinstall from an up-to-date checkout.' >&2
-    return 1
+  version=$(<"$base/VERSION")
+  if [[ -f "$base/REVISION" ]]; then
+    revision=$(<"$base/REVISION")
+  elif [[ -e "$base/.git" ]] && command -v git >/dev/null; then
+    revision=$(git -C "$base" rev-parse HEAD 2>/dev/null || true)
   fi
-  bash "$validator" "$@"
-}
-
-print_command_report() {
-  local failures=0
-
-  echo 'Runtime commands'
-  check_cmd qs quickshell || failures=$((failures + 1))
-  check_cmd hyprctl hyprland || failures=$((failures + 1))
-  check_cmd python3 python || failures=$((failures + 1))
-  check_cmd nmcli networkmanager || failures=$((failures + 1))
-  check_cmd wpctl wireplumber || failures=$((failures + 1))
-  check_cmd pw-mon pipewire || failures=$((failures + 1))
-  check_cmd matugen matugen || failures=$((failures + 1))
-  check_cmd systemd-run systemd || failures=$((failures + 1))
-  check_cmd pkexec polkit || failures=$((failures + 1))
-
-  echo
-  echo 'Native feature backends'
-  check_cmd bluetoothctl bluez-utils optional
-  check_cmd blueman-manager blueman optional
-  check_cmd nm-connection-editor nm-connection-editor optional
-  check_cmd brightnessctl brightnessctl optional
-  check_cmd ddcutil ddcutil optional
-  check_cmd hyprsunset hyprsunset optional
-  check_cmd cliphist cliphist optional
-  check_cmd cava cava optional
-  check_cmd fish fish optional
-  check_cmd magick imagemagick optional
-  check_cmd notify-send libnotify || failures=$((failures + 1))
-  check_cmd tesseract tesseract optional
-  check_cmd trans translate-shell optional
-  check_cmd ydotool ydotool optional
-  check_cmd ydotoold ydotool optional
-  check_cmd qalc libqalculate optional
-  check_cmd easyeffects easyeffects optional
-  check_cmd fprintd-list fprintd optional
-
-  return "$failures"
+  printf 'Valora %s' "$version"
+  if [[ "$revision" =~ ^[0-9a-f]{40}$ ]]; then printf ' (%s)' "${revision:0:7}"; fi
+  printf '\n'
 }
 
 print_dependency_report() {
   local failures=0
   local installer=""
-  local profile=full
-  if [[ -f "$RUNTIME/DEPENDENCY_PROFILE" && $(<"$RUNTIME/DEPENDENCY_PROFILE") == minimal ]]; then profile=minimal; fi
+  local profile
+  installer="$(find_script install-deps.sh)" || return 1
+  profile="$(VALORA_RUNTIME="$RUNTIME" bash "$installer" --profile)" || return 1
 
-  if installer="$(find_dependency_installer)" && command -v pacman >/dev/null 2>&1; then
+  if command -v pacman >/dev/null 2>&1; then
     echo 'Valora package manifest'
     bash "$installer" "--$profile" --check || failures=$((failures + 1))
     echo
@@ -356,13 +244,7 @@ print_dependency_report() {
     echo
   fi
 
-  print_command_report || failures=$((failures + 1))
-  tool_report --integrations || failures=$((failures + 1))
-  if [[ $profile == full ]]; then
-    tool_report || failures=$((failures + 1))
-  else
-    tool_report --core || failures=$((failures + 1))
-  fi
+  tool_report --doctor "$profile" || failures=$((failures + 1))
 
   echo
   if ((failures > 0)); then
@@ -380,6 +262,12 @@ print_runtime_integrity() {
   local payload_validator=""
 
   echo 'Installed runtime integrity'
+  if [[ -s "$RUNTIME/VERSION" ]]; then
+    print_version
+  else
+    echo '  [!!] installed VERSION is missing'
+    failures=$((failures + 1))
+  fi
   printf '  path: %s\n' "$RUNTIME"
 
   for path in \
@@ -462,7 +350,7 @@ PY
 
   echo
   echo 'Strict runtime payload'
-  if payload_validator="$(find_runtime_payload_validator)"; then
+  if payload_validator="$(find_script validate-runtime-payload.sh)"; then
     if bash "$payload_validator" "$RUNTIME"; then
       echo '  [ok] runtime payload validator passed'
     else
@@ -542,21 +430,24 @@ recover_audio() {
 }
 
 tool_report() {
-  local script="$RUNTIME/scripts/runtime-tools.py"
-  [[ -f "$script" ]] || script="$SCRIPT_DIR/runtime-tools.py"
+  local script
+  command -v python3 >/dev/null || { echo '[Valora] Missing python3 (package python).' >&2; return 1; }
+  script="$(find_script runtime-tools.py)" || return 1
   python3 "$script" "$@"
 }
 
 case "${1:-help}" in
+  version|--version|-V)
+    print_version
+    ;;
   deps)
     shift
-    installer="$(find_dependency_installer)" || { echo 'Valora package manifest unavailable.' >&2; exit 1; }
-    exec bash "$installer" "$@"
+    installer="$(find_script install-deps.sh)" || exit 1
+    exec env VALORA_RUNTIME="$RUNTIME" bash "$installer" "$@"
     ;;
   themed)
     shift
-    helper="$RUNTIME/scripts/toolkit_theme.py"
-    [[ -f "$helper" ]] || helper="$SCRIPT_DIR/toolkit_theme.py"
+    helper="$(find_script toolkit_theme.py)" || exit 1
     exec python3 "$helper" "$@"
     ;;
   rollback)
@@ -571,14 +462,13 @@ case "${1:-help}" in
     ;;
   run)
     prune_runtime_if_needed
-    exec qs -c "$QS_CONFIG"
+    exec qs -c "$QS_CONFIG" --no-duplicate
     ;;
   start)
     service_start
     ;;
   stop)
-    systemctl --user stop "$SERVICE"
-    systemctl --user reset-failed "$SERVICE" >/dev/null 2>&1 || true
+    service_stop
     ;;
   restart)
     service_restart
@@ -618,14 +508,7 @@ case "${1:-help}" in
     esac
     ;;
   theme)
-    theme_tool="$RUNTIME/scripts/theme-catalog.py"
-    if [[ ! -f "$theme_tool" ]]; then
-      theme_tool="$SCRIPT_DIR/theme-catalog.py"
-    fi
-    [[ -f "$theme_tool" ]] || {
-      echo '[Valora] Theme catalog tool is missing. Reinstall from an up-to-date checkout.' >&2
-      exit 1
-    }
+    theme_tool="$(find_script theme-catalog.py)" || exit 1
     case "${2:-list}" in
       list)
         python3 "$theme_tool" list
@@ -649,17 +532,18 @@ case "${1:-help}" in
     case "${2:-}" in
       smoke)
         shift 2
-        run_runtime_smoke_validator "$@"
+        run_validator runtime-smoke-check.sh "$@"
         ;;
       phase4)
         shift 2
-        run_phase4_validator "$@"
+        run_validator phase4-live-check.sh "$@"
+        if [[ "${1:-}" == -h || "${1:-}" == --help ]]; then exit 0; fi
         echo
-        run_runtime_smoke_validator
+        run_validator runtime-smoke-check.sh
         ;;
       release)
         shift 2
-        run_release_validator "$@"
+        run_validator release-live-check.sh "$@"
         ;;
       *)
         echo "Unknown validation target: ${2:-}" >&2
@@ -694,10 +578,11 @@ case "${1:-help}" in
         print_runtime_integrity
         ;;
       performance)
-        print_performance_report
+        shift 2
+        print_performance_report "$@"
         ;;
       phase4)
-        run_phase4_validator
+        run_validator phase4-live-check.sh
         ;;
       services)
         echo 'Valora doctor services'

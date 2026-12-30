@@ -29,7 +29,7 @@ Flickable {
             item.mapToItem(page, 0, 0).y - 6))
         if (item === heading) detect.forceActiveFocus()
         else if (item === night) nightButton.forceActiveFocus()
-        else item.forceActiveFocus()
+        else item.focusEditor()
     }
 
     Component.onCompleted: ValoraDisplay.fetchTemperatureState()
@@ -54,7 +54,7 @@ Flickable {
                 font.weight: Font.DemiBold
                 wrapMode: Text.Wrap
             }
-            ValoraSettingsAction {
+            ValoraActionButton {
                 id: detect
                 dense: true
                 enabled: !ValoraTools.checking

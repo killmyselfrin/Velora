@@ -69,6 +69,7 @@ PY
 
 cat >"$mock_bin/trans" <<'SH'
 #!/bin/sh
+[ "$#" -eq 3 ] && [ "$3" = :ru ] && [ "$(cat)" = 'hello world' ] || exit 3
 printf 'привет мир\n'
 SH
 chmod +x "$mock_bin/trans"

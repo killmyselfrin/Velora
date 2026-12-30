@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import pwd
+import sys
 import time
 from pathlib import Path
 
@@ -49,18 +50,8 @@ def read_uptime() -> float:
         return 0.0
 
 
-def read_uid(pid_path: Path) -> int | None:
-    try:
-        with (pid_path / "status").open("r", encoding="utf-8") as handle:
-            for line in handle:
-                if line.startswith("Uid:"):
-                    return int(line.split()[1])
-    except (OSError, ValueError, IndexError):
-        return None
-    return None
-
-
-def read_status(pid_path: Path) -> tuple[int, float] | None:
+def read_status(pid_path: Path, *, owner_only=False) -> tuple[int, float, int] | None:
+    threads = 0
     uid = -1
     rss_kib = 0.0
     try:
@@ -70,6 +61,10 @@ def read_status(pid_path: Path) -> tuple[int, float] | None:
                     uid = int(line.split()[1])
                     if uid != UID:
                         return None
+                    if owner_only:
+                        break
+                elif line.startswith("Threads:"):
+                    threads = int(line.split()[1])
                 elif line.startswith("VmRSS:"):
                     rss_kib = float(line.split()[1])
     except (OSError, ValueError, IndexError):
@@ -77,7 +72,7 @@ def read_status(pid_path: Path) -> tuple[int, float] | None:
 
     if uid != UID:
         return None
-    return uid, rss_kib
+    return uid, rss_kib, threads
 
 
 def read_stat(pid_path: Path):
@@ -140,7 +135,7 @@ def read_cpu_baseline() -> dict[int, tuple[float, float, float]]:
             continue
         if pid <= 1 or pid == SELF_PID:
             continue
-        if read_uid(pid_path) != UID:
+        if not read_status(pid_path, owner_only=True):
             continue
 
         stat = read_stat(pid_path)
@@ -152,6 +147,19 @@ def read_cpu_baseline() -> dict[int, tuple[float, float, float]]:
         baseline[pid] = (start_ticks, cpu_ticks, time.monotonic())
 
     return baseline
+
+
+def interval_cpu(start_ticks, cpu_ticks, sample_time, previous):
+    cpu_percent = 0.0
+    if previous is not None:
+        previous_start, previous_ticks, previous_time = previous
+        # starttime also protects against PID reuse between the two samples.
+        if previous_start == start_ticks:
+            wall_seconds = sample_time - previous_time
+            delta_ticks = max(0.0, cpu_ticks - previous_ticks)
+            if wall_seconds > 0.01:
+                cpu_percent = (delta_ticks / CLK_TCK) / wall_seconds * 100.0
+    return cpu_percent
 
 
 def read_process(
@@ -170,7 +178,7 @@ def read_process(
     status = read_status(pid_path)
     if status is None:
         return None
-    _, rss_kib = status
+    _, rss_kib, _ = status
 
     stat = read_stat(pid_path)
     if stat is None:
@@ -179,15 +187,7 @@ def read_process(
 
     sample_time = time.monotonic()
     previous = baseline.get(pid)
-    cpu_percent = 0.0
-    if previous is not None:
-        previous_start, previous_ticks, previous_time = previous
-        # starttime also protects against PID reuse between the two samples.
-        if previous_start == start_ticks:
-            wall_seconds = sample_time - previous_time
-            delta_ticks = max(0.0, cpu_ticks - previous_ticks)
-            if wall_seconds > 0.01:
-                cpu_percent = (delta_ticks / CLK_TCK) / wall_seconds * 100.0
+    cpu_percent = interval_cpu(start_ticks, cpu_ticks, sample_time, previous)
 
     elapsed = max(0.0, uptime - (start_ticks / CLK_TCK)) if uptime > 0 else 0.0
     rss_mib = max(0.0, rss_kib / 1024.0)
@@ -205,6 +205,95 @@ def read_process(
         command or "process",
         command_line,
     )
+
+
+def drm_counters(pid_path: Path) -> dict:
+    """Engine nanoseconds for this process only. Count shared DRM clients once."""
+    clients = {}
+    try:
+        for fd in (pid_path / "fdinfo").iterdir():
+            try:
+                fields = {}
+                with fd.open(encoding="ascii", errors="replace") as stream:
+                    for line in stream:
+                        if line.startswith("drm-"):
+                            key, _, value = line.partition(":")
+                            fields[key] = value.strip()
+            except OSError:
+                continue
+            if not fields.get("drm-client-id"):
+                continue
+            device = fields.get("drm-pdev", fields.get("drm-driver", ""))
+            for key, value in fields.items():
+                if key.startswith("drm-engine-") and value.endswith(" ns") and value[:-3].isdigit():
+                    clients[device, fields["drm-client-id"], key] = int(value[:-3])
+    except OSError:
+        return {}
+    return clients
+
+
+def memory_rollup(pid_path):
+    try:
+        with (pid_path / "smaps_rollup").open() as rollup:
+            return {k: int(v.split()[0]) / 1024 for line in rollup
+                    for k, _, v in [line.partition(":")] if k in ("Pss", "Private_Dirty")}
+    except (OSError, ValueError, IndexError):
+        return {}
+
+
+def runtime_sample(pid_path: Path, expected_start=None):
+    stat, status = read_stat(pid_path), read_status(pid_path)
+    if not stat or not status or (expected_start is not None and stat[3] != expected_start):
+        raise RuntimeError("The sampled shell stopped or changed. Start a new measurement.")
+    _, rss, threads = status
+    at = time.monotonic()
+    try:
+        fds = len(list((pid_path / "fd").iterdir()))
+    except OSError:
+        fds = None
+    ram = memory_rollup(pid_path)
+    return (stat[3], stat[2], at), (rss / 1024, ram.get("Pss"), ram.get("Private_Dirty"),
+                                    threads, fds), drm_counters(pid_path)
+
+
+def engine_ms(previous: dict, current: dict):
+    if not current or previous.keys() != current.keys() or any(current[k] < previous[k] for k in current):
+        return None
+    return sum(current[k] - previous[k] for k in current) / 1e6
+
+
+def measure(arguments):
+    import argparse
+    parser = argparse.ArgumentParser(prog="valora doctor performance",
+                                     description="Sample Quickshell only. CPU 100% is one logical core.")
+    parser.add_argument("--seconds", type=int, default=1, help="sample for 1 to 86400 seconds")
+    parser.add_argument("--interval", type=int, default=5, help="seconds per row, 1 to 3600")
+    args = parser.parse_args(arguments[1:])
+    if not 1 <= args.seconds <= 86400 or not 1 <= args.interval <= 3600:
+        parser.error("seconds or interval outside the supported range")
+    pid_path = PROC / str(int(arguments[0]))
+    start, initial, gpu = runtime_sample(pid_path)
+    previous = start
+    peak = initial[0]
+    print("Elapsed seconds   CPU %    RSS MiB    PSS MiB   Private dirty MiB   Threads   FDs   GPU engine ms")
+    print("GPU time sums per-process DRM engines. A dash means the counter is unavailable.", flush=True)
+    while True:
+        remaining = args.seconds - (previous[2] - start[2])
+        time.sleep(min(args.interval, remaining))
+        current, stats, engines = runtime_sample(pid_path, start[0])
+        elapsed = current[2] - start[2]
+        cpu = interval_cpu(*current, previous)
+        peak = max(peak, stats[0])
+        row = (elapsed, cpu, *stats, engine_ms(gpu, engines))
+        print("".join(f"{value:>{width}.2f}" if isinstance(value, float) else
+                      str(value if value is not None else "-").rjust(width)
+                      for value, width in zip(row, (15, 8, 11, 11, 20, 10, 6, 16))), flush=True)
+        if elapsed >= args.seconds:
+            break
+        previous, gpu = current, engines
+    print(f"Mean CPU {interval_cpu(*current, start):.2f}%   Sampled peak RSS {peak:.2f} MiB   "
+          f"RSS change {stats[0] - initial[0]:+.2f} MiB")
+    return 0
 
 
 def main() -> int:
@@ -249,4 +338,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--performance"] and len(sys.argv) > 2:
+        try:
+            raise SystemExit(measure(sys.argv[2:]))
+        except (RuntimeError, ValueError) as error:
+            raise SystemExit(str(error)) from error
     raise SystemExit(main())

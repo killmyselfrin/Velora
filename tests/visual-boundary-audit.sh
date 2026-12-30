@@ -16,7 +16,6 @@ defaults='defaults/native.json'
 launcher='modules/valora/ValoraLauncher.qml'
 launcher_search='modules/valora/ValoraLauncherSearchBar.qml'
 launcher_mode='modules/valora/ValoraLauncherModeBar.qml'
-launcher_idle='modules/valora/ValoraLauncherIdleContent.qml'
 launcher_results='modules/valora/ValoraLauncherResultsView.qml'
 launcher_footer='modules/valora/ValoraLauncherFooter.qml'
 media='modules/valora/ValoraMediaOverlay.qml'
@@ -58,7 +57,7 @@ osk='modules/valora/ValoraOnScreenKeyboard.qml'
 osk_key='modules/valora/ValoraOskKey.qml'
 
 for file in \
-  "$theme" "$catalog" "$config" "$defaults" "$launcher" "$launcher_search" "$launcher_mode" "$launcher_idle" "$launcher_results" "$launcher_footer" \
+  "$theme" "$catalog" "$config" "$defaults" "$launcher" "$launcher_search" "$launcher_mode" "$launcher_results" "$launcher_footer" \
   "$media" "$media_hud" "$media_header" "$media_status" "$control" "$control_header" "$control_footer" "$settings" "$settings_content" \
   "$settings_navigation" "$settings_header" "$settings_section" "$settings_control" "$settings_home" "$bar" "$bar_module" "$vertical" "$dock" \
   "$context" "$notification" "$surface" "$icon_button" "$motion" "$slider" "$switch" "$clock" "$quick" "$quick_tile" \
@@ -117,7 +116,7 @@ for key in notificationScale notificationCompact notificationBodyLines; do
   if rg -q "$key" "$catalog"; then fail "duplicate notification control in Appearance: $key"; fi
 done
 if rg -q 'styleValue\("motionScale"' "$catalog"; then fail 'duplicate motion control in Appearance'; fi
-rg -q 'next.motionScale =' modules/valora/ValoraPreferencesHub.qml || fail 'shared motion editor missing'
+rg -q 'next.motionScale =' modules/valora/ValoraSettingsPreferences.qml || fail 'shared motion editor missing'
 rg -q 'dockHoverScale' "$dock" || fail 'Dock does not consume advanced hover scale'
 rg -q 'contextIslandScale' "$context" || fail 'Context Island does not consume advanced scale'
 rg -q 'contextIslandDetail' "$context" || fail 'Context Island does not consume detail visibility'
@@ -178,7 +177,7 @@ done
 # Launcher visual ownership is intentionally split across extracted presentation
 # surfaces. The coordinator owns search/execution state; accent hierarchy lives
 # in the controls that actually render it.
-for file in "$launcher_search" "$launcher_mode" "$launcher_idle" "$launcher_results"; do
+for file in "$launcher_search" "$launcher_mode" "$launcher_results"; do
   rg -q 'ValoraTheme\.(accent|accentSecondary|accentGlow|accentBorder)' "$file" || fail "$file lost Launcher accent ownership"
 done
 
@@ -245,7 +244,7 @@ fi
 for file in "$control" "$dock" "$session" "$task_manager" "$overlay" "$lock_surface" "$polkit" "$dropshelf" "$translator"; do
   rg -q 'ValoraTheme\.(textMuted|textFaint)' "$file" || fail "$file lost restrained secondary text hierarchy"
 done
-for file in "$launcher_search" "$launcher_mode" "$launcher_idle" "$launcher_results" "$launcher_footer"; do
+for file in "$launcher_search" "$launcher_mode" "$launcher_results" "$launcher_footer"; do
   rg -q 'ValoraTheme\.(textMuted|textFaint)' "$file" || fail "$file lost restrained Launcher text hierarchy"
 done
 for file in "$media_hud" "$media_header" "$media_status"; do

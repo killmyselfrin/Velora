@@ -4,13 +4,8 @@ set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND="$ROOT/install/install-valora.sh"
 DEPS="$ROOT/scripts/install-deps.sh"
-ASSUME_YES=0
-INSTALL_LOGIN_THEME=1
-START_AFTER_INSTALL=1
-MIGRATE_LEGACY=0
 choice=""
 MENU=1
-PROFILE=full
 if (($#)); then MENU=0; fi
 
 if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
@@ -40,6 +35,8 @@ Options:
   --dry-run         Preview removal with --uninstall.
   --yes             Accept recommended choices without interactive questions.
   --minimal         Core shell and capture without extended features or SDDM.
+  --full            Add desktop features. By default upgrades keep the installed profile.
+  --login-theme     Explicitly install/select the Valora SDDM theme on upgrade.
   --no-login-theme  Do not install/select the Valora SDDM theme.
   --no-start        Install and enable autostart without starting Valora now.
   --migrate-legacy  Import the supported subset of an older compatible config.
@@ -53,18 +50,9 @@ case "${1:-}" in
     exec python3 "$ROOT/scripts/uninstall.py" "$@" ;;
 esac
 
-while (($#)); do
-  case "$1" in
-    --yes|-y) ASSUME_YES=1 ;;
-    --minimal) PROFILE=minimal; INSTALL_LOGIN_THEME=0 ;;
-    --no-login-theme) INSTALL_LOGIN_THEME=0 ;;
-    --no-start) START_AFTER_INSTALL=0 ;;
-    --migrate-legacy) MIGRATE_LEGACY=1 ;;
-    -h|--help) usage; exit 0 ;;
-    *) printf '%sUnknown option: %s%s\n' "$RED" "$1" "$RESET" >&2; usage >&2; exit 2 ;;
-  esac
-  shift
-done
+# shellcheck source=install/options.sh
+source "$ROOT/install/options.sh"
+valora_setup_options guided "$@"
 
 line() {
   printf '%s%s%s\n' "$DIM" '────────────────────────────────────────────────────────────' "$RESET"
@@ -153,20 +141,23 @@ command -v pacman >/dev/null 2>&1 || { fail 'pacman is required.'; exit 1; }
 ok 'Package manager ready'
 
 section 'Dependencies'
-read_plan() {
-  local data
-  data="$(bash "$DEPS" "$@")" || return 1
-  plan=()
-  if [[ -n "$data" ]]; then mapfile -t plan <<< "$data"; fi
-}
-read_plan --minimal --print
-core_packages=("${plan[@]}")
-read_plan "--$PROFILE" --print
-full_packages=("${plan[@]}")
-read_plan "--$PROFILE" --missing
-missing_packages=("${plan[@]}")
-
-core_count=${#core_packages[@]}
+# Read the selected providers and their status together. Keep the optional
+# login theme separate until the user has made their choice in the menu.
+plan="$(bash "$DEPS" "--$PROFILE" --login-theme --plan)"
+core_count=0
+full_packages=()
+missing_packages=()
+login_status=""
+while IFS=$'\t' read -r group package status; do
+  case "$group" in
+    required) ((core_count += 1)) ;;
+    features) ;;
+    login) login_status="$status"; continue ;;
+    *) fail 'Invalid dependency plan.'; exit 1 ;;
+  esac
+  full_packages+=("$package")
+  if [[ "$status" == missing ]]; then missing_packages+=("$package"); fi
+done <<< "$plan"
 total_count=${#full_packages[@]}
 feature_count=$((total_count - core_count))
 missing_count=${#missing_packages[@]}
@@ -194,7 +185,7 @@ if ((INSTALL_LOGIN_THEME)); then
   deps+=(--login-theme)
   ((total_count += 1))
   ((feature_count += 1))
-  if pacman -Qq sddm >/dev/null 2>&1; then
+  if [[ "$login_status" == installed ]]; then
     ((installed_count += 1))
   else
     missing_packages+=(sddm)
@@ -236,20 +227,10 @@ if [[ -z "${choice:-}" ]] && ((START_AFTER_INSTALL)) && [[ -n "${HYPRLAND_INSTAN
 fi
 
 section 'Installing Valora'
-backend_args=(--no-deps)
-[[ "$PROFILE" != minimal ]] || backend_args+=(--minimal)
-((INSTALL_LOGIN_THEME)) || backend_args+=(--no-login-theme)
-((START_AFTER_INSTALL)) || backend_args+=(--no-start)
-((MIGRATE_LEGACY)) && backend_args+=(--migrate-legacy)
-
-bash "$BACKEND" "${backend_args[@]}"
+valora_activation_options
+bash "$BACKEND" "${activation_args[@]}"
 
 section 'Autostart'
-systemctl --user daemon-reload
-if ! systemctl --user --quiet is-enabled valora.service; then
-  systemctl --user enable valora.service >/dev/null
-fi
-
 if systemctl --user --quiet is-enabled valora.service; then
   ok 'valora.service enabled for future sessions'
 else
@@ -263,7 +244,7 @@ if [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.lua" ]]; then
   else
     warn 'Hyprland Lua integration could not be verified.'
   fi
-elif grep -Fq 'source = ~/.config/hypr/valora.conf' "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.conf" 2>/dev/null; then
+elif grep -Fxq -e 'source = ~/.config/hypr/valora.conf' -e 'source = ./valora.conf' "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.conf" 2>/dev/null; then
   ok 'Hyprland integration installed'
 else
   warn 'Hyprland integration could not be verified.'
@@ -275,10 +256,9 @@ printf '\n  %s%sValora is ready.%s\n' "$BOLD" "$WHITE" "$RESET"
 printf '  %sRuntime%s     %s\n' "$DIM" "$RESET" "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/valora"
 printf '  %sSettings%s    %s\n' "$DIM" "$RESET" "${XDG_CONFIG_HOME:-$HOME/.config}/valora/native.json"
 printf '  %sAutostart%s   %s\n' "$DIM" "$RESET" 'valora.service · enabled'
-printf '  %sLogin theme%s %s\n' "$DIM" "$RESET" "$([[ $INSTALL_LOGIN_THEME -eq 1 ]] && printf 'Valora SDDM' || printf 'unchanged')"
 
 if ((START_AFTER_INSTALL)) && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
-  printf '\n  %sThe visual Valora welcome/onboarding should open on first launch.%s\n' "$VIOLET" "$RESET"
+  printf '\n  %sValora is running. Open Settings with valora settings.%s\n' "$VIOLET" "$RESET"
 else
   printf '\n  Start later with: %svalora start%s\n' "$BOLD" "$RESET"
 fi

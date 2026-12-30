@@ -13,7 +13,7 @@ for path in \
   shell.qml qmldir VERSION assets translations \
   modules/valora panelFamilies/ValoraFamily.qml defaults/native.json \
   install/arch scripts scripts/prune-runtime.sh scripts/validate-runtime-payload.sh \
-  scripts/lyrics-resolve.py scripts/product-live-check.sh \
+  scripts/lyrics-resolve.py scripts/live-probe.sh scripts/product-live-check.sh \
   scripts/phase4-live-check.sh scripts/release-live-check.sh; do
   [[ -e "$path" ]] || fail "missing source path required for staging: $path"
 done
@@ -43,8 +43,38 @@ cp -a translations "$runtime/"
 cp -a scripts "$runtime/"
 cp -a defaults/native.json "$config_home/valora/native.json"
 
+# Both guards run before any migration or cleanup.
+mkdir "$runtime/.git" "$runtime/docs"
+if XDG_CONFIG_HOME="$config_home" bash scripts/prune-runtime.sh "$runtime" >"$tmp_root/source.log" 2>&1; then
+  fail 'pruner accepted a checkout'
+fi
+[[ -d "$runtime/docs" ]] || fail 'pruner modified the checkout before rejecting it'
+rmdir "$runtime/.git" "$runtime/docs"
 XDG_CONFIG_HOME="$config_home" bash scripts/prune-runtime.sh "$runtime" >/dev/null
 bash scripts/validate-runtime-payload.sh "$runtime" >/dev/null
+
+# Fail activation on broken helpers, including the diagnostic tools themselves.
+for helper in live-probe.sh runtime-smoke-check.sh screenshot.sh valora-backup.py hyprland-sync.py hyprland_entry.py; do
+  file="$runtime/scripts/$helper"
+  mv "$file" "$tmp_root/$helper"
+  printf 'broken syntax (\n' >"$file"
+  if bash scripts/validate-runtime-payload.sh "$runtime" >"$tmp_root/broken.log" 2>&1; then
+    fail "validator accepted a broken $helper"
+  fi
+  grep -Fq "$helper" "$tmp_root/broken.log" || fail "diagnostic did not identify $helper"
+  mv "$tmp_root/$helper" "$file"
+done
+
+# Ensure QML helpers cannot fall outside the shared validation list.
+python3 - "$runtime" <<'PY'
+import pathlib, re, sys
+root = pathlib.Path(sys.argv[1])
+manifest = (root / "scripts/validate-runtime-payload.sh").read_text()
+required = set(re.findall(r"^  (scripts/\S+)$", manifest, re.M))
+for qml in root.rglob("*.qml"):
+    for path in re.findall(r"""["'](scripts/[\w/.-]+\.(?:conf|sh|py))["']""", qml.read_text()):
+        assert path in required, (qml.name, "unverified runtime helper", path)
+PY
 
 # A clean installation depends on the bundled fallback; reject partial packs.
 mv "$runtime/assets/wallpapers/nature/08-path.jpg" "$tmp_root/default-wallpaper.jpg"

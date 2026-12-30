@@ -30,6 +30,10 @@ Item {
     readonly property bool busy: manager.busy
     readonly property bool canApply: !busy && !manager.pending && !!requested && !manager.errorMessage && manager.profilesReady
     readonly property string problem: manager.errorMessage || manager.profileError || manager.actionError
+    // A previous hyprctl result can outlive a disconnected display. Never
+    // show it as editable while the compositor is unavailable. A live trial
+    // must keep its Revert button and countdown.
+    readonly property bool readOnly: !screenInfo || (!!manager.errorMessage && !manager.pending)
     property bool colors: false
     readonly property bool shortPage: height < 406
     readonly property real inset: (width - ValoraTheme.settingsWidth(width)) / 2
@@ -84,7 +88,7 @@ Item {
             if (!lighting.item) return
             lighting.item.goTo(root.focusTarget)
         } else {
-            if (!root.screenInfo) return
+            if (root.readOnly) return
             const target = ({ refreshRate: rateField, resolution: sizeField, displayScale: scaleField,
                 rotation: rotationField, adaptiveSync: syncField, colorDepth: depthField })[root.focusTarget]
             if (target) {
@@ -150,28 +154,59 @@ Item {
         onLoaded: Qt.callLater(root.focusRequestedControl)
     }
 
-    ColumnLayout {
-        anchors.centerIn: parent
-        width: ValoraTheme.settingsWidth(root.width)
-        visible: !root.screenInfo && !root.colors
-        spacing: ValoraTheme.spacing
-        ValoraIcon {
-            Layout.alignment: Qt.AlignHCenter
-            text: "monitor"
-            iconSize: 32
-            color: ValoraTheme.textMuted
-        }
-        LabelText {
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            text: root.problem || (root.busy ? qsTr("Detecting displays…") : qsTr("No active displays found."))
-        }
-        ValoraSettingsAction {
-            Layout.alignment: Qt.AlignHCenter
-            label: qsTr("Refresh")
-            enabled: !root.busy
-            onTriggered: root.manager.refresh()
+    Flickable {
+        id: readout
+        objectName: "displayReadout"
+        anchors.fill: parent
+        anchors.topMargin: 43 + root.gap
+        visible: root.readOnly && !root.colors
+        enabled: visible
+        clip: true
+        contentWidth: width
+        contentHeight: overview.implicitHeight + 2 * root.gap
+        boundsBehavior: Flickable.StopAtBounds
+        Controls.ScrollBar.vertical: Controls.ScrollBar { policy: Controls.ScrollBar.AsNeeded }
+
+        ColumnLayout {
+            id: overview
+            x: root.inset
+            width: ValoraTheme.settingsWidth(root.width)
+            spacing: root.gap
+
+            ValoraSettingsSummary {
+                Layout.fillWidth: true
+                icon: "monitor"
+                title: root.busy ? qsTr("Detecting displays…")
+                    : ValoraDisplay.monitors.length ? qsTr("Display layout is read-only") : qsTr("No active displays found.")
+                detail: root.problem || (ValoraDisplay.monitors.length && !root.busy
+                    ? qsTr("Refresh to check which display modes Hyprland can change.") : "")
+                actions: ValoraActionButton {
+                    objectName: "retryDisplays"
+                    label: qsTr("Refresh")
+                    icon: "refresh"
+                    enabled: !root.busy
+                    onTriggered: root.manager.refresh()
+                }
+            }
+
+            GridLayout {
+                Layout.fillWidth: true
+                columns: width >= 580 && ValoraDisplay.monitors.length > 1 ? 2 : 1
+                uniformCellWidths: true
+                columnSpacing: root.gap
+                rowSpacing: root.gap
+                Repeater {
+                    model: readout.visible ? ValoraDisplay.monitors : []
+                    delegate: ValoraSettingsSummary {
+                        required property var modelData
+                        readonly property var output: modelData?.screen
+                        Layout.fillWidth: true
+                        title: modelData?.name ?? ""
+                        detail: output?.width > 0 && output?.height > 0
+                            ? qsTr("%1 × %2 logical pixels").arg(output.width).arg(output.height) : ""
+                    }
+                }
+            }
         }
     }
 
@@ -182,7 +217,7 @@ Item {
         anchors.topMargin: 43 + root.gap
         anchors.bottomMargin: root.gap
         spacing: root.gap
-        visible: !!root.screenInfo && !root.colors
+        visible: !root.readOnly && !root.colors
 
         RowLayout {
             Layout.fillWidth: true
@@ -581,7 +616,7 @@ Item {
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 spacing: root.gap
-                ValoraSettingsAction {
+                ValoraActionButton {
                     label: root.manager.pending ? qsTr("Revert") : qsTr("Preferred mode")
                     enabled: root.manager.pending || root.canApply
                     onTriggered: {
@@ -589,7 +624,7 @@ Item {
                         else root.manager.resetToPreferred(root.selectedName)
                     }
                 }
-                ValoraSettingsAction {
+                ValoraActionButton {
                     id: applyButton
                     Layout.minimumWidth: 108
                     objectName: "displayApply"

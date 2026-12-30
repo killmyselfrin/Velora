@@ -216,12 +216,18 @@ Scope {
                 }
             }
 
-            // A single content tree adapts to output changes without cloning
-            // controls or leaving off-screen, unreachable actions.
-            ValoraSceneSwitcher {
+            // The switcher moves between the dashboard, fixed footer and
+            // scrollable footer. Only the visible placement instantiates it.
+            Component {
+                id: sceneSwitcherComponent
+                ValoraSceneSwitcher { enabled: powerStrip.pending < 0 }
+            }
+
+            Loader {
                 id: sceneDock
-                visible: !root.expanded && !quickControls.pickerOpen && root.panelHeight >= 400
-                enabled: powerStrip.pending < 0
+                active: !root.expanded && !quickControls.pickerOpen && root.panelHeight >= 400
+                visible: active
+                sourceComponent: sceneSwitcherComponent
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: root.inset
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -263,35 +269,8 @@ Scope {
                 boundsBehavior: Flickable.StopAtBounds
                 contentWidth: width
                 contentHeight: contentLayout.y + contentLayout.height + root.inset
-                readonly property Item focusedControl: panelScroll.Window.window?.activeFocusItem ?? null
-                onFocusedControlChanged: Qt.callLater(panelScroll.revealFocus)
 
-                // Tab can reach a button inside a clipped notification as well
-                // as the outer dashboard. Reveal it from the inside out.
-                function revealFocus(): void {
-                    const item = focusedControl
-                    if (!enabled || !item || !item.visible)
-                        return
-                    const views = []
-                    let ancestor = item.parent
-                    while (ancestor && ancestor !== panelScroll) {
-                        if (ancestor instanceof Flickable)
-                            views.push(ancestor)
-                        ancestor = ancestor.parent
-                    }
-                    if (!ancestor)
-                        return
-                    views.push(panelScroll)
-                    for (const view of views) {
-                        const top = item.mapToItem(view.contentItem, 0, 0).y
-                        const bottom = top + item.height
-                        if (top < view.contentY || bottom > view.contentY + view.height) {
-                            const next = top < view.contentY ? top - root.gap : bottom + root.gap - view.height
-                            view.contentY = Math.max(view.originY,
-                                Math.min(next, view.originY + view.contentHeight - view.height))
-                        }
-                    }
-                }
+                ValoraFocusReveal { boundary: panelScroll; nested: true; margin: root.gap }
 
                 Controls.ScrollBar.vertical: Controls.ScrollBar {
                     policy: panelScroll.contentHeight > panelScroll.height
@@ -327,7 +306,7 @@ Scope {
                             ? root.profileDisplayName : root.systemIdentity
                         avatarSource: ValoraPaths.fileUrl(ValoraConfig.profileAvatarPath)
                         timeText: Qt.formatTime(root.now, ValoraConfig.barClock24Hour ? "HH:mm" : "h:mm AP")
-                        dateText: root.now.toLocaleDateString(Qt.locale(ValoraI18n.language), "ddd, d MMM") + (ValoraWeather.available ? " · " + ValoraWeather.temperature : "")
+                        dateText: root.now.toLocaleDateString(Qt.locale(ValoraLocale.language), "ddd, d MMM") + (ValoraWeather.available ? " · " + ValoraWeather.temperature : "")
 
                         onLauncherRequested: panelWindow.openSurface("launcher")
                         onSettingsRequested: panelWindow.openSurface("settings")
@@ -390,6 +369,7 @@ Scope {
 
                                 ValoraQuickControls {
                                     id: quickControls
+                                    sceneControls: sceneSwitcherComponent
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: implicitHeight
                                     screen: panelWindow.screen
@@ -397,10 +377,6 @@ Scope {
                                     drawer: !root.expanded
                                     showTileLabels: root.panelHeight >= 610
                                     onPickerModeChanged: panelScroll.contentY = 0
-                                    onPasswordRequested: Qt.callLater(() => {
-                                        if (quickControls.pickerMode === "wifi")
-                                            panelScroll.contentY = Math.max(0, panelScroll.contentHeight - panelScroll.height)
-                                    })
                                 }
 
                                 Item { Layout.fillHeight: true }
@@ -480,8 +456,10 @@ Scope {
                         }
                     }
 
-                    ValoraSceneSwitcher {
-                        visible: !root.expanded && !quickControls.pickerOpen && !sceneDock.visible
+                    Loader {
+                        active: !root.expanded && !quickControls.pickerOpen && !sceneDock.active
+                        visible: active
+                        sourceComponent: sceneSwitcherComponent
                         Layout.fillWidth: true
                         Layout.preferredHeight: visible ? implicitHeight : 0
                     }

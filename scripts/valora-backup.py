@@ -24,6 +24,10 @@ FORMAT_NAME = "valora-backup"
 FORMAT_VERSION = 1
 
 
+class ChangedBackup(ValueError):
+    """The user confirmed a different file than the one about to be opened."""
+
+
 def home_dir() -> pathlib.Path:
     return pathlib.Path.home()
 
@@ -46,7 +50,7 @@ def data_dir() -> pathlib.Path:
 
 
 def normalize_local_path(value: object) -> pathlib.Path | None:
-    if value is None:
+    if not isinstance(value, str):
         return None
     raw = str(value).strip()
     if not raw:
@@ -55,6 +59,8 @@ def normalize_local_path(value: object) -> pathlib.Path | None:
         parsed = urllib.parse.urlparse(raw)
         raw = urllib.parse.unquote(parsed.path)
     path = pathlib.Path(raw).expanduser()
+    if not path.is_absolute():
+        return None
     try:
         return path.resolve(strict=False)
     except OSError:
@@ -109,11 +115,14 @@ def iter_owned_files(root: pathlib.Path):
             yield path
 
 
-def same_path(left: pathlib.Path, right: pathlib.Path) -> bool:
-    try:
-        return left.resolve(strict=False) == right.resolve(strict=False)
-    except OSError:
-        return left.absolute() == right.absolute()
+def asset_specs(native: dict):
+    yield "wallpaper", ("wallpaper", "path")
+    yield "lock-wallpaper", ("wallpaper", "lockPath")  # Earlier profiles
+    yield "profile-avatar", ("profile", "avatarPath")
+    monitors = nested_get(native, ("wallpaper", "monitors"))
+    if isinstance(monitors, dict):
+        for name in monitors:
+            yield "monitor-wallpaper", ("wallpaper", "monitors", name)
 
 
 def ensure_output_suffix(path: pathlib.Path) -> pathlib.Path:
@@ -126,11 +135,11 @@ def validate_native_document(document: dict, *, context: str) -> None:
     if not isinstance(document, dict) or not document:
         raise ValueError(f"{context} does not contain a valid native.json")
     schema = document.get("schemaVersion")
-    if not isinstance(schema, int) or schema <= 0:
+    if type(schema) is not int or schema <= 0:
         raise ValueError(f"{context} native.json does not contain a valid schemaVersion")
 
 
-def create_archive(output: pathlib.Path, *, include_state: bool = True) -> pathlib.Path:
+def create_archive(output: pathlib.Path) -> pathlib.Path:
     output = ensure_output_suffix(output.expanduser())
     output.parent.mkdir(parents=True, exist_ok=True)
 
@@ -152,50 +161,34 @@ def create_archive(output: pathlib.Path, *, include_state: bool = True) -> pathl
         "assets": [],
     }
 
-    asset_specs = [
-        ("wallpaper", ("wallpaper", "path")),
-        ("lock-wallpaper", ("wallpaper", "lockPath")),
-        ("profile-avatar", ("profile", "avatarPath")),
-    ]
-
     seen_assets: dict[pathlib.Path, str] = {}
-
-    temporary = output.with_name(output.name + ".tmp")
+    roots = {"config": cfg, "state": state}
+    # Backups may contain notification history and private keybinds. Use an
+    # exclusive, private file in the destination directory for atomic rename.
+    fd, filename = tempfile.mkstemp(dir=output.parent, suffix=".valora-backup")
+    temporary = pathlib.Path(filename)
     try:
-        temporary.unlink(missing_ok=True)
-        with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
-            for path in iter_owned_files(cfg) or []:
-                # A user may deliberately save an archive inside ~/.config/valora.
-                # Never recursively archive the output or its in-progress temp file.
-                if same_path(path, output) or same_path(path, temporary):
-                    continue
-                archive.write(path, "config/" + path.relative_to(cfg).as_posix())
-
-            if include_state:
-                for path in iter_owned_files(state) or []:
-                    # Do not recursively embed old restore-point archives.
-                    try:
-                        relative = path.relative_to(state)
-                    except ValueError:
+        with os.fdopen(fd, "wb") as stream, zipfile.ZipFile(
+            stream, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6
+        ) as archive:
+            archive.writestr("config/native.json", json.dumps(native, ensure_ascii=False))
+            for prefix, root in roots.items():
+                for path in iter_owned_files(root):
+                    relative = path.relative_to(root)
+                    if path.suffix == ".valora-backup" or (prefix == "state" and relative.parts[0] == "restore-points"):
                         continue
-                    if relative.parts and relative.parts[0] == "restore-points":
-                        continue
-                    archive.write(path, "state/" + relative.as_posix())
+                    if path != native_path:
+                        archive.write(path, prefix + "/" + relative.as_posix())
 
-            for kind, keys in asset_specs:
+            for kind, keys in asset_specs(native):
                 original = normalize_local_path(nested_get(native, keys))
-                if original is None or not original.is_file() or original.is_symlink():
+                if original is None or not original.is_file() or original.suffix == ".valora-backup":
                     continue
-                try:
-                    resolved = original.resolve()
-                except OSError:
-                    resolved = original
-
-                archive_path = seen_assets.get(resolved)
+                archive_path = seen_assets.get(original)
                 if archive_path is None:
                     archive_path = f"assets/{len(seen_assets) + 1:02d}-{kind}{safe_archive_name(original)}"
                     archive.write(original, archive_path)
-                    seen_assets[resolved] = archive_path
+                    seen_assets[original] = archive_path
 
                 manifest["assets"].append({
                     "kind": kind,
@@ -216,22 +209,27 @@ def create_archive(output: pathlib.Path, *, include_state: bool = True) -> pathl
     return output
 
 
-def validate_member_name(name: str) -> None:
-    path = pathlib.PurePosixPath(name)
-    if path.is_absolute() or ".." in path.parts:
-        raise ValueError(f"Unsafe archive entry: {name}")
+def archive_json(archive: zipfile.ZipFile, name: str) -> dict:
+    try:
+        if archive.getinfo(name).file_size > 16 * 1024 * 1024:
+            raise ValueError(f"{name} exceeds the profile size limit")
+        return json.loads(archive.read(name).decode("utf-8"))
+    except (KeyError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ValueError(f"Backup does not contain a valid {name}") from error
 
 
 def validate_archive(archive: zipfile.ZipFile) -> tuple[dict, dict]:
-    names = set(archive.namelist())
+    names = set()
     for member in archive.infolist():
-        validate_member_name(member.filename)
+        name = member.filename
+        path = pathlib.PurePosixPath(name)
+        if (path.is_absolute() or ".." in path.parts or not path.parts
+                or path.as_posix() != name.removesuffix("/") or path in names
+                or path.parts[:2] == ("state", "restore-points")):
+            raise ValueError(f"Invalid or duplicate backup entry: {name}")
+        names.add(path)
 
-    try:
-        manifest = json.loads(archive.read("manifest.json").decode("utf-8"))
-    except (KeyError, UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise ValueError("Backup does not contain a valid manifest.json") from error
-
+    manifest = archive_json(archive, "manifest.json")
     if not isinstance(manifest, dict) or manifest.get("format") != FORMAT_NAME:
         raise ValueError("This file is not a Valora backup")
 
@@ -241,136 +239,157 @@ def validate_archive(archive: zipfile.ZipFile) -> tuple[dict, dict]:
     if version > FORMAT_VERSION:
         raise ValueError("Backup was created by a newer Valora backup format")
 
-    if "config/native.json" not in names:
-        raise ValueError("Backup is incomplete: config/native.json is missing")
-    try:
-        native = json.loads(archive.read("config/native.json").decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise ValueError("Backup contains an invalid config/native.json") from error
+    native = archive_json(archive, "config/native.json")
     validate_native_document(native, context="Backup")
 
     assets = manifest.get("assets", [])
     if not isinstance(assets, list):
         raise ValueError("Backup manifest assets field is invalid")
+    allowed = {keys: kind for kind, keys in asset_specs(native)}
     for asset in assets:
         if not isinstance(asset, dict):
             raise ValueError("Backup manifest contains an invalid asset entry")
+        keys = asset.get("configPath")
+        if (not isinstance(keys, list) or not all(isinstance(key, str) for key in keys)
+                or not asset.get("kind") or allowed.pop(tuple(keys), None) != asset["kind"]):
+            raise ValueError("Unexpected or duplicate asset binding")
         archive_path = str(asset.get("archivePath") or "")
-        if not archive_path:
-            raise ValueError("Backup manifest contains an asset without archivePath")
-        validate_member_name(archive_path)
-        if archive_path not in names:
-            raise ValueError(f"Backup asset is missing: {archive_path}")
+        path = pathlib.PurePosixPath(archive_path)
+        if (path not in names or path.parent != pathlib.PurePosixPath("assets")
+                or path.as_posix() != archive_path or archive.getinfo(archive_path).is_dir()):
+            raise ValueError("Backup asset is missing or invalid")
 
     return manifest, native
 
 
-def restore_archive(source: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path | None]:
-    source = source.expanduser()
-    if not source.is_file():
-        raise FileNotFoundError(source)
+def file_revision(archive: zipfile.ZipFile) -> str:
+    """Identify the opened local file, not a path that may since have changed."""
+    info = os.fstat(archive.fp.fileno())
+    return f"{info.st_dev}-{info.st_ino}-{info.st_size}-{info.st_mtime_ns}"
 
+
+def extract(archive: zipfile.ZipFile, member, destination: pathlib.Path) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with archive.open(member, "r") as src, destination.open("xb") as dst:
+        os.fchmod(dst.fileno(), 0o600)
+        shutil.copyfileobj(src, dst)
+
+
+def restore_assets(archive, manifest: dict, native: dict, target: pathlib.Path) -> None:
+    for asset in manifest.get("assets", []):
+        path = asset["archivePath"]
+        destination = target / pathlib.PurePosixPath(path).name
+        if not destination.exists():
+            extract(archive, path, destination)
+        nested_set(native, tuple(asset["configPath"]), str(destination))
+        if asset["kind"] == "wallpaper":
+            nested_set(native, ("wallpaper", "directory"), str(target))
+
+
+def commit_restore(cfg: pathlib.Path, restored: pathlib.Path, state: pathlib.Path, staged: pathlib.Path) -> None:
+    # Each staging area is on the filesystem of its destination. Replace
+    # native.json last (as part of the config directory), after all state
+    # files succeeded. On failure roll back only the state files we changed.
+    old_cfg = restored.parent / "original"
+    changed = []
+    try:
+        for path in iter_owned_files(staged):
+            relative = path.relative_to(staged)
+            destination = state / relative
+            if destination.resolve() != destination:
+                raise ValueError(f"Cannot restore state through a symbolic link: {relative}")
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            saved = None
+            if destination.exists():
+                if not destination.is_file():
+                    raise ValueError(f"Existing state entry is not a file: {relative}")
+                saved = staged.parent / "previous" / relative
+                saved.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(destination, saved)
+            changed.append((destination, saved))
+            os.replace(path, destination)
+        if cfg.exists():
+            os.replace(cfg, old_cfg)
+        os.replace(restored, cfg)
+    except Exception:
+        if old_cfg.exists() and not cfg.exists():
+            os.replace(old_cfg, cfg)
+        for destination, saved in reversed(changed):
+            if saved is not None:
+                os.replace(saved, destination)
+            else:
+                destination.unlink(missing_ok=True)
+        raise
+
+
+def restore_archive(source: pathlib.Path, revision: str = "") -> tuple[pathlib.Path, pathlib.Path | None]:
     cfg = config_dir()
-    cfg_parent = cfg.parent
-    state = state_dir()
-    data = data_dir()
-    cfg_parent.mkdir(parents=True, exist_ok=True)
-    state.mkdir(parents=True, exist_ok=True)
-    data.mkdir(parents=True, exist_ok=True)
-
-    with zipfile.ZipFile(source, "r") as archive:
-        # Validate the incoming archive completely before touching current state.
-        manifest, _ = validate_archive(archive)
-
-        restore_point: pathlib.Path | None = None
-        if cfg.exists() and (cfg / "native.json").is_file():
-            restore_points = state / "restore-points"
-            restore_points.mkdir(parents=True, exist_ok=True)
-            name = "before-restore-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S") + ".valora-backup"
-            restore_point = create_archive(restore_points / name, include_state=False)
-
-        backup_id = str(manifest.get("backupId") or uuid.uuid4().hex[:12])
-        asset_target = data / "restored-assets" / backup_id
-
-        with tempfile.TemporaryDirectory(prefix=".valora-restore-", dir=cfg_parent) as temp_root_raw:
-            temp_root = pathlib.Path(temp_root_raw)
-            restored_cfg = temp_root / "config"
-            restored_state = temp_root / "state"
-            restored_cfg.mkdir(parents=True, exist_ok=True)
-
+    state = state_dir().resolve()
+    restore_point = None
+    with zipfile.ZipFile(source.expanduser(), "r") as archive:
+        if revision and file_revision(archive) != revision:
+            raise ChangedBackup("The selected backup changed. Please select it again.")
+        manifest, native = validate_archive(archive)
+        if cfg.is_symlink() or (cfg.exists() and not cfg.is_dir()):
+            raise ValueError("Restore requires a regular Valora profile directory")
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        state.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with (tempfile.TemporaryDirectory(prefix=".valora-restore-", dir=cfg.parent) as temp_cfg,
+              tempfile.TemporaryDirectory(prefix=".valora-state-", dir=state.parent) as temp_state):
+            restored = pathlib.Path(temp_cfg) / "config"
+            staged = pathlib.Path(temp_state) / "state"
+            restored.mkdir(mode=0o700)
             for member in archive.infolist():
                 name = pathlib.PurePosixPath(member.filename)
-                if member.is_dir():
+                prefix = name.parts[0]
+                if (member.is_dir() or member.filename == "config/native.json"
+                        or prefix not in ("config", "state") or name.suffix == ".valora-backup"):
                     continue
-                if name.parts and name.parts[0] == "config":
-                    relative = pathlib.Path(*name.parts[1:])
-                    destination = restored_cfg / relative
-                elif name.parts and name.parts[0] == "state":
-                    relative = pathlib.Path(*name.parts[1:])
-                    destination = restored_state / relative
-                else:
-                    continue
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                with archive.open(member, "r") as src, destination.open("wb") as dst:
-                    shutil.copyfileobj(src, dst)
+                target = restored if prefix == "config" else staged
+                extract(archive, member, target.joinpath(*name.parts[1:]))
 
-            restored_native_path = restored_cfg / "native.json"
-            restored_native = read_json(restored_native_path)
-            validate_native_document(restored_native, context="Extracted backup")
-            restored_assets: dict[str, pathlib.Path] = {}
+            # A user can keep archives in the profile itself. Keep those local
+            # copies without nesting them inside every subsequent export.
+            for local in iter_owned_files(cfg):
+                if local.suffix == ".valora-backup":
+                    other = restored / local.relative_to(cfg)
+                    other.parent.mkdir(parents=True, exist_ok=True)
+                    os.link(local, other)
 
-            for asset in manifest.get("assets", []):
-                archive_path = str(asset.get("archivePath") or "")
-                keys = asset.get("configPath")
-                kind = str(asset.get("kind") or "asset")
-                if not isinstance(keys, list) or not keys:
-                    continue
+            if cfg.exists() and any(cfg.iterdir()):
+                points = state / "restore-points"
+                if points.is_symlink():
+                    raise ValueError("The restore points directory cannot be a symbolic link")
+                points.mkdir(mode=0o700, parents=True, exist_ok=True)
+                stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+                restore_point = create_archive(points / f"before-restore-{stamp}-{uuid.uuid4().hex[:8]}")
 
-                target_name = pathlib.Path(archive_path).name
-                destination = asset_target / target_name
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                with archive.open(archive_path, "r") as src, destination.open("wb") as dst:
-                    shutil.copyfileobj(src, dst)
-                restored_assets[kind] = destination
-                nested_set(restored_native, tuple(str(key) for key in keys), str(destination))
-
-            if "wallpaper" in restored_assets:
-                nested_set(restored_native, ("wallpaper", "directory"), str(asset_target))
-            write_json(restored_native_path, restored_native)
-
-            old_cfg = cfg_parent / (".valora-old-" + uuid.uuid4().hex[:8])
-            if cfg.exists():
-                os.replace(cfg, old_cfg)
+            asset_target = None
             try:
-                os.replace(restored_cfg, cfg)
+                if manifest.get("assets"):
+                    base = data_dir() / "restored-assets"
+                    base.mkdir(mode=0o700, parents=True, exist_ok=True)
+                    # No path in the archive selects the output directory.
+                    asset_target = pathlib.Path(tempfile.mkdtemp(prefix="profile-", dir=base))
+                    restore_assets(archive, manifest, native, asset_target)
+                write_json(restored / "native.json", native)
+                commit_restore(cfg, restored, state, staged)
             except Exception:
-                if old_cfg.exists() and not cfg.exists():
-                    os.replace(old_cfg, cfg)
+                if asset_target is not None:
+                    shutil.rmtree(asset_target, ignore_errors=True)
                 raise
-            else:
-                if old_cfg.exists():
-                    shutil.rmtree(old_cfg, ignore_errors=True)
-
-            if restored_state.exists():
-                for path in iter_owned_files(restored_state) or []:
-                    relative = path.relative_to(restored_state)
-                    destination = state / relative
-                    destination.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(path, destination)
-
-    native = cfg / "native.json"
-    if native.exists():
-        os.utime(native, None)
-    monitors = cfg / "monitors.json"
-    if monitors.exists():
-        os.utime(monitors, None)
-
     return cfg, restore_point
 
 
-def inspect_archive(source: pathlib.Path) -> dict:
+def inspect_archive(source: pathlib.Path, summary: bool = False) -> dict:
     with zipfile.ZipFile(source.expanduser(), "r") as archive:
-        manifest, _ = validate_archive(archive)
+        manifest, native = validate_archive(archive)
+        if summary:
+            return {
+                "ok": True, "revision": file_revision(archive), "schemaVersion": native["schemaVersion"],
+                "createdAt": str(manifest.get("createdAt", ""))[:50],
+                "files": len({asset["archivePath"] for asset in manifest.get("assets", [])}),
+            }
         return manifest
 
 
@@ -384,9 +403,12 @@ def main() -> int:
     restore_parser = subparsers.add_parser("restore", help="Restore a portable backup")
     restore_parser.add_argument("--input", required=True, type=pathlib.Path)
 
+    restore_parser.add_argument("--revision", default="", help="Only restore the previously inspected local file")
+
     inspect_parser = subparsers.add_parser("inspect", help="Print backup metadata")
     inspect_parser.add_argument("--input", required=True, type=pathlib.Path)
 
+    inspect_parser.add_argument("--summary", action="store_true")
     args = parser.parse_args()
 
     if args.command == "export":
@@ -395,7 +417,7 @@ def main() -> int:
         return 0
 
     if args.command == "restore":
-        cfg, restore_point = restore_archive(args.input)
+        cfg, restore_point = restore_archive(args.input, args.revision)
         print(json.dumps({
             "ok": True,
             "operation": "restore",
@@ -404,7 +426,7 @@ def main() -> int:
         }, ensure_ascii=False))
         return 0
 
-    manifest = inspect_archive(args.input)
+    manifest = inspect_archive(args.input, args.summary)
     print(json.dumps(manifest, indent=2, ensure_ascii=False))
     return 0
 
@@ -413,5 +435,6 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except Exception as error:  # Keep CLI/QML integration predictable.
-        print(json.dumps({"ok": False, "error": str(error)}, ensure_ascii=False))
+        code = "changed" if isinstance(error, ChangedBackup) else "failed"
+        print(json.dumps({"ok": False, "code": code, "error": str(error)}, ensure_ascii=False))
         raise SystemExit(1)

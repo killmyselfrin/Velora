@@ -22,7 +22,6 @@ Item {
     readonly property bool privateMode: ValoraConfig.lockPrivate || minimal
     readonly property bool compact: privateMode || cinema || width < 920 || height < 650
     readonly property bool motionAllowed: ValoraMotion.transformMotionEnabled
-        && !ValoraPerformance.gameModeActive
     property string outputName: ""
     readonly property string wallpaperSource: ValoraConfig.wallpaperPathForScreen(outputName) || ValoraPaths.defaultWallpaperPath
     readonly property string displayName: ValoraConfig.profileDisplayName.length > 0
@@ -66,16 +65,26 @@ Item {
     readonly property string poster: videoWallpaper ? ValoraWallpapers.generatedVideoPosterUrl(wallpaperSource) : ""
     Image {
         anchors.fill: parent
-        layer.enabled: !ValoraPerformance.gameModeActive && GraphicsInfo.api !== GraphicsInfo.Software
+        // The password card has its own first frame, even when image decode
+        // and shader compilation take longer than the entrance animation.
+        readonly property bool softFocus: !ValoraMotion.conserving && !ValoraPerformance.gameModeActive
+            && GraphicsInfo.api !== GraphicsInfo.Software
+        layer.enabled: root.visible && status === Image.Ready && softFocus
         layer.effect: MultiEffect { blurEnabled: true; blur: root.cinema ? 0.12 : 0.46; blurMax: 36 }
         source: root.videoWallpaper ? root.poster : ValoraPaths.fileUrl(root.wallpaperSource)
+        sourceSize: Qt.size(Math.max(1, root.width), Math.max(1, root.height))
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: false
-        scale: (root.entered && status === Image.Ready) || !root.motionAllowed ? 1 : 1.07
+        opacity: status === Image.Ready ? 1 : 0
+        scale: (root.entered && status === Image.Ready) || !root.motionAllowed ? 1 : 1.035
+        Behavior on opacity {
+            enabled: root.motionAllowed && root.visible
+            NumberAnimation { duration: ValoraMotion.standard; easing.type: ValoraMotion.easeEnter }
+        }
         Behavior on scale {
             enabled: root.motionAllowed && root.visible
-            NumberAnimation { duration: 850; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: ValoraMotion.relaxed * 2; easing.type: ValoraMotion.easeStandard }
         }
     }
 
@@ -107,11 +116,6 @@ Item {
             GradientStop { position: 0; color: Qt.rgba(0.03, 0.04, 0.08, ValoraConfig.lockWallpaperDim * 0.65) }
             GradientStop { position: 0.45; color: Qt.rgba(0.03, 0.04, 0.08, ValoraConfig.lockWallpaperDim) }
             GradientStop { position: 1; color: Qt.rgba(0.03, 0.04, 0.08, Math.max(0.35, ValoraConfig.lockWallpaperDim)) }
-        }
-        opacity: root.entered ? 1 : 0
-
-        Behavior on opacity {
-            NumberAnimation { duration: ValoraMotion.shortDuration; easing.type: ValoraMotion.easeStandard }
         }
     }
 
@@ -160,25 +164,45 @@ Item {
         }
     }
 
-    Rectangle {
+    Item {
         id: stage
         anchors.centerIn: parent
         width: Math.min(root.width - 36, root.compact ? 410 : 1216)
         height: root.compact ? Math.max(168, Math.min(root.minimal ? 298 : 460, root.height - 112)) : Math.min(520, root.height - 132)
-        radius: 28
-        color: Qt.alpha(ValoraTheme.surfaceDeep, root.cinema ? 0.75 : 0.94)
-        border.color: ValoraTheme.borderStrong
-        opacity: root.entered ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: ValoraMotion.mediumDuration } }
-        scale: root.entered || !root.motionAllowed ? 1 : 0.955
-        anchors.verticalCenterOffset: root.entered || !root.motionAllowed ? 0 : 24
-        Behavior on scale { enabled: root.visible; NumberAnimation { duration: 490; easing.type: Easing.OutCubic } }
-        Behavior on anchors.verticalCenterOffset { enabled: root.visible; NumberAnimation { duration: 430; easing.type: Easing.OutCubic } }
+        // Lay out the credential column once. Reveal the two slower panels
+        // together without moving the field or changing its focus.
+        readonly property real sideWidth: (stage.width - 100) / 3
+        property real reveal: !root.compact && information.status === Loader.Ready
+            && activity.status === Loader.Ready ? 1 : 0
+        Behavior on reveal {
+            enabled: root.motionAllowed && root.visible && !root.compact
+            NumberAnimation { duration: ValoraMotion.enter; easing.type: ValoraMotion.easeEnter }
+        }
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: root.compact ? stage.width : (credentials.width + 36) * (1 - stage.reveal) + stage.width * stage.reveal
+            height: stage.height
+            radius: 28
+            color: Qt.alpha(ValoraTheme.surfaceDeep, root.cinema ? 0.75 : 0.94)
+            border.color: ValoraTheme.borderStrong
+        }
+
+        // Never fade out credentials. Input and focus are usable while this
+        // small translation settles or when the compositor skips a frame.
+        anchors.verticalCenterOffset: root.entered || !root.motionAllowed ? 0 : 14
+        Behavior on anchors.verticalCenterOffset {
+            enabled: root.motionAllowed && root.visible
+            NumberAnimation { duration: ValoraMotion.enter; easing.type: ValoraMotion.easeEnter }
+        }
 
         Loader {
+            id: information
             active: !root.compact
+            asynchronous: true
+            opacity: stage.reveal * stage.reveal
             x: 22; y: 22
-            width: (stage.width - 100) / 3
+            width: stage.sideWidth
             height: stage.height - 44
             sourceComponent: ColumnLayout {
                 id: left
@@ -255,8 +279,11 @@ Item {
         }
 
         Loader {
+            id: activity
             active: !root.compact
-            width: (stage.width - 100) / 3
+            asynchronous: true
+            opacity: stage.reveal * stage.reveal
+            width: stage.sideWidth
             height: stage.height - 44
             x: stage.width - width - 22; y: 22
             sourceComponent: ColumnLayout {
@@ -271,7 +298,7 @@ Item {
                         RowLayout {
                             Caption { Layout.fillWidth: true; text: qsTr("Notifications"); font.weight: Font.DemiBold }
                             ValoraIcon { text: "lock"; iconSize: 16; color: ValoraTheme.accent }
-                            Caption { text: ValoraNotifications.list.length }
+                            Caption { text: ValoraNotifications.history.length }
                         }
                         Rectangle { Layout.fillWidth: true; height: 1; color: ValoraTheme.border }
                         Repeater {
@@ -281,19 +308,19 @@ Item {
                                 Layout.preferredHeight: 44
                                 ValoraIcon { text: "notifications"; color: ValoraTheme.accent; iconSize: 19 }
                                 Caption { Layout.fillWidth: true; text: parent.modelData }
-                                Caption { text: ValoraNotifications.groupsByAppName[parent.modelData]?.notifications?.length ?? 0 }
+                                Caption { text: ValoraNotifications.groupsByAppName[parent.modelData]?.count ?? 0 }
                             }
                         }
                         Item { Layout.fillHeight: true }
                         ValoraIcon {
-                            visible: !ValoraNotifications.list.length
+                            visible: !ValoraNotifications.history.length
                             Layout.alignment: Qt.AlignHCenter
                             text: "notifications_none"; iconSize: 34; color: ValoraTheme.textMuted
                         }
                         Caption {
                             Layout.alignment: Qt.AlignHCenter
                             color: ValoraTheme.textMuted
-                            text: ValoraNotifications.list.length ? qsTr("Unlock to read") : qsTr("No notifications")
+                            text: ValoraNotifications.history.length ? qsTr("Unlock to read") : qsTr("No notifications")
                         }
                         Item { Layout.fillHeight: true }
                     }
@@ -320,7 +347,7 @@ Item {
         ColumnLayout {
             id: credentials
             anchors.centerIn: parent
-            width: root.compact ? stage.width - 36 : (stage.width - 100) / 3
+            width: root.compact ? stage.width - 36 : stage.sideWidth
             spacing: 12
             Rectangle {
                 visible: stage.height >= 368 && !root.minimal
@@ -364,7 +391,7 @@ Item {
             Caption {
                 visible: stage.height >= 280
                 Layout.alignment: Qt.AlignHCenter
-                text: Qt.locale(ValoraI18n.language).toString(root.now, "dddd, d MMMM")
+                text: Qt.locale(ValoraLocale.language).toString(root.now, "dddd, d MMMM")
                 color: ValoraTheme.textMuted
             }
             Caption {

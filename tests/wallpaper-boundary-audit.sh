@@ -16,13 +16,12 @@ background='modules/valora/ValoraBackground.qml'
 service='modules/valora/services/ValoraWallpapers.qml'
 paths='modules/valora/config/ValoraPaths.qml'
 focus='modules/valora/ValoraFocusGrab.qml'
-thumb_wrapper='scripts/thumbnails/thumbgen.sh'
+poster='modules/valora/ValoraVideoPoster.qml'
 retired_wrapper='scripts/thumbnails/thumbgen-venv.sh'
 thumb_generator='scripts/thumbnails/thumbgen.py'
-magick_generator='scripts/thumbnails/generate-thumbnails-magick.sh'
 features='install/arch/features.txt'
 
-for file in "$selector" "$cinema" "$qmldir" "$background" "$service" "$paths" "$focus" "$thumb_wrapper" "$thumb_generator" "$magick_generator" "$features"; do
+for file in "$selector" "$cinema" "$qmldir" "$background" "$service" "$paths" "$focus" "$poster" "$thumb_generator" "$features"; do
   [[ -f "$file" ]] || fail "missing required file: $file"
 done
 [[ ! -e "$retired_wrapper" ]] || fail 'retired thumbnail venv wrapper returned'
@@ -168,25 +167,21 @@ rg -Fq 'id: cinemaHealthCheck' "$selector" \
   || fail 'blank carousel no longer falls back to Grid'
 rg -Fq 'gallery.hasCurrentCard' "$selector" \
   || fail 'cinema delegate watchdog is missing'
-rg -Fq 'function thumbnailUrl(path: string): string' "$cinema" \
-  || fail 'video entries have no poster thumbnail resolver'
-rg -Fq 'ValoraWallpapers.generateThumbnail("x-large")' "$cinema" \
-  || fail 'video posters cannot be generated from existing thumbnail pipeline'
-rg -Fq 'Qt.md5("file://" + encodedPath)' "$cinema" \
-  || fail 'Freedesktop thumbnail URI lookup no longer matches generator'
-rg -Fq 'id: videoPoster' "$cinema" \
-  || fail 'video card is back to a blank placeholder'
-rg -Fq 'tile.video && root.thumbnailsReady' "$cinema" \
-  || fail 'video poster is loaded before the thumbnail job has finished'
-rg -Fq 'function previewSource(path: string): string' "$cinema" \
-  || fail 'cinematic backdrop does not render actual cached video frames'
-rg -Fq 'return root.thumbnailsReady ? root.thumbnailUrl(path) : ""' "$cinema" \
-  || fail 'video preview was passed to Image as a raw MP4 URL'
+for view in "$selector" "$cinema"; do
+  rg -Fq 'ValoraVideoPoster {' "$view" || fail "video poster delegate missing in $view"
+  ! rg -q 'Qt\.md5|generateThumbnail\(' "$view" || fail 'view duplicates the poster resolver'
+done
+rg -Fq 'ValoraWallpapers.requestVideoPoster(root.videoPath)' "$poster" || fail 'poster request disconnected'
+rg -Fq 'ValoraWallpapers.releaseVideoPoster(requestedPath)' "$poster" || fail 'closed pickers still queue work'
+rg -Fq 'source: visible ? ValoraWallpapers.generatedVideoPosterUrl(videoPath) : ""' "$poster" \
+  || fail 'hidden video tiles still decode posters'
+rg -Fq 'ValoraWallpapers.generatedVideoPosterUrl(path)' "$cinema" \
+  || fail 'cinematic video preview bypasses the cached still'
 rg -Fq 'source: root.previewSource(root.displayedPreviewPath)' "$cinema" \
   || fail 'previous backdrop frame does not support videos'
 rg -Fq 'source: root.previewSource(root.incomingPreviewPath)' "$cinema" \
   || fail 'incoming backdrop frame does not support videos'
-rg -Fq 'root.highlightPath(root.selectedPath, true)' "$cinema" \
+rg -Fq 'function onPosterAvailable(path: string)' "$cinema" \
   || fail 'selected video poster is not refreshed after thumbnail generation'
 rg -Fq 'previewDelay: animateMotion ? 70 : 0' "$cinema" \
   || fail 'cinematic preview debounce reverted to a slow value'
@@ -196,17 +191,11 @@ rg -Fq 'cardTransitionDuration: animateMotion ? 145 : 0' "$cinema" \
   || fail 'cinematic card motion became too slow'
 rg -Fq 'flickDeceleration: 8300' "$cinema" \
   || fail 'carousel flicking lost fast inertial braking'
-rg -Fq 'extract_video_frame(ffmpeg, source, temp, "5", size)' "$thumb_generator" \
-  || fail 'video thumbnail generator lost representative 5-second frame'
-rg -Fq 'ValoraWallpapers.generatedVideoPosterUrl(path)' "$cinema" \
-  || fail 'cinematic poster ignores the exact cache file reported by the generator'
-rg -Fq 'generatedVideoPosters: ({})' "$service" \
-  || fail 'wallpaper service cannot keep an exact poster map'
-rg -Fq 'root.rememberVideoPoster(match[1], match[2])' "$service" \
-  || fail 'wallpaper service ignores thumbnail generator output paths'
-rg -Fq 'print(f"THUMBNAIL {source}\t{thumbnail_path(source, args.size)}", flush=True)' "$thumb_generator" \
-  || fail 'generator no longer reports exact poster filenames'
-
+rg -Fq 'for second in ("5", "1", "0")' "$thumb_generator" \
+  || fail 'video poster lost seek fallback for short clips'
+rg -Fq 'posterProcess.complete(result.source, result.poster, result.invalid === true)' "$service" \
+  || fail 'wallpaper service ignores the path returned by the decoder'
+rg -Fq 'JSON.parse(data)' "$service" || fail 'poster paths must round-trip special characters'
 
 # Hidden QQuickImage items still evaluate and decode their source. Gallery image
 # sources therefore must be empty for directories and video files instead of
@@ -220,15 +209,10 @@ if rg -n \
   fail 'wallpaper selector regressed to inherited focus/widgets/paths/config state'
 fi
 
-for contract in \
-  'scripts/thumbnails/thumbgen\.sh' \
-  'scripts/thumbnails/generate-thumbnails-magick\.sh' \
-  'ValoraConfig\.wallpaperDirectory' \
-  'thumbnailGenerationProgress'; do
-  rg -q "$contract" "$service" || fail "wallpaper service lost thumbnail contract: $contract"
-done
-rg -q 'bash \\"\$\{root\.thumbgenScriptPath\}\\"' "$service" \
-  || fail 'wallpaper service does not invoke thumbnail wrapper through bash'
+rg -Fq 'scripts/thumbnails/thumbgen.py' "$service" || fail 'video poster service missing'
+rg -Fq '"--posters"].concat(batch)' "$service" || fail 'video paths must use direct argv'
+rg -Fq 'ValoraConfig.wallpaperDirectory' "$service" || fail 'wallpaper directory disconnected'
+! rg -q 'bash", "-c|magickThumbnailScriptPath' "$service" || fail 'unsafe shell interpolation in picker'
 if rg -n 'thumbgen-venv\.sh|ILLOGICAL_IMPULSE' "$service"; then
   fail 'wallpaper service references retired thumbnail/upstream state'
 fi
@@ -244,14 +228,12 @@ for contract in \
   rg -q "$contract" "$background" || fail "background lost fullscreen/video contract: $contract"
 done
 
-rg -q 'exec python3 "\$SCRIPT_DIR/thumbgen\.py" "\$@"' "$thumb_wrapper" \
-  || fail 'thumbnail wrapper does not execute the Valora Python generator directly'
-if rg -n 'ILLOGICAL_IMPULSE|activate|deactivate|virtualenv|venv/bin' "$thumb_wrapper" "$thumb_generator"; then
+if rg -n 'ILLOGICAL_IMPULSE|activate|deactivate|virtualenv|venv/bin' "$thumb_generator"; then
   fail 'thumbnail pipeline still depends on inherited virtualenv state'
 fi
 
 for contract in \
-  'from PIL import Image, PngImagePlugin' \
+  'from PIL import Image' \
   'shutil\.which\("ffmpeg"\)' \
   'Thumb::URI' \
   'Thumb::MTime' \
@@ -261,12 +243,9 @@ for contract in \
 done
 
 rg -q '^ffmpeg$' install/arch/required.txt || fail 'core manifest lost video thumbnail support'
-for package in python-pillow imagemagick; do
-  rg -q "^${package}$" "$features" || fail "wallpaper thumbnail package manifest lost ${package}"
-done
+rg -q '^python-pillow$' "$features" || fail 'built-in palette package missing'
+! rg -q '^imagemagick$' "$features" || fail 'unused fallback package returned'
 
-bash -n "$thumb_wrapper"
-bash -n "$magick_generator"
 python3 - "$thumb_generator" <<'PY'
 import ast
 import pathlib
@@ -277,7 +256,7 @@ ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 PY
 
 # Real thumbnail integration smoke: create a short MP4, run the same
-# generator as the picker, and verify the Freedesktop XDG cache key.
+# generator via its legacy directory CLI, and verify the XDG cache key.
 # Respect machines/CI without optional ffmpeg or Pillow packages.
 if command -v ffmpeg >/dev/null 2>&1 && python3 -c 'from PIL import Image' >/dev/null 2>&1; then
   temp_dir="$(mktemp -d)"
@@ -288,7 +267,7 @@ if command -v ffmpeg >/dev/null 2>&1 && python3 -c 'from PIL import Image' >/dev
   ffmpeg -hide_banner -loglevel error -nostdin -y -f lavfi \
     -i 'testsrc=size=192x108:rate=1:duration=7' -c:v mpeg4 -q:v 7 "$clip" \
     || fail 'could not create video thumbnail test fixture'
-  XDG_CACHE_HOME="$temp_dir/cache" bash "$thumb_wrapper" -s x-large \
+  XDG_CACHE_HOME="$temp_dir/cache" python3 "$thumb_generator" -s x-large \
     --machine_progress -d "$temp_dir/alias" >"$temp_dir/posters.log" \
     || fail 'real video thumbnail generator failed'
   python3 - "$clip" "$temp_dir/cache" "$temp_dir/posters.log" "$temp_dir/alias" <<'PY'

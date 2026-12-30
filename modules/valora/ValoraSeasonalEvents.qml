@@ -35,7 +35,7 @@ Singleton {
     readonly property int newYearGraceHours: 6
     readonly property bool presentationBlocked: ValoraState.screenLocked || ValoraState.authenticating
         || !ValoraStartupState.started || ValoraStartupState.introVisible
-        || ValoraI18n.pickerOpen || ValoraMonitorManager.pending
+        || ValoraState.settingsOpen || ValoraMonitorManager.pending
         || Quickshell.screens.length === 0
         || ValoraContext.recording
         || ValoraContext.camera
@@ -74,7 +74,7 @@ Singleton {
     }
 
     function checkAt(now: var): void {
-        if (!root.ready || !ValoraConfig.ready || !ValoraI18n.ready)
+        if (!root.ready || !ValoraConfig.ready || !ValoraLocale.ready)
             return
 
         root.updateSeason(now)
@@ -116,42 +116,19 @@ Singleton {
         root.celebrationVisible = true
     }
 
-    Process {
-        id: ensureDirectory
-        command: ["mkdir", "-p", ValoraPaths.stateDirectory]
-        onExited: (exitCode, exitStatus) => {
-            root.stateDirectoryReady = exitCode === 0
-            if (!root.stateDirectoryReady) {
-                console.warn("[ValoraSeasonal] Could not prepare state directory; seasonal events remain disabled")
-                root.ready = true
-                return
-            }
-            stateFile.reload()
-        }
+    function initialize(value: string, writable: bool): void {
+        root.stateDirectoryReady = writable
+        root.parseState(value)
+        root.ready = true
+        root.checkNow()
     }
 
-    FileView {
+    ValoraUserFile {
         id: stateFile
-        path: root.statePath
-        atomicWrites: true
-        onLoaded: {
-            if (!root.stateDirectoryReady)
-                return
-            root.parseState(stateFile.text())
-            root.ready = true
-            root.checkNow()
-        }
-        onLoadFailed: error => {
-            if (!root.stateDirectoryReady)
-                return
-            if (error !== FileViewError.FileNotFound) {
-                console.warn("[ValoraSeasonal] Could not read seasonal state:", error)
-                root.stateDirectoryReady = false
-            }
-            root.parseState("")
-            root.ready = true
-            root.checkNow()
-        }
+        location: root.statePath
+        onLoaded: root.initialize(stateFile.text(), true)
+        onUnavailable: root.initialize("", false)
+        onLoadFailed: error => root.initialize("", error === FileViewError.FileNotFound)
     }
 
     // Wall-clock aligned ticks catch midnight without waking the shell
@@ -168,9 +145,7 @@ Singleton {
         function onReadyChanged(): void { root.checkNow() }
     }
     Connections {
-        target: ValoraI18n
+        target: ValoraLocale
         function onReadyChanged(): void { root.checkNow() }
     }
-
-    Component.onCompleted: ensureDirectory.running = true
 }

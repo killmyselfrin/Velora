@@ -21,7 +21,6 @@ settings_about='modules/valora/ValoraSettingsAbout.qml'
 control='modules/valora/ValoraControlCenter.qml'
 control_header='modules/valora/ValoraControlCenterHeader.qml'
 control_footer='modules/valora/ValoraControlCenterFooter.qml'
-control_status='modules/valora/ValoraControlCenterStatusStrip.qml'
 control_actions='modules/valora/ValoraControlCenterActionDock.qml'
 control_media='modules/valora/ValoraControlCenterMediaCard.qml'
 quick='modules/valora/ValoraQuickControls.qml'
@@ -44,7 +43,7 @@ for file in \
   "$wallpaper_studio" "$wallpaper_selector" \
   "$settings" "$settings_v3" "$settings_navigation" "$settings_header" \
   "$settings_section" "$settings_control" "$settings_search" "$settings_home" "$settings_about" \
-  "$control" "$control_header" "$control_footer" "$control_status" "$control_actions" "$control_media" \
+  "$control" "$control_header" "$control_footer" "$control_actions" "$control_media" \
   "$quick" "$quick_tile" "$device_picker" "$bluetooth" "$context" "$context_island" "$performance" "$notifications" \
   "$osd" "$systray" "$adaptive_icon" "$icon_resolver" "$workspaces"; do
   [[ -f "$file" ]] || fail "missing polished UI/runtime surface: $file"
@@ -324,40 +323,32 @@ PY
 
 # Every Control Center surface shares the semantic Valora type scale.
 # Numeric font literals tend to drift between cards as the panel evolves.
-for file in "$control" "$control_header" "$control_footer" "$control_status" \
+for file in "$control" "$control_header" "$control_footer" \
             "$control_actions" "$control_media" "$quick" "$quick_tile" "$notifications"; do
   if rg -n 'font\.pixelSize:[[:space:]]*[0-9]+' "$file"; then
     fail "Control Center surface bypasses shared typography roles: $file"
   fi
 done
 
-# Responsive status chips should not squeeze four unreadable cells into a
-# narrow column; network/audio/Bluetooth actions remain coordinator-owned.
-rg -Fq 'readonly property bool compact: root.width < 480' "$control_status" \
-  || fail 'Control Center status strip lost compact breakpoint'
-rg -Fq 'implicitHeight: root.compact ? 122 : 60' "$control_status" \
-  || fail 'Control Center status strip lost two-row height'
-rg -Fq 'columns: root.compact ? 2 : 4' "$control_status" \
-  || fail 'Control Center status strip lost responsive columns'
-rg -Fq 'rowSpacing: root.compact ? ValoraTheme.spacingSmall : 0' "$control_status" \
-  || fail 'Control Center status strip lost compact row spacing'
-[[ "$(rg -Fc 'Layout.minimumWidth: 0' "$control_status")" == 4 ]] \
-  || fail 'Control Center status cards can exceed allocated grid columns'
-rg -Fq 'font.pixelSize: ValoraTheme.typeMicro' "$control_status" \
-  || fail 'Control Center status labels bypass shared typography roles'
-rg -Fq 'font.pixelSize: ValoraTheme.typeCaption' "$control_status" \
-  || fail 'Control Center status values bypass shared typography roles'
+# Radios use their own panel. Only instantiate the embedded device list
+# while a sound picker is visible.
 for contract in \
-  'onTriggered: root.networkRequested()' \
-  'onTriggered: root.bluetoothRequested()' \
-  'onTriggered: root.audioRequested()'; do
-  rg -Fq "$contract" "$control_status" \
-    || fail "Control Center status action lost: $contract"
+  'ValoraState.showRadioPicker(' \
+  'pickerActive: root.pickerMode === "output"' \
+  'pickerActive: root.pickerMode === "input"' \
+  'sourceComponent: ValoraDevicePicker {' \
+  'active: root.pickerOpen'; do
+  rg -Fq "$contract" "$quick" || fail "Quick controls lost device handling: $contract"
 done
+if rg -q 'passwordRequested|onPasswordRequested' "$control" "$quick"; then
+  fail 'Control Center duplicates radio password entry'
+fi
+rg -q 'onPasswordRequested:' modules/valora/ValoraRadioPanel.qml ||
+  fail 'Radio panel lost password focus handling'
 
-# Extracted frame/status/action/media surfaces are presentation-only. System
+# Extracted frame/action/media surfaces are presentation-only. System
 # services and state transitions remain in the Control Center coordinator.
-for presentation in "$control_header" "$control_footer" "$control_status" "$control_actions" "$control_media"; do
+for presentation in "$control_header" "$control_footer" "$control_actions" "$control_media"; do
   if rg -n '^import qs\.modules\.valora\.(services|config)' "$presentation"; then
     fail "$presentation imported services/config instead of staying presentation-only"
   fi
@@ -365,23 +356,6 @@ for presentation in "$control_header" "$control_footer" "$control_status" "$cont
     fail "$presentation bypasses Control Center coordinator ownership"
   fi
 done
-for contract in \
-  'required property string networkIcon' \
-  'required property string networkValue' \
-  'required property string bluetoothIcon' \
-  'required property string bluetoothValue' \
-  'required property string audioIcon' \
-  'required property string audioValue' \
-  'required property string privacyValue' \
-  'signal networkRequested\(\)' \
-  'signal bluetoothRequested\(\)' \
-  'signal audioRequested\(\)' \
-  'property bool clickable: false' \
-  'onClicked: status\.triggered\(\)'; do
-  rg -q "$contract" "$control_status" \
-    || fail "Control Center status strip lost presentation contract: ${contract}"
-done
-
 for contract in \
   'property bool mediaAvailable: false' \
   'property bool playing: false' \
@@ -613,23 +587,29 @@ rg -q 'ValoraMotion\.' "$osd" || fail 'OSD lost shared motion'
 # Reusable system surfaces must stay on shared theme/motion tokens and avoid
 # stale active-property collisions or one-off legacy colors.
 if rg -n '#24ffffff|shortDuration|mediumDuration' \
-  "$control" "$control_header" "$control_footer" "$control_status" "$control_actions" "$control_media" \
+  "$control" "$control_header" "$control_footer" "$control_actions" "$control_media" \
   "$quick" "$quick_tile" "$notifications"; then
   fail 'current system surfaces reintroduced stale colors or motion aliases'
 fi
 if rg -n 'property bool active:[[:space:]]*false' \
-  "$control_header" "$control_footer" "$control_status" "$control_actions" "$control_media" \
+  "$control_header" "$control_footer" "$control_actions" "$control_media" \
   "$quick" "$quick_tile" "$notifications"; then
   fail 'reusable system surfaces reintroduced an active-property collision'
 fi
 
 # Require the shared typography scale and legible text in both editors.
-for wallpaper_ui in "$wallpaper_studio" "$wallpaper_selector" modules/valora/ValoraWallpaperTransitions.qml; do
+wallpaper_cinema='modules/valora/ValoraWallpaperCinema.qml'
+for wallpaper_ui in "$wallpaper_studio" "$wallpaper_selector" "$wallpaper_cinema" modules/valora/ValoraWallpaperTransitions.qml; do
   if rg -n 'font\.pixelSize:[[:space:]]*[0-9]+' "$wallpaper_ui"; then
     fail "Wallpaper UI reintroduced hard-coded font sizes: $wallpaper_ui"
   fi
   roles=(typeBody typeClock)
-  if [[ $wallpaper_ui == "$wallpaper_selector" ]]; then roles=(typeTiny typeMicro typeCaption typeTitle); fi
+  if [[ $wallpaper_ui == "$wallpaper_selector" ]]; then roles=(typeBody typeLabel typeTitle); fi
+  if [[ $wallpaper_ui == "$wallpaper_cinema" ]]; then roles=(typeClock); fi
+  if [[ $wallpaper_ui == "$wallpaper_selector" || $wallpaper_ui == "$wallpaper_cinema" ]]; then
+    ! rg -q 'font\.pixelSize: ValoraTheme\.type(Tiny|Micro|Caption)' "$wallpaper_ui" \
+      || fail "Keep gallery labels readable over the live desktop: $wallpaper_ui"
+  fi
   for role in "${roles[@]}"; do
     rg -Fq "ValoraTheme.$role" "$wallpaper_ui" \
       || fail "Wallpaper UI no longer consumes shared typography role $role: $wallpaper_ui"

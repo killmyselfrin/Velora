@@ -47,7 +47,7 @@ ColumnLayout {
         detail: ValoraConfig.mediaOverlayEnabled
             ? qsTr("Choose a corner for each scene. The player follows the active scene.")
             : qsTr("Media overlay is off")
-        actions: ValoraSettingsAction {
+        actions: ValoraActionButton {
             objectName: "preview-player"
             icon: "play_arrow"
             label: qsTr("Open player")

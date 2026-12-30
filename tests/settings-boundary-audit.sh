@@ -21,7 +21,6 @@ router='modules/valora/ValoraSettingsRouter.qml'
 section='modules/valora/ValoraSettingsSectionPage.qml'
 control_row='modules/valora/ValoraSettingsControlRow.qml'
 preferences='modules/valora/ValoraSettingsPreferences.qml'
-preferences_hub='modules/valora/ValoraPreferencesHub.qml'
 language='modules/valora/ValoraSettingsLanguage.qml'
 backup='modules/valora/ValoraBackupSettings.qml'
 home='modules/valora/ValoraSettingsHome.qml'
@@ -40,7 +39,7 @@ qmldir='modules/valora/qmldir'
 
 required=(
   "$settings" "$search" "$content" "$navigation" "$header" "$registry" "$section_registry" "$router"
-  "$section" "$control_row" "$preferences" "$preferences_hub" "$language" "$backup" "$home" "$catalog"
+  "$section" "$control_row" "$preferences" "$language" "$backup" "$home" "$catalog"
   "$bar_studio" "$bar_appearance" "$bar_layout_editor" "$quick_studio" "$quick_runtime" "$quick_registry" "$about" "$config" "$defaults" "$state" "$qmldir"
 )
 for path in "${required[@]}"; do
@@ -197,19 +196,20 @@ for symbol in \
   rg -q "$symbol" "$control_row" || fail "Settings control row lost config-bound contract: $symbol"
 done
 
-rg -q 'ValoraPreferencesHub[[:space:]]*\{' "$preferences" || fail 'Preferences route lost reusable PreferencesHub'
-rg -q 'function goTo\(control: string\): void' "$preferences" || fail 'Preferences route lost deep-link selection'
-rg -q 'preferences\.section[[:space:]]*=' "$preferences" || fail 'Preferences route cannot select requested tab'
-rg -q 'ValoraSettingsRouter\.request\("home", ""\)' "$preferences" || fail 'Preferences back button bypasses Settings router'
-for tab in keybinds motion; do
-  rg -q "root\.section[[:space:]]*===?[[:space:]]*\"${tab}\"" "$preferences_hub" || fail "PreferencesHub lost tab: $tab"
+for contract in 'function goTo(control: string): void' 'ValoraSettingsPageRegistry.shellBindings' \
+  'ValoraSettingsPageRegistry.animationRows' 'Shortcuts.owner(' 'Shortcuts.fromEvent(' \
+  'ValoraConfig.editGroup(' 'ValoraSettingsControlRow {' 'function resetActions()'; do
+  rg -Fq "$contract" "$preferences" || fail "Preferences page lost shared editor contract: $contract"
+done
+for tab in keybinds applications motion; do
+  rg -Fq '"'"$tab"'"' "$preferences" || fail "Preferences page lost tab: $tab"
 done
 
-rg -q 'ValoraI18n\.supportedLanguages' "$language" || fail 'Language page lost supported language model'
-rg -q 'ValoraI18n\.language' "$language" || fail 'Language page lost selected-state binding'
-rg -q 'ValoraI18n\.setLanguage' "$language" || fail 'Language page cannot apply language'
+rg -q 'ValoraLocale\.supportedLanguages' "$language" || fail 'Language page lost supported language model'
+rg -q 'ValoraLocale\.language' "$language" || fail 'Language page lost selected-state binding'
+rg -q 'ValoraLocale\.setLanguage' "$language" || fail 'Language page cannot apply language'
 rg -q 'FileDialog[[:space:]]*\{' "$backup" || fail 'Backup page lost native file workflow'
-rg -q 'ValoraBackup\.(exportBackup|restoreBackup)' "$backup" || fail 'Backup page bypasses native backup service'
+rg -q 'ValoraBackup\.start\(' "$backup" || fail 'Backup page bypasses native backup service'
 
 if rg -n 'id:[[:space:]]*commandStrip|ValoraSettingsRouter\.request\("(backup|keybinds|motion|language)", ""\)' "$settings"; then
   fail 'Settings reintroduced duplicated top-chrome quick actions'
@@ -219,8 +219,10 @@ rg -Fq 'maximumResultsHeight:' "$settings" || fail 'universal Settings results a
 rg -q 'Qt\.ControlModifier' "$settings" || fail 'Settings lost Ctrl+F search shortcut'
 rg -q 'settingsSearch\.focusSearch\(\)' "$settings" || fail 'Settings lost keyboard search focus'
 rg -Fq 'onDismissed: workspace.forceActiveFocus()' "$settings" || fail 'Finishing search no longer restores panel focus'
-rg -Fq 'onFocusedControlChanged: Qt.callLater(root.revealFocus)' "$content" || fail 'Tab focus can move below the visible form'
-rg -Fq 'control.mapToItem(viewport.contentItem' "$content" || fail 'Focus scrolling must use measured positions'
+focus_reveal='modules/valora/ValoraFocusReveal.qml'
+rg -Fq 'ValoraFocusReveal { boundary: pageFrame' "$content" || fail 'Settings lost the page focus boundary'
+rg -Fq 'onFocusedControlChanged: Qt.callLater(root.revealFocus)' "$focus_reveal" || fail 'Tab focus can move below the visible form'
+rg -Fq 'control.mapToItem(viewport.contentItem' "$focus_reveal" || fail 'Focus scrolling must use measured positions'
 if rg -n 'preferencesOpen|backupOpen|openPreferences\(|openBackup\(|showMainSettings\(|onPreferencesRequested|onBackupRequested|onLanguageRequested' "$settings"; then
   fail 'Settings window reintroduced special overlay state'
 fi

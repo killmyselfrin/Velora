@@ -19,15 +19,9 @@ Scope {
     )
     readonly property bool showDateConfigured: ValoraConfig.barShowDate
 
-    function togglePrimarySurface(surfaceId: string): void {
-        ValoraState.togglePrimary(surfaceId)
-    }
-
-    function toggleTransientSurface(surfaceId: string): void {
-        ValoraState.toggleSurface(surfaceId)
-    }
-
+    readonly property alias panels: windows.instances
     Variants {
+        id: windows
         model: ValoraBarModuleRegistry.selectBarScreens(
             Quickshell.screens,
             ValoraConfig.barScreenList,
@@ -37,13 +31,14 @@ Scope {
         PanelWindow {
             id: barWindow
             required property ShellScreen modelData
+            readonly property Item panelContent: barContent
 
             screen: modelData
             implicitWidth: barWindow.barThickness + barWindow.outerGap
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
 
-            property bool superShow: false
+            readonly property bool superShow: ValoraState.superDown
             readonly property bool autoHide: ValoraConfig.barAutoHide
             readonly property bool mustShow: !autoHide || hoverRegion.containsMouse || superShow || ValoraRecorder.ownedRecording
             readonly property var hyprMonitor: Hyprland.monitorFor(barWindow.screen)
@@ -102,28 +97,6 @@ Scope {
                 ? WlrLayer.Overlay
                 : WlrLayer.Top
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-
-            Timer {
-                id: superRevealTimer
-                interval: ValoraConfig.barShowOnSuperDelay
-                repeat: false
-                onTriggered: barWindow.superShow = true
-            }
-
-            Connections {
-                target: ValoraState
-
-                function onSuperDownChanged(): void {
-                    if (!ValoraConfig.barShowOnSuper)
-                        return
-                    if (ValoraState.superDown) {
-                        superRevealTimer.restart()
-                    } else {
-                        superRevealTimer.stop()
-                        barWindow.superShow = false
-                    }
-                }
-            }
 
             MouseArea {
                 id: hoverRegion
@@ -196,8 +169,6 @@ Scope {
                                     showDate: root.showDateConfigured
                                     groupStyle: barWindow.groupStyle
                                     showBackground: ValoraConfig.barShowBackground
-                                    primaryAction: root.togglePrimarySurface
-                                    transientAction: root.toggleTransientSurface
                                     Layout.alignment: Qt.AlignHCenter
                                 }
                             }
@@ -223,8 +194,6 @@ Scope {
                                     showDate: root.showDateConfigured
                                     groupStyle: barWindow.groupStyle
                                     showBackground: ValoraConfig.barShowBackground
-                                    primaryAction: root.togglePrimarySurface
-                                    transientAction: root.toggleTransientSurface
                                     Layout.alignment: Qt.AlignHCenter
                                 }
                             }
@@ -258,8 +227,6 @@ Scope {
                                     showDate: root.showDateConfigured
                                     groupStyle: barWindow.groupStyle
                                     showBackground: ValoraConfig.barShowBackground
-                                    primaryAction: root.togglePrimarySurface
-                                    transientAction: root.toggleTransientSurface
                                     Layout.alignment: Qt.AlignHCenter
                                 }
                             }

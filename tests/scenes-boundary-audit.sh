@@ -87,11 +87,11 @@ if rg -n 'Timer[[:space:]]*\{[^}]*repeat:[[:space:]]*true' "$SCENES"; then
 fi
 
 for scene in balanced gaming focus work; do
-  rg -q "ValoraScenes\.activate\(\"${scene}\", \"launcher\"\)" "$SEARCH" \
-    || fail "Launcher action missing for scene: $scene"
+  rg -Fq "{ id: \"$scene\"" "$SCENES" || fail "Scene missing from catalog: $scene"
 done
-rg -q 'active: ValoraScenes\.activeSceneId === "gaming"' "$SEARCH" \
-  || fail 'Launcher no longer exposes active scene state'
+for contract in '...ValoraScenes.catalog.map(scene =>' 'icon: scene.icon' 'active: ValoraScenes.activeSceneId === scene.id' 'ValoraScenes.activate(scene.id, "launcher")'; do
+  rg -Fq "$contract" "$SEARCH" || fail "Launcher bypassed the scene catalog: $contract"
+done
 
 for contract in \
   'function gamingActionResults\(\): var' \
@@ -110,7 +110,7 @@ for contract in \
   'function sceneManagementResults\(needle: string\): var' \
   'ValoraScenes\.setAutoSwitch\(!ValoraScenes\.autoSwitchEnabled\)' \
   'ValoraScenes\.clearManualOverride\(\)' \
-  'for \(const sceneId of ValoraScenes\.sceneIds\)' \
+  'for \(const scene of ValoraScenes\.catalog\)' \
   'ValoraScenes\.setRule\(appId, "exact", sceneId\)' \
   'ValoraScenes\.matchingRuleFor\(appId\)' \
   'ValoraScenes\.removeRule\(activeRule\.pattern, activeRule\.match\)' \
@@ -150,8 +150,12 @@ fi
 rg -q 'exec wf-recorder' "$RECORD_SCRIPT" \
   || fail 'native recorder no longer delegates to the validated recording script'
 
-rg -q 'ValoraSceneSwitcher[[:space:]]*\{' "$QUICK_CONTROLS" \
-  || fail 'runtime Quick Controls no longer exposes the scene switcher'
+[[ "$(rg -Fc 'ValoraSceneSwitcher {' modules/valora/ValoraControlCenter.qml)" == 1 ]] ||
+  fail 'Control Center must own a single scene switcher component'
+rg -Fq 'sourceComponent: root.sceneControls' "$QUICK_CONTROLS" ||
+  fail 'Quick Controls lost the shared scene switcher'
+rg -Fq 'active: !root.pickerOpen && !root.drawer' "$QUICK_CONTROLS" ||
+  fail 'Quick Controls still loads hidden scene controls'
 for contract in \
   'property string activationSource: "control-center"' \
   'ValoraScenes\.activate\(sceneId, root\.activationSource\)' \
@@ -180,7 +184,7 @@ done
 for contract in \
   'ValoraSettingsTabs {' \
   'ValoraSettingsSummary {' \
-  'ValoraSettingsAction {' \
+  'ValoraActionButton {' \
   'ValoraSettingsControlRow {' \
   'ValoraSettingsChoice {' \
   'ValoraTheme.settingsWidth(list.width)' \

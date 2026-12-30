@@ -16,7 +16,7 @@ Variants {
     Timer {
         interval: Math.max(1000, ValoraConfig.wallpaperChangeInterval)
         running: ValoraConfig.wallpaperChangeInterval > 0
-            && !ValoraState.screenLocked
+            && !ValoraState.wallpaperSelectorOpen && !ValoraState.screenLocked
         repeat: true
         onTriggered: ValoraWallpapers.autoAdvance()
     }
@@ -254,14 +254,7 @@ Variants {
             anchors.fill: parent
             acceptedButtons: Qt.RightButton
             enabled: !ValoraState.screenLocked && !backgroundWindow.hiddenForFullscreen
-            onClicked: mouse => {
-                ValoraState.desktopMenuScreen = backgroundWindow.modelData
-                ValoraState.desktopMenuX = mouse.x
-                ValoraState.desktopMenuY = mouse.y
-                ValoraState.desktopMenuWidgetId = ""
-                ValoraState.desktopMenuWidgetMonitor = ""
-                ValoraState.setPrimaryOpen("desktopMenu", true)
-            }
+            onClicked: mouse => ValoraState.openDesktopMenu(backgroundWindow.modelData, mouse.x, mouse.y)
         }
 
         NumberAnimation {

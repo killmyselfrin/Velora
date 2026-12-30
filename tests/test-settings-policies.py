@@ -1,10 +1,14 @@
 """Offline checks for weather, focus statistics, monitor state and scene policies."""
 from pathlib import Path
 import runpy
+import sys
 import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from PySide6.QtCore import QCoreApplication, QUrl
 from PySide6.QtQml import QQmlEngine, QQmlComponent
+from PySide6.QtTest import QTest
 
 tests = Path(__file__).resolve().parent
 scripts = tests.parent / "scripts"
@@ -42,10 +46,79 @@ sync = runpy.run_path(str(scripts / "hyprland-sync.py"))
 keys = sync["keybinds_from"]({})
 assert keys["calendar"] == "SUPER + S"
 for mode in ("legacy", "lua"):
-    assert sum("quickshell:calendarToggle" in line for line in sync[mode + "_bind_lines"](keys)) == 1
+    generate = sync[mode + "_bind_lines"]
+    assert sum("quickshell:calendarToggle" in line for line in generate(keys)) == 1
+    for key, action in (("Super_L", "barRevealLeft"), ("Super_R", "barRevealRight")):
+        rows = [line for line in generate(keys) if "quickshell:" + action in line]
+        assert len(rows) == 1 and key in rows[0]
+        if mode == "legacy":
+            assert rows[0].startswith("bindnt = ")
+        else:
+            assert "non_consuming = true" in rows[0] and "transparent = true" in rows[0]
+    repeated = dict(keys, app1Keys="WIN + r", app1Command="duplicate", app2Keys="SHIFT+META+s",
+                    app2Command="duplicate2", app3Keys="Control + K", app3Command="unique")
+    assert len(generate(repeated)) == len(generate(keys)) + 1
+    assert "duplicate" not in str(generate(repeated)) and "unique" in str(generate(repeated))
+    assert "unique" not in str(generate(dict(repeated, app3Command="unique\nsecond")))
+with tempfile.TemporaryDirectory() as test:
+    path = Path(test) / "valora.conf"
+    partial = "# local settings\n# Valora managed user preferences\nkeep this line\n"
+    path.write_text(partial)
+    try:
+        sync["replace_block"](path, sync["LEGACY_START"], sync["LEGACY_END"],
+                              sync["OLD_LEGACY_START"], sync["OLD_LEGACY_END"], [])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("an incomplete managed block was rewritten")
+    assert path.read_text() == partial
 
 app = QCoreApplication([])
 engine = QQmlEngine()
+# Drive the resident shortcut policy without a Wayland global-shortcuts server.
+router = (tests.parent / "modules/valora/ValoraSurfaceRouter.qml").read_text()
+hold = router[router.index("readonly property bool superHeld:"):]
+hold = hold[:hold.index("CompositorGlobalShortcut {")].replace("Timer {", "property Timer delay: Timer {")
+for owner in ("ValoraState", "ValoraConfig"):
+    hold = hold.replace(owner + ".", "root.")
+component = QQmlComponent(engine)
+component.setData(("""import QtQml
+QtObject {
+    id: root
+    property bool left: false
+    property bool right: false
+    property QtObject leftSuper: QtObject { property bool pressed: root.left }
+    property QtObject rightSuper: QtObject { property bool pressed: root.right }
+    property bool barShowOnSuper: true
+    property int barShowOnSuperDelay: 40
+    property bool screenLocked: false
+    property bool authenticating: false
+    property bool superDown: false
+""" + hold + "}").encode(), QUrl())
+assert component.isReady(), component.errorString()
+seat = component.create()
+seat.setProperty("left", True)
+assert seat.property("superHeld") and not seat.property("superDown")
+seat.setProperty("left", False)
+QTest.qWait(95)
+assert not seat.property("superDown")
+seat.setProperty("right", True)
+QTest.qWait(95)
+assert seat.property("superDown")
+seat.setProperty("left", True)
+seat.setProperty("right", False)
+assert seat.property("superDown")
+seat.setProperty("left", False)
+assert not seat.property("superDown")
+for key, blocked in (("screenLocked", True), ("authenticating", True), ("barShowOnSuper", False)):
+    seat.setProperty("left", True)
+    seat.setProperty(key, blocked)
+    QTest.qWait(95)
+    assert not seat.property("superDown")
+    seat.setProperty("left", False)
+    seat.setProperty(key, not blocked)
+print("Super hold, dual-key release, cancellation and lock gating passed")
+
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     helpers = runpy.run_path(str(tests / "test-control-radios.py"))
@@ -93,6 +166,8 @@ QtObject {
     property string errorMessage: ""
     property var monitors: []
     property int applied: 0
+    property int failedChecks: 0
+    function verifyRestores(valid) { if (!valid) failedChecks++ }
     function applySavedProfiles() { applied++ }
 """ + function("normalizeMode") + "\n" + function("readMonitorOutput") + """
     function probe(): bool {
@@ -108,7 +183,7 @@ QtObject {
                 return false
         }
         readMonitorOutput(0, '[{"name":"B"},{"name":"C"}]')
-        if (errorMessage || monitors.length !== 2 || monitors[1].name !== "C")
+        if (errorMessage || failedChecks !== 4 || monitors.length !== 2 || monitors[1].name !== "C" || applied !== 2)
             return false
         readMonitorOutput(0, "[]")
         return !errorMessage && monitors.length === 0
@@ -189,14 +264,14 @@ source += updater[updater.index("    function consumeCheckPayload"):updater.inde
 source += """
     function probe(): string {
         const offer = { ok: true, channel: "main", current: "1".repeat(40),
-            latest: "2".repeat(40), available: true, older: false }
+            latest: "2".repeat(40), latest_version: "2.0.0-rc.2", available: true, older: false }
         for (const invalid of ["malformed", { ok: false, error: "offline" },
                 Object.assign({}, offer, { channel: "experimental" }), Object.assign({}, offer, { latest: "z".repeat(40) }),
                 Object.assign({}, offer, { available: "false" })]) {
             consumeCheckPayload(JSON.stringify(offer))
-            if (!updateAvailable || errorText || channelOlder) return "offer"
+            if (!updateAvailable || latestVersion !== offer.latest_version || errorText || channelOlder) return "offer"
             consumeCheckPayload(typeof invalid === "string" ? invalid : JSON.stringify(invalid))
-            if (channel !== "main" || !errorText || latestRevision || updateAvailable || lastCheckedText)
+            if (channel !== "main" || !errorText || latestRevision || latestVersion || updateAvailable || lastCheckedText)
                 return "stale offer"
         }
         consumeCheckPayload(JSON.stringify(Object.assign({}, offer, { older: true })))
@@ -213,3 +288,55 @@ updater_probe = component.create()
 failure = updater_probe.probe()
 assert failure == "", failure
 print("Updater channel, stale checks, malformed revisions and downgrade guards passed")
+
+# Exercise the exact restart gate and apply dispatch. Capture the transient
+# unit arguments without ever contacting a system service or GitHub.
+policy = updater[updater.index("    property bool captureSelecting"):updater.index("    readonly property string updaterScript:")]
+dispatch = updater[updater.index("    function applyUpdate("):updater.index("    function consumeCheckPayload")]
+source = """import QtQuick
+QtObject {
+    id: root
+    property QtObject recorder: QtObject { property bool blocked: false; property bool busy: false }
+    property QtObject displays: QtObject { property bool pending: false; property bool writing: false; property bool verifying: false }
+    property QtObject backup: QtObject { property bool busy: false }
+    property QtObject profile: QtObject {
+        property bool ready: true
+        property bool localChangesPending: false
+        property bool applyingHyprland: false
+    }
+    property QtObject applyProcess: QtObject { property bool running: false; property var command: [] }
+    property bool applying: false
+    property bool checking: false
+    property bool updateAvailable: true
+    property bool channelOlder: false
+    property string errorText: ""
+    property string lastApplyError: ""
+    property string latestRevision: "b".repeat(40)
+    property string latestShortRevision: "bbbbbbb"
+    property string updaterScript: "/tmp/updater"
+    property string channel: "main"
+""" + policy + dispatch + """
+    function probe(): string {
+        for (const [owner,key] of [[recorder,"blocked"], [recorder,"busy"], [root,"captureSelecting"],
+                [displays,"pending"], [displays,"writing"], [displays,"verifying"], [backup,"busy"], [profile,"ready"],
+                [profile,"localChangesPending"], [profile,"applyingHyprland"]]) {
+            owner[key] = !owner[key]
+            applyUpdate()
+            if (!restartBlocker || applying || applyProcess.running) return key
+            owner[key] = !owner[key]
+        }
+        applyUpdate()
+        if (restartBlocker || !applying || !applyProcess.running) return "stuck"
+        return ""
+    }
+}"""
+for name, mock in (("ValoraRecorder", "recorder"), ("ValoraMonitorManager", "displays"),
+                   ("ValoraBackup", "backup"), ("ValoraConfig", "profile")):
+    source = source.replace(name + ".", mock + ".")
+component = QQmlComponent(engine)
+component.setData(source.encode(), QUrl())
+assert component.isReady(), component.errorString()
+gate_probe = component.create()
+failure = gate_probe.probe()
+assert failure == "", failure
+print("Updater waits for capture, authentication, backup, writes and display confirmation")

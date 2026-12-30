@@ -22,7 +22,7 @@ MARKER = "Valora runtime recovery v1\n"
 
 
 def config_home():
-    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
 
 
 def runtime_path():
@@ -86,14 +86,27 @@ def transaction():
             # only working copy. Leave it on disk with an actionable path.
             if (work / "outgoing/runtime").exists():
                 print(f"[Valora] Previous installation retained at {work / 'outgoing'}", file=sys.stderr)
+            elif (work / "keep-integration").exists():
+                print(f"[Valora] Desktop backups retained at {work}", file=sys.stderr)
             else:
                 shutil.rmtree(work, ignore_errors=True)
     finally:
         os.close(fd)
 
 
+def version_key(version):
+    """Order development, numbered candidates and final releases numerically."""
+    match = re.fullmatch(r"([0-9]+)\.([0-9]+)\.([0-9]+)(?:-(dev|rc\.([1-9][0-9]*)))?", version.strip())
+    if not match:
+        raise RuntimeError("Unsupported Valora VERSION")
+    major, minor, patch, label, build = match.groups()
+    phase = 2 if label is None else 0 if label == "dev" else 1
+    return int(major), int(minor), int(patch), phase, int(build or 0)
+
+
 def build(source, work, revision="", profile="full"):
     """Build on the destination filesystem. Do not migrate a running profile."""
+    version_key((source / "VERSION").read_text(encoding="ascii"))
     if revision and not re.fullmatch(r"[a-f0-9]{40}", revision):
         raise ValueError("Invalid source revision")
     if profile not in ("full", "minimal"):
@@ -136,6 +149,74 @@ def _systemctl(*args, check=True):
                           check=check, timeout=30, stdout=subprocess.DEVNULL).returncode == 0
 
 
+def instance_pids(config="valora"):
+    """Read Quickshell's per-config instance list, excluding IPC clients."""
+    if not shutil.which("qs"):
+        return []
+    result = subprocess.run(["qs", "-c", config, "list", "--json"], capture_output=True, timeout=4)
+    if result.returncode:
+        raise RuntimeError("Cannot check running shells. Verify qs -c valora list --json before retrying.")
+    if not result.stdout.strip() or result.stdout.startswith(b"No running instances for "):
+        # Even with --json, Quickshell 0.3.2 prints a plain message here.
+        return []
+    try:
+        entries = json.loads(result.stdout)
+        if not isinstance(entries, list):
+            raise ValueError
+        pids = {item["pid"] for item in entries}
+        if any(type(pid) is not int or pid < 2 for pid in pids):
+            raise ValueError
+    except (ValueError, KeyError, TypeError) as error:
+        raise RuntimeError("Cannot verify running Quickshell instances. Check qs list --json.") from error
+    return sorted(pids)
+
+
+def check_session(managed=None, config="valora"):
+    if managed is None:
+        managed = _systemctl("--quiet", "is-active", check=False)
+    pids = instance_pids(config)
+    if len(pids) > 1:
+        raise RuntimeError("Multiple Valora instances are running. Close the extra sessions first.")
+    if pids and not managed:
+        raise RuntimeError("Valora is running outside the user service. Exit the foreground shell before continuing.")
+    if managed:
+        _check_restart(config)
+
+
+def _runtime_snapshot(config="valora"):
+    """Probe the running configuration without opening or closing any surface."""
+    try:
+        probe = subprocess.run(["qs", "-c", config, "ipc", "call", "runtime", "phase4"],
+                               capture_output=True, timeout=2)
+        data = json.loads(probe.stdout) if probe.returncode == 0 else None
+        if isinstance(data, str):
+            data = json.loads(data)
+        if (isinstance(data, dict) and data.get("ready") is True
+                and isinstance(data.get("monitors"), list) and data["monitors"]
+                and isinstance(data.get("settings"), dict)):
+            return data
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        pass
+    return None
+
+
+def _check_restart(config="valora"):
+    # A download, package repair or Polkit prompt may have taken minutes.
+    # Check the live session, even if Settings allowed the original request.
+    state = _runtime_snapshot(config)
+    if not state:
+        raise RuntimeError("Cannot verify the active Valora session. Retry when the desktop is ready.")
+    reason = state.get("restartBlocker")
+    if reason:
+        raise RuntimeError(str(reason))
+    # Older builds predate restartBlocker but report lock and recorder state.
+    if state.get("lock", {}).get("locked"):
+        raise RuntimeError("Unlock the session before restarting Valora.")
+    capture = state.get("capture", {})
+    if capture.get("regionSelectorOpen") or capture.get("recorder", {}).get("owned"):
+        raise RuntimeError("Finish the screen capture before restarting Valora.")
+
+
 def _start():
     _systemctl("reset-failed", check=False)
     _systemctl("start")
@@ -144,16 +225,11 @@ def _start():
     for _ in range(24):
         if not _systemctl("--quiet", "is-active", check=False):
             break
-        try:
-            ready = subprocess.run(["qs", "-c", "valora", "ipc", "call", "runtime", "phase4"],
-                                   capture_output=True, timeout=2)
-            data = json.loads(ready.stdout) if ready.returncode == 0 else None
-            if isinstance(data, str):
-                data = json.loads(data)
-            if isinstance(data, dict) and data.get("ready") and data.get("monitors") and "settings" in data:
-                return
-        except (ValueError, subprocess.TimeoutExpired):
-            pass
+        state = _runtime_snapshot()
+        # Pre-RC builds can still be rolled back. New builds publish the
+        # readiness of the actual horizontal or vertical panel delegates.
+        if state and state.get("bar", {}).get("ready", True) is True:
+            return
         time.sleep(0.5)
     raise RuntimeError("Valora did not become ready. See journalctl --user -u valora.service")
 
@@ -165,10 +241,148 @@ def _manual_updates():
         mode.write_text("manual\n")
 
 
-def activate(work, stage, command, *, configure=None, start=True):
+class _DesktopIntegration:
+    """Short-lived journal for the files changed by the setup script."""
+
+    def __init__(self, work):
+        root = config_home()
+        data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+        service = root / "systemd/user/valora.service"
+        self.link = service.parent / "default.target.wants" / service.name
+        self.enabled = self.link.is_symlink() or self.link.exists()
+        self.service = service
+        self.files = {}
+        self.before = {}
+        self.written = {}
+        self.marker = work / "keep-integration"
+        generated = {
+            service: b"Description=Valora shell for Hyprland",
+            data / "applications/valora-settings.desktop": b"Icon=valora-settings",
+            data / "icons/hicolor/scalable/apps/valora-settings.svg": None,
+        }
+        paths = list(generated)
+        for suffix in ("lua", "conf"):
+            paths.extend(root / f"hypr/{name}.{suffix}" for name in ("hyprland", "valora"))
+        for path in paths:
+            marker = generated.get(path)
+            if path in generated and path.is_symlink():
+                raise RuntimeError(f"Refusing a linked desktop integration: {path}")
+            if marker and path.is_file() and marker not in path.read_bytes():
+                raise RuntimeError(f"Unrecognized desktop integration, left untouched: {path}")
+            backup = work / f"desktop-{path.name}" if path.exists() else None
+            if path.is_symlink():
+                # Users often link their main entry point to a dotfiles repo.
+                if path.stem != "hyprland":
+                    continue
+                path = path.resolve(strict=True)
+            if path.exists() and not path.is_file():
+                raise RuntimeError(f"Expected a regular file: {path}")
+            self.before[path] = self.signature(path)
+            if backup:
+                shutil.copy2(path, backup)
+            self.files[path] = backup
+
+    @staticmethod
+    def signature(path):
+        try:
+            item = path.lstat()
+            return item.st_ino, item.st_mtime_ns, item.st_ctime_ns, item.st_size
+        except FileNotFoundError:
+            return None
+
+    def configure(self, callback):
+        for path, prior in self.before.items():
+            if self.signature(path) != prior:
+                raise RuntimeError(f"Desktop file changed during setup, retry: {path}")
+        self.marker.touch()
+        try:
+            callback()
+        finally:
+            for path, prior in self.before.items():
+                current = self.signature(path)
+                if current != prior:
+                    self.written[path] = current
+
+    def restore(self):
+        if self.service in self.written and not self.enabled and self.link.is_symlink() and self.link.resolve() == self.service.resolve():
+            self.link.unlink()
+        for path, written in self.written.items():
+            # Do not overwrite an edit made while the new service was starting.
+            if path.is_symlink() or self.signature(path) != written:
+                print(f"[Valora] Concurrent change retained: {path}", file=sys.stderr)
+                continue
+            backup = self.files[path]
+            if backup:
+                _replace(backup, path, stat.S_IMODE(backup.stat().st_mode))
+            else:
+                path.unlink(missing_ok=True)
+        if self.service in self.written:
+            subprocess.run(["systemctl", "--user", "daemon-reload"], timeout=30, check=False)
+        self.marker.unlink(missing_ok=True)
+
+
+def _bridge_profile(work, active, stage, previous, outgoing, native):
+    """Preserve settings an older shell drops when rewriting its native.json.
+
+    The recovery slot owns just the fields the destination cannot represent.
+    A later upgrade only fills missing keys. Never restore an entire snapshot
+    over edits made while running the older version.
+    """
+    if not active.exists() or not (active / "defaults/native.json").is_file():
+        return
+    old = json.loads((active / "defaults/native.json").read_bytes())
+    new = json.loads((stage / "defaults/native.json").read_bytes())
+    profile = json.loads((work / "native.json").read_bytes())
+    if not all(isinstance(value, dict) for value in (old, new, profile)):
+        raise RuntimeError("Expected objects for the native settings and defaults")
+    saved = previous / "profile-fields.json"
+    returning = {}
+    if is_recovery(previous) and saved.is_file() and not saved.is_symlink():
+        returning = json.loads(saved.read_bytes())
+        if not isinstance(returning, dict):
+            raise RuntimeError("Invalid recovery preferences")
+    removed = {}
+    changed = False
+    # Compare schema fields only. Never reconcile dynamic maps, autostart
+    # commands, arbitrary plugin data or user-created key bindings.
+    for group in ("settings", "display", "features", "bar", "style"):
+        current = profile.get(group, {})
+        before, after = old.get(group, {}), new.get(group, {})
+        prior = returning.get(group, {})
+        if not all(isinstance(value, dict) for value in (current, before, after, prior)):
+            continue
+        for key in before.keys() - after.keys():
+            if key in current:
+                removed.setdefault(group, {})[key] = current[key]
+        for key in after.keys() - before.keys():
+            if key not in current and key in prior:
+                profile.setdefault(group, {})[key] = prior[key]
+                changed = True
+    if removed:
+        with (outgoing / "profile-fields.json").open("x", encoding="utf-8") as file:
+            os.fchmod(file.fileno(), 0o600)
+            json.dump(removed, file, ensure_ascii=False)
+    if changed:
+        merged = work / "merged.json"
+        merged.write_text(json.dumps(profile, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        _replace(merged, native.resolve(), stat.S_IMODE((work / "native.json").stat().st_mode))
+
+
+def activate(work, stage, command, *, configure=None, start=True, pause_updates=False):
     """Retain one *working* version. A failed launch restores the old pair."""
     active, previous, cli = runtime_path(), recovery_path(), cli_path()
     outgoing, older = work / "outgoing", work / "older"
+    native = config_home() / "valora/native.json"
+    if native.exists():
+        try:
+            if not isinstance(json.loads(native.read_text()), dict):
+                raise ValueError("expected an object")
+        except (ValueError, OSError) as exc:
+            raise RuntimeError(f"Cannot read {native}. Repair or back it up before updating: {exc}") from exc
+    integration = _DesktopIntegration(work) if configure else None
+    was_running = _systemctl("--quiet", "is-active", check=False)
+    if was_running or active.exists():
+        check_session(was_running)
     outgoing.mkdir(mode=0o700)
     (outgoing / "owner").write_text(MARKER)
     had_cli = cli.is_file()
@@ -177,37 +391,41 @@ def activate(work, stage, command, *, configure=None, start=True):
     elif active.exists():
         # A missing launcher can be repaired on an existing installation.
         shutil.copy2(command, outgoing / "valora")
-    native = config_home() / "valora/native.json"
-    if native.exists():
-        try:
-            if not isinstance(json.loads(native.read_text()), dict):
-                raise ValueError("expected an object")
-        except (ValueError, OSError) as exc:
-            raise RuntimeError(f"Cannot read {native}. Repair or back it up before updating: {exc}") from exc
-    was_running = _systemctl("--quiet", "is-active", check=False)
+    if pause_updates:
+        _manual_updates()
     if was_running:
         _systemctl("stop")
     installed = False
+    saved_native = False
     try:
+        # Do not replace a runtime re-opened manually during systemd stop.
+        if active.exists() and instance_pids():
+            raise RuntimeError("Valora is still running. Wait for it to exit before replacing its files.")
         if native.is_file():
             shutil.copy2(native, work / "native.json")
+            saved_native = True
+            _bridge_profile(work, active, stage, previous, outgoing, native)
         if active.exists():
             active.rename(outgoing / "runtime")
         stage.rename(active)
         installed = True
         _replace(command, cli, 0o755)
         # Migrate only once the old process has stopped saving its settings.
-        subprocess.run(["bash", active / "scripts/prune-runtime.sh", active],
-                       stdout=sys.stderr, check=True)
-        if configure:
-            configure()
-        if start:
+        subprocess.run(["bash", active / "scripts/prune-runtime.sh", active, "--profile-only"],
+                       stdout=subprocess.DEVNULL, check=True)
+        if integration:
+            integration.configure(configure)
+        if start or (start is None and was_running):
             _start()
         if (outgoing / "runtime").exists():
             if previous.exists():
                 previous.rename(older)
             outgoing.rename(previous)
     except BaseException:
+        # A rollback stages from inside 'previous'. If promoting the outgoing
+        # directory failed, put that parent back before returning the stage.
+        if older.exists():
+            older.rename(previous)
         if installed:
             try:
                 _systemctl("stop", check=False)
@@ -220,15 +438,21 @@ def activate(work, stage, command, *, configure=None, start=True):
                 cli.unlink(missing_ok=True)
         if (outgoing / "runtime").exists():
             (outgoing / "runtime").rename(active)
-        if older.exists():
-            older.rename(previous)
-        if (work / "native.json").is_file():
+        if saved_native:
             _replace(work / "native.json", native.resolve(), stat.S_IMODE((work / "native.json").stat().st_mode))
+        if integration:
+            try:
+                integration.restore()
+            except (OSError, subprocess.SubprocessError) as error:
+                # A read-only filesystem must not prevent recovery of the unit.
+                print(f"[Valora] Could not restore all desktop files: {error}", file=sys.stderr)
         if was_running:
             _manual_updates()
             _systemctl("reset-failed", check=False)
             _systemctl("start", check=False)
         raise
+    if integration:
+        integration.marker.unlink(missing_ok=True)
 
 
 def rollback():
@@ -239,32 +463,47 @@ def rollback():
         restored = previous / "runtime"
         subprocess.run(["bash", restored / "scripts/validate-runtime-payload.sh", restored],
                        stdout=sys.stderr, check=True)
-        _manual_updates()
-        activate(work, restored, previous / "valora", start=_systemctl("--quiet", "is-active", check=False))
+        activate(work, restored, previous / "valora", start=None, pause_updates=True)
     print("Restored the previous Valora runtime and CLI. Automatic updates are paused.")
+    if (recovery_path() / "profile-fields.json").is_file():
+        print("Newer settings are kept in the recovery slot. Older shells may lack privacy controls such as offline lyrics.")
+
+
+def source_revision(source):
+    """Use the same identity in a checkout, a release archive and the installer."""
+    if (source / ".git").exists():
+        return subprocess.check_output(["git", "-C", source, "rev-parse", "HEAD"], text=True).strip()
+    marker = source / "REVISION"
+    return marker.read_text(encoding="ascii").strip() if marker.is_file() else ""
 
 
 def install(source, profile, options):
-    revision = ""
-    if (source / ".git").exists():
-        revision = subprocess.check_output(["git", "-C", source, "rev-parse", "HEAD"], text=True).strip()
-    elif (source / "REVISION").is_file():
-        revision = (source / "REVISION").read_text().strip()
+    revision = source_revision(source)
     with transaction() as work:
         stage = build(source, work, revision, profile)
         def configure():
             subprocess.run(["bash", source / "install/install-valora.sh", *options],
                            env={**os.environ, "VALORA_SETUP_PHASE": "configure"}, check=True)
-        start = "--no-start" not in options and bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"))
+        # No compositor variable in a terminal does not imply a stopped unit.
+        start = True if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else None
+        if "--no-start" in options:
+            start = False
         activate(work, stage, source / "scripts/valora", configure=configure, start=start)
-    print(f"[Valora] Installed {(source / 'VERSION').read_text().strip()}.")
+    version = (source / "VERSION").read_text().strip()
+    display = f"{version} ({revision[:7]})" if revision else version
+    print(f"[Valora] Installed {display}.")
     if recovery_path().exists():
         print("[Valora] Restore the previous version with: valora rollback")
 
 
 if __name__ == "__main__":
     try:
-        if sys.argv[1:] == ["rollback"]:
+        if sys.argv[1:2] == ["instances"] and len(sys.argv) == 3:
+            for pid in instance_pids(sys.argv[2]):
+                print(pid)
+        elif sys.argv[1:2] == ["check-restart"] and len(sys.argv) == 3:
+            check_session(True, sys.argv[2])
+        elif sys.argv[1:] == ["rollback"]:
             rollback()
         elif sys.argv[1:2] == ["install"]:
             install(Path(__file__).resolve().parents[1], sys.argv[2], sys.argv[3:])

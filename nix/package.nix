@@ -30,7 +30,6 @@
   slurp,
   cliphist,
   ffmpeg,
-  imagemagick,
   hyprsunset,
   wf-recorder,
   ydotool,
@@ -66,7 +65,7 @@ let
     bash coreutils findutils gnugrep gnused gawk procps util-linux systemd
     quickshell hyprland networkmanager networkmanagerapplet wireplumber pipewire pulseaudio
     bluez blueman upower polkit xdg-desktop-portal-hyprland brightnessctl ddcutil
-    grim slurp cliphist ffmpeg imagemagick hyprsunset wf-recorder ydotool
+    grim slurp cliphist ffmpeg hyprsunset wf-recorder ydotool
     easyeffects fprintd libqalculate pciutils tesseract translate-shell ripgrep
     jq libnotify wl-clipboard xdg-utils xdg-user-dirs git pythonEnv
     matugen cava dbus xdg-desktop-portal xdg-desktop-portal-gtk
@@ -75,7 +74,7 @@ in
 stdenvNoCC.mkDerivation {
   inherit pname version;
   src = lib.cleanSource ../.;
-  nativeBuildInputs = [ makeWrapper ];
+  nativeBuildInputs = [ makeWrapper python3 ];
   dontBuild = true;
 
   installPhase = ''
@@ -93,6 +92,7 @@ stdenvNoCC.mkDerivation {
     cp -r translations scripts "$runtime/"
     find "$runtime/scripts" -type f \( -name '*.sh' -o -name '*.py' -o -name valora \) -exec chmod +x {} +
     install -m 0755 scripts/valora "$out/libexec/valora-cli"
+    chmod -R u+w "$runtime/modules" "$runtime/translations"
     bash scripts/prune-runtime.sh "$runtime"
     bash scripts/validate-runtime-payload.sh "$runtime"
 

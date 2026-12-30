@@ -17,7 +17,9 @@ Item {
         : ValoraConfig.barVertical ? "vertical" : "horizontal"
 
     function controlTarget(group: string, key: string): var {
-        return root.modulesOnly ? null : appearance.item?.controlTarget(group, key)
+        if (group === "winter") return winter.item?.controlTarget(key)
+        if (group === "presets") return styles.item?.controlTarget(key)
+        return appearance.item?.controlTarget(group, key)
     }
 
     implicitHeight: studioColumn.implicitHeight
@@ -39,6 +41,7 @@ Item {
         }
 
         Loader {
+            id: styles
             active: root.subpage === 0
             visible: active
             Layout.fillWidth: true
@@ -46,10 +49,11 @@ Item {
         }
 
         Loader {
+            id: winter
             active: root.subpage === 4
             visible: active
             Layout.fillWidth: true
-            sourceComponent: ValoraWinterSettings {}
+            sourceComponent: ValoraWinterSettings { target: root.highlightedControl }
         }
 
         Loader {

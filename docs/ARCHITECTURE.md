@@ -170,7 +170,7 @@ The Valora capture toolbar selects a region in logical screen coordinates or a w
 - image-search handoff through PNG clipboard + Google Lens;
 - recording through `ValoraRecorder`, which owns a single `wf-recorder` helper, tracks elapsed time and waits for MP4 finalization. Optional speaker capture uses a verified `pactl` monitor source;
 - screen translation with Tesseract + `translate-shell`;
-- wallpaper thumbnails with system Python/Pillow, ffmpeg and ImageMagick fallback.
+- one shared FFmpeg poster for visible video wallpapers, the lock screen, Matugen and built-in color extraction. Still-image tiles are decoded by Qt at display size. The optional Python Pillow library handles built-in color analysis.
 
 No thumbnail virtualenv or `ILLOGICAL_IMPULSE_*` environment is part of the production design.
 

@@ -26,7 +26,9 @@ bash -n "$smoke"
 bash -n "$cli"
 
 for contract in \
-  'qs -c "\$QS_CONFIG" ipc call runtime phase4' \
+  'live-probe\.sh' \
+  'payload=.*phase4_json' \
+  'probe_runtime' \
   'ActiveEnterTimestamp' \
   'journalctl --user -u "\$SERVICE"' \
   '--log-file' \
@@ -50,8 +52,8 @@ fi
 
 grep -Eq 'scripts/runtime-smoke-check\.sh' "$payload" \
   || fail 'runtime payload does not require runtime-smoke-check.sh'
-grep -Eq 'runtime-smoke-check\.sh has invalid shell syntax' "$payload" \
-  || fail 'runtime payload does not syntax-check runtime-smoke-check.sh'
+grep -Fq 'bash -n "$TARGET/$path"' "$payload" \
+  || fail 'runtime payload does not syntax-check required shell helpers'
 grep -Eq 'runtime-smoke-check\.sh' "$pruner" \
   || fail 'runtime pruner does not protect runtime-smoke-check.sh'
 grep -Eq 'runtime_smoke=' "$phase4_audit" \
@@ -59,13 +61,13 @@ grep -Eq 'runtime_smoke=' "$phase4_audit" \
 
 for contract in \
   'validate smoke \[--since WHEN\] \[--log-file FILE\] \[--strict-logs\]' \
-  'find_runtime_smoke_validator' \
-  'run_runtime_smoke_validator' \
+  'find_script' \
+  '^run_validator\(\)' \
   '^[[:space:]]*smoke\)' \
-  'run_runtime_smoke_validator "\$@"' \
+  'run_validator runtime-smoke-check\.sh "\$@"' \
   '^[[:space:]]*phase4\)' \
-  'run_phase4_validator "\$@"' \
-  'run_runtime_smoke_validator'; do
+  'run_validator phase4-live-check\.sh "\$@"' \
+  'run_validator runtime-smoke-check\.sh'; do
   grep -Eq "$contract" "$cli" || fail "Valora CLI lost runtime-smoke route: $contract"
 done
 

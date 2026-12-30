@@ -8,7 +8,7 @@ A Quickshell desktop for **Hyprland**. Match the interface to your wallpaper, pl
 
 [English](README.md) · [Русский](docs/README.ru.md) · [Installation](#installation) · [Music player](#music-player) · [Documentation](#documentation)
 
-**Éther · 2.0 development preview** · [Watch the 12-second desktop tour](https://raw.githubusercontent.com/killmyselfrin/Velora/main/docs/media/Valora-Ether.mp4)
+**Éther · 2.0.0-rc.1** · [Watch the 12-second desktop tour](https://raw.githubusercontent.com/killmyselfrin/Velora/main/docs/media/Valora-Ether.mp4)
 
 The tour uses a Sway test session with sample weather and lyrics. Valora targets Hyprland. The wallpaper is Ian Hex’s [Evening Glow](assets/wallpapers/catalog.json), LGPLv3.
 
@@ -65,7 +65,7 @@ Open **Edit widgets → Media and live context**, select Classic and start an MP
 <details>
 <summary>Use local lyrics or correct a timing offset</summary>
 
-Save a UTF-8 file in `~/.config/valora/lyrics/` and click the refresh button on the card. Use `Artist - Title.lrc` or `Artist - Title.txt`, replacing any `/` with `_`. Valora reads local files up to 512 KiB, preferring LRC over TXT. When no matching file is available, Valora queries LRCLIB with track metadata.
+Save a UTF-8 file in `~/.config/valora/lyrics/` and click the refresh button on the card. Use `Artist - Title.lrc` or `Artist - Title.txt`, replacing any `/` with `_`. Valora reads local files up to 512 KiB, preferring LRC over TXT. Online lyrics are off by default. Enable **Look up lyrics online** in **Sound and media** to send the title, artist, album and duration to LRCLIB when no local lyrics match.
 
 Add `[offset:200]` to an LRC file to show lyrics 200 ms earlier. For precise synchronization, use word timestamps such as `[00:02.00]<00:02.00>Light <00:02.70>returns` for karaoke. You can scroll untimed text manually.
 
@@ -190,9 +190,7 @@ bash install.sh --yes
 
 The unattended mode accepts the installer's default choices. GPU drivers are not automatically replaced.
 
-Dependencies are split into:
-- [Required runtime packages](install/arch/required.txt)
-- [Optional feature packages](install/arch/features.txt)
+The full profile installs the [core](install/arch/required.txt) and [desktop features](install/arch/features.txt). Choose `bash install.sh --minimal` for the shell and capture shortcuts without SDDM. You can add [application styles](install/arch/appearance.txt), [optional renderers](install/arch/effects.txt) or [shader development tools](install/arch/development.txt) separately. See the [package guide](docs/DEPENDENCIES.md) for individual commands and fallbacks.
 
 ### Uninstall
 
@@ -211,14 +209,25 @@ The flake exports a package, a NixOS module and a Home Manager module. See the [
 
 ## Update
 
-Run the following commands from the new checkout. The installer detects supported earlier profiles, copies missing settings without overwriting existing Valora files, and disables the earlier service and managed Settings launcher. Your previous profile remains as a backup. If the old name appears on the login screen, rerun with the Valora SDDM theme enabled (omit `--no-login-theme`).
+**Settings → About → Updates** checks the selected branch. The default is `main`. Automatic installation is opt-in and limited to `main`. The experimental channel requires manual approval. Valora checks the version and revision again before installing. An older version on the selected branch will be blocked.
+
+To update from an extracted RC archive or an up-to-date checkout, run these as the same user in Hyprland.
 
 ```bash
-./install-valora.sh --no-deps --no-login-theme
-valora restart
+bash install.sh --no-login-theme
+valora version
+valora doctor deps
 ```
 
-Pulling source changes alone does not replace the installed runtime under `~/.config/quickshell/valora`. Re-run the installer when runtime dependencies or installation files change.
+The installer keeps the selected package profile, personal settings and the previous runtime with its matching CLI. Use `--full` to expand a minimal profile or `--login-theme` to update SDDM explicitly. Fetching Git changes alone leaves the running copy unchanged.
+
+If a newly installed runtime fails to start, the transaction restores the last working pair. Run `valora rollback` to switch back later. It pauses automatic updates and leaves personal settings in place. Keep a separate profile backup before testing a candidate. Rollback does not restore system packages or the shared SDDM theme.
+
+Sample CPU and memory for a minute with `valora doctor performance --seconds 60 --interval 5`. Exit a manual `valora run` before updating. Repeated launches leave the existing shell running.
+
+Pre-RC versions may discard unfamiliar settings on save. Valora keeps missing bar, display, style, settings and feature fields with the recovery slot. Reinstalling this candidate restores just the missing preferences and respects any changes made on the older build. Older versions can still make online lyrics requests. Check their privacy behavior before starting playback.
+
+Before stopping a running service, setup, updates and rollback check the live desktop. Finish a capture, confirm any display changes and unlock the session first. If Valora does not respond, inspect `valora doctor runtime` before retrying.
 
 ## Commands
 
@@ -284,7 +293,7 @@ For existing Arch installations without Matugen, run `sudo pacman -S --needed ma
 
 ## Project status and validation
 
-**Current source version:** `2.0.0-dev` ([VERSION](VERSION)).
+**Current source version:** `2.0.0-rc.1` ([VERSION](VERSION)).
 
 Valora is actively developed. Automated audits validate source boundaries, configuration contracts, localization and selected integration invariants. They do **not** prove that every feature works correctly on every Hyprland/GPU combination.
 

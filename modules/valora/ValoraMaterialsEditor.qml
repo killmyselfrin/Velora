@@ -45,7 +45,7 @@ Flickable {
             const item = index < 0 ? null : editors.itemAt(index)
             root.contentY = item ? Math.max(0, Math.min(root.contentHeight - root.height,
                 item.mapToItem(content, 0, 0).y - 10)) : 0
-            if (item) item.forceActiveFocus()
+            if (item) item.focusEditor()
             else buttons.itemAt(root.finishes.indexOf(root.current))?.forceActiveFocus()
         })
     }
@@ -150,7 +150,7 @@ Flickable {
             Repeater {
                 id: buttons
                 model: root.finishes
-                delegate: ValoraSettingsAction {
+                delegate: ValoraActionButton {
                     required property var modelData
                     required property int index
                     Layout.fillWidth: true
@@ -189,7 +189,7 @@ Flickable {
                 font.pixelSize: ValoraTheme.typeBody
                 font.weight: Font.Medium
             }
-            ValoraSettingsAction {
+            ValoraActionButton {
                 dense: true
                 icon: "restart_alt"
                 label: qsTr("Reset")

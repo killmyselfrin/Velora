@@ -14,7 +14,7 @@ Item {
     property int tileColumns: 2
     property bool drawer: false
     property bool showTileLabels: true
-    signal passwordRequested()
+    property Component sceneControls
     readonly property bool pickerOpen: root.pickerMode.length > 0
     readonly property var brightnessMonitor: ValoraDisplay.getMonitorForScreen(screen)
     readonly property real brightnessValue: ValoraDisplay.compositeValue(screen)
@@ -43,8 +43,10 @@ Item {
         }
         spacing: ValoraTheme.spacingSmall
 
-        ValoraSceneSwitcher {
-            visible: !root.pickerOpen && !root.drawer
+        Loader {
+            active: !root.pickerOpen && !root.drawer
+            visible: active
+            sourceComponent: root.sceneControls
             Layout.fillWidth: true
             Layout.preferredHeight: visible ? implicitHeight : 0
         }
@@ -161,19 +163,21 @@ Item {
                     iconOnly: root.drawer && (!toggleGrid.detailedDrawer || (toggleGrid.splitRows && !showMenu))
                     tileId: String(modelData)
                     unavailableHover: !enabled && gridHover.underPointer === tile
-                    pickerMode: root.pickerMode
                     onPickerRequested: mode => root.togglePicker(mode)
                 }
             }
         }
 
-        ValoraDevicePicker {
+        Loader {
+            active: root.pickerOpen
+            visible: active
             Layout.fillWidth: true
             Layout.preferredHeight: implicitHeight
-            mode: root.pickerMode
-            onPasswordRequested: root.passwordRequested()
-            onModeRequested: mode => root.pickerMode = mode
-            onCloseRequested: root.pickerMode = ""
+            sourceComponent: ValoraDevicePicker {
+                mode: root.pickerMode
+                onModeRequested: mode => root.togglePicker(mode)
+                onCloseRequested: root.pickerMode = ""
+            }
         }
     }
 

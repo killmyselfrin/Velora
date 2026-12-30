@@ -65,6 +65,21 @@ Scope {
     }
 
     IpcHandler {
+        target: "language"
+
+        function open(): void {
+            if (!ValoraStartupState.introVisible && !ValoraState.screenLocked && !ValoraState.authenticating)
+                ValoraSettingsRouter.request("language", "")
+        }
+        function close(): void {
+            if (ValoraState.settingsOpen && ValoraSettingsRouter.requestedPageKey === "language")
+                ValoraState.setPrimaryOpen("settings", false)
+        }
+        function current(): string { return ValoraLocale.language }
+        function set(code: string): void { ValoraLocale.setLanguage(code) }
+    }
+
+    IpcHandler {
         target: "settings"
 
         function toggle(): void { ValoraState.togglePrimary("settings") }
@@ -107,6 +122,37 @@ Scope {
         function onTranslationFinished(): void {
             ValoraState.setPrimaryOpen("screenTranslator", true)
         }
+    }
+
+    // One hold per seat, even when both Super keys are down. A change of
+    // orientation or output must not restart the delay or lose the release.
+    readonly property bool superHeld: (leftSuper.pressed || rightSuper.pressed)
+        && ValoraConfig.barShowOnSuper && !ValoraState.screenLocked && !ValoraState.authenticating
+    onSuperHeldChanged: {
+        if (root.superHeld) {
+            revealDelay.restart()
+        } else {
+            revealDelay.stop()
+            ValoraState.superDown = false
+        }
+    }
+
+    Timer {
+        id: revealDelay
+        interval: ValoraConfig.barShowOnSuperDelay
+        onTriggered: ValoraState.superDown = root.superHeld
+    }
+
+    CompositorGlobalShortcut {
+        id: leftSuper
+        name: "barRevealLeft"
+        description: "Reveal the bar while holding left Super"
+    }
+
+    CompositorGlobalShortcut {
+        id: rightSuper
+        name: "barRevealRight"
+        description: "Reveal the bar while holding right Super"
     }
 
     CompositorGlobalShortcut {

@@ -3,8 +3,8 @@ set -euo pipefail
 
 TARGET="${1:-}"
 
-if [[ -z "$TARGET" ]]; then
-  echo 'Usage: prune-runtime.sh <installed-valora-runtime>' >&2
+if [[ -z "$TARGET" || $# -gt 2 || ( -n "${2:-}" && "$2" != --profile-only ) ]]; then
+  echo 'Usage: prune-runtime.sh <installed-valora-runtime> [--profile-only]' >&2
   exit 2
 fi
 
@@ -15,6 +15,17 @@ case "$TARGET" in
     exit 2
     ;;
 esac
+
+if [[ -e "$TARGET/.git" || -L "$TARGET/.git" || -f "$TARGET/install-valora.sh" || -f "$TARGET/install.sh" ]]; then
+  echo "Refusing to prune a source checkout: $TARGET" >&2
+  exit 2
+fi
+for tree in modules modules/valora panelFamilies scripts; do
+  if [[ -L "$TARGET/$tree" ]]; then
+    echo "Refusing a redirected runtime directory: $tree" >&2
+    exit 2
+  fi
+done
 
 [[ -f "$TARGET/shell.qml" ]] || {
   echo "Not a Valora runtime: missing $TARGET/shell.qml" >&2
@@ -38,9 +49,10 @@ NATIVE_DEFAULTS="$TARGET/defaults/native.json"
 # value (and unknown forward-compatible key) is preserved. This makes upgrades
 # deterministic and avoids waiting for an asynchronous QML save before doctor.
 if [[ -f "$NATIVE_CONFIG" && -f "$NATIVE_DEFAULTS" ]]; then
-  python3 - "$NATIVE_CONFIG" "$NATIVE_DEFAULTS" <<'PY'
+  python3 - "$NATIVE_CONFIG" "$NATIVE_DEFAULTS" "$(dirname -- "$0")/hyprland-sync.py" <<'PY'
 import json
 import pathlib
+import runpy
 import sys
 
 config_path = pathlib.Path(sys.argv[1])
@@ -80,13 +92,9 @@ previous = current.get("keybinds", {})
 if (isinstance(current_schema, int) and current_schema < 19
         and isinstance(bindings, dict) and isinstance(previous, dict)
         and not str(previous.get("regionRecord", "")).strip()):
-    def keys(combo):
-        aliases = {"WIN": "SUPER", "META": "SUPER"}
-        parts = (part.strip().upper() for part in str(combo).split("+"))
-        return {aliases.get(part, part) for part in parts if part}
-
+    normalize = runpy.run_path(sys.argv[3])["normalize_combo"]
     shortcut = defaults.get("keybinds", {}).get("regionRecord", "")
-    used = any(keys(value) == keys(shortcut) for key, value in previous.items()
+    used = any(normalize(value).casefold() == normalize(shortcut).casefold() for key, value in previous.items()
                if not key.endswith(("Name", "Command")))
     bindings["regionRecord"] = "" if used else shortcut
 
@@ -102,13 +110,16 @@ print(f"[Valora] Upgraded native config schema v{current_schema} -> v{target_sch
 PY
 fi
 
+# The deployment transaction already prepared and validated this tree with
+# an empty XDG_CONFIG_HOME. Activation may now touch the stopped user's profile.
+[[ "${2:-}" != --profile-only ]] || exit 0
+
 # Retired runtime trees from pre-standalone installs.
 rm -rf -- \
   "$TARGET/modules/common" \
   "$TARGET/modules/ii" \
   "$TARGET/services" \
   "$TARGET/upstream" \
-  "$TARGET/.git" \
   "$TARGET/.github"
 
 # Retired upstream helper families are not part of the native product runtime.
@@ -181,6 +192,10 @@ fi
   echo 'Pruning removed the native lyrics resolver unexpectedly.' >&2
   exit 1
 }
+[[ -f "$TARGET/scripts/live-probe.sh" ]] || {
+  echo 'Pruning removed the shared live probe unexpectedly.' >&2
+  exit 1
+}
 [[ -f "$TARGET/scripts/product-live-check.sh" ]] || {
   echo 'Pruning removed the current product live validator unexpectedly.' >&2
   exit 1
@@ -236,5 +251,11 @@ root_qml_count="$(find "$TARGET" -mindepth 1 -maxdepth 1 -type f -name '*.qml' -
   echo "Installed runtime has unexpected root QML files: $root_qml_count" >&2
   exit 1
 }
+
+# Also used by previous updaters and the Nix build. Prepare the localized
+# copy before activation, without rewriting files from a running shell.
+if [[ -f "$TARGET/modules/valora/config/ValoraLocale.qml" ]]; then
+  python3 "$(dirname -- "$0")/localize-runtime.py" --stage "$TARGET"
+fi
 
 printf 'Valora installed runtime pruned to native QML/backend graph: %s\n' "$TARGET"

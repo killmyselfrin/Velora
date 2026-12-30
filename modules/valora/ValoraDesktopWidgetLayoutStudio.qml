@@ -70,7 +70,7 @@ Item {
             title: qsTr("Widget Layout")
             detail: qsTr("Move widgets between groups or change their order. Hidden widgets keep their place.")
             icon: "view_agenda"
-            actions: ValoraSettingsAction {
+            actions: ValoraActionButton {
                 label: qsTr("Reset")
                 icon: "restart_alt"
                 onTriggered: root.resetLayout()

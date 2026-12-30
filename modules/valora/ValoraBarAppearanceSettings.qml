@@ -22,6 +22,8 @@ ColumnLayout {
 
     function controlTarget(group: string, key: string): var {
         current = Math.max(0, groups.findIndex(item => item.id === group))
+        if (group === "position" && ["barVertical", "barRight", "barBottom"].includes(key)) return edge
+        if (group === "screens") return allDisplays
         const index = root.group.entries.findIndex(entry => entry.key === key)
         return index >= 0 ? rows.itemAt(index) : null
     }
@@ -85,7 +87,7 @@ ColumnLayout {
             Repeater {
                 id: topics
                 model: root.wide ? root.groups : []
-                delegate: ValoraSettingsAction {
+                delegate: ValoraActionButton {
                     required property int index
                     required property var modelData
                     Layout.fillWidth: true
@@ -179,7 +181,8 @@ ColumnLayout {
                         : qsTr("Choose which monitors show the bar. No selection means all displays.")
                 }
 
-                ValoraSettingsAction {
+                ValoraActionButton {
+                    id: allDisplays
                     Layout.fillWidth: true
                     alignLeft: true
                     icon: "tv_displays"
@@ -192,7 +195,7 @@ ColumnLayout {
 
                 Repeater {
                     model: root.group.id === "screens" ? root.names.concat(root.offline) : []
-                    delegate: ValoraSettingsAction {
+                    delegate: ValoraActionButton {
                         required property string modelData
                         Layout.fillWidth: true
                         alignLeft: true

@@ -40,7 +40,7 @@ Column {
         detail: qsTr("Copy a selection or an entire display to the clipboard.")
             + (ValoraConfig.captureSave ? "\n" + root.imagePath : "")
         icon: "screenshot"
-        actions: ValoraSettingsAction {
+        actions: ValoraActionButton {
             objectName: "captureSelection"
             icon: "crop_free"
             label: qsTr("Select area")
@@ -77,7 +77,7 @@ Column {
                 Accessible.name: qsTr("System audio · No microphone")
                 onClicked: root.withSound = !root.withSound
             }
-            ValoraSettingsAction {
+            ValoraActionButton {
                 objectName: "captureVideo"
                 icon: ValoraRecorder.busy ? "stop" : "videocam"
                 label: ValoraRecorder.busy ? qsTr("Stop recording") : qsTr("Select screen area")
@@ -104,7 +104,7 @@ Column {
             : root.missing.length ? root.missing.join("  ·  ") + "\nArch / CachyOS    valora deps --capture"
                 + (ValoraTools.capture.slurp ? "\n" + qsTr("slurp is only needed for CLI selection and OCR.") : "")
             : "grim  ·  wl-clipboard  ·  wf-recorder  ·  ffmpeg"
-        actions: ValoraSettingsAction {
+        actions: ValoraActionButton {
             label: qsTr("Check again")
             icon: "refresh"
             enabled: !ValoraTools.checking

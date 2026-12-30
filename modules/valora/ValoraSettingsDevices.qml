@@ -40,7 +40,7 @@ Loader {
                     : ValoraNetwork.ethernet || ValoraNetwork.wifiConnected
                         ? ValoraNetwork.networkName || qsTr("Connected")
                     : ValoraNetwork.wifiEnabled ? qsTr("Not connected") : qsTr("Wi-Fi is off")
-                actions: ValoraSettingsAction {
+                actions: ValoraActionButton {
                     label: ValoraNetwork.canManage ? qsTr("Networks") : qsTr("Refresh")
                     icon: ValoraNetwork.canManage ? "wifi_find" : "refresh"
                     enabled: !ValoraTools.checking
@@ -64,7 +64,7 @@ Loader {
                     : ValoraBluetooth.blocked ? qsTr("Bluetooth is blocked")
                     : !ValoraBluetooth.enabled ? qsTr("Off")
                     : ValoraBluetooth.connected ? ValoraBluetooth.firstConnectedName : qsTr("Not connected")
-                actions: ValoraSettingsAction {
+                actions: ValoraActionButton {
                     icon: "devices"
                     label: qsTr("Devices")
                     enabled: ValoraBluetooth.available

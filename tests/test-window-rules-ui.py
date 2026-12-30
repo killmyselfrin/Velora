@@ -32,7 +32,7 @@ Item { implicitHeight: 140; function focusFirst() { forceActiveFocus() } }
 """)
     editor = (source / "ValoraAppTransparency.qml").read_text()
     (folder / "ValoraAppTransparency.qml").write_text(
-        editor.replace("import Quickshell\n", "").replace("import Quickshell.Wayland\n", ""))
+        editor.replace("import Quickshell.Wayland\n", ""))
     (folder / "config").mkdir()
     shutil.copy(source / "config/AppTransparency.js", folder / "config")
     (folder / "ValoraThemeCatalog.qml").write_text("""
@@ -45,10 +45,6 @@ Item { property string iconSource; property int iconSize; property color fallbac
 """)
     theme = folder / "ValoraTheme.qml"
     theme.write_text(theme.read_text().rstrip()[:-1] + 'property color presetSurfaceDeep: "black"\n}')
-    single(folder, "DesktopEntries", """
-        function byId(id) { return null }
-        function heuristicLookup(id) { return null }
-    """)
     single(folder, "ToplevelManager", 'property var toplevels: ({values: [{appId: "demo.Editor"}, {appId: "foot"}]})')
     module = folder / "qs/modules/valora"
     shutil.copy(source / "config/AppTransparency.js", module / "config")
@@ -81,7 +77,7 @@ import "../config/AppTransparency.js" as Apps"""))
         property string wallpaperPath: ""
     }""")
     single(module / "config", "ValoraPaths", 'property string defaultWallpaperPath: ""; function fileUrl(s) { return "" }')
-    single(module / "services", "ValoraSearch", 'property var applications: [{id:"f", name:"Firefox", startupClass:"firefox"}, {id:"kitty", name:"Kitty"}]')
+    single(module / "services", "ValoraSearch", 'function desktopEntry(id) { return null } property var applications: [{id:"f", name:"Firefox", startupClass:"firefox"}, {id:"kitty", name:"Kitty"}]')
     single(module / "services", "ValoraWallpapers", "function isVideo(path) { return false }")
     (folder / "Check.qml").write_text("""
 import QtQuick

@@ -32,6 +32,7 @@ Item {
 
     readonly property string updateDetail: ValoraUpdater.applying
         ? qsTr("Valora is validating the official archive, applying the runtime and will restart automatically when it is ready.")
+        : ValoraUpdater.updateAvailable && ValoraUpdater.restartBlocker ? ValoraUpdater.restartBlocker
         : ValoraUpdater.errorText || ValoraUpdater.lastApplyError || (ValoraUpdater.channelOlder
             ? qsTr("This channel would downgrade Valora. Choose another channel or wait for a newer build.")
             : ValoraUpdater.updateAvailable ? qsTr("Installing this build will restart Valora.")
@@ -41,7 +42,8 @@ Item {
         if (!ValoraUpdater.latestRevision)
             return qsTr("Channel · %1").arg(ValoraUpdater.channel)
         const current = ValoraUpdater.currentShortRevision.length > 0 ? ValoraUpdater.currentShortRevision : "—"
-        const latest = ValoraUpdater.latestShortRevision.length > 0 ? ValoraUpdater.latestShortRevision : "—"
+        const latest = (ValoraUpdater.latestVersion ? ValoraUpdater.latestVersion + " · " : "")
+            + (ValoraUpdater.latestShortRevision || "—")
         const checked = ValoraUpdater.lastCheckedText.length > 0
             ? qsTr(" · checked %1").arg(ValoraUpdater.lastCheckedText)
             : ""
@@ -155,7 +157,8 @@ Item {
                 id: logo
                 Layout.fillWidth: true
                 title: "Valora · " + root.version
-                detail: "Éther  /  Hyprland · Quickshell"
+                detail: "Éther  /  Hyprland · Quickshell" + (ValoraUpdater.currentShortRevision
+                    ? "  ·  " + ValoraUpdater.currentShortRevision : "")
                 artwork: Item {
                     implicitWidth: 54
                     implicitHeight: 54
@@ -180,7 +183,7 @@ Item {
                         function onFinished(): void { root.played = true }
                     }
                 }
-                actions: ValoraSettingsAction {
+                actions: ValoraActionButton {
                     icon: "code"
                     label: qsTr("Valora repository")
                     onTriggered: Qt.openUrlExternally("https://github.com/killmyselfrin/Velora")
@@ -198,18 +201,18 @@ Item {
                 actions: GridLayout {
                     columns: root.width < 404 ? 1 : 2
                     columnSpacing: 8
-                    ValoraSettingsAction {
+                    ValoraActionButton {
                         icon: "refresh"
                         label: qsTr("Check")
                         enabled: !root.busy && ValoraUpdater.preferenceReady
                         emphasized: !ValoraUpdater.updateAvailable
                         onTriggered: ValoraUpdater.checkNow(false)
                     }
-                    ValoraSettingsAction {
+                    ValoraActionButton {
                         visible: ValoraUpdater.updateAvailable
                         icon: "download"
                         label: qsTr("Update now")
-                        enabled: !root.busy
+                        enabled: !root.busy && !ValoraUpdater.restartBlocker
                         emphasized: true
                         onTriggered: ValoraUpdater.applyUpdate()
                     }
@@ -252,7 +255,7 @@ Item {
                 icon: "waving_hand"
                 title: qsTr("Introduction")
                 detail: qsTr("Replay the butterfly intro.")
-                actions: ValoraSettingsAction {
+                actions: ValoraActionButton {
                     icon: "replay"
                     label: qsTr("Show again")
                     onTriggered: ValoraStartupState.replayIntro()
@@ -271,14 +274,14 @@ Item {
                 actions: GridLayout {
                     columns: root.width < 476 ? 1 : 2
                     columnSpacing: 8
-                    ValoraSettingsAction {
+                    ValoraActionButton {
                         icon: "monitor_heart"
                         label: ValoraDiagnostics.running ? qsTr("Checking…") : qsTr("Run check")
                         enabled: !ValoraDiagnostics.running
                         emphasized: true
                         onTriggered: ValoraDiagnostics.runSmoke()
                     }
-                    ValoraSettingsAction {
+                    ValoraActionButton {
                         visible: ValoraDiagnostics.lastOutput.length > 0 && !ValoraDiagnostics.running
                         icon: root.copied === "raw" ? "check" : "content_copy"
                         label: root.copied === "raw" ? qsTr("Copied") : qsTr("Copy output")
@@ -296,13 +299,13 @@ Item {
                 actions: GridLayout {
                     columns: root.width < 422 ? 1 : 2
                     columnSpacing: 8
-                    ValoraSettingsAction {
+                    ValoraActionButton {
                         icon: "refresh"
                         label: qsTr("Refresh")
                         enabled: !ValoraSystemInfo.refreshing
                         onTriggered: ValoraSystemInfo.refresh(true)
                     }
-                    ValoraSettingsAction {
+                    ValoraActionButton {
                         icon: root.copied === "info" ? "check" : "content_copy"
                         label: root.copied === "info" ? qsTr("Copied") : qsTr("Copy info")
                         onTriggered: root.copyText("info", root.diagnosticsText())
@@ -337,7 +340,7 @@ Item {
                 }
             }
 
-            ValoraSettingsAction {
+            ValoraActionButton {
                 visible: root.tab === 1
                 Layout.maximumWidth: content.width
                 icon: root.copied === "doctor" ? "check" : "terminal"

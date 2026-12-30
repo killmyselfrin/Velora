@@ -15,7 +15,9 @@ Item {
     height: 0
 
     function requestSync(): void {
-        if (!root.active || !ValoraConfig.ready || ValoraConfig.wallpaperPath.length === 0)
+        // The helper also restricts access to markers from earlier installs
+        // when this profile has since reverted to the built-in wallpaper.
+        if (!root.active || !ValoraConfig.ready)
             return
         if (syncProcess.running) {
             root.rerunRequested = true

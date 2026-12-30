@@ -10,6 +10,7 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import tarfile
 import tempfile
 import time
@@ -29,20 +30,8 @@ REVISION_ATTEMPTS = 2
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
-def _home() -> pathlib.Path:
-    return pathlib.Path.home()
-
-
-def _config_home() -> pathlib.Path:
-    return pathlib.Path(os.environ.get("XDG_CONFIG_HOME", _home() / ".config"))
-
-
 def _state_home() -> pathlib.Path:
-    return pathlib.Path(os.environ.get("XDG_STATE_HOME", _home() / ".local/state"))
-
-
-def _runtime() -> pathlib.Path:
-    return _config_home() / "quickshell/valora"
+    return pathlib.Path(os.environ.get("XDG_STATE_HOME") or pathlib.Path.home() / ".local/state")
 
 
 def _state_file() -> pathlib.Path:
@@ -83,7 +72,13 @@ def _log(message: str) -> None:
 
 
 def _emit(payload: dict) -> None:
-    print(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), flush=True)
+    try:
+        print(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), flush=True)
+    except BrokenPipeError:
+        # The transient update unit outlives the old Settings window. Its
+        # reader disappears on a successful restart, after state is durable.
+        with open(os.devnull, "wb") as sink:
+            os.dup2(sink.fileno(), sys.stdout.fileno())
 
 
 def _request(url: str):
@@ -147,27 +142,24 @@ def _latest_revision() -> str:
 
 def _installed_revision() -> str:
     try:
-        value = (_runtime() / "REVISION").read_text(encoding="utf-8").strip().lower()
+        value = (deploy.runtime_path() / "REVISION").read_text(encoding="utf-8").strip().lower()
         if SHA_RE.fullmatch(value):
             return value
     except OSError:
         pass
 
+    # Only legacy installations used updater.json as their source of truth.
+    # After rollback it can describe a different build than the restored one.
+    if (deploy.runtime_path() / "DEPENDENCY_PROFILE").is_file():
+        return ""
     value = str(_read_state().get("current_revision", "")).lower()
     return value if SHA_RE.fullmatch(value) else ""
 
 
-def _version_key(version: str) -> tuple:
-    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:-(dev|rc)(?:\.(\d+))?)?", version.strip())
-    if not match:
-        raise RuntimeError("The selected channel has an unsupported VERSION")
-    major, minor, patch, label, build = match.groups()
-    return int(major), int(minor), int(patch), {"dev": 0, "rc": 1, None: 2}[label], int(build or 0)
-
-
 def _can_upgrade(version: str) -> bool:
-    current = _runtime() / "VERSION"
-    return not current.is_file() or _version_key(version) >= _version_key(current.read_text())
+    candidate = deploy.version_key(version)
+    current = deploy.runtime_path() / "VERSION"
+    return not current.is_file() or candidate >= deploy.version_key(current.read_text())
 
 
 def _channel_version(revision: str) -> str:
@@ -180,7 +172,8 @@ def check() -> int:
     current = _installed_revision()
     try:
         latest = _latest_revision()
-        available = current != latest and _can_upgrade(_channel_version(latest))
+        version = _channel_version(latest) if current != latest else ""
+        available = current != latest and _can_upgrade(version)
     except Exception as exc:
         _emit({"ok": False, "error": str(exc)})
         return 1
@@ -193,6 +186,7 @@ def check() -> int:
             "channel": BRANCH,
             "current": current,
             "latest": latest,
+            "latest_version": version,
             "available": available,
             "older": current != latest and not available,
             "last_error": str(state.get("last_error", "")),
@@ -299,12 +293,16 @@ def _run(command: list[str], *, cwd: pathlib.Path | None = None) -> subprocess.C
 
 
 def _profile() -> str:
-    marker = _runtime() / "DEPENDENCY_PROFILE"
-    return "minimal" if marker.is_file() and marker.read_text().strip() == "minimal" else "full"
+    # Use the same resolver as setup and doctor. A corrupt marker must not
+    # expand a minimal installation to the full desktop profile.
+    script = pathlib.Path(__file__).with_name("install-deps.sh")
+    return subprocess.check_output(["bash", script, "--profile"], text=True,
+                                   env={**os.environ, "VALORA_RUNTIME": str(deploy.runtime_path())}).strip()
 
 
-def _missing_dependencies(root: pathlib.Path) -> list[str]:
-    result = _run(["bash", str(root / "scripts/install-deps.sh"), "--" + _profile(), "--missing"])
+def _missing_dependencies(root: pathlib.Path, profile: str, *, preflight=False) -> list[str]:
+    action = "--preflight" if preflight else "--missing"
+    result = _run(["bash", str(root / "scripts/install-deps.sh"), "--" + profile, action])
     packages = [line.strip() for line in result.stdout.splitlines() if line.strip()]
     if any(not re.fullmatch(r"[a-z0-9][a-z0-9@._+-]*", name) for name in packages):
         raise RuntimeError("Unexpected package name in dependency manifest")
@@ -336,6 +334,9 @@ def apply(revision: str) -> int:
         _log("Resolving official Valora archive.")
 
         with deploy.transaction() as work, tempfile.TemporaryDirectory(prefix="valora-update-source-") as temp_raw:
+            # Catch a foreground process before downloading or prompting
+            # for packages. Activation checks again after staging.
+            deploy.check_session()
             temp = pathlib.Path(temp_raw)
             archive = temp / "valora.tar.gz"
             extracted = temp / "source"
@@ -347,17 +348,17 @@ def apply(revision: str) -> int:
             if not _can_upgrade((source_root / "VERSION").read_text()):
                 raise RuntimeError("The channel is older than this installation. Use valora rollback for recovery.")
 
-            missing = _missing_dependencies(source_root)
+            profile = _profile()
+            missing = _missing_dependencies(source_root, profile, preflight=True)
             if missing:
-                _run(["bash", str(source_root / "scripts/install-deps.sh"), "--" + _profile(), "--preflight"])
                 _install_dependencies(missing)
-                unresolved = _missing_dependencies(source_root)
+                unresolved = _missing_dependencies(source_root, profile)
                 if unresolved:
                     raise RuntimeError("Packages are still missing: " + ", ".join(unresolved))
-            capture_args = ["--core"] if _profile() == "minimal" else []
+            capture_args = ["--core"] if profile == "minimal" else []
             _run(["python3", str(source_root / "scripts/runtime-tools.py"), *capture_args])
             _log("Building and verifying the new runtime.")
-            stage = deploy.build(source_root, work, revision, _profile())
+            stage = deploy.build(source_root, work, revision, profile)
             _log("Activating the new runtime and waiting for Quickshell IPC.")
             deploy.activate(work, stage, source_root / "scripts/valora")
 

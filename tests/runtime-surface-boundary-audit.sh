@@ -231,21 +231,28 @@ bash -n "$translator_backend"
 
 for contract in \
   'ValoraDropShelf\.addItems' \
-  'ValoraDropShelf\.copyAll' \
+  'ValoraDropShelf\.copyPaths' \
   'ValoraDropShelf\.clear' \
   'ValoraDropShelf\.hide'; do
   rg -q "$contract" modules/valora/ValoraDropShelfPanel.qml \
     || fail "native drop shelf panel lost contract: $contract"
 done
-rg -q 'wl-copy --type text/uri-list' modules/valora/services/ValoraDropShelf.qml \
-  || fail 'native drop shelf backend lost clipboard transfer contract'
+for contract in 'writer.exec(["wl-copy", "--type", "text/uri-list"])' 'writer.write(' 'ValoraPaths.fileUrl('; do
+  rg -Fq "$contract" modules/valora/services/ValoraDropShelf.qml \
+    || fail "native drop shelf backend lost clipboard transfer contract: $contract"
+done
+if rg -n 'drag.target: root|root\.[xy] = 0' modules/valora/ValoraDropShelfItem.qml; then
+  fail 'a shelf drag can overwrite the position of another card'
+fi
 
 for contract in \
   'ValoraState\.desktopMenuOpen' \
   'ValoraConfig\.wallpaperPath' \
   'ValoraWallpapers\.randomFromCurrentFolder' \
   'ValoraDropShelf\.show' \
-  'ValoraIcon[[:space:]]*\{'; do
+  'ValoraActionButton[[:space:]]*\{' \
+  'ValoraSession\.reloadDesktop\(' \
+  'ValoraFocusReveal[[:space:]]*\{'; do
   rg -q "$contract" modules/valora/ValoraDesktopMenu.qml \
     || fail "native desktop menu lost contract: $contract"
 done

@@ -6,7 +6,7 @@ import qs.modules.valora.config
 ValoraWidgetSurface {
     id: root
     readonly property date today: timeSource.now
-    readonly property var locale: Qt.locale(ValoraI18n.language)
+    readonly property var locale: Qt.locale(ValoraLocale.language)
     implicitHeight: 140
     ValoraTimeSource {
         id: timeSource

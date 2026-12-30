@@ -21,7 +21,7 @@ Item {
     implicitHeight: Math.max(24, clockRow.implicitHeight)
 
     readonly property string timeText: timeSource.formatted(root.use24Hour)
-    readonly property string dateText: Qt.locale(ValoraI18n.language).toString(root.now,
+    readonly property string dateText: Qt.locale(ValoraLocale.language).toString(root.now,
         root.dateFormat === "numeric" ? "dd.MM"
             : root.dateFormat === "compact" ? "d MMM"
             : "ddd d MMM")
