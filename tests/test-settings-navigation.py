@@ -46,7 +46,6 @@ with tempfile.TemporaryDirectory() as tmp:
         property bool enabled: false
         property int standard: 40
         property int relaxed: 65
-        property int easeExit: Easing.InQuad
     }""")
     (folder / "ValoraSettingsNavigation.qml").write_text("""
 import QtQuick

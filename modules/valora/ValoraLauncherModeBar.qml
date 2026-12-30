@@ -16,7 +16,12 @@ ValoraSurface {
     showInnerRim: false
     surfaceRadius: ValoraTheme.radiusLarge
 
+    Accessible.role: Accessible.PageTabList
+
+    ValoraSelectionHighlight { strip: modes }
+
     RowLayout {
+        id: modes
         anchors.fill: parent
         anchors.margins: 3
         spacing: 2
@@ -40,9 +45,9 @@ ValoraSurface {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
         Layout.preferredWidth: compact && selected && root.width >= 340 ? 2 : 1
-        surfaceRadius: ValoraTheme.radius
+        surfaceRadius: ValoraTheme.radiusSmall
         active: selected
-        activeColor: ValoraTheme.accentSoft
+        activeColor: "transparent"
         hovered: chipMouse.containsMouse || activeFocus
         pressed: chipMouse.pressed
         interactive: true
@@ -50,7 +55,7 @@ ValoraSurface {
         showSheen: false
         showInnerRim: false
         activeFocusOnTab: true
-        activeBorderColor: activeFocus ? ValoraTheme.accent : ValoraTheme.accentBorder
+        activeBorderColor: activeFocus ? ValoraTheme.accent : "transparent"
         hoverBorderColor: activeFocus ? ValoraTheme.accent : ValoraTheme.borderStrong
         Accessible.role: Accessible.PageTab
         Accessible.name: label

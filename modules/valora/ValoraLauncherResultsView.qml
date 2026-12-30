@@ -48,6 +48,14 @@ Flickable {
     onHeightChanged: Qt.callLater(root.revealSelected)
     onResultsChanged: contentY = 0
 
+    ValoraSelectionHighlight {
+        leadingMark: true
+        radius: ValoraTheme.radius
+        destination: root.populate && root.selectedIndex >= 0 && root.selectedIndex < root.results.length
+            ? Qt.rect(0, root.selectedIndex * (root.rowHeight + root.gap), root.width, root.rowHeight)
+            : Qt.rect(0, 0, 0, 0)
+    }
+
     ColumnLayout {
         id: resultsColumn
         width: root.width
@@ -149,23 +157,19 @@ Flickable {
         Accessible.description: String(resultData?.comment ?? "")
         Accessible.selected: selected
         Accessible.onPressAction: root.activateRequested(rowIndex)
-        activeColor: ValoraTheme.accent
-        pressedColor: selected ? ValoraTheme.accent : ValoraTheme.surfacePressed
+        activeColor: "transparent"
+        activeBorderColor: activeFocus ? ValoraTheme.accent : "transparent"
         surfaceRadius: ValoraTheme.radius
         active: selected
         hovered: resultMouse.containsMouse || activeFocus
         pressed: resultMouse.pressed
         interactive: true
-        transparentIdle: !selected && !hovered
+        transparentIdle: true
         showSheen: false
         showInnerRim: false
         hoverScale: 1
         pressedScale: 1
         activeFocusOnTab: true
-        showStateRail: false
-        stateRailWidth: 3
-        stateRailLength: 24
-        stateRailOpacity: 1
 
         RowLayout {
             anchors.fill: parent
@@ -185,7 +189,7 @@ Flickable {
                 Layout.preferredWidth: 36
                 Layout.preferredHeight: 36
                 surfaceRadius: ValoraTheme.radiusSmall
-                idleColor: row.selected ? Qt.alpha(ValoraTheme.onAccent, 0.12) : ValoraTheme.surfaceContainerHigh
+                idleColor: row.selected ? ValoraTheme.accentSoft : ValoraTheme.surfaceContainerHigh
                 idleBorderColor: "transparent"
                 showSheen: false
                 showInnerRim: false
@@ -211,7 +215,7 @@ Flickable {
                         anchors.centerIn: parent
                         iconSource: String(row.resultData?.iconName ?? "")
                         iconSize: 25
-                        fallbackColor: row.selected ? ValoraTheme.onAccent : ValoraTheme.textMuted
+                        fallbackColor: row.selected ? ValoraTheme.accent : ValoraTheme.textMuted
                     }
                 }
 
@@ -223,7 +227,7 @@ Flickable {
                         iconSize: 21
                         fill: row.selected ? 1 : 0
                         symbolWeight: row.selected ? 540 : 430
-                        color: row.selected ? ValoraTheme.onAccent : ValoraTheme.textMuted
+                        color: row.selected ? ValoraTheme.accent : ValoraTheme.textMuted
                     }
                 }
 
@@ -234,7 +238,7 @@ Flickable {
                         anchors.centerIn: parent
                         text: String(row.resultData?.iconName ?? "")
                         textFormat: Text.PlainText
-                        color: row.selected ? ValoraTheme.onAccent : ValoraTheme.text
+                        color: row.selected ? ValoraTheme.accent : ValoraTheme.text
                         font.pixelSize: 15
                     }
                 }
@@ -260,7 +264,7 @@ Flickable {
                     Layout.fillWidth: true
                     text: String(row.resultData?.name ?? "")
                     textFormat: Text.PlainText
-                    color: row.selected ? ValoraTheme.onAccent : ValoraTheme.text
+                    color: ValoraTheme.text
                     font.pixelSize: ValoraTheme.typeBody
                     font.weight: row.selected ? Font.DemiBold : Font.Medium
                     elide: Text.ElideRight
@@ -272,7 +276,7 @@ Flickable {
                     text: String(row.resultData?.comment || row.resultData?.type || "")
                     textFormat: Text.PlainText
                     visible: text.length > 0 && root.mode !== "clipboard"
-                    color: row.selected ? ValoraTheme.onAccent : ValoraTheme.textMuted
+                    color: ValoraTheme.textMuted
                     font.pixelSize: ValoraTheme.typeLabel
                     elide: Text.ElideRight
                 }
@@ -281,7 +285,7 @@ Flickable {
             ValoraIcon {
                 visible: row.selected && row.width >= 260 && !verb.visible
                 text: "keyboard_return"
-                color: ValoraTheme.onAccent
+                color: ValoraTheme.accent
                 iconSize: 17
             }
 
@@ -293,7 +297,7 @@ Flickable {
                 Layout.maximumWidth: row.width * 0.25
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
-                color: row.selected ? ValoraTheme.onAccent : ValoraTheme.textFaint
+                color: row.selected ? ValoraTheme.accent : ValoraTheme.textFaint
                 font.pixelSize: ValoraTheme.typeCaption
                 font.weight: Font.DemiBold
                 font.letterSpacing: 0.4

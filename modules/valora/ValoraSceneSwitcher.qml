@@ -33,7 +33,13 @@ Item {
         stateRailLength: 24
         stateRailOpacity: 0.72
 
+        ValoraSelectionHighlight {
+            strip: choices
+            radius: ValoraTheme.radius
+        }
+
         RowLayout {
+            id: choices
             anchors.fill: parent
             anchors.margins: ValoraTheme.spacingTiny
             spacing: Math.max(2, ValoraTheme.spacingSmall - 1)
@@ -63,8 +69,8 @@ Item {
                     active: selected
                     raised: false
                     showSheen: false
-                    showInnerRim: selected
-                    transparentIdle: !selected && !hovered
+                    showInnerRim: false
+                    transparentIdle: true
                     interactive: true
                     hovered: sceneMouse.containsMouse || activeFocus
                     pressed: sceneMouse.pressed
@@ -73,10 +79,9 @@ Item {
                     activeFocusOnTab: true
                     idleBorderColor: ValoraTheme.borderFaint
                     hoverBorderColor: ValoraTheme.borderStrong
-                    activeColor: ValoraTheme.accent
-                    activeBorderColor: activeFocus ? ValoraTheme.text : ValoraTheme.accent
-                    border.width: activeFocus ? 2 : 1
-                    pressedColor: selected ? ValoraTheme.accent : ValoraTheme.surfacePressed
+                    activeColor: "transparent"
+                    activeBorderColor: ValoraTheme.accent
+                    border.width: activeFocus ? 2 : 0
 
                     Column {
                         anchors.centerIn: parent
@@ -89,7 +94,7 @@ Item {
                             iconSize: 16
                             fill: sceneButton.selected ? 1 : 0
                             symbolWeight: sceneButton.selected ? 560 : 430
-                            color: sceneButton.selected ? ValoraTheme.onAccent : ValoraTheme.textMuted
+                            color: sceneButton.selected ? ValoraTheme.accent : ValoraTheme.textMuted
                         }
 
                         Text {
@@ -98,7 +103,7 @@ Item {
                             horizontalAlignment: Text.AlignHCenter
                             elide: Text.ElideRight
                             text: sceneButton.modelData.label
-                            color: sceneButton.selected ? ValoraTheme.onAccent : ValoraTheme.textMuted
+                            color: sceneButton.selected ? ValoraTheme.text : ValoraTheme.textMuted
                             font.family: ValoraTheme.interfaceFont
                             font.pixelSize: ValoraTheme.typeLabel
                             font.weight: sceneButton.selected ? Font.DemiBold : Font.Medium

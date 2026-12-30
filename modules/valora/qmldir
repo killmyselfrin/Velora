@@ -26,6 +26,7 @@ ValoraBarModule 1.0 ValoraBarModule.qml
 ValoraBarViewport 1.0 ValoraBarViewport.qml
 ValoraQuickControlTile 1.0 ValoraQuickControlTile.qml
 ValoraSceneSwitcher 1.0 ValoraSceneSwitcher.qml
+ValoraSelectionHighlight 1.0 ValoraSelectionHighlight.qml
 ValoraIcon 1.0 ValoraIcon.qml
 ValoraAdaptiveIcon 1.0 ValoraAdaptiveIcon.qml
 ValoraSurface 1.0 ValoraSurface.qml

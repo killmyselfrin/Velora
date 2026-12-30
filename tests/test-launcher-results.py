@@ -45,8 +45,16 @@ Window {
             }))
         }
 
-        function rowAtStart() {
-            return viewport.contentItem.children[0].children.find(child => child.rowIndex === 0)
+        function rowAt(index) {
+            for (const group of viewport.contentItem.children) {
+                const row = group.children.find(child => child.rowIndex === index)
+                if (row) return row
+            }
+            return null
+        }
+
+        function mark() {
+            return viewport.contentItem.children.find(child => child instanceof ValoraSelectionHighlight)
         }
 
         function check(ok, label) {
@@ -118,12 +126,12 @@ Window {
                 check(viewport.visibleRows === 6 && viewport.contentHeight === viewport.height
                       && viewport.height <= viewport.viewportBudget, "compact screen cut off a result")
                 check(viewport.rowHeight >= 44 && viewport.rowHeight <= 52, "invalid target size")
-                firstRow = rowAtStart()
+                firstRow = rowAt(0)
                 check(firstRow.resultData.name === "App 0", "wrong row")
                 viewport.results = apps(6, "Updated ")
                 break
             case 4:
-                check(rowAtStart() === firstRow && firstRow.resultData.name === "Updated 0",
+                check(rowAt(0) === firstRow && firstRow.resultData.name === "Updated 0",
                       "typing replayed row animations or left a stale result")
                 viewport.results = apps(8, "More ")
                 viewport.selectedIndex = 7
@@ -145,8 +153,24 @@ Window {
                 viewport.results = apps(3, "Latest ")
                 break
             case 6:
-                check(rowAtStart().resultData.name === "Latest 0" && rowAtStart().opacity === 1,
+                check(rowAt(0).resultData.name === "Latest 0" && rowAt(0).opacity === 1,
                       "interrupted opening left a blank or stale result")
+                viewport.selectedIndex = 0
+                check(mark().visible && mark().y === rowAt(0).y, "marker not on the first row")
+                viewport.selectedIndex = 1
+                check(mark().y === rowAt(1).y, "disabled motion delayed selection")
+                ValoraMotion.panelMotionEnabled = true
+                ValoraMotion.panelEnterDuration = 440
+                viewport.selectedIndex = 2
+                break
+            case 7:
+                check(mark().y > rowAt(1).y && mark().y < rowAt(2).y, "indicator did not move between rows")
+                viewport.selectedIndex = 0
+                check(rowAt(0).selected && !rowAt(2).selected, "focus waited for animation")
+                ValoraMotion.panelMotionEnabled = false
+                check(mark().y === rowAt(0).y, "reduced motion did not snap to the current row")
+                viewport.results = []
+                check(!mark().visible, "highlight left behind after list emptied")
                 console.log("launcher results viewport passed")
                 Qt.quit()
             }
