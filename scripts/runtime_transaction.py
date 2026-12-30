@@ -287,6 +287,53 @@ class _DesktopIntegration:
         self.marker.unlink(missing_ok=True)
 
 
+def _bridge_profile(work, active, stage, previous, outgoing, native):
+    """Preserve settings an older shell drops when rewriting its native.json.
+
+    The recovery slot owns just the fields the destination cannot represent.
+    A later upgrade only fills missing keys. Never restore an entire snapshot
+    over edits made while running the older version.
+    """
+    if not active.exists() or not (active / "defaults/native.json").is_file():
+        return
+    old = json.loads((active / "defaults/native.json").read_bytes())
+    new = json.loads((stage / "defaults/native.json").read_bytes())
+    profile = json.loads((work / "native.json").read_bytes())
+    if not all(isinstance(value, dict) for value in (old, new, profile)):
+        raise RuntimeError("Expected objects for the native settings and defaults")
+    saved = previous / "profile-fields.json"
+    returning = {}
+    if is_recovery(previous) and saved.is_file() and not saved.is_symlink():
+        returning = json.loads(saved.read_bytes())
+        if not isinstance(returning, dict):
+            raise RuntimeError("Invalid recovery preferences")
+    removed = {}
+    changed = False
+    # Compare schema fields only. Never reconcile dynamic maps, autostart
+    # commands, arbitrary plugin data or user-created key bindings.
+    for group in ("settings", "display", "features", "bar", "style"):
+        current = profile.get(group, {})
+        before, after = old.get(group, {}), new.get(group, {})
+        prior = returning.get(group, {})
+        if not all(isinstance(value, dict) for value in (current, before, after, prior)):
+            continue
+        for key in before.keys() - after.keys():
+            if key in current:
+                removed.setdefault(group, {})[key] = current[key]
+        for key in after.keys() - before.keys():
+            if key not in current and key in prior:
+                profile.setdefault(group, {})[key] = prior[key]
+                changed = True
+    if removed:
+        with (outgoing / "profile-fields.json").open("x", encoding="utf-8") as file:
+            os.fchmod(file.fileno(), 0o600)
+            json.dump(removed, file, ensure_ascii=False)
+    if changed:
+        merged = work / "merged.json"
+        merged.write_text(json.dumps(profile, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        _replace(merged, native.resolve(), stat.S_IMODE((work / "native.json").stat().st_mode))
+
+
 def activate(work, stage, command, *, configure=None, start=True, pause_updates=False):
     """Retain one *working* version. A failed launch restores the old pair."""
     active, previous, cli = runtime_path(), recovery_path(), cli_path()
@@ -320,6 +367,7 @@ def activate(work, stage, command, *, configure=None, start=True, pause_updates=
         if native.is_file():
             shutil.copy2(native, work / "native.json")
             saved_native = True
+            _bridge_profile(work, active, stage, previous, outgoing, native)
         if active.exists():
             active.rename(outgoing / "runtime")
         stage.rename(active)
@@ -380,6 +428,8 @@ def rollback():
                        stdout=sys.stderr, check=True)
         activate(work, restored, previous / "valora", start=None, pause_updates=True)
     print("Restored the previous Valora runtime and CLI. Automatic updates are paused.")
+    if (recovery_path() / "profile-fields.json").is_file():
+        print("Newer settings are kept in the recovery slot. Older shells may lack privacy controls such as offline lyrics.")
 
 
 def source_revision(source):

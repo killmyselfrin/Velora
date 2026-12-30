@@ -223,6 +223,8 @@ The installer keeps the selected package profile, personal settings and the prev
 
 If a newly installed runtime fails to start, the transaction restores the last working pair. Run `valora rollback` to switch back later. It pauses automatic updates and leaves personal settings in place. Keep a separate profile backup before testing a candidate. Rollback does not restore system packages or the shared SDDM theme.
 
+Pre-RC versions may discard unfamiliar settings on save. Valora keeps missing bar, display, style, settings and feature fields with the recovery slot. Reinstalling this candidate restores just the missing preferences and respects any changes made on the older build. Older versions can still make online lyrics requests. Check their privacy behavior before starting playback.
+
 Before stopping a running service, setup, updates and rollback check the live desktop. Finish a capture, confirm any display changes and unlock the session first. If Valora does not respond, inspect `valora doctor runtime` before retrying.
 
 ## Commands

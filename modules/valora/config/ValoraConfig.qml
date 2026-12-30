@@ -1264,6 +1264,42 @@ Singleton {
         hyprlandApplyTimer.restart()
     }
 
+    // A newer build can add preferences without changing the schema number.
+    // Keep unknown sections and fields, never removed entries inside a
+    // wallpaper, widget or application map owned by this version.
+    function persistedDocument(): var {
+        const next = root.snapshot()
+        if (!configFile.loaded || root.pendingInitialWrite)
+            return next
+        let previous
+        try {
+            previous = JSON.parse(configFile.text())
+        } catch (error) {
+            return null
+        }
+        if (!previous || typeof previous !== "object" || Array.isArray(previous))
+            return null
+        for (const section of Object.keys(previous)) {
+            if (["__proto__", "constructor", "prototype"].includes(section)) continue
+            const stored = previous[section]
+            if (!Object.prototype.hasOwnProperty.call(next, section)) {
+                next[section] = stored
+                continue
+            }
+            const group = next[section]
+            if (!group || !stored || typeof group !== "object" || typeof stored !== "object"
+                    || Array.isArray(group) || Array.isArray(stored)) continue
+            for (const key of Object.keys(stored)) {
+                if (!["__proto__", "constructor", "prototype"].includes(key)
+                        && !Object.prototype.hasOwnProperty.call(group, key))
+                    group[key] = stored[key]
+            }
+        }
+        if (Number.isInteger(previous.schemaVersion) && previous.schemaVersion > next.schemaVersion)
+            next.schemaVersion = previous.schemaVersion
+        return next
+    }
+
     function saveNow(): void {
         if (!configFile.directoryReady) return
         // File notifications from the previous write can arrive between
@@ -1274,7 +1310,12 @@ Singleton {
         }
         saveTimer.stop()
         reloadTimer.stop()
-        const text = JSON.stringify(root.snapshot(), null, 2) + "\n"
+        const document = root.persistedDocument()
+        if (!document) {
+            console.warn("[ValoraConfig] Skipping write over an incomplete profile")
+            return
+        }
+        const text = JSON.stringify(document, null, 2) + "\n"
         if (!root.pendingInitialWrite && configFile.loaded && configFile.text() === text)
             return
         root.writing = true

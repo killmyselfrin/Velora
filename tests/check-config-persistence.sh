@@ -21,7 +21,16 @@ cat >"$work/bin/wl-copy" <<'COPY'
 cat >"$XDG_RUNTIME_DIR/copied"
 COPY
 chmod +x "$work/bin/wl-copy"
-cp defaults/native.json "$XDG_CONFIG_HOME/valora/native.json"
+python3 - "$XDG_CONFIG_HOME/valora/native.json" <<'PY'
+import json, sys
+from pathlib import Path
+doc = json.loads(Path("defaults/native.json").read_bytes())
+doc["schemaVersion"] += 1
+doc["future"] = {"x": 7}
+doc["features"]["futureSwitch"] = False
+doc["wallpaper"]["monitors"] = {"missing": "/tmp/old.jpg"}
+Path(sys.argv[1]).write_text(json.dumps(doc))
+PY
 touch "$work/scripts/hyprland-sync.py"
 cat > "$work/shell.qml" <<'QML'
 import QtQuick
@@ -51,8 +60,10 @@ ShellRoot {
             ++check.step
             if (check.step === 1)
                 ValoraConfig.wallpaperPath = "/tmp/first.jpg"
-            if (check.step === 2)
+            if (check.step === 2) {
                 ValoraConfig.wallpaperPath = check.lastPath
+                ValoraConfig.wallpaperMonitors = ({})
+            }
             if (check.step === 3) {
                 ValoraDropShelf.addItems([check.lastPath, ValoraPaths.fileUrl(check.lastPath), "/tmp/it's here.md"])
                 ValoraDropShelf.copyPaths(ValoraDropShelf.items)
@@ -87,7 +98,11 @@ from pathlib import Path
 from urllib.parse import unquote
 urls = Path(sys.argv[2]).read_bytes().decode().split("\r\n")
 assert [unquote(url) for url in urls] == ["file:///tmp/Лето %20 #1?.jpg", "file:///tmp/it's here.md", ""]
-assert json.loads(Path(sys.argv[1]).read_text())["wallpaper"]["path"] == "/tmp/Лето %20 #1?.jpg"
+saved = json.loads(Path(sys.argv[1]).read_text())
+assert saved["wallpaper"]["path"] == "/tmp/Лето %20 #1?.jpg"
+assert saved["wallpaper"]["monitors"] == {}
+assert saved["schemaVersion"] == json.loads(Path("defaults/native.json").read_bytes())["schemaVersion"] + 1
+assert saved["future"] == {"x": 7} and saved["features"]["futureSwitch"] is False
 print("Config watcher, file URI transfer, rapid wallpaper selection and failed checks passed")
 PY
 

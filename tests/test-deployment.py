@@ -101,10 +101,22 @@ echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
         stream.write("# old command\n")
     native = profile / "native.json"
     initial = json.loads(native.read_text())
-    initial.update(schemaVersion=18, themePreset="paper", unknown={"x": 1},
-                   wallpaperPath="/tmp/Пейзаж #1.jpg", captureSave=True,
-                   wallpaperByScreen={"DP-1": "/tmp/Пейзаж #1.jpg"},
-                   desktopWidgetFreeLayouts={"DP-1": {"clock": {"x": 18, "y": 181}}})
+    initial.update(schemaVersion=18, unknown={"x": 1})
+    initial["features"].update(themePreset="paper", onlineLyrics=False)
+    initial["wallpaper"].update(path="/tmp/Пейзаж #1.jpg", monitors={"DP-1": "/tmp/Пейзаж #1.jpg"})
+    initial["desktopWidgets"]["freeLayouts"] = {"DP-1": {"clock": {"x": 0.18, "y": 0.81, "size": 1}}}
+    initial["screenshot"]["save"] = True
+    initial["settings"]["pins"] = ["glassGrain", "dockAutoHide"]
+    initial["style"]["glassGrain"] = 0.57
+    initial["bar"]["canvasPainter"] = True
+    initial["display"]["nightEnabled"] = True
+    # Reproduce the fields the pre-RC serializer does not know.
+    delta = {"settings": "pins", "features": "onlineLyrics", "bar": "canvasPainter",
+             "display": "nightEnabled", "style": "glassGrain"}
+    old_defaults = json.loads((runtime / "defaults/native.json").read_text())
+    for group, key in delta.items():
+        old_defaults[group].pop(key)
+    write(runtime / "defaults/native.json", json.dumps(old_defaults))
     initial["keybinds"].update(screenshot="SUPER+SHIFT+C", regionRecord="SUPER+SHIFT+D")
     write(native, json.dumps(initial))
     personal = {"themes.json": '{"presets":[{"name":"Sunset"}]}',
@@ -214,7 +226,7 @@ echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
     assert deploy.is_recovery(deploy.recovery_path())
     upgraded = json.loads(native.read_text())
     assert upgraded["schemaVersion"] == json.loads((ROOT / "defaults/native.json").read_text())["schemaVersion"]
-    for key in ("themePreset", "wallpaperPath", "wallpaperByScreen", "desktopWidgetFreeLayouts", "unknown", "captureSave"):
+    for key in ("features", "wallpaper", "desktopWidgets", "screenshot", "settings", "display", "style", "bar", "unknown"):
         assert upgraded[key] == initial[key], key
     for name in ("screenshot", "regionRecord"):
         assert upgraded["keybinds"][name] == initial["keybinds"][name]
@@ -283,6 +295,31 @@ echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
             patch.object(updater, "_run") as run:
         updater._install_dependencies(["grim", "wf-recorder"])
         assert run.call_args.args[0] == ["/usr/bin/pkexec", "/usr/bin/pacman", "-S", "--needed", "--noconfirm", "--", "grim", "wf-recorder"]
+    # A legacy save loses RC-only fields. A future upgrade must fill only
+    # those it lost and keep both explicit resets and edits to common fields.
+    fields = deploy.recovery_path() / "profile-fields.json"
+    assert fields.stat().st_mode & 0o777 == 0o600
+    assert json.loads(fields.read_bytes()) == {group: {key: upgraded[group][key]} for group, key in delta.items()}
+    old_session = json.loads(data)
+    for group, key in delta.items():
+        del old_session[group][key]
+    old_session.pop("settings")
+    old_session["bar"]["canvasPainter"] = False
+    old_session["keybinds"]["regionRecord"] = ""
+    old_session["wallpaper"]["monitors"] = {}
+    write(native, json.dumps(old_session))
+    (home / "reject").touch()
+    with fail_on(subprocess.CalledProcessError):
+        deploy.rollback()
+    assert fields.exists() and json.loads(native.read_bytes()) == old_session
+    deploy.rollback()
+    assert updater._installed_revision() == "b" * 40
+    restored = json.loads(native.read_bytes())
+    for group, key in delta.items():
+        assert restored[group][key] == old_session.get(group, {}).get(key, upgraded[group][key])
+    assert restored["keybinds"]["regionRecord"] == "" and restored["wallpaper"]["monitors"] == {}
+    assert not fields.exists()
+    data = native.read_bytes()
     # The journal must never erase a later external edit or follow a launcher
     # symlink. Neither case requires starting a real user service.
     with deploy.transaction() as work:
