@@ -4,10 +4,33 @@ import QtQuick
 
 import qs.modules.valora.services
 
-// The two system panels use one frame. It remains readable with compositor
-// blur disabled: the tint and isolated top highlight do not sample windows.
+// The layer keeps its final input geometry. Only its contents move, from
+// the edge that owns the action. Reversing never restarts from an endpoint.
 ValoraSurface {
     id: root
+
+    property bool entered: true
+    property point entryOffset: Qt.point(0, -8)
+    property real progress: entered ? 1 : 0
+    readonly property real reveal: ValoraMotion.panelMotionEnabled ? progress : (entered ? 1 : 0)
+    readonly property real retreat: ValoraMotion.panelTransformEnabled ? 1 - reveal : 0
+    Behavior on progress {
+        enabled: ValoraMotion.panelMotionEnabled
+        NumberAnimation {
+            duration: root.entered ? Math.round(ValoraMotion.panelEnterDuration * 1.28)
+                : ValoraMotion.panelExitDuration
+            easing.type: root.entered ? ValoraMotion.easeEnter : ValoraMotion.easeExit
+        }
+    }
+
+    opacity: reveal
+    transformOrigin: entryOffset.x < 0 ? Item.TopLeft
+        : entryOffset.y > 0 ? Item.BottomRight : Item.TopRight
+    scale: 1 - retreat * Math.min(0.055, 22 / Math.max(1, width, height))
+    transform: Translate {
+        x: root.entryOffset.x * root.retreat
+        y: root.entryOffset.y * root.retreat
+    }
 
     readonly property bool opaqueFallback: ValoraPerformance.gameModeActive
     readonly property color pigment: ValoraTheme.materialLight
@@ -15,9 +38,9 @@ ValoraSurface {
     readonly property color matte: ValoraTheme.background
 
     raised: true
-    surfaceRadius: ValoraTheme.radiusHero
+    surfaceRadius: ValoraTheme.radiusHero + ValoraTheme.radiusSmall
     idleColor: opaqueFallback ? Qt.rgba(matte.r, matte.g, matte.b, 1) : ValoraTheme.surface
-    idleBorderColor: ValoraTheme.borderFaint
+    idleBorderColor: ValoraTheme.border
     showSheen: !opaqueFallback && ValoraTheme.sheenEnabled
     showInnerRim: true
     clip: true

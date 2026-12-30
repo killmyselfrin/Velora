@@ -77,9 +77,28 @@ Window {
                           "extreme small screen must remain bounded")
                 win.check(frame.color.a < 1 && !frame.opaqueFallback, "normal translucent material")
                 ValoraPerformance.gameModeActive = true
-            } else {
+            } else if (step === 2) {
                 win.check(frame.opaqueFallback && frame.color.a === 1,
                           "gaming mode must use a fully opaque frame")
+                frame.entered = false
+                win.check(frame.opacity === 0 && frame.scale === 1, "motion disabled must close immediately")
+                ValoraPerformance.gameModeActive = false
+                ValoraMotion.panelMotionEnabled = true
+                ValoraMotion.panelEnterDuration = 480
+                frame.entered = true
+            } else if (step === 3) {
+                win.check(frame.reveal > 0 && frame.reveal < 1 && frame.scale < 1,
+                          "opening must animate inside the layer")
+                const halfway = frame.reveal
+                frame.entered = false
+                win.check(Math.abs(halfway - frame.reveal) < 0.001, "interrupted entry jumped")
+                frame.entered = true
+                win.check(Math.abs(halfway - frame.reveal) < 0.001, "reopen restarted at zero")
+            } else if (step >= 11) {
+                win.check(frame.opacity === 1 && frame.scale === 1, "reopened frame must settle")
+                ValoraMotion.panelMotionEnabled = false
+                frame.entered = false
+                win.check(frame.opacity === 0 && frame.scale === 1, "reduced motion after a full animation")
                 probe.stop()
                 console.log("system panel checks passed")
                 Qt.quit()

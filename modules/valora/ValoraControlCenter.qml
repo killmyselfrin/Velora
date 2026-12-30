@@ -180,41 +180,11 @@ Scope {
         ValoraPanelChrome {
             id: panelSurface
             idleColor: opaqueFallback ? Qt.alpha(matte, 1) : Qt.alpha(ValoraTheme.surface, 0.98)
-            property bool entered: false
-
+            entered: false
+            entryOffset: Qt.point(root.placement.enterX, root.placement.enterY)
             anchors.fill: parent
-            opacity: entered ? 1 : 0
             focus: ValoraState.controlCenterOpen
-
-            transform: Translate {
-                x: panelSurface.entered || !ValoraMotion.panelTransformEnabled ? 0 : root.placement.enterX
-                y: panelSurface.entered || !ValoraMotion.panelTransformEnabled ? 0 : root.placement.enterY
-                Behavior on y {
-                    enabled: ValoraMotion.panelTransformEnabled
-                    NumberAnimation {
-                        duration: panelSurface.entered
-                            ? ValoraMotion.panelEnterDuration : ValoraMotion.panelExitDuration
-                        easing.type: panelSurface.entered ? ValoraMotion.easeEnter : ValoraMotion.easeExit
-                    }
-                }
-                Behavior on x {
-                    enabled: ValoraMotion.panelTransformEnabled
-                    NumberAnimation {
-                        duration: panelSurface.entered
-                            ? ValoraMotion.panelEnterDuration : ValoraMotion.panelExitDuration
-                        easing.type: panelSurface.entered ? ValoraMotion.easeEnter : ValoraMotion.easeExit
-                    }
-                }
-            }
-
-            Behavior on opacity {
-                enabled: ValoraMotion.panelMotionEnabled
-                NumberAnimation {
-                    duration: panelSurface.entered
-                        ? ValoraMotion.panelEnterDuration : ValoraMotion.panelExitDuration
-                    easing.type: panelSurface.entered ? ValoraMotion.easeEnter : ValoraMotion.easeExit
-                }
-            }
+            enabled: ValoraState.controlCenterOpen
 
             // The switcher moves between the dashboard, fixed footer and
             // scrollable footer. Only the visible placement instantiates it.

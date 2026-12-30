@@ -35,8 +35,8 @@ Scope {
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         mask: Region {
-            width: ValoraDialogs.active ? 0 : panelWindow.width
-            height: ValoraDialogs.active ? 0 : panelWindow.height
+            width: ValoraState.settingsOpen && !ValoraDialogs.active ? panelWindow.width : 0
+            height: ValoraState.settingsOpen && !ValoraDialogs.active ? panelWindow.height : 0
         }
         WlrLayershell.namespace: "quickshell:valora-settings"
         WlrLayershell.layer: WlrLayer.Overlay

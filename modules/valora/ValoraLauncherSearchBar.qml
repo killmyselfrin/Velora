@@ -14,6 +14,7 @@ RowLayout {
     signal escapeRequested()
     signal selectionMoveRequested(int delta)
     signal submitRequested()
+    signal inputFocused()
 
     function focusSearch(): void {
         searchInput.forceActiveFocus()
@@ -51,6 +52,7 @@ RowLayout {
 
             TextInput {
                 id: searchInput
+                onActiveFocusChanged: if (activeFocus) root.inputFocused()
                 font.family: ValoraTheme.interfaceFont
 
                 Layout.fillWidth: true

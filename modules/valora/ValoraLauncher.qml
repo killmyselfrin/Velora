@@ -98,6 +98,10 @@ Scope {
             Math.max(0, (root.focusedScreen?.height ?? 768) - margins.top - ValoraTheme.panelPadding))
         implicitHeight: Math.max(1, Math.min(usableHeight, launcherSurface.implicitHeight))
         color: "transparent"
+        mask: Region {
+            width: ValoraState.launcherOpen ? panelWindow.width : 0
+            height: ValoraState.launcherOpen ? panelWindow.height : 0
+        }
 
         WlrLayershell.namespace: "quickshell:valora-launcher"
         WlrLayershell.layer: WlrLayer.Overlay
@@ -120,11 +124,11 @@ Scope {
             }
             root.consumeClipboardRequest()
             ValoraFocusGrab.addDismissable(panelWindow)
+            searchBar.focusSearch()
             Qt.callLater(() => {
                 if (!ValoraState.launcherOpen)
                     return
                 launcherSurface.entered = true
-                searchBar.focusSearch()
             })
         }
 
@@ -175,9 +179,16 @@ Scope {
             function onDismissed(): void { root.close() }
         }
 
-        ValoraSurface {
+        ValoraPanelChrome {
             id: launcherSurface
-            property bool entered: false
+            entered: false
+            enabled: ValoraState.launcherOpen
+            // Map the layer and hand off input before loading any application
+            // icons. Keep the same rows if the user reverses the transition.
+            property bool rowsReady: false
+            // Some compositors show a pointer-only launcher. Finish the
+            // first paint even when the keyboard never enters this layer.
+            onRevealChanged: if (reveal >= 1) rowsReady = true
             Keys.onEscapePressed: root.close()
             Keys.onUpPressed: navigate(-1)
             Keys.onDownPressed: navigate(1)
@@ -193,44 +204,12 @@ Scope {
                 - searchBar.implicitHeight - modeBar.implicitHeight - footer.implicitHeight - 3 * content.spacing)
 
             implicitHeight: content.implicitHeight + 2 * inset
-            surfaceRadius: ValoraTheme.radiusLarge
-            raised: true
-            showSheen: false
-            idleBorderColor: ValoraTheme.borderStrong
-            clip: true
-            opacity: entered ? 1 : 0
-
-            // Animate inside the tight layer bounds instead of translating
-            // the card outside the compositor's blur area.
             transformOrigin: Item.Top
-            scale: entered || !ValoraMotion.panelTransformEnabled ? 1 : 0.965
-            Behavior on scale {
-                enabled: ValoraMotion.panelTransformEnabled
-                NumberAnimation {
-                    duration: launcherSurface.entered
-                        ? ValoraMotion.panelEnterDuration : ValoraMotion.panelExitDuration
-                    easing.type: launcherSurface.entered ? ValoraMotion.easeEnter : ValoraMotion.easeExit
-                }
-            }
-
-            Behavior on opacity {
-                enabled: ValoraMotion.panelMotionEnabled
-                NumberAnimation {
-                    duration: launcherSurface.entered
-                        ? ValoraMotion.panelEnterDuration : ValoraMotion.panelExitDuration
-                    easing.type: launcherSurface.entered ? ValoraMotion.easeEnter : ValoraMotion.easeExit
-                }
-            }
+            entryOffset: Qt.point(0, -12)
 
             ColumnLayout {
                 id: content
-                transform: Translate {
-                    y: launcherSurface.entered || !ValoraMotion.panelTransformEnabled ? 0 : -10
-                    Behavior on y {
-                        enabled: ValoraMotion.panelTransformEnabled
-                        NumberAnimation { duration: ValoraMotion.panelEnterDuration; easing.type: Easing.OutCubic }
-                    }
-                }
+                transform: Translate { y: -8 * launcherSurface.retreat }
 
                 anchors {
                     left: parent.left
@@ -246,6 +225,7 @@ Scope {
                     Layout.fillWidth: true
                     Layout.preferredHeight: implicitHeight
                     queryText: ValoraSearch.query
+                    onInputFocused: launcherSurface.rowsReady = true
 
                     onQueryEdited: text => {
                         if (ValoraSearch.query !== text)
@@ -280,6 +260,8 @@ Scope {
                     hint: ValoraSearch.hint
                     mode: ValoraSearch.mode
                     browsing: root.browsing
+                    populate: launcherSurface.rowsReady || !ValoraMotion.panelMotionEnabled
+                    arrival: launcherSurface.reveal
                     selectedIndex: selection.currentIndex
                     onSelectionHovered: index => selection.select(index)
                     onActivateRequested: index => {

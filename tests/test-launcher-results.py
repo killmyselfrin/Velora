@@ -132,6 +132,21 @@ Window {
                 check(viewport.contentHeight > viewport.height, "long list no longer scrolls")
                 viewport.reveal(7)
                 check(viewport.contentY + viewport.height >= viewport.contentHeight - 1, "last result hidden")
+                viewport.browsing = true
+                viewport.arrival = 0.3
+                // Recreate and discard rows before returning to the event loop,
+                // as when filtering just as the launcher receives focus.
+                viewport.populate = false
+                viewport.populate = true
+                viewport.results = apps(1, "First ")
+                viewport.results = apps(8, "Second ")
+                viewport.results = []
+                viewport.arrival = 1
+                viewport.results = apps(3, "Latest ")
+                break
+            case 6:
+                check(rowAtStart().resultData.name === "Latest 0" && rowAtStart().opacity === 1,
+                      "interrupted opening left a blank or stale result")
                 console.log("launcher results viewport passed")
                 Qt.quit()
             }

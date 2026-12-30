@@ -11,6 +11,8 @@ Flickable {
     property int selectedIndex: -1
     property string mode: "app"
     property bool browsing: false
+    property bool populate: true
+    property real arrival: 1
     property real viewportBudget: Infinity
     readonly property int gap: ValoraTheme.spacingTiny
     readonly property int visibleRows: Math.max(1, Math.min(results.length, Math.floor((viewportBudget + gap) / (44 + gap))))
@@ -55,7 +57,7 @@ Flickable {
             id: rows
             // Reuse the same rows while typing. Recreating the complete
             // model replayed each entrance fade on every character.
-            model: root.results.length
+            model: root.populate ? root.results.length : 0
 
             delegate: ResultRow {
                 required property int index
@@ -132,16 +134,12 @@ Flickable {
 
         required property var resultData
         required property int rowIndex
-        property bool revealed: false
-        Component.onCompleted: Qt.callLater(() => row.revealed = true)
-        opacity: revealed || !root.browsing || !ValoraMotion.panelMotionEnabled ? 1 : 0
-        Behavior on opacity {
-            enabled: root.browsing && ValoraMotion.panelMotionEnabled && row.visible
-            SequentialAnimation {
-                PauseAnimation { duration: Math.min(5, row.rowIndex) * 18 }
-                NumberAnimation { duration: ValoraMotion.shortDuration; easing.type: Easing.OutQuad }
-            }
-        }
+        // A query can replace or destroy any row on the next keystroke.
+        // Sample the frame's timeline directly, without pending callbacks.
+        readonly property real lag: Math.min(5, rowIndex) * 0.06
+        readonly property real remaining: root.browsing && ValoraMotion.panelTransformEnabled
+            ? Math.min(1, (1 - root.arrival) / (1 - lag)) : 0
+        opacity: 1 - remaining
         property bool selected: false
 
         Layout.preferredHeight: root.rowHeight
@@ -175,6 +173,7 @@ Flickable {
             anchors.rightMargin: ValoraTheme.panelPadding
             spacing: ValoraTheme.spacing + 1
             transform: Translate {
+                y: row.remaining * 8
                 x: row.selected && ValoraMotion.panelTransformEnabled ? 3 : 0
                 Behavior on x {
                     enabled: ValoraMotion.panelTransformEnabled

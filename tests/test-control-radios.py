@@ -218,6 +218,9 @@ def prepare(folder):
         property bool panelMotionEnabled: false
         property bool panelTransformEnabled: panelMotionEnabled
         property int panelEnterDuration: 220
+        property int panelExitDuration: 125
+        property int easeEnter: Easing.OutQuart
+        property int easeExit: Easing.InCubic
         property int micro: 0
         property int easeStandard: 0
         property int easeEmphasized: 0
