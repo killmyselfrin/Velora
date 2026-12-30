@@ -154,11 +154,18 @@ print_shell_runtime_status() {
 }
 
 print_performance_report() {
-  local pid helper restarts=""
+  local pid helper restarts="" total
   helper="$(find_script process-snapshot.py)" || return 1
   if [[ "${1:-}" == -h || "${1:-}" == --help ]]; then
     python3 "$helper" --performance 0 --help
     return
+  fi
+  echo 'Valora performance snapshot'
+  # Include the legacy all-config count for diagnostics. Measure only
+  # the selected configuration, never the first qs process we find.
+  if command -v pgrep >/dev/null 2>&1; then
+    total="$(pgrep -cu "$(id -u)" -r R,S,D,T,t,I -x 'qs|quickshell' 2>/dev/null || true)"
+    printf 'Running qs processes (all configs): %s\n' "${total:-unknown}"
   fi
   pid="$(shell_instances)" || return 1
   if [[ "$pid" == *$'\n'* ]]; then
@@ -172,8 +179,8 @@ print_performance_report() {
     fi
   fi
   if [[ ! "$pid" =~ ^[1-9][0-9]*$ ]]; then
-    echo "[Valora] No running Valora process found." >&2
-    return 1
+    echo '[--] No running Valora process found. No samples collected.'
+    return 0
   fi
   if [[ "$restarts" =~ ^[0-9]+$ ]]; then
     printf 'Service restarts (systemd counter) %s\n' "$restarts"

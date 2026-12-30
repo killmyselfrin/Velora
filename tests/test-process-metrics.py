@@ -2,6 +2,7 @@
 import importlib.util
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[1]
@@ -56,5 +57,28 @@ with tempfile.TemporaryDirectory() as temp:
     assert metrics.engine_ms(now, metrics.drm_counters(proc)) is None
     (proc / "status").write_text(f"Uid:\t{os.getuid()+1}\n")
     assert metrics.read_status(proc) is None
+
+    # Use this disposable process as the sample target. Exercise the CLI,
+    # including no-session and duplicate-session handling, without Qt or D-Bus.
+    for name, script in {
+        "qs": 'test "$*" = "-c valora list --json" || exit 1\necho "$INSTANCES"',
+        "systemctl": 'exit 1',
+    }.items():
+        file = proc / name
+        file.write_text("#!/bin/sh\n" + script + "\n")
+        file.chmod(0o700)
+
+    def doctor(instances, *options):
+        return subprocess.run(["bash", root / "scripts/valora", "doctor", "performance", *options],
+                              text=True, capture_output=True, timeout=8,
+                              env=dict(HOME=str(proc), PATH=f"{proc}:{os.environ['PATH']}", INSTANCES=instances))
+
+    session = '[{"pid":%d}]' % os.getpid()
+    before = doctor("No running instances for valora")
+    assert before.returncode == 0 and "No samples collected" in before.stdout
+    assert doctor('[{"pid":27},{"pid":28}]').returncode == 1
+    assert doctor(session, "--seconds", "0").returncode == 2
+    result = doctor(session, "--seconds", "1")
+    assert result.returncode == 0 and "Mean CPU" in result.stdout and "PSS MiB" in result.stdout, result
 
 print("Interval CPU, PID reuse, memory rollup, optional GPU counters and shared GPU descriptors passed.")
