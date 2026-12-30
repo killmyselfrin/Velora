@@ -159,6 +159,7 @@ jobs:
           bash tests/pipewire-probe-performance-audit.sh
           bash tests/sidebar-performance-audit.sh
           bash tests/process-performance-audit.sh
+          python3 tests/test-process-metrics.py
           bash tests/bluetooth-performance-audit.sh
           bash tests/keyboard-layout-boundary-audit.sh
           bash tests/desktop-widget-boundary-audit.sh

@@ -76,6 +76,18 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not log.exists() and profile.read_text() == '{}'
     link.unlink()
     link.write_text('# Managed by install-valora.sh\n')
+    qs = home / "qs"
+    qs.write_text("""#!/bin/sh
+if test "$3" = list; then echo '[{"pid":1001}]'; exit; fi
+echo '{"monitors":["DP-1"],"settings":{},"ready":true,"lock":{"locked":true}}'
+""")
+    qs.chmod(0o755)
+    locked = subprocess.run(remove + ['--yes'], capture_output=True, env=env)
+    assert locked.returncode and b'Unlock' in locked.stderr
+    assert runtime.exists() and service.exists() and link.exists()
+    assert log.read_text().splitlines() == ['--user --quiet is-active valora.service']
+    log.unlink()
+    qs.write_text("#!/bin/sh\necho '[]'\n")
     subprocess.run(remove + ['--yes'], check=True, env=env)
     assert kitty.read_text() == original
     assert not runtime.exists() and not link.exists() and not service.exists()

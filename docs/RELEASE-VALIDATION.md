@@ -24,6 +24,19 @@ valora stop
 valora run
 ```
 
+When `valora run` already owns this configuration, a second launch exits without adding panels. Exit the foreground process normally before upgrading or rolling back. Finish any capture, unlock and confirm or revert pending display changes before stopping or restarting the service.
+
+### Measure performance
+
+On the same monitor layout, wallpaper and power profile, warm up the shell and run an idle pass. Repeat during a fixed sequence of settings, overlay, overview and wallpaper operations. Keep the report with the revision and the exact sequence.
+
+```bash
+valora doctor performance --seconds 60 --interval 5
+valora doctor performance --seconds 3600 --interval 30
+```
+
+By default the command samples for one second. CPU is the change in user and system ticks during each interval, with 100% for one logical CPU. RSS, PSS and private dirty memory are in MiB. The peak is the maximum sampled RSS. Rising descriptor and thread counts that fail to settle after closing a panel deserve investigation. Optional GPU time sums engine milliseconds across unique DRM clients of this process. A dash means unavailable counters or a changing set of clients. The command excludes other applications, the compositor, wallpaper helpers and recorder processes. It stops on PID reuse.
+
 ## 2. Run the full validator
 
 Use the installed CLI:

@@ -334,6 +334,9 @@ def apply(revision: str) -> int:
         _log("Resolving official Valora archive.")
 
         with deploy.transaction() as work, tempfile.TemporaryDirectory(prefix="valora-update-source-") as temp_raw:
+            # Catch a foreground process before downloading or prompting
+            # for packages. Activation checks again after staging.
+            deploy.check_session()
             temp = pathlib.Path(temp_raw)
             archive = temp / "valora.tar.gz"
             extracted = temp / "source"

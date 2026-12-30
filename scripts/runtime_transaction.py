@@ -149,10 +149,44 @@ def _systemctl(*args, check=True):
                           check=check, timeout=30, stdout=subprocess.DEVNULL).returncode == 0
 
 
-def _runtime_snapshot():
+def instance_pids(config="valora"):
+    """Read Quickshell's per-config instance list, excluding IPC clients."""
+    if not shutil.which("qs"):
+        return []
+    result = subprocess.run(["qs", "-c", config, "list", "--json"], capture_output=True, timeout=4)
+    if result.returncode:
+        raise RuntimeError("Cannot check running shells. Verify qs -c valora list --json before retrying.")
+    if not result.stdout.strip() or result.stdout.startswith(b"No running instances for "):
+        # Even with --json, Quickshell 0.3.2 prints a plain message here.
+        return []
+    try:
+        entries = json.loads(result.stdout)
+        if not isinstance(entries, list):
+            raise ValueError
+        pids = {item["pid"] for item in entries}
+        if any(type(pid) is not int or pid < 2 for pid in pids):
+            raise ValueError
+    except (ValueError, KeyError, TypeError) as error:
+        raise RuntimeError("Cannot verify running Quickshell instances. Check qs list --json.") from error
+    return sorted(pids)
+
+
+def check_session(managed=None, config="valora"):
+    if managed is None:
+        managed = _systemctl("--quiet", "is-active", check=False)
+    pids = instance_pids(config)
+    if len(pids) > 1:
+        raise RuntimeError("Multiple Valora instances are running. Close the extra sessions first.")
+    if pids and not managed:
+        raise RuntimeError("Valora is running outside the user service. Exit the foreground shell before continuing.")
+    if managed:
+        _check_restart(config)
+
+
+def _runtime_snapshot(config="valora"):
     """Probe the running configuration without opening or closing any surface."""
     try:
-        probe = subprocess.run(["qs", "-c", "valora", "ipc", "call", "runtime", "phase4"],
+        probe = subprocess.run(["qs", "-c", config, "ipc", "call", "runtime", "phase4"],
                                capture_output=True, timeout=2)
         data = json.loads(probe.stdout) if probe.returncode == 0 else None
         if isinstance(data, str):
@@ -166,10 +200,10 @@ def _runtime_snapshot():
     return None
 
 
-def _check_restart():
+def _check_restart(config="valora"):
     # A download, package repair or Polkit prompt may have taken minutes.
     # Check the live session, even if Settings allowed the original request.
-    state = _runtime_snapshot()
+    state = _runtime_snapshot(config)
     if not state:
         raise RuntimeError("Cannot verify the active Valora session. Retry when the desktop is ready.")
     reason = state.get("restartBlocker")
@@ -347,8 +381,8 @@ def activate(work, stage, command, *, configure=None, start=True, pause_updates=
             raise RuntimeError(f"Cannot read {native}. Repair or back it up before updating: {exc}") from exc
     integration = _DesktopIntegration(work) if configure else None
     was_running = _systemctl("--quiet", "is-active", check=False)
-    if was_running:
-        _check_restart()
+    if was_running or active.exists():
+        check_session(was_running)
     outgoing.mkdir(mode=0o700)
     (outgoing / "owner").write_text(MARKER)
     had_cli = cli.is_file()
@@ -364,6 +398,9 @@ def activate(work, stage, command, *, configure=None, start=True, pause_updates=
     installed = False
     saved_native = False
     try:
+        # Do not replace a runtime re-opened manually during systemd stop.
+        if active.exists() and instance_pids():
+            raise RuntimeError("Valora is still running. Wait for it to exit before replacing its files.")
         if native.is_file():
             shutil.copy2(native, work / "native.json")
             saved_native = True
@@ -461,7 +498,12 @@ def install(source, profile, options):
 
 if __name__ == "__main__":
     try:
-        if sys.argv[1:] == ["rollback"]:
+        if sys.argv[1:2] == ["instances"] and len(sys.argv) == 3:
+            for pid in instance_pids(sys.argv[2]):
+                print(pid)
+        elif sys.argv[1:2] == ["check-restart"] and len(sys.argv) == 3:
+            check_session(True, sys.argv[2])
+        elif sys.argv[1:] == ["rollback"]:
             rollback()
         elif sys.argv[1:2] == ["install"]:
             install(Path(__file__).resolve().parents[1], sys.argv[2], sys.argv[3:])

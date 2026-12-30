@@ -62,6 +62,10 @@ case "$*" in
 esac
 """, True)
     write(tools / "qs", """#!/bin/sh
+if test "$*" = "-c valora list --json"; then
+    if test -f "$HOME/instances"; then cat "$HOME/instances"; else echo "No running instances for valora"; fi
+    exit 0
+fi
 test "$*" = "-c valora ipc call runtime phase4" || exit 1
 if test -f "$HOME/snapshot"; then cat "$HOME/snapshot"; exit; fi
 echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
@@ -126,7 +130,29 @@ echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
         write(profile / path, data)
     mode = state / "quickshell/valora/updater-mode.state"
     write(mode, "automatic\n")
+    # A manual shell is outside the unit manager. Neither an upgrade nor
+    # a second service start may race it, even with no foreground windows.
+    instances = home / "instances"
+    write(instances, '[{"pid":3124}]')
+    with deploy.transaction() as work, fail_on(RuntimeError):
+        deploy.activate(work, work / "incoming", ROOT / "scripts/valora")
+    assert deploy.instance_pids() == [3124]
+    assert subprocess.run([cli, "start"], capture_output=True).returncode == 1
+    assert not (home / "running").exists()
     (home / "running").touch()
+    write(instances, '[{"pid":3124},{"pid":3215}]')
+    with fail_on(RuntimeError):
+        deploy.check_session()
+    write(instances, '{"pid":"bad"}')
+    with fail_on(RuntimeError):
+        deploy.instance_pids()
+    instances.unlink()
+    write(home / "snapshot", json.dumps({"ready": True, "monitors": ["DP-1"],
+                                       "settings": {}, "lock": {"locked": True}}))
+    for action in ("stop", "restart"):
+        assert subprocess.run([cli, action], capture_output=True).returncode == 1
+        assert (home / "running").exists()
+    (home / "snapshot").unlink()
     with deploy.transaction() as work:
         with fail_on(RuntimeError):
             with deploy.transaction():

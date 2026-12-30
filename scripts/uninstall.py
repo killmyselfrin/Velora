@@ -111,6 +111,12 @@ def main():
         raise SystemExit('A terminal is required to confirm removal. Use --dry-run or --yes.')
     if not args.yes and input('Remove Valora? [y/N] ').strip().lower() not in ('y', 'yes', 'д', 'да'):
         return
+    from runtime_transaction import check_session, instance_pids
+    try:
+        if runtime in files and instance_pids():
+            check_session(None if service in files else False)
+    except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+        raise SystemExit(str(error)) from error
     if service in files:
         subprocess.run(['systemctl', '--user', 'disable', '--now', 'valora.service'], check=True)
     for app in backgrounds:

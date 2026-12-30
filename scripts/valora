@@ -26,6 +26,7 @@ Shell:
 
 Diagnostics:
   doctor [all|graphics|deps|capture|services|runtime|performance|phase4]
+  doctor performance [--seconds N] [--interval N]
   validate smoke [--since WHEN] [--log-file FILE] [--strict-logs]
   validate phase4 [--exercise] [--lock] [--capture] [--translate] [--full]
   validate release [--phase4|--full] [--report PATH]
@@ -81,6 +82,16 @@ service_failure_report() {
 }
 
 service_start() {
+  local pids
+  pids="$(shell_instances)" || return 1
+  if [[ "$pids" == *$'\n'* ]]; then
+    echo "[Valora] Multiple instances are already running." >&2
+    return 1
+  fi
+  if [[ -n "$pids" ]] && ! systemctl --user --quiet is-active "$SERVICE"; then
+    echo "[Valora] A foreground shell is already running. Exit it before starting $SERVICE." >&2
+    return 1
+  fi
   systemctl --user reset-failed "$SERVICE" >/dev/null 2>&1 || true
   if ! systemctl --user start "$SERVICE"; then
     service_failure_report
@@ -96,44 +107,40 @@ service_start() {
   echo "[Valora] $SERVICE is active."
 }
 
-service_restart() {
-  systemctl --user stop "$SERVICE" >/dev/null 2>&1 || true
+service_stop() {
+  if systemctl --user --quiet is-active "$SERVICE"; then
+    local helper
+    helper="$(find_script runtime_transaction.py)" || return 1
+    python3 "$helper" check-restart "$QS_CONFIG" || return 1
+  fi
+  systemctl --user stop "$SERVICE" || return 1
   systemctl --user reset-failed "$SERVICE" >/dev/null 2>&1 || true
+}
+
+service_restart() {
+  service_stop || return 1
   service_start
 }
 
-foreground_shell_pid() {
-  local pid=""
-  local i=0
-  local -a argv=()
-
-  while IFS= read -r pid; do
-    [[ -r "/proc/$pid/cmdline" ]] || continue
-    argv=()
-    mapfile -d '' -t argv < "/proc/$pid/cmdline" 2>/dev/null || continue
-    [[ "${argv[0]##*/}" == "qs" ]] || continue
-
-    for ((i = 1; i + 1 < ${#argv[@]}; i++)); do
-      if [[ "${argv[$i]}" == "-c" && "${argv[$((i + 1))]}" == "$QS_CONFIG" ]]; then
-        printf '%s\n' "$pid"
-        return 0
-      fi
-    done
-  done < <(pgrep -u "$(id -u)" -x qs 2>/dev/null || true)
-
-  return 1
+shell_instances() {
+  local helper
+  helper="$(find_script runtime_transaction.py)" || return 1
+  python3 "$helper" instances "$QS_CONFIG"
 }
 
 print_shell_runtime_status() {
-  local pid=""
-
+  local pids
+  pids="$(shell_instances)" || return 1
+  if [[ "$pids" == *$'\n'* ]]; then
+    echo "  [!!] multiple instances of $QS_CONFIG are running"
+    return 1
+  fi
   if systemctl --user --quiet is-active "$SERVICE"; then
     echo "  [ok] $SERVICE active"
     return 0
   fi
-
-  if pid="$(foreground_shell_pid)"; then
-    echo "  [ok] foreground Valora runtime active (pid $pid; $SERVICE inactive)"
+  if [[ -n "$pids" ]]; then
+    echo "  [ok] foreground Valora runtime active (pid $pids, $SERVICE inactive)"
     return 0
   fi
 
@@ -147,43 +154,31 @@ print_shell_runtime_status() {
 }
 
 print_performance_report() {
-  printf 'Valora performance snapshot\n'
-  local pid=""
-  local restarts=""
-
+  local pid helper restarts=""
+  helper="$(find_script process-snapshot.py)" || return 1
+  if [[ "${1:-}" == -h || "${1:-}" == --help ]]; then
+    python3 "$helper" --performance 0 --help
+    return
+  fi
+  pid="$(shell_instances)" || return 1
+  if [[ "$pid" == *$'\n'* ]]; then
+    echo "[Valora] More than one instance is running. Stop the duplicate before measuring." >&2
+    return 1
+  fi
   if command -v systemctl >/dev/null 2>&1; then
-    pid="$(systemctl --user show "$SERVICE" -p MainPID --value 2>/dev/null || true)"
     restarts="$(systemctl --user show "$SERVICE" -p NRestarts --value 2>/dev/null || true)"
-  fi
-
-  if [[ ! "$pid" =~ ^[1-9][0-9]*$ ]] || [[ ! -d "/proc/$pid" ]]; then
-    pid="$(foreground_shell_pid || true)"
-  fi
-
-  if [[ "$pid" =~ ^[1-9][0-9]*$ ]] && [[ -d "/proc/$pid" ]]; then
-    printf '  Runtime PID: %s\n' "$pid"
-    if command -v ps >/dev/null 2>&1; then
-      echo '  Process sample (CPU is lifetime average; RSS is in KiB):'
-      ps -p "$pid" -o pid,ppid,etime,%cpu,rss,nlwp,stat,comm | sed 's/^/    /' || true
+    if [[ -z "$pid" ]]; then
+      pid="$(systemctl --user show "$SERVICE" -p MainPID --value 2>/dev/null || true)"
     fi
-    if [[ -r "/proc/$pid/status" ]]; then
-      awk '/^(VmPeak|VmSize|VmRSS|VmHWM|Threads):/ {print "  " $0}' "/proc/$pid/status" || true
-    fi
-  else
-    echo '  [--] No running Valora process found.'
   fi
-
+  if [[ ! "$pid" =~ ^[1-9][0-9]*$ ]]; then
+    echo "[Valora] No running Valora process found." >&2
+    return 1
+  fi
   if [[ "$restarts" =~ ^[0-9]+$ ]]; then
-    printf '  Service restarts (systemd counter): %s\n' "$restarts"
+    printf 'Service restarts (systemd counter) %s\n' "$restarts"
   fi
-  if command -v pgrep >/dev/null 2>&1; then
-    local qs_count
-    qs_count="$(pgrep -u "$(id -u)" -x qs 2>/dev/null | wc -l || true)"
-    printf '  Running qs processes (all configs): %s\n' "${qs_count//[[:space:]]/}"
-  fi
-
-  echo '  Re-run this command during a lag spike to compare RSS, CPU and thread counts.'
-  echo '  For QML errors use: valora validate smoke'
+  python3 "$helper" --performance "$pid" "$@"
 }
 
 # Installed scripts take precedence over a checkout. Only internal command
@@ -460,14 +455,13 @@ case "${1:-help}" in
     ;;
   run)
     prune_runtime_if_needed
-    exec qs -c "$QS_CONFIG"
+    exec qs -c "$QS_CONFIG" --no-duplicate
     ;;
   start)
     service_start
     ;;
   stop)
-    systemctl --user stop "$SERVICE"
-    systemctl --user reset-failed "$SERVICE" >/dev/null 2>&1 || true
+    service_stop
     ;;
   restart)
     service_restart
@@ -577,7 +571,8 @@ case "${1:-help}" in
         print_runtime_integrity
         ;;
       performance)
-        print_performance_report
+        shift 2
+        print_performance_report "$@"
         ;;
       phase4)
         run_validator phase4-live-check.sh

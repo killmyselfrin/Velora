@@ -6,7 +6,7 @@
 
 - [ ] Reproduce and profile CPU/RSS growth in long sessions (static and video
   wallpapers, music, opening/closing Settings and Overview, gaming/fullscreen).
-  Use `valora doctor performance` at idle and while the problem is visible,
+  Use `valora doctor performance --seconds 60 --interval 5` at idle and while the problem is visible,
   together with `valora validate smoke`. Record machine specs and elapsed time.
 - [ ] Confirm horizontal **and** vertical Bar reappear after fullscreen exit,
   workspace moves, display hotplug, suspend/resume, and display reconfiguration.
