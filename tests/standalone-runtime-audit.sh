@@ -9,6 +9,19 @@ fail() {
   exit 1
 }
 
+runtime_helpers=(
+  scripts/install-deps.sh
+  scripts/prune-runtime.sh
+  scripts/autostart.sh
+  scripts/lyrics-resolve.py
+  scripts/graphics-driver-check.py
+  scripts/live-probe.sh
+  scripts/product-live-check.sh
+  scripts/runtime-smoke-check.sh
+  scripts/phase4-live-check.sh
+  scripts/release-live-check.sh
+)
+
 required=(
   shell.qml
   qmldir
@@ -29,13 +42,7 @@ required=(
   modules/valora/services/ValoraProcesses.qml
   modules/valora/services/ValoraLyrics.qml
   scripts/valora
-  scripts/prune-runtime.sh
-  scripts/lyrics-resolve.py
-  scripts/graphics-driver-check.py
-  scripts/product-live-check.sh
-  scripts/runtime-smoke-check.sh
-  scripts/phase4-live-check.sh
-  scripts/release-live-check.sh
+  "${runtime_helpers[@]}"
   scripts/validate-runtime-payload.sh
   tests/runtime-payload-audit.sh
 )
@@ -149,17 +156,7 @@ cp -a modules/valora "$tmp_runtime/modules/"
 cp -a translations "$tmp_runtime/"
 cp panelFamilies/ValoraFamily.qml "$tmp_runtime/panelFamilies/"
 cp defaults/native.json "$tmp_runtime/defaults/native.json"
-cp \
-  scripts/install-deps.sh \
-  scripts/prune-runtime.sh \
-  scripts/autostart.sh \
-  scripts/lyrics-resolve.py \
-  scripts/graphics-driver-check.py \
-  scripts/product-live-check.sh \
-  scripts/runtime-smoke-check.sh \
-  scripts/phase4-live-check.sh \
-  scripts/release-live-check.sh \
-  "$tmp_runtime/scripts/"
+cp "${runtime_helpers[@]}" "$tmp_runtime/scripts/"
 mkdir -p "$tmp_runtime/modules/common" "$tmp_runtime/modules/ii"
 for name in "${retired_script_dirs[@]}"; do
   mkdir -p "$tmp_runtime/scripts/$name"
@@ -254,15 +251,7 @@ for preserved in \
   "$tmp_runtime/shell.qml" \
   "$tmp_runtime/panelFamilies/ValoraFamily.qml" \
   "$tmp_runtime/defaults/native.json" \
-  "$tmp_runtime/scripts/install-deps.sh" \
-  "$tmp_runtime/scripts/prune-runtime.sh" \
-  "$tmp_runtime/scripts/autostart.sh" \
-  "$tmp_runtime/scripts/lyrics-resolve.py" \
-  "$tmp_runtime/scripts/graphics-driver-check.py" \
-  "$tmp_runtime/scripts/product-live-check.sh" \
-  "$tmp_runtime/scripts/runtime-smoke-check.sh" \
-  "$tmp_runtime/scripts/phase4-live-check.sh" \
-  "$tmp_runtime/scripts/release-live-check.sh"; do
+  "${runtime_helpers[@]/#/$tmp_runtime/}"; do
   [[ -e "$preserved" ]] || fail "pruner removed required native path: $preserved"
 done
 
