@@ -43,7 +43,7 @@ Rectangle {
             height: root.height - 6
             width: root.slotWidth
             radius: ValoraTheme.radiusSmall
-            activeFocusOnTab: selected
+            activeFocusOnTab: selected || activeFocus
             color: pointer.hovered && !selected ? ValoraTheme.surfaceHover : "transparent"
             border.width: activeFocus ? 2 : 0
             border.color: ValoraTheme.accent

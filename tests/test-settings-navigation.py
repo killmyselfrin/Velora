@@ -233,11 +233,24 @@ ValoraSettingsSectionPage {
     assert page, warnings
     for width in (660, 380, 930):
         page.setWidth(width)
+        # A newer request wins even before the old group's layout has settled.
+        page.openSection("bar", "barModuleSpacing")
+        page.openSection("bar", "barEdgeMargin")
         for target in ("barShadow", "barModuleSpacing", "barShadow", "barEdgeMargin", "barHeight"):
             page.openSection("bar", target)
-            QTest.qWait(85)
+            # Wait for the focused control and the polished Flickable together.
+            # The 1100 ms highlight must still be active at the deadline.
+            deadline = time.monotonic() + 0.9
+            while time.monotonic() < deadline:
+                QTest.qWait(8)
+                if page.property("highlightedControl") == target and page.reachable():
+                    break
+            # The column can reflow after focus. Its target must stay visible
+            # through the resize, even when the previous group was shorter.
+            for _ in range(5):
+                QTest.qWait(10)
+                assert page.reachable(), (width, target, warnings)
             assert page.property("highlightedControl") == target
-            assert page.reachable(), (width, target, warnings)
             if target == "barShadow":
                 before = page.property("shadow")
                 QTest.keyClick(view, Qt.Key_Space)

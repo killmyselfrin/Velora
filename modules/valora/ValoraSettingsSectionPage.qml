@@ -44,6 +44,8 @@ Item {
 
     function selectTab(index: int): void {
         highlightTimer.stop()
+        root.revealTarget = null
+        settingsFlick.cancelFlick()
         subpage = index
         settingsFlick.contentY = 0
         highlightedControl = ""
@@ -56,6 +58,7 @@ Item {
             editor.focusEditor()
         else if (editor?.activeFocusOnTab && editor.enabled)
             editor.forceActiveFocus(Qt.TabFocusReason)
+        sectionColumn.forceLayout()
         root.revealCurrent()
         highlightTimer.restart()
     }
@@ -66,8 +69,7 @@ Item {
         const item = root.revealTarget
         if (!item || !item.visible || settingsFlick.moving)
             return
-        sectionColumn.forceLayout()
-        const top = item.mapToItem(sectionColumn, 0, 0).y + sectionColumn.y
+        const top = item.mapToItem(settingsFlick.contentItem, 0, 0).y
         if (top >= settingsFlick.contentY && top + item.height <= settingsFlick.contentY + settingsFlick.height)
             return
         settingsFlick.contentY = Math.max(0, Math.min(settingsFlick.contentHeight - settingsFlick.height,
@@ -76,8 +78,10 @@ Item {
 
     Connections {
         target: root.revealTarget
-        function onYChanged(): void { Qt.callLater(root.revealCurrent) }
-        function onHeightChanged(): void { Qt.callLater(root.revealCurrent) }
+        // Keep the focused editor on screen in the same frame as the layout
+        // change. A deferred scroll briefly exposes the previous group's row.
+        function onYChanged(): void { root.revealCurrent() }
+        function onHeightChanged(): void { root.revealCurrent() }
     }
 
     function goTo(search: string): void {
@@ -117,7 +121,10 @@ Item {
         id: highlightTimer
         interval: 1100
         repeat: false
-        onTriggered: root.highlightedControl = ""
+        onTriggered: {
+            root.highlightedControl = ""
+            root.revealTarget = null
+        }
     }
 
     component SectionIntro: Column {
@@ -167,8 +174,8 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         flickDeceleration: 2600
-        onContentHeightChanged: if (root.revealTarget) Qt.callLater(root.revealCurrent)
-        onHeightChanged: if (root.revealTarget) Qt.callLater(root.revealCurrent)
+        onContentHeightChanged: if (root.revealTarget) root.revealCurrent()
+        onHeightChanged: if (root.revealTarget) root.revealCurrent()
         onMovementStarted: root.revealTarget = null
 
         ScrollBar.vertical: ScrollBar {

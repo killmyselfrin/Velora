@@ -96,7 +96,7 @@ ColumnLayout {
                     icon: modelData.icon
                     label: modelData.label
                     selected: index === root.current
-                    activeFocusOnTab: selected
+                    activeFocusOnTab: selected || activeFocus
                     Accessible.role: Accessible.PageTab
                     Accessible.selected: selected
                     Keys.onUpPressed: root.choose(index - 1, true)
