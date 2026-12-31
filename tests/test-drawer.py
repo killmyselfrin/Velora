@@ -83,6 +83,15 @@ Window {
             { appName: "Valora", summary: "Saved", body: "Sent", actions: [] }
         ]
     }
+    function empty() {
+        ValoraNotifications.list = []
+        ValoraMotion.panelEnterDuration = 110
+        ValoraMotion.transformMotionEnabled = true
+    }
+    function velaMoving() {
+        const vela = descendants(notifications).find(c => c instanceof ValoraDesktopVelaWidget)
+        return vela && vela.visible && vela.animating
+    }
     function focusAction() {
         const action = descendants(notifications).find(c => c.modelData?.identifier === "open")
         action.forceActiveFocus(Qt.TabFocusReason)
@@ -208,5 +217,10 @@ with tempfile.TemporaryDirectory() as tmp:
         win.focusAction()
         QTest.qWait(80)
         assert win.verify(), scale
+    win.empty()
+    QTest.qWait(120)
+    assert win.velaMoving(), "empty inbox has no arrival"
+    QTest.qWait(980)
+    assert not win.velaMoving(), "empty inbox still animates at rest"
     assert not warnings, warnings
     print("Drawer layout, notification sizing and nested focus passed")
