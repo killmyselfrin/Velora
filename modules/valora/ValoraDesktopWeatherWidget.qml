@@ -12,18 +12,20 @@ ValoraWidgetSurface {
     RowLayout {
         anchors.fill: parent
         anchors.margins: 14
-        ValoraIcon { text: "thermostat"; color: ValoraTheme.accent; iconSize: 30 }
+        ValoraIcon { text: ValoraWeather.currentIcon; color: ValoraTheme.accent; iconSize: 30 }
         Text {
             font.family: ValoraTheme.interfaceFont
             Layout.fillWidth: true
             text: ValoraWeather.city || qsTr("Choose a city")
+            textFormat: Text.PlainText
             color: ValoraTheme.text
             font.pixelSize: 14
             elide: Text.ElideRight
         }
         Text {
             font.family: ValoraTheme.interfaceFont
-            text: ValoraWeather.available ? ValoraWeather.temperature : "—"
+            visible: ValoraWeather.available
+            text: ValoraWeather.temperature
             color: ValoraTheme.accent
             font.pixelSize: 21
             font.weight: Font.DemiBold

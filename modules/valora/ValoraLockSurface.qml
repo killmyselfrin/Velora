@@ -275,7 +275,7 @@ Item {
                     spacing: 6
                     Column {
                         spacing: 5
-                        ValoraIcon { text: ValoraWeather.symbol(left.hours?.weather_code?.[left.hour]); iconSize: 36; color: ValoraTheme.accent }
+                        ValoraIcon { text: ValoraWeather.currentIcon; iconSize: 36; color: ValoraTheme.accent }
                         Caption { text: ValoraWeather.temperature || "—"; font.pixelSize: stage.sideWidth < 308 ? 24 : 30; font.weight: Font.DemiBold }
                     }
                     ColumnLayout {

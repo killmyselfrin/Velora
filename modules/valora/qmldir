@@ -162,6 +162,7 @@ ValoraTaskManager 1.0 ValoraTaskManager.qml
 ValoraOsd 1.0 ValoraOsd.qml
 ValoraNotificationPopup 1.0 ValoraNotificationPopup.qml
 ValoraDayPanel 1.0 ValoraDayPanel.qml
+ValoraDayBoard 1.0 ValoraDayBoard.qml
 ValoraWallpaperSelector 1.0 ValoraWallpaperSelector.qml
 ValoraWallpaperTransitionEffect 1.0 ValoraWallpaperTransitionEffect.qml
 ValoraWallpaperTransitions 1.0 ValoraWallpaperTransitions.qml

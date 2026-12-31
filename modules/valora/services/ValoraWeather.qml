@@ -11,6 +11,7 @@ Singleton {
     property var result: ({})
     readonly property bool loading: request.running || delay.running
     readonly property bool available: Number.isFinite(result.celsius)
+    readonly property string currentIcon: Number.isFinite(result.code) ? symbol(result.code) : "partly_cloudy_day"
     readonly property string temperature: {
         if (!available) return ""
         return formatTemperature(result.celsius)

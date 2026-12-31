@@ -362,7 +362,7 @@ Item {
 
             ValoraIconButton {
                 visible: !root.vertical && !root.compactClock && ValoraConfig.barStylePreset === "mosaic"
-                icon: "partly_cloudy_day"
+                icon: visible ? ValoraWeather.currentIcon : ""
                 buttonSize: 28
                 iconSize: 18
                 transparentIdle: true

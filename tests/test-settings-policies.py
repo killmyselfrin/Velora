@@ -32,13 +32,15 @@ def detailed_fetch(url, **params):
     if "name" in params:
         return {"results": [{"name": "Example", "latitude": 10, "longitude": 5}]}
     assert params["timezone"] == "auto" and params["forecast_days"] == 5
+    assert params["current"] == "temperature_2m,weather_code"
     assert "sunrise" in params["daily"] and "weather_code" in params["hourly"]
-    return {"current": {"temperature_2m": 0}, "daily": {"time": ["2026-03-01"]},
+    return {"current": {"temperature_2m": 0, "weather_code": 71}, "daily": {"time": ["2026-03-01"]},
             "hourly": {"temperature_2m": [-2]}, "utc_offset_seconds": 10800}
 
 
 forecast.__globals__["fetch"] = detailed_fetch
 details = forecast("Example", detailed=True)
+assert details["code"] == 71
 assert details["offset"] == 10800 and details["hourly"]["temperature_2m"] == [-2]
 assert details["daily"]["time"] == ["2026-03-01"]
 

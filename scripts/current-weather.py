@@ -19,11 +19,12 @@ def forecast(city, detailed=False):
                        daily="sunrise,sunset,temperature_2m_max,weather_code,precipitation_probability_max,wind_speed_10m_max",
                        hourly="temperature_2m,weather_code,relative_humidity_2m,apparent_temperature")
     weather = fetch("https://api.open-meteo.com/v1/forecast", latitude=place["latitude"],
-                    longitude=place["longitude"], current="temperature_2m", **options)
+                    longitude=place["longitude"], current="temperature_2m,weather_code" if detailed else "temperature_2m",
+                    **options)
     result = {"city": place["name"], "celsius": float(weather["current"]["temperature_2m"])}
 
     if detailed:
-        result.update(daily=weather["daily"], hourly=weather["hourly"],
+        result.update(code=weather["current"].get("weather_code"), daily=weather["daily"], hourly=weather["hourly"],
                       offset=weather["utc_offset_seconds"])
     return result
 
