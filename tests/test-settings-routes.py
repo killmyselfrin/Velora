@@ -20,6 +20,11 @@ import "ValoraShortcuts.js" as Shortcuts
 Window {
     id: win
     visible: true
+    FontMetrics {
+        id: symbols
+        font.family: "Material Symbols Rounded"
+        font.pixelSize: 20
+    }
     QtObject {
         id: picker
         property bool visible: false
@@ -64,8 +69,19 @@ Window {
                 seen.add(id)
                 labels.add(entry.label)
             }
-            for (const page of registry.pages)
+            for (const page of registry.pages) {
                 win.check(seen.has(page.key + ":"), "page missing from search " + page.key)
+                const first = registry.rankedSearch(index, page.key)[0]
+                win.check(first?.section === page.key && !first.key, "page id eclipsed by a field " + page.key)
+            }
+            win.check(index.every(entry => entry.icon), "missing icons in search")
+            // Arch ships the variable font. A partially matched ligature can
+            // render literal text after the glyph and push its label aside.
+            if (Qt.fontFamilies().includes(symbols.font.family)) {
+                for (const entry of index)
+                    win.check(symbols.advanceWidth(entry.icon) <= 30, "unknown symbol " + entry.icon)
+                console.log("Search icons rendered", index.length)
+            }
 
             const keys = new Set()
             for (const section of registry.sectionOrder) {
