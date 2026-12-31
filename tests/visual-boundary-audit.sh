@@ -225,7 +225,8 @@ rg -q 'ValoraTheme\.(textMuted|textFaint)' "$clock" || fail 'shared clock lost r
 rg -q 'ValoraTheme\.islandHeight' "$context" || fail 'Context Island no longer derives from the shared height token'
 
 rg -q 'Flickable[[:space:]]*\{' "$settings_home" || fail 'Settings home lost scrollable application layout'
-rg -q 'component OverviewRow:[[:space:]]*Item' "$settings_home" || fail 'Settings home lost compact overview rows'
+rg -q 'ValoraActionButton[[:space:]]*\{' "$settings_home" || fail 'Settings Home lost the shared action button'
+rg -Fq 'ValoraSettingsRouter.request("about", "diagnostics")' "$settings_home" || fail 'Home diagnostics must link to the diagnostic tab'
 rg -q 'ValoraSettingsControlRow[[:space:]]*\{' "$settings_home" || fail 'Settings home lost direct common-setting rows'
 rg -q 'component InfoRow:[[:space:]]*Item' "$settings_home" || fail 'Settings home lost compact read-only system rows'
 rg -q 'ValoraSettingsRouter\.request' "$settings_home" || fail 'Settings home overview links no longer use the shared router'

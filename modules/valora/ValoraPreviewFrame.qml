@@ -14,6 +14,8 @@ Item {
     property real shade: 0.26
     property real rounding: ValoraTheme.radius
     property int alignment: Image.AlignVCenter
+    property real zoom: 1
+    readonly property bool imageReady: still.status === Image.Ready
     readonly property bool mask: visible && width > 0 && height > 0 && rounding > 0
         && GraphicsInfo.api !== GraphicsInfo.Software && !ValoraPerformance.gameModeActive
         && !ValoraMotion.conserving
@@ -34,8 +36,10 @@ Item {
         layer.effect: MultiEffect { maskEnabled: true; maskSource: shape }
 
         Image {
+            id: still
             anchors.fill: parent
             source: root.wallpaper
+            scale: root.zoom
             sourceSize.width: root.resolution
             verticalAlignment: root.alignment
             fillMode: Image.PreserveAspectCrop

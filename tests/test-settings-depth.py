@@ -224,7 +224,16 @@ Item {
     wait_for(lambda: get("reveal") == 1)
     assert get("contentReady") and not get("deferLoading")
     close()
-    change(finishOnDeadline=False)
+    change(finishOnDeadline=False, requested=True)
+    wait_for(lambda: get("started"))
+    assert get("held")
+    # Dropping into game mode mid-flight must discard the compositor still
+    # and display the ready controls immediately, even inside a Behavior.
+    change(game=True)
+    assert not get("held") and not get("showingLoader")
+    assert get("distance") == get("reveal") == 1
+    close()
+    change(game=False)
     count = get("captures")
     for option, value in (("animate", False), ("hardware", False), ("lowPower", True),
                           ("game", True), ("recorded", True), ("available", False), ("authenticating", True),

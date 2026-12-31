@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
-import QtQuick.Effects
 
 import "services/MonitorModes.js" as Modes
 
@@ -15,6 +14,7 @@ Item {
 
     property string outputName: ""
     property string wallpaperPreviewUrl: ""
+    property string wallpaperTitle: ""
     readonly property var monitor: ValoraMonitorManager.monitorByName(root.outputName)
         ?? ValoraMonitorManager.monitors.find(item => item.focused)
     readonly property var mode: Modes.current(root.monitor)
@@ -96,11 +96,15 @@ Item {
 
                 Controls.AbstractButton {
                     id: postcard
+                    readonly property bool highlighted: hovered || visualFocus
+                    readonly property bool canMove: visible && ValoraMotion.panelTransformEnabled
+                    padding: 0
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     Layout.preferredWidth: dashboard.columns === 2 ? Math.round(homeColumn.width * 0.4) : 1
-                    Layout.preferredHeight: dashboard.columns === 2 ? setupGrid.implicitHeight : 116
+                    Layout.preferredHeight: dashboard.columns === 2 ? setupGrid.implicitHeight : 128
                     text: qsTr("Wallpapers")
+                    Accessible.description: root.wallpaperTitle
                     hoverEnabled: true
                     focusPolicy: Qt.StrongFocus
                     onClicked: root.openPage("wallpapers")
@@ -115,69 +119,88 @@ Item {
                         border.width: postcard.visualFocus ? 2 : 1
                         hovered: postcard.hovered || postcard.visualFocus
                         pressed: postcard.down
-                        Rectangle {
-                            id: mask
+                        ValoraPreviewFrame {
+                            id: still
                             anchors.fill: parent
                             anchors.margins: 2
-                            radius: Math.max(0, parent.surfaceRadius - 2)
-                            visible: false
-                            layer.enabled: poster.layer.enabled
-                            layer.smooth: true
-                        }
-                        Image {
-                            id: poster
-                            anchors.fill: mask
-                            source: root.wallpaperPreviewUrl
-                            sourceSize.width: 680
-                            asynchronous: true
-                            fillMode: Image.PreserveAspectCrop
-                            smooth: true
-                            layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software && status === Image.Ready
-                            layer.effect: MultiEffect {
-                                maskEnabled: true
-                                maskSource: mask
-                                autoPaddingEnabled: false
+                            rounding: Math.max(0, parent.surfaceRadius - 2)
+                            wallpaper: root.wallpaperPreviewUrl
+                            resolution: 820
+                            shade: 0
+                            zoom: postcard.canMove && postcard.highlighted ? 1.055 : 1
+                            Behavior on zoom {
+                                enabled: postcard.canMove
+                                NumberAnimation { duration: ValoraMotion.relaxed; easing.type: ValoraMotion.easeEmphasized }
                             }
-                        }
-                        Loader {
-                            anchors.centerIn: parent
-                            width: 70
-                            height: 62
-                            active: poster.status !== Image.Ready
-                            sourceComponent: ValoraDesktopVelaWidget { flutter: false; enabled: false }
+
+                            Loader {
+                                anchors.centerIn: parent
+                                width: 70
+                                height: 62
+                                active: !still.imageReady
+                                sourceComponent: ValoraDesktopVelaWidget { flutter: false; enabled: false }
+                            }
+                            // The caption is always light on the photo, including Paper.
+                            Rectangle {
+                                anchors.fill: parent
+                                gradient: Gradient {
+                                    GradientStop { position: 0.26; color: Qt.rgba(0.03, 0.03, 0.07, 0) }
+                                    GradientStop { position: 0.78; color: Qt.rgba(0.03, 0.03, 0.07, 0.72) }
+                                    GradientStop { position: 1; color: Qt.rgba(0.03, 0.03, 0.07, 0.89) }
+                                }
+                            }
                         }
                     }
                     contentItem: Item {
-                        Rectangle {
+                        RowLayout {
                             anchors.left: parent.left
+                            anchors.right: parent.right
                             anchors.bottom: parent.bottom
-                            anchors.margins: 12
-                            width: Math.min(parent.width - 24, label.implicitWidth + 50)
-                            height: 32
-                            radius: height / 2
-                            color: postcard.hovered || postcard.visualFocus
-                                ? ValoraTheme.accent : Qt.alpha(ValoraTheme.background, 0.92)
-                            Text {
-                                id: label
-                                anchors.verticalCenter: parent.verticalCenter
-                                x: 14
-                                width: parent.width - 47
-                                text: postcard.text
-                                font.family: ValoraTheme.interfaceFont
-                                font.pixelSize: 13
-                                font.weight: Font.DemiBold
-                                color: postcard.hovered || postcard.visualFocus ? ValoraTheme.onAccent : ValoraTheme.text
-                                elide: Text.ElideRight
+                            anchors.margins: ValoraTheme.spacingLarge
+                            spacing: ValoraTheme.spacing
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                spacing: 3
+                                Text {
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    text: postcard.text
+                                    font.family: ValoraTheme.interfaceFont
+                                    font.pixelSize: ValoraTheme.typeTitle
+                                    font.weight: Font.DemiBold
+                                    color: "white"
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    id: caption
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    visible: text.length > 0
+                                    text: root.wallpaperTitle
+                                    textFormat: Text.PlainText
+                                    font.family: ValoraTheme.interfaceFont
+                                    font.pixelSize: ValoraTheme.typeClock
+                                    color: Qt.alpha("white", 0.87)
+                                    elide: Text.ElideMiddle
+                                }
                             }
-                            ValoraIcon {
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.right: parent.right
-                                anchors.rightMargin: 11
-                                text: "north_east"
-                                iconSize: 16
-                                color: label.color
+                            Rectangle {
+                                implicitWidth: 34
+                                implicitHeight: 34
+                                radius: width / 2
+                                color: postcard.highlighted ? ValoraTheme.accent : Qt.alpha("white", 0.17)
+                                border.color: Qt.alpha("white", 0.24)
+                                ValoraIcon {
+                                    anchors.centerIn: parent
+                                    text: "north_east"
+                                    iconSize: 18
+                                    color: postcard.highlighted ? ValoraTheme.onAccent : "white"
+                                }
                             }
                         }
+                        ValoraHint { visible: postcard.highlighted && caption.truncated; text: caption.text }
                     }
                 }
 
@@ -330,8 +353,21 @@ Item {
                 }
             }
 
-            SectionTitle {
-                title: qsTr("System summary")
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: ValoraTheme.spacing
+                SectionTitle {
+                    Layout.minimumWidth: 0
+                    title: qsTr("System summary")
+                    elide: Text.ElideRight
+                }
+                ValoraActionButton {
+                    objectName: "system-diagnostics"
+                    label: qsTr("Diagnostics")
+                    icon: "monitor_heart"
+                    dense: true
+                    onTriggered: ValoraSettingsRouter.request("about", "diagnostics")
+                }
             }
 
             ValoraSurface {
@@ -345,55 +381,28 @@ Item {
                 idleBorderColor: ValoraTheme.borderFaint
                 clip: true
 
-                ColumnLayout {
+                GridLayout {
                     id: systemRows
                     width: parent.width
-                    spacing: 0
+                    columns: homeColumn.width >= 580 ? 3 : 1
+                    uniformCellWidths: true
+                    rowSpacing: 0
+                    columnSpacing: 0
 
                     InfoRow {
                         icon: "computer"
                         title: qsTr("Distribution")
                         detail: ValoraSystemInfo.distroName
                     }
-
-                    ValoraDivider {
-                        Layout.fillWidth: true
-                        Layout.leftMargin: ValoraTheme.panelPadding
-                        Layout.rightMargin: ValoraTheme.panelPadding
-                        color: ValoraTheme.borderFaint
-                    }
-
                     InfoRow {
                         icon: "terminal"
                         title: qsTr("Kernel")
                         detail: ValoraSystemInfo.kernelVersion
                     }
-
-                    ValoraDivider {
-                        Layout.fillWidth: true
-                        Layout.leftMargin: ValoraTheme.panelPadding
-                        Layout.rightMargin: ValoraTheme.panelPadding
-                        color: ValoraTheme.borderFaint
-                    }
-
                     InfoRow {
                         icon: "developer_board"
                         title: qsTr("GPU")
                         detail: ValoraSystemInfo.gpu
-                    }
-
-                    ValoraDivider {
-                        Layout.fillWidth: true
-                        Layout.leftMargin: ValoraTheme.panelPadding
-                        Layout.rightMargin: ValoraTheme.panelPadding
-                        color: ValoraTheme.borderFaint
-                    }
-
-                    OverviewRow {
-                        icon: "info"
-                        title: qsTr("System information")
-                        detail: qsTr("Diagnostics, runtime and hardware details")
-                        onTriggered: root.openPage("about")
                     }
                 }
             }
@@ -406,7 +415,7 @@ Item {
         text: title
         color: ValoraTheme.text
         font.family: ValoraTheme.interfaceFont
-        font.pixelSize: 14
+        font.pixelSize: ValoraTheme.typeTitle
         font.weight: Font.DemiBold
     }
 
@@ -424,7 +433,8 @@ Item {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
         Layout.preferredWidth: 240
-        Layout.preferredHeight: setupGrid.columns === 1 ? 62 : (homeColumn.width < 700 ? 76 : 89)
+        readonly property bool wide: width >= 176 && setupGrid.columns > 1
+        Layout.preferredHeight: setupGrid.columns === 1 ? 62 : (homeColumn.width < 700 ? 84 : 102)
         surfaceRadius: ValoraTheme.radiusHero
         raised: true
         showSheen: true
@@ -446,33 +456,40 @@ Item {
         Accessible.description: detail
         Accessible.onPressAction: triggered()
 
-        RowLayout {
+        ColumnLayout {
             anchors.fill: parent
-            anchors.leftMargin: tile.width < 220 ? 11 : 16
-            anchors.rightMargin: tile.width < 220 ? 9 : 14
-            spacing: ValoraTheme.spacing
-
-            Rectangle {
-                implicitWidth: tile.width < 200 ? 28 : 36
-                implicitHeight: implicitWidth
-                radius: width / 2
-                color: Qt.alpha(tile.stateRailColor, 0.12)
+            anchors.leftMargin: tile.width < 220 ? 12 : 16
+            anchors.rightMargin: anchors.leftMargin
+            spacing: 4
+            Item { Layout.preferredHeight: tile.wide ? 9 : 0; Layout.fillHeight: !tile.wide }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: ValoraTheme.spacingSmall
                 ValoraIcon {
-                    anchors.centerIn: parent
-                    visible: !tile.paletteIcon
                     text: tile.icon
-                    iconSize: tile.width < 200 ? 17 : 20
+                    iconSize: 19
                     color: tile.stateRailColor
+                    fill: tile.hovered ? 1 : 0
+                }
+                Text {
+                    id: titleLabel
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: tile.title
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeBody
+                    font.weight: Font.DemiBold
+                    color: ValoraTheme.text
+                    elide: Text.ElideRight
                 }
                 Row {
-                    anchors.centerIn: parent
-                    visible: tile.paletteIcon
+                    visible: tile.wide && tile.paletteIcon
                     spacing: -4
                     Repeater {
                         model: tile.paletteIcon ? [ValoraTheme.accent, ValoraTheme.accentSecondary, ValoraTheme.accentBlue] : []
                         delegate: Rectangle {
                             required property color modelData
-                            width: tile.width < 200 ? 10 : 13
+                            width: 14
                             height: width
                             radius: width / 2
                             color: modelData
@@ -480,43 +497,39 @@ Item {
                         }
                     }
                 }
+                ValoraIcon {
+                    visible: !tile.paletteIcon && tile.wide
+                    text: "chevron_right"
+                    iconSize: 16
+                    color: tile.hovered ? ValoraTheme.accent : ValoraTheme.textMuted
+                    transform: Translate {
+                        x: tile.hovered && ValoraMotion.panelTransformEnabled ? 3 : 0
+                        Behavior on x {
+                            enabled: ValoraMotion.panelTransformEnabled && tile.visible
+                            NumberAnimation { duration: ValoraMotion.micro; easing.type: ValoraMotion.easeStandard }
+                        }
+                    }
+                }
             }
-
-            ColumnLayout {
+            Text {
+                id: detailLabel
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                spacing: 2
-
-                Text {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    text: tile.title
-                    font.family: ValoraTheme.interfaceFont
-                    font.pixelSize: 13
-                    font.weight: Font.DemiBold
-                    color: ValoraTheme.text
-                    elide: Text.ElideRight
-                }
-                Text {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    text: tile.detail
-                    textFormat: Text.PlainText
-                    font.family: ValoraTheme.interfaceFont
-                    font.pixelSize: ValoraTheme.typeClock
-                    color: tile.critical || tile.accent ? tile.stateRailColor : ValoraTheme.textMuted
-                    maximumLineCount: 2
-                    wrapMode: Text.WordWrap
-                    elide: Text.ElideRight
-                }
+                Layout.leftMargin: tile.wide ? 19 + ValoraTheme.spacingSmall : 0
+                text: tile.detail
+                textFormat: Text.PlainText
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeClock
+                color: tile.critical || tile.accent ? tile.stateRailColor : ValoraTheme.textMuted
+                maximumLineCount: setupGrid.columns === 1 ? 1 : 2
+                wrapMode: Text.WordWrap
+                elide: Text.ElideRight
             }
-
-            ValoraIcon {
-                visible: tile.width >= 220
-                text: "chevron_right"
-                iconSize: 16
-                color: tile.hovered ? ValoraTheme.accent : ValoraTheme.textMuted
-            }
+            Item { Layout.fillHeight: true }
+        }
+        ValoraHint {
+            visible: tile.hovered && (titleLabel.truncated || detailLabel.truncated)
+            text: tile.title + " · " + tile.detail
         }
 
         HoverHandler {
@@ -534,100 +547,7 @@ Item {
 
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                tile.triggered()
-                event.accepted = true
-            }
-        }
-    }
-
-    component OverviewRow: Item {
-        id: row
-
-        required property string icon
-        required property string title
-        required property string detail
-        property bool accent: false
-        property bool critical: false
-        signal triggered()
-
-        Layout.fillWidth: true
-        Layout.preferredHeight: 62
-        activeFocusOnTab: true
-
-        Rectangle {
-            anchors.fill: parent
-            radius: ValoraTheme.radiusSmall
-            color: rowHover.hovered || row.activeFocus
-                ? ValoraTheme.surfaceHover : "transparent"
-            border.width: row.activeFocus ? 1 : 0
-            border.color: ValoraTheme.accentBorder
-
-            Behavior on color {
-                enabled: ValoraMotion.panelMotionEnabled && root.visible
-                ColorAnimation { duration: ValoraMotion.micro }
-            }
-        }
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: ValoraTheme.panelPadding
-            anchors.rightMargin: ValoraTheme.panelPadding
-            spacing: ValoraTheme.spacing + 2
-
-            ValoraIcon {
-                text: row.icon
-                iconSize: 18
-                fill: row.accent ? 0.7 : 0
-                color: row.critical ? ValoraTheme.critical
-                    : row.accent ? ValoraTheme.accent
-                    : ValoraTheme.textMuted
-            }
-
-            Text {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                text: row.title
-                color: ValoraTheme.text
-                font.pixelSize: ValoraTheme.typeClock
-                font.weight: Font.Medium
-                elide: Text.ElideRight
-            }
-
-            Text {
-                Layout.minimumWidth: 0
-                Layout.preferredWidth: row.width < 580
-                    ? Math.min(145, row.width * 0.34) : Math.min(320, implicitWidth)
-                text: row.detail
-                color: row.critical ? ValoraTheme.critical
-                    : row.accent ? ValoraTheme.accent
-                    : ValoraTheme.textMuted
-                font.pixelSize: ValoraTheme.typeClock
-                font.weight: Font.Medium
-                horizontalAlignment: Text.AlignRight
-                elide: Text.ElideRight
-            }
-
-            ValoraIcon {
-                text: "chevron_right"
-                iconSize: 14
-                color: rowHover.hovered ? ValoraTheme.accent : ValoraTheme.textFaint
-            }
-        }
-
-        HoverHandler {
-            id: rowHover
-        }
-
-        TapHandler {
-            onTapped: {
-                row.forceActiveFocus()
-                row.triggered()
-            }
-        }
-
-        Keys.onPressed: event => {
-            if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                row.triggered()
+                if (!event.isAutoRepeat) tile.triggered()
                 event.accepted = true
             }
         }
@@ -635,46 +555,59 @@ Item {
 
     component InfoRow: Item {
         id: row
-
         required property string icon
         required property string title
         required property string detail
 
+        readonly property string value: detail.length > 0 ? detail
+            : ValoraSystemInfo.refreshing ? qsTr("Loading…") : qsTr("Unavailable")
+        readonly property bool stacked: systemRows.columns > 1
         Layout.fillWidth: true
-        Layout.preferredHeight: 44
+        Layout.minimumWidth: 0
+        Layout.preferredHeight: stacked ? 72 : 40
+        Accessible.role: Accessible.StaticText
+        Accessible.name: title + " " + value
 
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: ValoraTheme.panelPadding
             anchors.rightMargin: ValoraTheme.panelPadding
-            spacing: ValoraTheme.spacing + 2
-
+            spacing: ValoraTheme.spacing
             ValoraIcon {
                 text: row.icon
-                iconSize: 17
+                iconSize: 18
                 color: ValoraTheme.textMuted
             }
-
-            Text {
+            GridLayout {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                text: row.title
-                color: ValoraTheme.text
-                font.pixelSize: ValoraTheme.typeClock
-                font.weight: Font.Medium
-                elide: Text.ElideRight
-            }
-
-            Text {
-                Layout.minimumWidth: 0
-                Layout.preferredWidth: row.width < 580
-                    ? Math.min(180, row.width * 0.42) : Math.min(430, implicitWidth)
-                text: row.detail.length > 0 ? row.detail : qsTr("Loading…")
-                color: ValoraTheme.textMuted
-                font.pixelSize: ValoraTheme.typeClock
-                horizontalAlignment: Text.AlignRight
-                elide: Text.ElideRight
+                columns: row.stacked ? 1 : 2
+                rowSpacing: 4
+                Text {
+                    Layout.minimumWidth: 0
+                    Layout.fillWidth: true
+                    text: row.title
+                    color: ValoraTheme.textMuted
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeClock
+                    elide: Text.ElideRight
+                }
+                Text {
+                    id: valueLabel
+                    Layout.minimumWidth: 0
+                    Layout.fillWidth: row.stacked
+                    Layout.maximumWidth: row.stacked ? Number.POSITIVE_INFINITY : row.width * 0.53
+                    text: row.value
+                    textFormat: Text.PlainText
+                    color: ValoraTheme.text
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeBody
+                    font.weight: Font.Medium
+                    elide: Text.ElideRight
+                }
             }
         }
+        HoverHandler { id: valueHover }
+        ValoraHint { visible: valueLabel.truncated && valueHover.hovered; text: row.value }
     }
 }

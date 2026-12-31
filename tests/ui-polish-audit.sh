@@ -79,22 +79,22 @@ if rg -n 'source:[[:space:]]*root\.currentPageInfo\?\.source|property bool activ
   fail 'Settings reintroduced a stale static-page or active-property contract'
 fi
 
-# Settings Home has one keyboard-operable route per overview row. Its
-# shared cards must not crowd long machine names or animate in Gaming Mode.
+# The diagnostic shortcut uses the common keyboard-accessible action.
+# Home keeps hardware facts compact and noninteractive.
 for contract in \
   'width: ValoraTheme.settingsWidth(flick.width)' \
   'ValoraSettingsPageRegistry.pinnableSettings()' \
   'root.addPin(pinPicker.selection.key)' \
   'root.removePin(pin.modelData.key)' \
   'activeFocusOnTab: true' \
-  'border.width: row.activeFocus ? 1 : 0' \
-  'enabled: ValoraMotion.panelMotionEnabled && root.visible' \
-  'row.forceActiveFocus()' \
-  'row.triggered()' \
+  'objectName: "system-diagnostics"' \
+  'ValoraSettingsRouter.request("about", "diagnostics")' \
+  'tile.forceActiveFocus()' \
+  'tile.triggered()' \
   'event.key === Qt.Key_Space' \
   'event.key === Qt.Key_Return' \
   'event.key === Qt.Key_Enter' \
-  'row.width < 580' \
+  'columns: homeColumn.width >= 580 ? 3 : 1' \
   'Layout.minimumWidth: 0' \
   'showInnerRim: true'; do
   rg -Fq "$contract" "$settings_home" \
@@ -104,8 +104,10 @@ done
 # Stack the preview first, then collapse the shortcuts on very narrow screens.
 rg -Fq 'columns: homeColumn.width >= 580 ? 2 : 1' "$settings_home" \
   || fail 'Settings Home wallpaper preview lost its compact layout'
-rg -Fq 'source: root.wallpaperPreviewUrl' "$settings_home" \
+rg -Fq 'wallpaper: root.wallpaperPreviewUrl' "$settings_home" \
   || fail 'Settings Home lost the selected output wallpaper'
+rg -Fq 'ValoraPreviewFrame {' "$settings_home" \
+  || fail 'Settings Home bypasses the common preview frame and its low-power fallback'
 rg -Fq 'Modes.current(root.monitor)' "$settings_home" \
   || fail 'Settings Home lost its live display mode'
 rg -Fq 'id: setupGrid' "$settings_home" \
@@ -120,8 +122,10 @@ rg -Fq 'activeFocusOnTab: true' "$settings_home" \
   || fail 'Settings Home dashboard lost keyboard focus'
 [[ "$(rg -Fc 'SetupTile {' "$settings_home")" == 4 ]] \
   || fail 'Settings Home should expose four setup tiles alongside the wallpaper preview'
-[[ "$(rg -Fc 'OverviewRow {' "$settings_home")" == 1 ]] \
-  || fail 'Settings Home retained duplicated overview navigation rows'
+[[ "$(rg -Fc 'InfoRow {' "$settings_home")" == 3 ]] \
+  || fail 'Settings Home lost compact distribution, kernel and GPU facts'
+[[ "$(rg -Fc 'ValoraSettingsRouter.request("about", "diagnostics")' "$settings_home")" == 1 ]] \
+  || fail 'Settings Home duplicated its diagnostics destination'
 [[ "$(rg -Fc 'showInnerRim: true' "$settings_home")" == 3 ]] \
   || fail 'Settings Home modular and section surfaces lost glass material'
 for route in 'root.openPage("wallpapers")' 'root.openPage("themes")' 'root.openPage("displays")' 'root.openPage("scenes")' 'root.openPage("about")'; do
