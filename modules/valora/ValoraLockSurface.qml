@@ -55,6 +55,12 @@ Item {
     }
 
     onVisibleChanged: entered = visible
+    onMotionAllowedChanged: {
+        if (!motionAllowed && failureAnimation.running) {
+            failureAnimation.stop()
+            failureTranslate.x = 0
+        }
+    }
     ValoraTimeSource {
         id: timeSource
         running: root.visible
@@ -128,7 +134,7 @@ Item {
     }
 
     component Tile: Rectangle {
-        radius: 17
+        radius: ValoraTheme.radiusLarge
         color: ValoraTheme.surfaceRaised
         border.color: ValoraTheme.borderFaint
     }
@@ -139,27 +145,48 @@ Item {
         required property string symbol
         required property string value
         required property real level
+        property bool wide: false
+        readonly property real fraction: Math.min(1, Math.max(0, level / 100))
+        readonly property int inset: width < 150 ? 10 : 14
+        Layout.columnSpan: wide ? 2 : 1
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.preferredWidth: 1
-        Layout.preferredHeight: 1
+        Layout.preferredHeight: wide ? 0.6 : 1
         Rectangle {
-            anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 4 }
-            height: (parent.height - 8) * Math.max(0, Math.min(1, meter.level / 100))
-            radius: Math.min(13, height / 2)
-            color: ValoraTheme.accent
-            opacity: 0.21
-            Behavior on height { NumberAnimation { duration: ValoraMotion.shortDuration } }
+            anchors { bottom: parent.bottom; left: parent.left; margins: 4 }
+            width: Math.max(0, meter.width - 8) * (meter.wide ? meter.fraction : 1)
+            height: Math.max(0, meter.height - 8) * (meter.wide ? 1 : meter.fraction)
+            radius: Math.min(ValoraTheme.radius, height / 2, width / 2)
+            color: ValoraTheme.accentSoft
+            Behavior on height {
+                enabled: meter.visible && root.motionAllowed && !meter.wide
+                NumberAnimation { duration: ValoraMotion.standard; easing.type: ValoraMotion.easeStandard }
+            }
+            Behavior on width {
+                enabled: meter.visible && root.motionAllowed && meter.wide
+                NumberAnimation { duration: ValoraMotion.standard; easing.type: ValoraMotion.easeStandard }
+            }
         }
-        Row {
-            x: 14; y: 13; spacing: 7
+        RowLayout {
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: meter.inset }
+            spacing: 5
             ValoraIcon { text: meter.symbol; iconSize: 17; color: ValoraTheme.accent }
-            Caption { text: meter.title; color: ValoraTheme.textMuted }
+            Caption {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                text: meter.title
+                color: ValoraTheme.textMuted
+                font.pixelSize: meter.width < 150 ? ValoraTheme.typeClock : ValoraTheme.typeBody
+            }
         }
         Caption {
-            anchors { right: parent.right; bottom: parent.bottom; margins: 14 }
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: meter.inset }
+            horizontalAlignment: Text.AlignRight
             text: meter.value
             font.pixelSize: 24
+            minimumPixelSize: 15
+            fontSizeMode: Text.HorizontalFit
             font.weight: Font.DemiBold
         }
     }
@@ -198,7 +225,7 @@ Item {
 
         Loader {
             id: information
-            active: !root.compact
+            active: !root.compact && root.visible
             asynchronous: true
             opacity: stage.reveal * stage.reveal
             x: 22; y: 22
@@ -210,26 +237,46 @@ Item {
                 readonly property var stats: ValoraSystemInfo.lockStats
                 readonly property var weather: ValoraWeather.result
                 readonly property var hours: weather.hourly
-                readonly property int hour: hours?.time?.indexOf(new Date(root.now.getTime()
-                    + (weather.offset ?? 0) * 1000).toISOString().slice(0, 13) + ":00") ?? -1
+                readonly property int hour: ValoraWeather.hourIndex(ValoraWeather.cityTime(root.now))
+                readonly property bool showWeather: !!ValoraWeather.city && ValoraWeather.available
                 Component.onCompleted: ValoraSystemInfo.lockReaders++
                 Component.onDestruction: ValoraSystemInfo.lockReaders--
-                function icon(code) {
-                    if (code == null) return "cloud_off"
-                    if (code === 0) return "sunny"
-                    if (code <= 3) return "partly_cloudy_day"
-                    if (code <= 48) return "foggy"
-                    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "weather_snowy"
-                    return code >= 95 ? "thunderstorm" : "rainy"
+
+                // The lock cannot change location settings. Keep the space
+                // useful offline and never initiate a location request here.
+                ColumnLayout {
+                    visible: !left.showWeather
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 116
+                    spacing: 6
+                    RowLayout {
+                        spacing: 8
+                        ValoraIcon { text: "calendar_month"; color: ValoraTheme.accent; iconSize: 19 }
+                        Caption {
+                            Layout.fillWidth: true
+                            text: week.locale.standaloneMonthName(root.now.getMonth(), Locale.LongFormat)
+                            font.capitalization: Font.Capitalize
+                            font.pixelSize: ValoraTheme.typeTitle
+                            font.weight: Font.DemiBold
+                        }
+                        Caption { text: root.now.getFullYear(); color: ValoraTheme.textMuted }
+                    }
+                    ValoraWeekStrip {
+                        id: week
+                        Layout.fillWidth: true
+                        today: root.now
+                        todayIndex: (today.getDay() + 6) % 7
+                    }
                 }
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 135
+                    visible: left.showWeather
+                    Layout.preferredHeight: 116
                     spacing: 6
                     Column {
                         spacing: 5
-                        ValoraIcon { text: left.icon(left.hours?.weather_code?.[left.hour]); iconSize: 36; color: ValoraTheme.accent }
-                        Caption { text: ValoraWeather.temperature || "—"; font.pixelSize: 32; font.weight: Font.DemiBold }
+                        ValoraIcon { text: ValoraWeather.symbol(left.hours?.weather_code?.[left.hour]); iconSize: 36; color: ValoraTheme.accent }
+                        Caption { text: ValoraWeather.temperature || "—"; font.pixelSize: stage.sideWidth < 308 ? 24 : 30; font.weight: Font.DemiBold }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -245,7 +292,7 @@ Item {
                             Layout.alignment: Qt.AlignRight
                             spacing: 5
                             Repeater {
-                                model: left.hour < 0 ? 0 : (stage.width < 1100 ? 3 : 4)
+                                model: left.hour < 0 || !left.showWeather ? 0 : (stage.width < 1100 ? 3 : 4)
                                 delegate: Column {
                                     required property int index
                                     readonly property int slot: left.hour + (index + 1) * 3
@@ -253,7 +300,7 @@ Item {
                                     spacing: 6
                                     width: 43
                                     Caption { anchors.horizontalCenter: parent.horizontalCenter; font.pixelSize: 11; text: ValoraWeather.formatTemperature(left.hours?.temperature_2m?.[parent.slot]) }
-                                    ValoraIcon { anchors.horizontalCenter: parent.horizontalCenter; iconSize: 18; color: ValoraTheme.accent; text: left.icon(left.hours?.weather_code?.[parent.slot]) }
+                                    ValoraIcon { anchors.horizontalCenter: parent.horizontalCenter; iconSize: 18; color: ValoraTheme.accent; text: ValoraWeather.symbol(left.hours?.weather_code?.[parent.slot]) }
                                     Caption { anchors.horizontalCenter: parent.horizontalCenter; font.pixelSize: 10; color: ValoraTheme.textMuted; text: left.hours?.time?.[parent.slot]?.slice(-5) ?? "" }
                                 }
                             }
@@ -262,7 +309,9 @@ Item {
                             visible: left.hour < 0
                             Layout.alignment: Qt.AlignRight
                             color: ValoraTheme.textMuted
-                            text: ValoraWeather.city ? qsTr("Forecast unavailable") : qsTr("Choose a city")
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                            text: qsTr("Forecast unavailable")
                         }
                     }
                 }
@@ -272,15 +321,27 @@ Item {
                     columns: 2; columnSpacing: 10; rowSpacing: 10
                     Meter { title: qsTr("CPU"); symbol: "memory"; level: left.stats.cpu ?? 0; value: left.stats.cpu == null ? "—" : level + "%" }
                     Meter { title: qsTr("RAM"); symbol: "memory_alt"; level: left.stats.ram ?? 0; value: left.stats.memory == null ? "—" : left.stats.memory + " GiB" }
-                    Meter { title: qsTr("Temperature"); symbol: "thermostat"; level: left.stats.temp ?? 0; value: left.stats.temp == null ? "—" : level + "°" }
-                    Meter { title: qsTr("Disk"); symbol: "hard_drive"; level: left.stats.disk ?? 0; value: left.stats.disk == null ? "—" : level + "%" }
+                    Meter {
+                        visible: left.stats.temp != null
+                        title: qsTr("Temperature")
+                        symbol: "thermostat"
+                        level: left.stats.temp ?? 0
+                        value: level + "°"
+                    }
+                    Meter {
+                        wide: left.stats.temp == null
+                        title: qsTr("Disk")
+                        symbol: "hard_drive"
+                        level: left.stats.disk ?? 0
+                        value: left.stats.disk == null ? "—" : level + "%"
+                    }
                 }
             }
         }
 
         Loader {
             id: activity
-            active: !root.compact
+            active: !root.compact && root.visible
             asynchronous: true
             opacity: stage.reveal * stage.reveal
             width: stage.sideWidth
@@ -328,12 +389,26 @@ Item {
                 RowLayout {
                     spacing: 12
                     Tile {
-                        Layout.preferredWidth: 74; Layout.preferredHeight: 74
-                        ValoraIcon { anchors.centerIn: parent; text: "music_note"; iconSize: 28; color: ValoraTheme.accent }
+                        Layout.preferredWidth: ValoraMedia.available && stage.sideWidth >= 310 ? 72 : 48
+                        Layout.preferredHeight: Layout.preferredWidth
+                        ValoraIcon {
+                            anchors.centerIn: parent
+                            text: "music_note"
+                            iconSize: 24
+                            color: ValoraMedia.available ? ValoraTheme.accent : ValoraTheme.textMuted
+                        }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
-                        Caption { Layout.fillWidth: true; text: ValoraMedia.title || qsTr("Nothing playing"); font.weight: Font.DemiBold }
+                        Caption {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            text: ValoraMedia.title || qsTr("Nothing playing")
+                            font.weight: ValoraMedia.available ? Font.DemiBold : Font.Normal
+                            color: ValoraMedia.available ? ValoraTheme.text : ValoraTheme.textMuted
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 2
+                        }
                         ValoraPlaybackControls {
                             visible: ValoraMedia.available
                             buttonSize: 34
@@ -384,7 +459,7 @@ Item {
                     flutter: arrival.running
                     Timer {
                         id: arrival
-                        running: root.entered && root.motionAllowed && avatar.status !== Image.Ready
+                        running: root.entered && root.motionAllowed && avatar.visible && avatar.status !== Image.Ready
                         interval: 3800
                     }
                 }

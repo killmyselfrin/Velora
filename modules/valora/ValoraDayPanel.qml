@@ -67,7 +67,7 @@ Scope {
                 readonly property var dataSet: ValoraWeather.result
                 readonly property var daily: dataSet.daily
                 readonly property var hours: dataSet.hourly
-                readonly property date cityTime: new Date(now.getTime() + (dataSet.offset ?? 0) * 1000)
+                readonly property date cityTime: ValoraWeather.cityTime(now)
                 readonly property string cityDate: cityTime.toISOString().slice(0, 10)
                 readonly property int first: daily?.time.indexOf(cityDate) ?? -1
                 property int selected: 0
@@ -85,14 +85,6 @@ Scope {
                 function minutes(s) { return Number(s.slice(0, 2)) * 60 + Number(s.slice(-2)) }
                 function shift(n) { month = new Date(month.getFullYear(), month.getMonth() + n, 1) }
                 function resetDate() { month = Qt.binding(() => board.now); selected = 0 }
-                function symbol(code) {
-                    if (code == null) return "cloud_off"
-                    if (code === 0) return "sunny"
-                    if (code <= 3) return "cloud"
-                    if (code <= 48) return "foggy"
-                    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "ac_unit"
-                    return code >= 95 ? "thunderstorm" : "rainy"
-                }
                 function metric(value, suffix) { return Number.isFinite(value) ? Math.round(value) + suffix : "—" }
                 function settings() { root.dismiss(); ValoraSettingsRouter.request("weather", "") }
 
@@ -259,7 +251,7 @@ Scope {
                                 color: at === board.hour ? ValoraTheme.accent : ValoraTheme.surfaceRaised
                                 readonly property color ink: at === board.hour ? ValoraTheme.background : ValoraTheme.text
                                 Label { y: 7; width: parent.width; text: board.hours?.time?.[slot.at]?.slice(-5) ?? ""; font.pixelSize: 11; color: slot.ink }
-                                ValoraIcon { anchors.centerIn: parent; text: board.symbol(board.hours?.weather_code?.[slot.at]); color: slot.ink; iconSize: 20 }
+                                ValoraIcon { anchors.centerIn: parent; text: ValoraWeather.symbol(board.hours?.weather_code?.[slot.at]); color: slot.ink; iconSize: 20 }
                                 Label { y: 53; width: parent.width; text: ValoraWeather.formatTemperature(board.hours?.temperature_2m?.[slot.at]); font.pixelSize: 11; color: slot.ink }
                             }
                         }
@@ -318,7 +310,7 @@ Scope {
                                     border.color: ValoraTheme.accent
                                     onTriggered: board.selected = index
                                     Label { width: parent.width; y: 7; text: board.locale.toString(new Date(dayButton.title + "T12:00:00"), "ddd") }
-                                    ValoraIcon { anchors.centerIn: parent; text: board.symbol(board.daily.weather_code[dayButton.at]); color: ValoraTheme.accent; iconSize: 20 }
+                                    ValoraIcon { anchors.centerIn: parent; text: ValoraWeather.symbol(board.daily.weather_code[dayButton.at]); color: ValoraTheme.accent; iconSize: 20 }
                                     Label { width: parent.width; y: 54; font.pixelSize: 11; text: ValoraWeather.formatTemperature(board.daily.temperature_2m_max[dayButton.at]) }
                                 }
                             }

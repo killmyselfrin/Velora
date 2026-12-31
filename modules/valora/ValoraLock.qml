@@ -35,7 +35,8 @@ Scope {
 
         WlSessionLockSurface {
             id: lockWindow
-            color: "transparent"
+            // Keep the first frame opaque even before the wallpaper and theme load.
+            color: Qt.alpha(ValoraTheme.background, 1)
 
             ValoraLockSurface {
                 anchors.fill: parent

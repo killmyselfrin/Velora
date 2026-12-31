@@ -15,6 +15,22 @@ Singleton {
         if (!available) return ""
         return formatTemperature(result.celsius)
     }
+    function cityTime(now: date): date {
+        return new Date(now.getTime() + (result.offset ?? 0) * 1000)
+    }
+    function hourIndex(localTime: date): int {
+        const key = localTime.toISOString().slice(0, 13) + ":00"
+        return result.hourly?.time?.indexOf(key) ?? -1
+    }
+    function symbol(code): string {
+        if (!Number.isFinite(code)) return "cloud_off"
+        if (code === 0) return "sunny"
+        if (code <= 2) return "partly_cloudy_day"
+        if (code === 3) return "cloud"
+        if (code <= 48) return "foggy"
+        if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "weather_snowy"
+        return code >= 95 ? "thunderstorm" : "rainy"
+    }
     function formatTemperature(t): string {
         if (!Number.isFinite(t)) return "—"
         if (ValoraConfig.weatherUnit === "fahrenheit") return Math.round(t * 1.8 + 32) + " °F"
