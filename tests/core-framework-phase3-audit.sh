@@ -99,7 +99,8 @@ for registration in \
   '^ValoraSettingsPreferences .*ValoraSettingsPreferences.qml$' '^ValoraSettingsLanguage .*ValoraSettingsLanguage.qml$'; do
   rg -q "$registration" "$root_qmldir" || fail "missing native framework registration: $registration"
 done
-rg -q 'ValoraSurface[[:space:]]*\{' "$launcher" || fail 'active Launcher is not consuming Valora common widgets'
+rg -q 'ValoraPanelChrome[[:space:]]*\{' "$launcher" || fail 'Launcher lost the shared panel frame'
+rg -q '^ValoraSurface[[:space:]]*\{' modules/valora/ValoraPanelChrome.qml || fail 'shared panel frame bypasses ValoraSurface'
 
 if rg -n 'displaySettings(Open)?|externalSurface|quickshell:valora-display-settings' \
     "$surface_registry" "$state" modules/valora/Valora{SettingsPageRegistry,SettingsRouter,SurfaceRouter}.qml panelFamilies/ValoraFamily.qml \

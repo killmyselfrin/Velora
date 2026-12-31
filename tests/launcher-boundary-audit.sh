@@ -72,14 +72,17 @@ done
 for contract in \
   'required property string currentMode' \
   'signal modeRequested\(string prefix\)' \
-  'root\.currentMode === "app"' \
-  'root\.currentMode === "action"' \
-  'root\.currentMode === "command"' \
-  'root\.currentMode === "calculator"' \
-  'root\.currentMode === "clipboard"'; do
+  'required property var modes' \
+  'model: root\.modes' \
+  'root\.currentMode === modelData\.id' \
+  'Keys\.onLeftPressed' 'Keys\.onRightPressed'; do
   grep -Eq "$contract" "$mode_bar" \
     || fail "Launcher ModeBar lost contract: $contract"
 done
+for id in app action command calculator clipboard; do
+  grep -Fq "id: \"$id\", prefix:" "$search" || fail "missing Launcher mode: $id"
+done
+grep -Fq 'modes: ValoraSearch.modes' "$launcher" || fail 'Launcher lost the shared mode catalog'
 
 # Idle pins and filtered matches use the same presentation and selection.
 if grep -Eq 'ValoraLauncherIdleContent|idleViewport|executePinned' "$launcher"; then
@@ -89,7 +92,7 @@ for contract in \
   'function browseResults(limit: int)' \
   'for (const group of [root.pinnedApps, root.applications])' \
   'root.applicationResult(app)' 'root.applicationResult(match.candidate.entry)' \
-  'root.navigationResults("")' 'readonly property bool clipboardMode:' \
+  'root.navigationResults("", entries)' 'root.navigationResults(needle, apps)' 'readonly property bool clipboardMode:' \
   'readonly property string mode:' 'readonly property string body:'; do
   grep -Fq "$contract" "$search" || fail "Launcher search lost contract: $contract"
 done

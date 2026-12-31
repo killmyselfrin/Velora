@@ -7,38 +7,49 @@ ValoraSurface {
     id: root
 
     required property string currentMode
+    required property var modes
     signal modeRequested(string prefix)
 
+    function choose(index: int, focusTab: bool): void {
+        if (!tabs.count) return
+        const next = (index + tabs.count) % tabs.count
+        root.modeRequested(root.modes[next].prefix)
+        if (focusTab) tabs.itemAt(next)?.forceActiveFocus(Qt.TabFocusReason)
+    }
+
     implicitHeight: 40
-    idleColor: ValoraTheme.surface
-    idleBorderColor: ValoraTheme.borderFaint
+    idleColor: ValoraTheme.surfaceSubtle
+    idleBorderColor: "transparent"
     showSheen: false
     showInnerRim: false
     surfaceRadius: ValoraTheme.radiusLarge
 
     Accessible.role: Accessible.PageTabList
 
-    ValoraSelectionHighlight { strip: modes }
+    ValoraSelectionHighlight { strip: tabStrip }
 
     RowLayout {
-        id: modes
+        id: tabStrip
         anchors.fill: parent
         anchors.margins: 3
         spacing: 2
-        ModeChip { label: qsTr("Apps"); icon: "apps"; prefix: ""; selected: root.currentMode === "app" }
-        ModeChip { label: qsTr("Actions"); icon: "bolt"; prefix: "/"; selected: root.currentMode === "action" }
-        ModeChip { label: qsTr("Commands"); icon: "terminal"; prefix: ">"; selected: root.currentMode === "command" }
-        ModeChip { label: qsTr("Calculator"); icon: "calculate"; prefix: "="; selected: root.currentMode === "calculator" }
-        ModeChip { label: qsTr("Clipboard"); icon: "content_paste"; prefix: ":"; selected: root.currentMode === "clipboard" }
+        Repeater {
+            id: tabs
+            model: root.modes
+            delegate: ModeChip {}
+        }
     }
 
     component ModeChip: ValoraSurface {
         id: chip
 
-        required property string label
-        required property string icon
-        required property string prefix
-        property bool selected: false
+        required property int index
+        required property var modelData
+        readonly property string label: modelData.label
+        readonly property string icon: modelData.icon
+        readonly property string prefix: modelData.prefix
+        readonly property bool selected: root.currentMode === modelData.id
+        readonly property string shortcut: "Ctrl+" + (index + 1)
         readonly property bool compact: root.width < 530
 
         Layout.fillHeight: true
@@ -54,16 +65,17 @@ ValoraSurface {
         transparentIdle: true
         showSheen: false
         showInnerRim: false
-        activeFocusOnTab: true
+        activeFocusOnTab: selected
         activeBorderColor: activeFocus ? ValoraTheme.accent : "transparent"
         hoverBorderColor: activeFocus ? ValoraTheme.accent : ValoraTheme.borderStrong
         Accessible.role: Accessible.PageTab
         Accessible.name: label
+        Accessible.description: shortcut
         Accessible.selected: selected
         Accessible.onPressAction: root.modeRequested(chip.prefix)
         ValoraHint {
-            visible: chip.visible && chip.hovered && (!caption.visible || chip.prefix.length > 0)
-            text: chip.label + (chip.prefix ? "  " + chip.prefix : "")
+            visible: chip.visible && chip.hovered
+            text: chip.label + " · " + chip.shortcut + (chip.prefix ? "  " + chip.prefix : "")
         }
 
         Row {
@@ -98,6 +110,8 @@ ValoraSurface {
             onClicked: root.modeRequested(chip.prefix)
         }
 
+        Keys.onLeftPressed: root.choose(index - 1, true)
+        Keys.onRightPressed: root.choose(index + 1, true)
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
                 if (!event.isAutoRepeat) root.modeRequested(chip.prefix)

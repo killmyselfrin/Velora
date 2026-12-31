@@ -76,6 +76,22 @@ Window {
                 search.query = "alpha"
                 search.results[0].execute()
                 check(DesktopEntries.launched === "alpha", "typed result changed the wrong application")
+                for (const id of ["valora-settings", "valora-settings.desktop"]) {
+                    const entry = { id, name: "Valora Settings" }
+                    DesktopEntries.applications = {values: [entry, ...DesktopEntries.apps]}
+                    const idle = search.browseResults(10).filter(item => item.surface === "settings")
+                    check(idle.length === 1 && idle[0].id === id && !idle[0].execute,
+                          "installed settings shortcut duplicated the native route")
+                    search.query = "valora"
+                    check(search.results.filter(item => item.surface === "settings").length === 1,
+                          "typed query duplicated settings")
+                }
+                DesktopEntries.applications = {values: DesktopEntries.apps}
+                for (const [index, prefix] of ["", "/", ">", "=", ":"].entries()) {
+                    search.query = prefix + "Hello"
+                    check(search.modeIndex === index && search.body === "Hello" && search.modes[index].prefix === prefix,
+                          "prefix and visible mode order disagree")
+                }
                 search.query = " /settings"
                 check(search.mode === "action" && search.results[0].surface === "settings", "quick settings stole exact target")
                 search.query = "/настройки"

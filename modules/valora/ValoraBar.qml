@@ -423,6 +423,42 @@ Scope {
                         opacity: 0.85
                     }
 
+                    // This strip is reserved by the launcher handoff. Only the
+                    // owning output follows its mode. Keep the clock and the
+                    // recording and privacy indicators in their normal slots.
+                    Loader {
+                        active: centerIsland.launcherExtension > 0 && barWindow.liveContent
+                        anchors.bottom: parent.bottom
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: Math.max(0, Math.min(164, parent.width - 26))
+                        height: centerIsland.launcherExtension
+                        sourceComponent: Item {
+                            readonly property real step: width / ValoraSearch.modes.length
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width
+                                height: 2
+                                radius: 1
+                                color: ValoraTheme.border
+                            }
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                x: parent.step * ValoraSearch.modeIndex
+                                width: parent.step
+                                height: 3
+                                radius: 2
+                                color: ValoraTheme.accent
+                                Behavior on x {
+                                    enabled: barWindow.surfaceMotionAllowed
+                                    NumberAnimation {
+                                        duration: ValoraMotion.panelEnterDuration
+                                        easing.type: ValoraMotion.easeEmphasized
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     RowLayout {
                         id: centerRow
                         anchors {

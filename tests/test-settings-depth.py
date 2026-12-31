@@ -36,8 +36,6 @@ with tempfile.TemporaryDirectory() as tmp:
     extend(folder / "ValoraTheme.qml", "property int radiusHero: 12")
     extend(folder / "ValoraMotion.qml", """
         property int relaxed: 90
-        property int panelExitDuration: 55
-        property int easeExit: Easing.InCubic
         property bool conserving: false
     """)
     extend(module / "config/ValoraConfig.qml", """

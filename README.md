@@ -253,7 +253,7 @@ The left sidebar and its managed Super+A binding have been retired. The shell le
 
 Use **Settings → Wallpapers** to select a persistent picker layout. Under **Transitions**, hover a card to preview it or select one to switch from random to fixed mode. Duration zero disables desktop transitions. Strength controls distortion in Silk wave, Lens and Glass blinds, and the scale of Zoom. Videos use a fade. Qt Quick's software renderer substitutes a zoom fade for the three shader effects. The compiled shader is shipped with its source in `modules/valora/shaders`.
 
-Launcher search supports app names, `/` for actions, `>` for commands, `=` for calculations and `:` for clipboard history.
+**Super + R** opens search. Use **Ctrl + 1** through **Ctrl + 5** to switch between apps, actions, commands, calculator and clipboard history without retyping your query. You can also start with `/`, `>`, `=` or `:` for the last four modes. With focus on a tab, use **←** and **→** to change modes.
 
 ## Appearance and configuration
 

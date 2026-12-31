@@ -192,6 +192,13 @@ Scope {
             Keys.onEscapePressed: root.close()
             Keys.onUpPressed: navigate(-1)
             Keys.onDownPressed: navigate(1)
+            Keys.onPressed: event => {
+                if (event.modifiers !== Qt.ControlModifier) return
+                const index = event.key - Qt.Key_1
+                if (index < 0 || index >= modeBar.modes.length) return
+                if (!event.isAutoRepeat) modeBar.choose(index, false)
+                event.accepted = true
+            }
             function navigate(delta: int): void {
                 searchBar.focusSearch()
                 selection.move(delta)
@@ -246,6 +253,7 @@ Scope {
                     id: modeBar
 
                     Layout.fillWidth: true
+                    modes: ValoraSearch.modes
                     currentMode: ValoraSearch.mode
                     onModeRequested: prefix => root.setMode(prefix)
                 }
