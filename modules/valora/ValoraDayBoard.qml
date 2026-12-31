@@ -49,14 +49,7 @@ Flickable {
     readonly property int columnHeight: 306
     readonly property int bodyTop: inset + (condensed ? 52 : 0)
     readonly property int bodyEnd: bodyTop + (stacked && ready ? columnHeight * 2 + gutter : columnHeight)
-    readonly property int hourCount: hours?.time?.length ?? 0
-    readonly property bool showHours: ready && hour >= 0 && hour < hourCount
-    // Align the window to the selected hour. Do not lose that slot when
-    // the provider returns a short final day or the date changes.
-    readonly property int hoursBefore: showHours ? Math.floor(hour / 3) : 0
-    readonly property int hoursAfter: showHours ? Math.floor((hourCount - 1 - hour) / 3) : 0
-    readonly property int hourSlots: showHours ? Math.min(outlook.width < 345 ? 5 : 7, hoursBefore + hoursAfter + 1) : 0
-    readonly property int startHour: hour - 3 * Math.min(hoursBefore, Math.max(1, hourSlots - 1 - hoursAfter))
+    readonly property bool showHours: forecast.hourSlots > 0
     implicitWidth: ready ? 1048 : 736
     implicitHeight: bodyEnd + inset + (condensed && (showHours || !ready) ? 76 : 0)
     contentHeight: implicitHeight
@@ -347,37 +340,10 @@ Flickable {
             onTriggered: board.settingsRequested()
             onActiveFocusChanged: board.reveal(this)
         }
-        Row {
-            spacing: 4
-            Repeater {
-                model: board.hourSlots
-                Rectangle {
-                    id: slot
-                    required property int index
-                    readonly property int at: board.startHour + index * 3
-                    readonly property bool current: at === board.hour
-                    readonly property color ink: current ? ValoraTheme.accentInk : ValoraTheme.text
-                    width: (outlook.width + 4) / Math.max(1, board.hourSlots) - 4
-                    height: outlook.height
-                    radius: ValoraTheme.radiusSmall
-                    color: current ? ValoraTheme.accent : ValoraTheme.surfaceRaised
-                    Label {
-                        y: 6; width: parent.width; color: slot.ink
-                        font.pixelSize: ValoraTheme.typeLabel
-                        text: board.hours?.time?.[slot.at]?.slice(-5) ?? ""
-                    }
-                    ValoraIcon {
-                        anchors.centerIn: parent
-                        color: slot.ink; iconSize: 18
-                        text: ValoraWeather.symbol(board.hours?.weather_code?.[slot.at])
-                    }
-                    Label {
-                        y: 47; width: parent.width; color: slot.ink
-                        font.pixelSize: ValoraTheme.typeLabel
-                        text: ValoraWeather.formatTemperature(board.hours?.temperature_2m?.[slot.at])
-                    }
-                }
-            }
+        ValoraForecastStrip {
+            id: forecast
+            width: parent.width
+            hour: board.hour
         }
     }
 

@@ -19,6 +19,21 @@ Window {
     visible: true
     height: 640
     width: 1100
+    ValoraForecastStrip {
+        id: lock
+        width: 184
+        futureOnly: true
+        hour: board.hour
+    }
+    function findStrip(item) {
+        if (item instanceof ValoraForecastStrip) return item
+        for (const child of item.children) {
+            const found = findStrip(child)
+            if (found) return found
+        }
+        return null
+    }
+    readonly property var outlook: findStrip(board.contentItem)
     ValoraWeekStrip {
         id: strip
         width: 265
@@ -78,8 +93,10 @@ Window {
                 win.check(ValoraWeather.currentIcon === "weather_snowy" && board.ready &&
                     board.condensed && board.implicitHeight <= 460 && board.hour === 23,
                     "small display or offset")
+                win.check(lock.hourSlots === 4 && lock.startHour === 26, "future hours")
                 board.selectDay(4)
-                win.check(board.hour === 119 && board.startHour === 101 && board.hourSlots === 7,
+                win.check(lock.hourSlots === 0, "lock shows yesterday instead of missing data")
+                win.check(board.hour === 119 && win.outlook.startHour === 101 && win.outlook.hourSlots === 7,
                     "last evening drops selected hour")
                 board.width = 1048
                 break
@@ -92,7 +109,7 @@ Window {
                 break
             case 4:
                 win.check(board.stacked && board.interactive && board.selected === 0 &&
-                    board.hourSlots === 5 && board.startHour + 12 === board.hour, "stacked forecast")
+                    win.outlook.hourSlots === 5 && win.outlook.startHour + 12 === board.hour, "stacked forecast")
                 board.selectDay(1)
                 win.check(!board.showHours && board.hour === -1, "partial forecast invented a missing hour")
                 break
@@ -119,7 +136,7 @@ Window {
 def run(folder):
     components = runpy.run_path(str(ROOT / "tests/test-control-radios.py"))
     components["prepare"](folder)
-    for name in ("ValoraDayBoard.qml", "ValoraWeekStrip.qml"):
+    for name in ("ValoraDayBoard.qml", "ValoraWeekStrip.qml", "ValoraForecastStrip.qml"):
         shutil.copy(QML / name, folder)
     (folder / "ValoraTimeSource.qml").write_text("""
 import QtQuick

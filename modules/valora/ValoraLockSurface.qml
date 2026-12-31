@@ -194,11 +194,16 @@ Item {
     Item {
         id: stage
         anchors.centerIn: parent
-        width: Math.min(root.width - 36, root.compact ? 410 : 1216)
+        readonly property real fullWidth: Math.min(root.width - 36, root.compact ? 410 : 1216)
+        width: root.compact ? fullWidth : (sideWidth + 36) * (1 - reveal) + fullWidth * reveal
+        // Restrict only the expanding frames. The lateral panels keep their
+        // final geometry and can never paint beyond the credential backdrop.
+        clip: !root.compact && width < fullWidth
         height: root.compact ? Math.max(168, Math.min(root.minimal ? 298 : 460, root.height - 112)) : Math.min(520, root.height - 132)
         // Lay out the credential column once. Reveal the two slower panels
         // together without moving the field or changing its focus.
-        readonly property real sideWidth: (stage.width - 100) / 3
+        readonly property real sideWidth: (fullWidth - 100) / 3
+        readonly property real sideInset: 22 + (width - fullWidth) / 2
         property real reveal: !root.compact && information.status === Loader.Ready
             && activity.status === Loader.Ready ? 1 : 0
         Behavior on reveal {
@@ -207,9 +212,7 @@ Item {
         }
 
         Rectangle {
-            anchors.centerIn: parent
-            width: root.compact ? stage.width : (credentials.width + 36) * (1 - stage.reveal) + stage.width * stage.reveal
-            height: stage.height
+            anchors.fill: parent
             radius: 28
             color: Qt.alpha(ValoraTheme.surfaceDeep, root.cinema ? 0.75 : 0.94)
             border.color: ValoraTheme.borderStrong
@@ -228,7 +231,7 @@ Item {
             active: !root.compact && root.visible
             asynchronous: true
             opacity: stage.reveal * stage.reveal
-            x: 22; y: 22
+            x: stage.sideInset; y: 22
             width: stage.sideWidth
             height: stage.height - 44
             sourceComponent: ColumnLayout {
@@ -236,7 +239,6 @@ Item {
                 spacing: 14
                 readonly property var stats: ValoraSystemInfo.lockStats
                 readonly property var weather: ValoraWeather.result
-                readonly property var hours: weather.hourly
                 readonly property int hour: ValoraWeather.hourIndex(ValoraWeather.cityTime(root.now))
                 readonly property bool showWeather: !!ValoraWeather.city && ValoraWeather.available
                 Component.onCompleted: ValoraSystemInfo.lockReaders++
@@ -288,25 +290,15 @@ Item {
                             font.weight: Font.DemiBold
                             font.pixelSize: 16
                         }
-                        Row {
-                            Layout.alignment: Qt.AlignRight
-                            spacing: 5
-                            Repeater {
-                                model: left.hour < 0 || !left.showWeather ? 0 : (stage.width < 1100 ? 3 : 4)
-                                delegate: Column {
-                                    required property int index
-                                    readonly property int slot: left.hour + (index + 1) * 3
-                                    visible: !!left.hours?.time?.[slot]
-                                    spacing: 6
-                                    width: 43
-                                    Caption { anchors.horizontalCenter: parent.horizontalCenter; font.pixelSize: 11; text: ValoraWeather.formatTemperature(left.hours?.temperature_2m?.[parent.slot]) }
-                                    ValoraIcon { anchors.horizontalCenter: parent.horizontalCenter; iconSize: 18; color: ValoraTheme.accent; text: ValoraWeather.symbol(left.hours?.weather_code?.[parent.slot]) }
-                                    Caption { anchors.horizontalCenter: parent.horizontalCenter; font.pixelSize: 10; color: ValoraTheme.textMuted; text: left.hours?.time?.[parent.slot]?.slice(-5) ?? "" }
-                                }
-                            }
+                        ValoraForecastStrip {
+                            id: forecast
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            hour: left.showWeather ? left.hour : -1
+                            futureOnly: true
                         }
                         Caption {
-                            visible: left.hour < 0
+                            visible: !forecast.hourSlots
                             Layout.alignment: Qt.AlignRight
                             color: ValoraTheme.textMuted
                             Layout.fillWidth: true
@@ -346,7 +338,7 @@ Item {
             opacity: stage.reveal * stage.reveal
             width: stage.sideWidth
             height: stage.height - 44
-            x: stage.width - width - 22; y: 22
+            x: stage.width - width - stage.sideInset; y: 22
             sourceComponent: ColumnLayout {
                 spacing: 12
                 Tile {

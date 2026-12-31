@@ -8,23 +8,31 @@ import qs.modules.valora.config
 
 // Load a single preview. A trip to Profile must not construct notification,
 // weather or clock bindings (or start any of their background work).
-Loader {
+Item {
     id: root
 
     property string sectionKey: ""
     property string wallpaperPreviewUrl: ""
     signal editRequested(string key, var value)
 
-    sourceComponent: {
-        switch (sectionKey) {
-        case "profile": return identity
-        case "notifications": return message
-        case "lockscreen": return lock
-        case "weather": return forecast
-        case "wellbeing": return screenTime
-        case "hyprland": return edges
-        case "launcher": return search
-        default: return null
+    // Loader retains the old item's size after its source is cleared.
+    // Collapse the preview when a live setting removes its last row.
+    implicitHeight: preview.item?.implicitHeight ?? 0
+
+    Loader {
+        id: preview
+        width: parent.width
+        sourceComponent: {
+            switch (root.sectionKey) {
+            case "profile": return identity
+            case "notifications": return message
+            case "lockscreen": return lock
+            case "weather": return ValoraWeather.city ? forecast : null
+            case "wellbeing": return screenTime
+            case "hyprland": return edges
+            case "launcher": return search
+            default: return null
+            }
         }
     }
 
@@ -75,18 +83,29 @@ Loader {
     Component {
         id: forecast
 
-        ValoraSettingsSummary {
-            title: !ValoraConfig.weatherEnabled ? qsTr("Weather is off")
-                : !ValoraWeather.city ? qsTr("Enter a city")
-                : ValoraWeather.available ? ValoraWeather.result.city + "   " + ValoraWeather.temperature
-                : ValoraWeather.loading ? qsTr("Loading…") : qsTr("Check the city name and connection")
-            detail: "Open-Meteo" + (ValoraWeather.city ? "  ·  " + ValoraConfig.weatherMinutes + " " + qsTr("min") : "")
-            icon: !ValoraConfig.weatherEnabled ? "cloud_off" : "partly_cloudy_day"
-            actions: ValoraActionButton {
-                label: qsTr("Refresh")
-                icon: "refresh"
-                enabled: ValoraWeather.city !== "" && !ValoraWeather.loading
-                onTriggered: ValoraWeather.refresh()
+        Column {
+            spacing: ValoraTheme.spacingSmall
+            ValoraSettingsSummary {
+                width: parent.width
+                title: ValoraWeather.available ? ValoraWeather.result.city + "   " + ValoraWeather.temperature
+                    : ValoraWeather.loading ? qsTr("Loading…") : qsTr("Check the city name and connection")
+                detail: "Open-Meteo  ·  " + ValoraConfig.weatherMinutes + " " + qsTr("min")
+                icon: ValoraWeather.currentIcon
+                actions: ValoraActionButton {
+                    label: qsTr("Refresh")
+                    icon: "refresh"
+                    enabled: !ValoraWeather.loading
+                    onTriggered: ValoraWeather.refresh()
+                }
+            }
+            ValoraTimeSource {
+                id: weatherClock
+                running: ValoraWeather.available && forecastHours.visible
+            }
+            ValoraForecastStrip {
+                id: forecastHours
+                width: parent.width
+                hour: ValoraWeather.available ? ValoraWeather.hourIndex(ValoraWeather.cityTime(weatherClock.now)) : -1
             }
         }
     }

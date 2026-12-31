@@ -87,6 +87,8 @@ Window {
             for (const section of registry.sectionOrder) {
                 for (const entry of registry.sectionEntries(section)) {
                     win.check(!keys.has(entry.key), "two owners for " + entry.key)
+                    const result = index.find(item => item.section === section && item.key === entry.key)
+                    win.check(entry.icon && entry.icon === result?.icon, "inconsistent control icon " + entry.key)
                     keys.add(entry.key)
                     win.check(seen.has(section + ":" + entry.key), "missing control " + entry.key)
                 }
@@ -94,6 +96,7 @@ Window {
 
             const pins = registry.pinnableSettings()
             win.check(new Set(pins.map(item => item.key)).size === pins.length, "duplicate pin")
+            win.check(pins.every(pin => pin.icon && pin.icon === pin.entry.icon), "inconsistent pin icons")
             win.check(pins.some(item => item.key === "contextIslandEnabled"), "island pin")
             win.check(pins.some(item => item.key === "dockAutoHide"), "dock pin")
             win.check(!pins.some(item => item.entry.type === "text" || item.key === "networkCommand"), "pinned command")
