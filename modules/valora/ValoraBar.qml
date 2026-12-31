@@ -66,7 +66,8 @@ Scope {
             readonly property bool canDockLauncher: Placement.launcherCanDock(ValoraConfig.barVertical,
                 ValoraConfig.barBottom, surfaceStyle, ValoraConfig.barStylePreset,
                 ValoraConfig.barShowBackground, root.activeLayout.center)
-            readonly property bool launcherDockActive: canDockLauncher && ValoraState.launcherOpen
+            readonly property bool launcherDockActive: canDockLauncher
+                && (ValoraState.launcherOpen || ValoraState.launcherReveal > 0)
                 && barWindow.screen?.name === root.focusedScreen?.name && !effectiveFullscreen
             readonly property string surfaceStyle: ValoraConfig.barSurfaceStyle
             readonly property string groupStyle: ValoraConfig.barGroupStyle
@@ -377,13 +378,10 @@ Scope {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.verticalCenterOffset: launcherExtension / 2
-                    property real launcherExtension: barWindow.launcherDockActive ? barWindow.dockGeometry.launcherStretch : 0
+                    readonly property real launcherExtension: barWindow.launcherDockActive
+                        ? barWindow.dockGeometry.launcherStretch * ValoraState.launcherReveal : 0
                     readonly property bool ownsBackdrop: barWindow.zoneBackgroundVisible || launcherExtension > 0
 
-                    Behavior on launcherExtension {
-                        enabled: barWindow.surfaceMotionAllowed
-                        NumberAnimation { duration: ValoraMotion.standard; easing.type: ValoraMotion.easeStandard }
-                    }
                     width: visible
                         ? Math.min(barWindow.centerWidthLimit, Math.max(0, centerRow.implicitWidth + barWindow.effectivePadding * 2))
                         : 0

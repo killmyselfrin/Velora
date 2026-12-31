@@ -67,7 +67,9 @@ ValoraSurface {
         transparentIdle: true
         showSheen: false
         showInnerRim: false
-        activeFocusOnTab: selected
+        // Qt will not remove a focused item from the tab chain. Leave it
+        // reachable until focus has moved to the newly selected mode.
+        activeFocusOnTab: selected || activeFocus
         activeBorderColor: activeFocus ? ValoraTheme.accent : "transparent"
         hoverBorderColor: activeFocus ? ValoraTheme.accent : ValoraTheme.borderStrong
         Accessible.role: Accessible.PageTab

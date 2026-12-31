@@ -30,6 +30,15 @@ Window {
     }
 
     LauncherModel { id: search }
+    ValoraLauncherModeBar {
+        id: modes
+        width: 380
+        height: implicitHeight
+        anchors.bottom: parent.bottom
+        modes: search.modes
+        currentIndex: search.modeIndex
+        onModeRequested: prefix => search.query = prefix
+    }
 
     Timer {
         repeat: true
@@ -37,6 +46,9 @@ Window {
         interval: 60
         property int step: 0
         property Item firstRow
+        readonly property Item modeIndicator: modes.children.find(c => c instanceof ValoraSelectionHighlight) ?? null
+        property real initialX
+        property int firstFrameWaits: 0
 
         function apps(size, prefix) {
             return Array.from({ length: size }, (_, i) => ({
@@ -198,16 +210,34 @@ Window {
                 check(mark().visible && mark().y === rowAt(0).y, "marker not on the first row")
                 viewport.selectedIndex = 1
                 check(mark().y === rowAt(1).y, "disabled motion delayed selection")
+                modes.choose(0, false)
+                initialX = modeIndicator.x
                 ValoraMotion.panelMotionEnabled = true
                 ValoraMotion.panelEnterDuration = 440
+                modes.choose(2, true)
                 viewport.selectedIndex = 2
                 break
             case 7:
+                check(modes.currentIndex === 2 && modeIndicator.selected.activeFocus && search.query === ">",
+                      "mode selection and focus must not wait for the highlight")
+                // The first timer tick can precede the render animation tick.
+                // Keep requiring a real intermediate frame in both views.
+                if ((modeIndicator.x === initialX || mark().y === rowAt(1).y) && firstFrameWaits++ < 4) {
+                    step = 7
+                    return
+                }
+                check(modeIndicator.x > initialX && modeIndicator.x < modeIndicator.destination.x,
+                      "selected tab vanished between the old and new index")
                 check(mark().y > rowAt(1).y && mark().y < rowAt(2).y, "indicator did not move between rows")
                 viewport.selectedIndex = 0
                 check(rowAt(0).selected && !rowAt(2).selected, "focus waited for animation")
                 ValoraMotion.panelMotionEnabled = false
                 check(mark().y === rowAt(0).y, "reduced motion did not snap to the current row")
+                modes.choose(-1, true)
+                check(search.mode === "clipboard" && modeIndicator.selected.activeFocus
+                    && modeIndicator.x === Math.round(modeIndicator.destination.x), "compact tabs did not wrap")
+                modes.choose(5, true)
+                check(search.mode === "app" && modeIndicator.selected.activeFocus, "tab navigation lost focus")
                 ValoraMotion.panelMotionEnabled = true
                 check(mark().y === rowAt(0).y, "interrupted animation replayed after opt-in")
                 viewport.results = []
@@ -225,6 +255,7 @@ with tempfile.TemporaryDirectory() as directory:
     folder = Path(directory)
     fixture.prepare(folder)
     shutil.copy(fixture.SOURCE / "ValoraLauncherResultsView.qml", folder)
+    shutil.copy(fixture.SOURCE / "ValoraLauncherModeBar.qml", folder)
     # Exercise the actual model. Leave all queries, ranking and actions intact,
     # substituting the desktop and process boundaries of Quickshell.
     service = (fixture.SOURCE / "services/ValoraSearch.qml").read_text()
@@ -299,5 +330,6 @@ Item {
     result = subprocess.run([env.get("QML", "qml"), "Check.qml"], cwd=folder, env=env,
                             timeout=10, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     print(result.stdout, end="")
-    if result.returncode or "launcher results viewport passed" not in result.stdout or "file:///" in result.stdout:
+    if (result.returncode or "launcher results viewport passed" not in result.stdout
+            or "file:///" in result.stdout or "Cannot set activeFocusOnTab" in result.stdout):
         raise SystemExit(1)

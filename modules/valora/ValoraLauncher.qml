@@ -125,11 +125,8 @@ Scope {
             root.consumeClipboardRequest()
             ValoraFocusGrab.addDismissable(panelWindow)
             searchBar.focusSearch()
-            Qt.callLater(() => {
-                if (!ValoraState.launcherOpen)
-                    return
+            if (!firstPresentation || !ValoraMotion.panelMotionEnabled)
                 launcherSurface.entered = true
-            })
         }
 
         function dismissVisual(): void {
@@ -183,12 +180,30 @@ Scope {
             id: launcherSurface
             entered: false
             enabled: ValoraState.launcherOpen
-            // Map the layer and hand off input before loading any application
-            // icons. Keep the same rows if the user reverses the transition.
+            // Wayland grants focus after the layer has a buffer. Present the
+            // input first, without competing with icon decoding or a second
+            // animation on the bar. Pointer-only seats use the first frame.
             property bool rowsReady: false
-            // Some compositors show a pointer-only launcher. Finish the
-            // first paint even when the keyboard never enters this layer.
-            onRevealChanged: if (reveal >= 1) rowsReady = true
+            function showRows(): void {
+                if (ValoraState.launcherOpen) rowsReady = true
+            }
+            onRevealChanged: if (reveal >= 1) Qt.callLater(launcherSurface.showRows)
+            Connections {
+                target: ValoraState.launcherOpen && !launcherSurface.entered
+                    ? launcherSurface.Window.window : null
+                function onFrameSwapped(): void {
+                    if (ValoraState.launcherOpen)
+                        launcherSurface.entered = true
+                }
+            }
+            Binding {
+                target: ValoraState
+                property: "launcherReveal"
+                value: !root.dockedToIsland || !panelWindow.heldVisible ? 0
+                    : ValoraMotion.panelTransformEnabled ? launcherSurface.reveal
+                    : launcherSurface.entered ? 1 : 0
+            }
+
             Keys.onEscapePressed: root.close()
             Keys.onUpPressed: navigate(-1)
             Keys.onDownPressed: navigate(1)
@@ -232,7 +247,11 @@ Scope {
                     Layout.fillWidth: true
                     Layout.preferredHeight: implicitHeight
                     queryText: ValoraSearch.query
-                    onInputFocused: launcherSurface.rowsReady = true
+                    onInputFocused: {
+                        if (!ValoraState.launcherOpen) return
+                        launcherSurface.entered = true
+                        Qt.callLater(launcherSurface.showRows)
+                    }
 
                     onQueryEdited: text => {
                         if (ValoraSearch.query !== text)

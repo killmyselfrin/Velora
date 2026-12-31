@@ -166,6 +166,11 @@ assert 'root.focusedScreen?.width' in window
 assert "Math.min(usableHeight, launcherSurface.implicitHeight)" in window
 surface = source.split("id: launcherSurface", 1)[1].split("ColumnLayout {", 1)[0]
 assert "anchors.fill: parent" in surface
+assert 'function onFrameSwapped()' in surface and 'onInputFocused:' in source
+assert 'property: "launcherReveal"' in surface and 'launcherSurface.reveal' in surface
+bar = pathlib.Path("modules/valora/ValoraBar.qml").read_text()
+assert "launcherStretch * ValoraState.launcherReveal" in bar
+assert "Behavior on launcherExtension" not in bar, "island must follow the launcher on reversal"
 PYTEST
 
 printf 'launcher-boundary-audit: extracted SearchBar/ModeBar/ResultsView/Footer remain presentation-only while query, selection and execution stay coordinator-owned\n'

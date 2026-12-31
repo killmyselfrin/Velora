@@ -96,6 +96,7 @@ Window {
         running: true
         repeat: true
         property int step: 0
+        property int firstFrameWaits: 0
         onTriggered: {
             const config = ValoraConfig
             const hit = desktop.freeHitRect("context")
@@ -192,6 +193,10 @@ Window {
                 win.focusSpace(11)
                 break
             case 9:
+                if (win.cursor.x === win.start && firstFrameWaits++ < 4) {
+                    step = 9
+                    return
+                }
                 win.check(win.cursor.x > win.start && win.cursor.x < win.cursor.destination.x
                     && win.cursor.width > 20 && win.cursor.width <= 30, "horizontal travel or stretch")
                 ValoraPerformance.gameModeActive = true
@@ -208,10 +213,15 @@ Window {
             case 10:
                 win.checkCursor(14, 3, 12)
                 win.start = win.cursor.y
+                firstFrameWaits = 0
                 ValoraMotion.transformMotionEnabled = true
                 win.focusSpace(17)
                 break
             case 11:
+                if (win.cursor.y === win.start && firstFrameWaits++ < 4) {
+                    step = 11
+                    return
+                }
                 win.check(win.cursor.y > win.start && win.cursor.y < win.cursor.destination.y
                     && win.cursor.height > 12 && win.cursor.height <= 18, "vertical travel or stretch")
                 ValoraMotion.transformMotionEnabled = false
