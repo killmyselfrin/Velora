@@ -17,7 +17,7 @@ Item {
 
     readonly property bool vertical: orientation === "vertical"
     readonly property bool indicatorMotionAllowed: ValoraMotion.transformMotionEnabled
-        && !ValoraPerformance.gameModeActive
+        && !ValoraPerformance.gameModeActive && root.visible
     readonly property var monitor: root.screen ? Hyprland.monitorFor(root.screen) : Hyprland.focusedMonitor
     readonly property int activeWorkspaceId: Math.max(1, root.monitor?.activeWorkspace?.id ?? 1)
     readonly property int workspaceCount: Math.max(2, Math.min(10, ValoraConfig.barWorkspaceCount))
@@ -37,8 +37,8 @@ Item {
         return group.slice(start, start + 3)
     }
 
-    implicitWidth: workspaceLoader.item?.implicitWidth ?? workspaceLoader.item?.width ?? 0
-    implicitHeight: workspaceLoader.item?.implicitHeight ?? workspaceLoader.item?.height ?? 0
+    implicitWidth: workspaceGrid.implicitWidth
+    implicitHeight: workspaceGrid.implicitHeight
 
     function workspaceForId(workspaceId: int): var {
         return Hyprland.workspaces.values.find(workspace => workspace.id === workspaceId) ?? null
@@ -63,43 +63,43 @@ Item {
         root.activateWorkspace(root.groupStart + nextOffset)
     }
 
-    Loader {
-        id: workspaceLoader
+    // Geometry belongs to one grid. The buttons and their pointer targets
+    // survive group changes, including compact sliding windows.
+    GridLayout {
+        id: workspaceGrid
         anchors.centerIn: parent
-        sourceComponent: root.vertical ? verticalWorkspaces : horizontalWorkspaces
-    }
+        columns: root.vertical ? 1 : Math.max(1, root.workspaceIds.length)
+        columnSpacing: Math.max(1, ValoraTheme.spacingTiny - 1)
+        rowSpacing: columnSpacing
 
-    Component {
-        id: horizontalWorkspaces
-
-        RowLayout {
-            spacing: Math.max(1, ValoraTheme.spacingTiny - 1)
-
-            Repeater {
-                model: root.workspaceIds
-                delegate: WorkspaceButton {
-                    required property var modelData
-                    workspaceId: Number(modelData)
-                    verticalMode: false
-                }
+        Repeater {
+            id: buttons
+            model: root.workspaceIds.length
+            delegate: WorkspaceButton {
+                required property int index
+                workspaceId: root.workspaceIds[index] ?? (root.groupStart + index)
+                verticalMode: root.vertical
             }
         }
     }
 
-    Component {
-        id: verticalWorkspaces
-
-        ColumnLayout {
-            spacing: Math.max(1, ValoraTheme.spacingTiny - 1)
-
-            Repeater {
-                model: root.workspaceIds
-                delegate: WorkspaceButton {
-                    required property var modelData
-                    workspaceId: Number(modelData)
-                    verticalMode: true
-                }
-            }
+    ValoraSelectionHighlight {
+        id: indicator
+        delegates: buttons
+        currentIndex: root.workspaceIds.indexOf(root.activeWorkspaceId)
+        readonly property bool minimal: root.workspaceStyle === "minimal"
+        readonly property int length: minimal ? 12 : 20
+        readonly property int thickness: minimal ? 3 : 10
+        stretchAxis: root.vertical ? Qt.Vertical : Qt.Horizontal
+        motionAllowed: root.indicatorMotionAllowed
+        ink: selected?.urgent ? ValoraTheme.critical : ValoraTheme.accent
+        destination: {
+            if (!selected || root.workspaceStyle === "numbers")
+                return Qt.rect(0, 0, 0, 0)
+            const w = root.vertical ? thickness : length
+            const h = root.vertical ? length : thickness
+            return Qt.rect(strip.x + selected.x + (selected.width - w) / 2,
+                strip.y + selected.y + (selected.height - h) / 2, w, h)
         }
     }
 
@@ -137,7 +137,6 @@ Item {
             return ids.join(", ")
         }
 
-        readonly property bool dotStyle: root.workspaceStyle === "dots" && !verticalMode
         implicitWidth: root.workspaceStyle === "minimal" ? 18 : (root.vertical ? 30 : root.workspaceStyle === "dots" ? 22 : 26)
         implicitHeight: root.workspaceStyle === "minimal" ? 22 : (root.workspaceStyle === "dots" && !root.vertical ? 34 : 26)
         Layout.alignment: Qt.AlignCenter
@@ -209,7 +208,8 @@ Item {
                     : ValoraTheme.textFaint
                 opacity: workspaceButton.selected || workspaceButton.urgent ? 1
                     : workspaceButton.occupied ? 0.86 : 0.62
-                font.pixelSize: workspaceButton.selected ? ValoraTheme.typeMicro : ValoraTheme.typeTiny
+                font.family: ValoraTheme.interfaceFont
+                font.pixelSize: ValoraTheme.typeLabel
                 font.weight: workspaceButton.selected ? Font.DemiBold : Font.Medium
 
                 Behavior on color {
@@ -224,7 +224,8 @@ Item {
             }
 
             Loader {
-                active: workspaceButton.appId.length > 0
+                active: workspaceButton.visible && !workspaceButton.markerOnly
+                    && numberLabel.implicitWidth + 16 <= workspaceButton.width && workspaceButton.appId.length > 0
                 width: active ? 12 : 0
                 height: active ? 12 : 0
                 sourceComponent: ValoraAdaptiveIcon {
@@ -259,22 +260,16 @@ Item {
             id: marker
             visible: root.workspaceStyle === "dots" || root.workspaceStyle === "minimal"
             anchors.centerIn: parent
-            width: workspaceButton.dotStyle ? (workspaceButton.selected ? 20 : 10)
-                : workspaceButton.selected ? (root.workspaceStyle === "minimal" ? 12 : 10) : 6
-            height: workspaceButton.dotStyle ? 10
-                : root.workspaceStyle === "minimal" ? 3 : 6
-            radius: height / 2
+            readonly property int length: root.workspaceStyle === "minimal" ? 7 : 10
+            readonly property int thickness: root.workspaceStyle === "minimal" ? 3 : 10
+            width: root.vertical ? thickness : length
+            height: root.vertical ? length : thickness
+            radius: Math.min(width, height) / 2
             color: workspaceButton.urgent ? ValoraTheme.critical
-                : workspaceButton.selected ? ValoraTheme.accent
-                : workspaceButton.occupied ? ValoraTheme.textMuted
-                : ValoraTheme.textFaint
-            opacity: workspaceButton.selected || workspaceButton.urgent ? 1
-                : workspaceButton.hovered ? 1 : workspaceButton.occupied ? 0.90 : 0.47
+                : workspaceButton.occupied ? ValoraTheme.textMuted : ValoraTheme.textFaint
+            opacity: workspaceButton.urgent || workspaceButton.hovered ? 1
+                : workspaceButton.occupied ? 0.90 : 0.47
 
-            Behavior on width {
-                enabled: root.indicatorMotionAllowed
-                NumberAnimation { duration: ValoraMotion.micro }
-            }
             Behavior on color {
                 id: markerChange
                 enabled: workspaceButton.canBlend(marker.color, markerChange.targetValue)

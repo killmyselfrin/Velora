@@ -34,17 +34,18 @@ Item {
         stateRailOpacity: 0.72
 
         ValoraSelectionHighlight {
-            strip: choices
+            delegates: choices
+            currentIndex: ValoraScenes.catalog.findIndex(scene => scene.id === ValoraScenes.activeSceneId)
             radius: ValoraTheme.radius
         }
 
         RowLayout {
-            id: choices
             anchors.fill: parent
             anchors.margins: ValoraTheme.spacingTiny
             spacing: Math.max(2, ValoraTheme.spacingSmall - 1)
 
             Repeater {
+                id: choices
                 model: ValoraScenes.catalog
 
                 delegate: ValoraSurface {

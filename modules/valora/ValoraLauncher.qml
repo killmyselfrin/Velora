@@ -254,7 +254,7 @@ Scope {
 
                     Layout.fillWidth: true
                     modes: ValoraSearch.modes
-                    currentMode: ValoraSearch.mode
+                    currentIndex: ValoraSearch.modeIndex
                     onModeRequested: prefix => root.setMode(prefix)
                 }
 

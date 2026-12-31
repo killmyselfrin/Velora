@@ -377,8 +377,8 @@ done
 for contract in \
   'property string orientation:[[:space:]]*"horizontal"' \
   'orientation === "vertical"' \
-  'verticalWorkspaces' \
-  'horizontalWorkspaces'; do
+  'columns: root\.vertical \? 1 : Math\.max\(1, root\.workspaceIds\.length\)' \
+  'verticalMode: root.vertical'; do
   rg -q "$contract" "$workspaces" || fail "native workspaces lost orientation contract: $contract"
 done
 if rg -n '^import qs\.(services|modules\.ii|modules\.common)$|\bWorkspaceModel\b' "$workspaces"; then
@@ -576,7 +576,7 @@ for contract in \
   'font.pixelSize: ValoraTheme.typeMicro'; do
   rg -Fq -- "$contract" modules/valora/ValoraContextIsland.qml || fail "Context Island bypasses typography roles: $contract"
 done
-rg -Fq 'ValoraTheme.typeTiny' "$workspaces" || fail 'workspace labels bypass shared typography roles'
+rg -Fq 'font.pixelSize: ValoraTheme.typeLabel' "$workspaces" || fail 'workspace labels bypass shared typography roles'
 rg -Fq 'ValoraTheme.typeClock' "$clock" || fail 'clock bypasses shared typography roles'
 
 # Vertical bar clock and count badges use the same legible type scale.
@@ -587,20 +587,20 @@ rg -Fq 'font.pixelSize: ValoraTheme.typeTiny' "$module_host" \
 rg -Fq 'width: 16' "$module_host" && rg -Fq 'height: 16' "$module_host" \
   || fail 'vertical notification badge lost readable 16px geometry'
 
-# The dots workspace preset is a deliberate Valora signature: a 16px
-# neutral surface marker grows into a 16x34 accent pill for the active desktop.
-# The spring is shared, finite and disabled under reduced motion/Game Mode.
+# A single active capsule travels across a stable grid of buttons.
+# Full-size and compact layouts use the same pointer and motion contract.
 for contract in \
   'readonly property bool indicatorMotionAllowed: ValoraMotion.transformMotionEnabled' \
   '&& !ValoraPerformance.gameModeActive' \
-  'readonly property bool dotStyle: root.workspaceStyle === "dots" && !verticalMode' \
+  'model: root.workspaceIds.length' \
   'root.workspaceStyle === "dots" ? 22' \
   'root.workspaceStyle === "dots" && !root.vertical ? 34' \
-  'width: workspaceButton.dotStyle ? (workspaceButton.selected ? 20 : 10)' \
-  'height: workspaceButton.dotStyle ? 10' \
-  'radius: height / 2' \
+  'stretchAxis: root.vertical ? Qt.Vertical : Qt.Horizontal' \
+  'motionAllowed: root.indicatorMotionAllowed' \
+  'readonly property int length: minimal ? 12 : 20' \
+  'readonly property int thickness: minimal ? 3 : 10' \
   'workspaceButton.occupied ? ValoraTheme.textMuted' \
-  'Behavior on width {' \
+  'Behavior on opacity {' \
   'NumberAnimation { duration: ValoraMotion.micro }' \
   'enabled: root.indicatorMotionAllowed'; do
   rg -Fq -- "$contract" "$workspaces" || fail "workspace dot morph lost design contract: $contract"

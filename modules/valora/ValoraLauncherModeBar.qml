@@ -6,7 +6,7 @@ import QtQuick.Layouts
 ValoraSurface {
     id: root
 
-    required property string currentMode
+    required property int currentIndex
     required property var modes
     signal modeRequested(string prefix)
 
@@ -26,10 +26,12 @@ ValoraSurface {
 
     Accessible.role: Accessible.PageTabList
 
-    ValoraSelectionHighlight { strip: tabStrip }
+    ValoraSelectionHighlight {
+        delegates: tabs
+        currentIndex: root.currentIndex
+    }
 
     RowLayout {
-        id: tabStrip
         anchors.fill: parent
         anchors.margins: 3
         spacing: 2
@@ -48,7 +50,7 @@ ValoraSurface {
         readonly property string label: modelData.label
         readonly property string icon: modelData.icon
         readonly property string prefix: modelData.prefix
-        readonly property bool selected: root.currentMode === modelData.id
+        readonly property bool selected: root.currentIndex === index
         readonly property string shortcut: "Ctrl+" + (index + 1)
         readonly property bool compact: root.width < 530
 

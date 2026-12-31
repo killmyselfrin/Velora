@@ -70,11 +70,12 @@ for contract in \
 done
 
 for contract in \
-  'required property string currentMode' \
+  'required property int currentIndex' \
   'signal modeRequested\(string prefix\)' \
   'required property var modes' \
   'model: root\.modes' \
-  'root\.currentMode === modelData\.id' \
+  'root\.currentIndex === index' \
+  'currentIndex: root\.currentIndex' \
   'Keys\.onLeftPressed' 'Keys\.onRightPressed'; do
   grep -Eq "$contract" "$mode_bar" \
     || fail "Launcher ModeBar lost contract: $contract"
@@ -140,7 +141,7 @@ done
 for contract in \
   'ValoraSearch\.results\.slice\(0, ValoraConfig\.launcherResults\)' \
   'ValoraSearch\.browseResults\(ValoraConfig\.launcherResults\)' \
-  'currentMode: ValoraSearch\.mode' \
+  'currentIndex: ValoraSearch\.modeIndex' \
   'ValoraSearch\.query = prefix \+ ValoraSearch\.body' \
   'function executeSelected\(\): void' \
   'ValoraState\.screenLocked' \

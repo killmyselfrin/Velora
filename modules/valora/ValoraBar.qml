@@ -441,20 +441,11 @@ Scope {
                                 radius: 1
                                 color: ValoraTheme.border
                             }
-                            Rectangle {
-                                anchors.verticalCenter: parent.verticalCenter
-                                x: parent.step * ValoraSearch.modeIndex
-                                width: parent.step
-                                height: 3
-                                radius: 2
-                                color: ValoraTheme.accent
-                                Behavior on x {
-                                    enabled: barWindow.surfaceMotionAllowed
-                                    NumberAnimation {
-                                        duration: ValoraMotion.panelEnterDuration
-                                        easing.type: ValoraMotion.easeEmphasized
-                                    }
-                                }
+                            ValoraSelectionHighlight {
+                                stretchAxis: Qt.Horizontal
+                                motionAllowed: barWindow.surfaceMotionAllowed
+                                destination: Qt.rect(parent.step * ValoraSearch.modeIndex,
+                                    Math.round((parent.height - 3) / 2), parent.step, 3)
                             }
                         }
                     }

@@ -13,6 +13,7 @@ CHECK = r"""
 import QtQuick
 import Quickshell.Hyprland
 import qs.modules.valora.config
+import qs.modules.valora.services
 
 Window {
     id: win
@@ -21,6 +22,23 @@ Window {
     visible: true
 
     ValoraOverviewGroup { id: spaces }
+    ValoraWorkspaces { id: bar }
+    readonly property Item cursor: Array.from(bar.children).find(c => c instanceof ValoraSelectionHighlight) ?? null
+    property Item firstButton
+    property real start
+
+    function focusSpace(id) {
+        Hyprland.focusedMonitor = { activeWorkspace: { id: id } }
+    }
+
+    function checkCursor(id, w, h) {
+        const c = cursor
+        win.check(c?.visible && c.selected?.workspaceId === id, "missing active workspace " + id)
+        const center = c.selected.mapToItem(bar, c.selected.width / 2, c.selected.height / 2)
+        win.check(Math.abs(c.x + c.width / 2 - center.x) <= 1
+            && Math.abs(c.y + c.height / 2 - center.y) <= 1
+            && c.width === w && c.height === h, "misaligned workspace " + id)
+    }
 
     ValoraDesktopWidgets {
         id: desktop
@@ -160,6 +178,59 @@ Window {
             case 7:
                 win.checkCard()
                 win.check(desktop.primaryHitRect.height === 360 && hit.height === 0, "rail not restored")
+                win.focusSpace(9)
+                break
+            case 8:
+                win.checkCursor(9, 20, 10)
+                win.check(config.iconsBuilt === 0, "dot preset builds hidden application icons")
+                win.firstButton = win.cursor.strip.children[0]
+                win.start = win.cursor.x
+                ValoraMotion.easeEmphasized = Easing.OutQuart
+                ValoraMotion.easeStandard = Easing.OutCubic
+                ValoraMotion.panelEnterDuration = 1200
+                ValoraMotion.transformMotionEnabled = true
+                win.focusSpace(11)
+                break
+            case 9:
+                win.check(win.cursor.x > win.start && win.cursor.x < win.cursor.destination.x
+                    && win.cursor.width > 20 && win.cursor.width <= 30, "horizontal travel or stretch")
+                ValoraPerformance.gameModeActive = true
+                win.checkCursor(11, 20, 10)
+                ValoraPerformance.gameModeActive = false
+                win.checkCursor(11, 20, 10)
+                ValoraMotion.transformMotionEnabled = false
+                win.focusSpace(14)
+                win.checkCursor(14, 20, 10)
+                win.check(win.cursor.strip.children[0] === win.firstButton, "group rebuilt all targets")
+                bar.orientation = "vertical"
+                config.barWorkspaceStyle = "minimal"
+                break
+            case 10:
+                win.checkCursor(14, 3, 12)
+                win.start = win.cursor.y
+                ValoraMotion.transformMotionEnabled = true
+                win.focusSpace(17)
+                break
+            case 11:
+                win.check(win.cursor.y > win.start && win.cursor.y < win.cursor.destination.y
+                    && win.cursor.height > 12 && win.cursor.height <= 18, "vertical travel or stretch")
+                ValoraMotion.transformMotionEnabled = false
+                win.checkCursor(17, 3, 12)
+                bar.compactMode = true
+                bar.orientation = "horizontal"
+                win.focusSpace(9)
+                break
+            case 12:
+                win.checkCursor(9, 12, 3)
+                win.firstButton = win.cursor.selected
+                win.focusSpace(10)
+                win.check(win.cursor.selected === win.firstButton && bar.workspaceIds.join() === "9,10,11",
+                    "compact group lost stable hit targets")
+                config.barWorkspaceStyle = "numbers"
+                win.focusSpace(9)
+                break
+            case 13:
+                win.check(!win.cursor.visible && config.iconsBuilt > 0, "number preset missing app badge")
                 console.log("desktop layout and input checks passed")
                 Qt.quit()
             }
@@ -176,9 +247,20 @@ with tempfile.TemporaryDirectory() as directory:
     (hyprland / "qmldir").write_text("module Quickshell.Hyprland\n")
     fixture["singleton"](hyprland, "Hyprland", """
         property var focusedMonitor: ({ activeWorkspace: { id: 9 } })
-        property var workspaces: ({ values: [{ id: 9, name: "Work" }] })
+        property var workspaces: ({ values: [{ id: 9, name: "Work",
+            toplevels: { values: [{ wayland: { appId: "editor" } }] } }] })
     """)
-    for name in ("ValoraOverviewGroup.qml", "ValoraDesktopWidgets.qml", "ValoraDesktopWidgetHost.qml",
+    (folder / "ValoraAdaptiveIcon.qml").write_text("""
+import QtQuick
+import qs.modules.valora.config
+Item {
+    property string iconSource
+    property int iconSize
+    property color fallbackColor
+    Component.onCompleted: ValoraConfig.iconsBuilt++
+}
+""")
+    for name in ("ValoraOverviewGroup.qml", "ValoraWorkspaces.qml", "ValoraDesktopWidgets.qml", "ValoraDesktopWidgetHost.qml",
                  "ValoraDesktopWidgetRegistry.qml", "ValoraWidgetSurface.qml", "ValoraPanelPlacement.js"):
         shutil.copy(source / name, folder)
     with (folder / "qmldir").open("a") as manifest:
@@ -204,6 +286,10 @@ with tempfile.TemporaryDirectory() as directory:
     config.write_text(config.read_text().rstrip()[:-1] + """
         id: root
         property int overviewWorkspaceCount: 6
+        property int barWorkspaceCount: 6
+        property string barWorkspaceStyle: "dots"
+        property string barStylePreset: "halo"
+        property int iconsBuilt: 0
         property int overviewColumns: 3
         property bool desktopWidgetsCompact: false
         property string desktopWidgetsLayout: "free"
