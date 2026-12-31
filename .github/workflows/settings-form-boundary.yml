@@ -6,6 +6,7 @@ on:
       - 'modules/valora/**'
       - 'scripts/thumbnails/*.py'
       - 'scripts/*-palette.py'
+      - 'scripts/cover-accent.py'
       - 'scripts/screenshot.sh'
       - 'scripts/videos/record.sh'
       - 'scripts/prune-runtime.sh'
@@ -48,7 +49,7 @@ jobs:
         run: |
           python3 -m venv /tmp/valora-ui
           source /tmp/valora-ui/bin/activate
-          pip install PySide6-Essentials==6.11.2
+          pip install PySide6-Essentials==6.11.2 Pillow==13.0.0
           export QML=pyside6-qml
           python tests/test-settings-routes.py
           python tests/test-settings-depth.py
@@ -73,6 +74,7 @@ jobs:
           python tests/test-desktop-layout.py
           python tests/test-widget-karaoke.py
           python tests/test-media-hud.py
+          python tests/test-cover-accent.py
           python tests/test-control-radios.py
           python tests/test-capture-overlay.py
           python tests/test-capture-backends.py
