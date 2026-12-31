@@ -13,14 +13,14 @@ ValoraSurface {
     signal translatorRequested()
     signal oskRequested()
     signal wallpaperRequested()
-    signal powerRequested()
+    signal clipboardRequested()
 
     // Six actions fit in three rows normally. On narrow panels give them
     // dedicated rows, and size the surface from the actual row geometry.
     // A fixed 154px card used to clip its third row at default spacing.
     readonly property bool singleColumn: root.width < 224
     readonly property int actionRows: root.singleColumn ? 6 : 3
-    readonly property int actionHeight: 40
+    readonly property int actionHeight: 44
     readonly property int headerHeight: 24
 
     implicitHeight: 2 * ValoraTheme.spacing + root.headerHeight
@@ -44,9 +44,9 @@ ValoraSurface {
             Layout.preferredHeight: root.headerHeight
 
             Text {
-                text: qsTr("Shortcuts")
+                text: qsTr("Quick actions")
                 color: ValoraTheme.text
-                font.pixelSize: ValoraTheme.typeLabel
+                font.pixelSize: ValoraTheme.typeClock
                 font.weight: Font.DemiBold
             }
 
@@ -67,137 +67,60 @@ ValoraSurface {
             rowSpacing: ValoraTheme.spacingSmall
 
             ActionButton {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                actionHeight: root.actionHeight
                 icon: "screenshot_region"
                 label: qsTr("Screenshot")
                 onTriggered: root.screenshotRequested()
             }
 
             ActionButton {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                actionHeight: root.actionHeight
                 icon: root.recording ? "stop_circle" : "screen_record"
                 label: root.recording ? qsTr("Stop · %1").arg(root.elapsed) : qsTr("Record screen")
-                accent: root.recording
+                selected: root.recording
+                destructive: root.recording
                 Accessible.name: root.recording ? qsTr("Stop recording") : label
                 onTriggered: root.recordingRequested()
             }
 
             ActionButton {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                actionHeight: root.actionHeight
                 icon: "translate"
                 label: qsTr("Translate")
                 onTriggered: root.translatorRequested()
             }
 
             ActionButton {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                actionHeight: root.actionHeight
                 icon: "keyboard"
                 label: qsTr("Keyboard")
                 onTriggered: root.oskRequested()
             }
 
             ActionButton {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                actionHeight: root.actionHeight
                 icon: "wallpaper"
                 label: qsTr("Wallpaper")
                 onTriggered: root.wallpaperRequested()
             }
 
             ActionButton {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                actionHeight: root.actionHeight
-                icon: "power_settings_new"
-                label: qsTr("Power")
-                accent: true
-                onTriggered: root.powerRequested()
+                icon: "content_paste"
+                label: qsTr("Clipboard")
+                onTriggered: root.clipboardRequested()
             }
         }
     }
 
-    component ActionButton: ValoraSurface {
+    component ActionButton: ValoraActionButton {
         id: action
-
-        required property string icon
-        required property string label
-        required property int actionHeight
-        property bool accent: false
-        signal triggered()
-
-        Layout.preferredHeight: action.actionHeight
-        surfaceRadius: ValoraTheme.radiusLarge
-        raised: false
-        showSheen: false
-        showInnerRim: true
-        interactive: true
-        hovered: actionMouse.containsMouse || activeFocus
-        pressed: actionMouse.pressed
-        active: action.accent
-        hoverScale: 1
-        pressedScale: 1
-        activeFocusOnTab: true
-        transparentIdle: !action.accent
-        idleBorderColor: "transparent"
-        hoverColor: ValoraTheme.surfaceHover
-        hoverBorderColor: ValoraTheme.borderStrong
-        activeColor: ValoraTheme.accentSoft
-        activeBorderColor: ValoraTheme.accentBorder
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: ValoraTheme.spacing
-            anchors.rightMargin: ValoraTheme.spacing
-            spacing: ValoraTheme.spacingSmall
-
-            ValoraIcon {
-                text: action.icon
-                iconSize: 15
-                fill: action.accent ? 1 : action.hovered ? 0.35 : 0
-                symbolWeight: action.accent ? 560 : 440
-                color: action.accent || action.hovered ? ValoraTheme.accent : ValoraTheme.textMuted
-            }
-
-            Text {
-                Layout.fillWidth: true
-                text: action.label
-                color: action.accent || action.hovered ? ValoraTheme.text : ValoraTheme.textMuted
-                font.pixelSize: ValoraTheme.typeMicro
-                font.weight: Font.Medium
-                elide: Text.ElideRight
-            }
-
-            ValoraIcon {
-                visible: action.accent
-                text: "chevron_right"
-                iconSize: 12
-                color: ValoraTheme.accent
-            }
-        }
-
-        MouseArea {
-            id: actionMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onPressed: action.forceActiveFocus()
-            onClicked: action.triggered()
-        }
-
-        Keys.onPressed: event => {
-            if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                action.triggered()
-                event.accepted = true
-            }
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        Layout.preferredWidth: 1
+        Layout.preferredHeight: root.actionHeight
+        Layout.fillHeight: true
+        alignLeft: true
+        wrapLabel: true
+        transparentIdle: !selected
+        idleColor: "transparent"
+        ValoraHint {
+            visible: (action.hovered || action.activeFocus) && action.labelTruncated
+            text: action.label
         }
     }
 }

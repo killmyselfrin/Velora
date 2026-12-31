@@ -38,7 +38,7 @@ Window {
             repeat: true
             running: true
             property int step: 0
-            readonly property var widths: [260, 310, 460, 778, 780, 1120, 460, 480, 340, 310]
+            readonly property var widths: [260, 310, 460, 659, 660, 778, 780, 1120, 460, 480, 340, 310]
             onTriggered: {
                 const actions = header.children.find(child => child.children.some(
                     row => row.objectName === "controlCenterActions")).children.find(
@@ -58,9 +58,9 @@ Window {
                 const right = settings.mapToItem(header, settings.width, settings.height)
                 tile.check(right.x <= header.width && right.y <= header.height, "header clipping at " + header.width)
                 const top = actions.mapToItem(header, 0, 0)
-                tile.check(header.width < 780 && !(header.drawer && header.width >= 340) ? top.y >= 38 : top.y < 38, "action row reflow at " + header.width)
+                tile.check(header.width < 660 && !(header.drawer && header.width >= 340) ? top.y >= 38 : top.y < 38, "action row reflow at " + header.width)
                 step += 1
-                header.drawer = step >= 7
+                header.drawer = step >= widths.length - 4
                 if (step < widths.length)
                     header.width = widths[step]
                 else {
@@ -164,7 +164,7 @@ def singleton(folder, name, body):
 
 def prepare(folder):
     for name in ("QuickControlTile", "ConnectionMap", "Surface", "SelectionHighlight", "IconButton", "Icon",
-                 "QuickControlRegistry", "ControlCenterHeader", "DesktopVelaWidget", "ProfileAvatar", "Hint"):
+                 "QuickControlRegistry", "ActionButton", "ControlCenterHeader", "DesktopVelaWidget", "ProfileAvatar", "Hint"):
         shutil.copy(SOURCE / f"Valora{name}.qml", folder)
     shutil.copy(SOURCE / "ValoraRoseVine.js", folder)
     shutil.copy(SOURCE / "services/NetworkSnapshot.js", folder)

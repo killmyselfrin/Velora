@@ -26,7 +26,7 @@ ValoraSurface {
 
     readonly property real clampedProgress: Math.max(0, Math.min(1, Number(root.progress) || 0))
 
-    implicitHeight: root.mediaAvailable ? 220 : 118
+    implicitHeight: root.mediaAvailable ? 220 : 86
     // Valora Flow: softly raised edges and a quiet wash, with the full
     // card opening the existing overlay only when a player is available.
     surfaceRadius: ValoraTheme.radiusHero
@@ -98,6 +98,8 @@ ValoraSurface {
 
                 ColumnLayout {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.alignment: Qt.AlignVCenter
                     spacing: Math.max(1, ValoraTheme.spacingTiny - 1)
 
                     RowLayout {
@@ -144,7 +146,7 @@ ValoraSurface {
                         elide: Text.ElideRight
                     }
 
-                    Item { Layout.fillHeight: true }
+                    Item { visible: root.mediaAvailable; Layout.fillHeight: true }
 
                     Rectangle {
                         visible: root.mediaAvailable

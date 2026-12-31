@@ -176,17 +176,19 @@ rg -Fq 'Flickable {' "$control" \
   || fail 'Control Center lost overflow scrolling'
 rg -Fq 'columns: root.dashboardColumns' "$control" \
   || fail 'Control Center lost responsive one/two/three-lane dashboard'
-rg -Fq 'readonly property int dashboardColumns: root.panelWidth < 1080 ? 1 : root.panelWidth < 1220 ? 2 : 3' "$control" \
+rg -Fq 'readonly property int dashboardColumns: panelWidth < 740 ? 1 : panelWidth < 980 ? 2 : 3' "$control" \
   || fail 'Control Center dashboard breakpoints drifted from its content widths'
 # On wide displays Quick Controls, media/actions and notifications each own
 # a deliberate lane. Device pickers expand across all three lanes.
 for contract in \
   'Layout.columnSpan: quickControls.pickerOpen && !root.compactPanel ? root.dashboardColumns : 1' \
-  'Layout.preferredWidth: root.compactPanel ? -1 : 380' \
-  'Layout.preferredWidth: root.compactPanel ? -1 : (visible ? 300 : 0)' \
+  'Layout.preferredWidth: root.compactPanel ? -1 : 430' \
+  'Layout.preferredWidth: root.compactPanel ? -1 : (visible ? 320 : 0)' \
   'Layout.columnSpan: root.dashboardColumns === 2 ? 2 : 1' \
   'Layout.preferredWidth: root.compactPanel ? -1 : 280' \
-  'Layout.preferredHeight: !root.expanded ? (root.panelHeight < 610 ? 86 : 156) : root.compactPanel ? 260 : 520' \
+  'Layout.preferredHeight: !root.expanded ? (root.panelHeight < 610 ? 86 : 156)' \
+  ': root.dashboardColumns === 3 ? 250 : 208' \
+  'Layout.preferredHeight: quickStack.implicitHeight + 2 * padding' \
   'idleColor: ValoraTheme.surfaceRaised' \
   'showSheen: root.expanded' \
   'showInnerRim: root.expanded'; do
@@ -238,7 +240,7 @@ for contract in \
   'visible: !root.compactFooter && root.systemIdentity.length > 0' \
   'Layout.maximumWidth: root.width * 0.36' \
   'Layout.minimumWidth: 0' \
-  'font.pixelSize: ValoraTheme.typeMicro'; do
+  'font.pixelSize: ValoraTheme.typeLabel'; do
   rg -Fq "$contract" "$control_footer" \
     || fail "Control Center footer lost bounded compact layout: $contract"
 done
@@ -268,7 +270,8 @@ done
 for contract in \
   'onLauncherRequested: panelWindow\.openSurface\("launcher"\)' \
   'onSettingsRequested: panelWindow\.openSurface\("settings"\)' \
-  'onPowerRequested: powerStrip\.focusActions\(\)' \
+  'onClipboardRequested: ValoraState\.openClipboardSearch\(\)' \
+  'function onFocusPowerActions\(\).*powerStrip\.focusActions\(\)' \
   'onReloadRequested: ValoraSession\.reloadDesktop\(\)' \
   'onCloseRequested: panelWindow\.hide\(\)'; do
   rg -q "$contract" "$control" \
@@ -278,15 +281,15 @@ if rg -n 'ValoraNotifications\.silent[[:space:]]*=[[:space:]]*!ValoraNotificatio
   fail 'Control Center header regained duplicate notification-silent toggle'
 fi
 
-for signal in screenshotRequested recordingRequested translatorRequested oskRequested wallpaperRequested powerRequested; do
+for signal in screenshotRequested recordingRequested translatorRequested oskRequested wallpaperRequested clipboardRequested; do
   rg -q "signal ${signal}\\(\\)" "$control_actions" \
     || fail "Control Center action dock lost signal: ${signal}"
 done
-for action in Screenshot Translate Keyboard Wallpaper Power; do
+for action in Screenshot Translate Keyboard Wallpaper Clipboard; do
   rg -q "label:[[:space:]]*qsTr\\(\\\"${action}\\\"\\)" "$control_actions" \
     || fail "Control Center action dock lost ${action}"
 done
-if rg -q 'label:[[:space:]]*qsTr\("Performance"\)|label:[[:space:]]*qsTr\("DND"\)' "$control_actions"; then
+if rg -q 'powerRequested|power_settings_new|label:[[:space:]]*qsTr\("Performance"\)|label:[[:space:]]*qsTr\("DND"\)' "$control_actions"; then
   fail 'Control Center reintroduced duplicate system toggles in the action dock'
 fi
 
@@ -295,35 +298,26 @@ fi
 for contract in \
   'readonly property bool singleColumn: root.width < 224' \
   'readonly property int actionRows: root.singleColumn ? 6 : 3' \
-  'readonly property int actionHeight: 40' \
+  'readonly property int actionHeight: 44' \
   'implicitHeight: 2 * ValoraTheme.spacing + root.headerHeight' \
   '+ root.actionRows * root.actionHeight' \
   'columns: root.singleColumn ? 1 : 2' \
   'icon: root.recording ? "stop_circle" : "screen_record"' \
   'onTriggered: root.recordingRequested()' \
-  'required property int actionHeight' \
-  'Layout.preferredHeight: action.actionHeight' \
+  'component ActionButton: ValoraActionButton' \
+  'Layout.minimumWidth: 0' \
+  'Layout.preferredHeight: root.actionHeight' \
   'showInnerRim: true' \
-  'hoverBorderColor: ValoraTheme.borderStrong' \
-  'font.pixelSize: ValoraTheme.typeMicro'; do
+  'ValoraHint {' \
+  'font.pixelSize: ValoraTheme.typeClock'; do
   rg -Fq "$contract" "$control_actions" \
     || fail "Control Center action dock lost adaptive layout/material: $contract"
 done
-[[ "$(rg -Fc 'Layout.minimumWidth: 0' "$control_actions")" == 6 ]] \
-  || fail 'Control Center action dock can overflow its compact columns'
-[[ "$(rg -Fc 'actionHeight: root.actionHeight' "$control_actions")" == 6 ]] \
-  || fail 'Action tiles lost their explicit shared height binding'
-python3 - "$control_actions" <<'PY'
-from pathlib import Path
-import sys
-source = Path(sys.argv[1]).read_text()
-assert source.count("ActionButton {") == 6, "action ownership has changed"
-for spacing in (4, 7, 10, 16):
-    for rows in (3, 6):
-        height = 2 * 10 + 24 + spacing + rows * 40 + (rows - 1) * spacing
-        required = 2 * 10 + 24 + spacing + rows * 40 + (rows - 1) * spacing
-        assert height >= required and height > 154
-PY
+[[ "$(rg -c '^[[:space:]]+ActionButton \{' "$control_actions")" == 6 ]] \
+  || fail 'Action dock needs six distinct shortcuts'
+# Actual bounds, keyboard and pointer delivery are exercised in offscreen Qt.
+rg -Fq 'ValoraControlCenterActionDock {' tests/test-inline-power.py \
+  || fail 'Missing live shortcut layout check'
 
 # Every Control Center surface shares the semantic Valora type scale.
 # Numeric font literals tend to drift between cards as the panel evolves.

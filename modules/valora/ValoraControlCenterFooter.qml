@@ -32,7 +32,7 @@ Item {
             Layout.minimumWidth: 0
             text: root.privacyActive ? qsTr("Privacy activity") : qsTr("System ready")
             color: ValoraTheme.textFaint
-            font.pixelSize: ValoraTheme.typeMicro
+            font.pixelSize: ValoraTheme.typeLabel
             font.weight: Font.Medium
             elide: Text.ElideRight
         }
@@ -43,7 +43,7 @@ Item {
             Layout.maximumWidth: root.width * 0.36
             text: root.systemIdentity
             color: ValoraTheme.textFaint
-            font.pixelSize: ValoraTheme.typeTiny
+            font.pixelSize: ValoraTheme.typeLabel
             elide: Text.ElideRight
         }
 

@@ -32,7 +32,8 @@ MouseArea {
         deadline.stop()
         fill.stop()
         heldKey = 0
-        if (animateFill && progress > 0)
+        drain.stop()
+        if (animateFill && visible && enabled && progress > 0)
             drain.restart()
         else
             progress = 0
@@ -51,6 +52,14 @@ MouseArea {
     onEnabledChanged: if (!enabled) abort()
     onActiveFocusChanged: if (!activeFocus) abort()
     onHoldMsChanged: if (charging) abort()
+    onAnimateFillChanged: {
+        // Changing the motion policy must not affect hold duration.
+        if (!animateFill) {
+            fill.stop()
+            drain.stop()
+            progress = 0
+        }
+    }
 
     Keys.onPressed: event => {
         if (activationKey(event.key)) {
@@ -89,7 +98,7 @@ MouseArea {
         property: "progress"
         to: 1
         duration: Math.max(1, area.holdMs)
-        easing.type: Easing.InSine
+        easing.type: Easing.Linear
     }
     NumberAnimation {
         id: drain

@@ -35,12 +35,15 @@ Scope {
         ValoraConfig.barVertical, ValoraConfig.barRight, ValoraConfig.barBottom, ValoraConfig.barHeight, 0)
     property bool expanded: false
     readonly property int panelWidth: Math.max(1, Math.min(root.placement.width,
-        !root.expanded ? 496 : Math.min(1240, Math.max(820, Math.round(root.screenWidth * 0.74)))))
+        !root.expanded ? 496 : Math.min(1240, Math.max(820, Math.round(root.screenWidth * 0.81)))))
     readonly property int panelHeight: Math.max(1, Math.min(root.placement.height,
         !root.expanded ? root.placement.height : 760))
-    readonly property int dashboardColumns: root.panelWidth < 1080 ? 1 : root.panelWidth < 1220 ? 2 : 3
+    // Give each lane at least 300 logical pixels. A 1280px output can
+    // show the whole dashboard without scrolling past a full-width spacer.
+    readonly property int dashboardColumns: panelWidth < 740 ? 1 : panelWidth < 980 ? 2 : 3
     readonly property bool compactPanel: root.dashboardColumns === 1
-    readonly property int inset: expanded ? ValoraTheme.spacingLarge : 8
+    readonly property bool shortDashboard: expanded && panelHeight < 610
+    readonly property int inset: expanded && !shortDashboard ? ValoraTheme.spacingLarge : 8
     readonly property int gap: expanded ? ValoraTheme.spacing : 6
     readonly property date now: timeSource.now
 
@@ -273,7 +276,7 @@ Scope {
                             panelScroll.contentY = 0
                         }
                         identityText: root.profileDisplayName.length > 0
-                            ? root.profileDisplayName : root.systemIdentity
+                            ? root.profileDisplayName : String(ValoraSystemInfo.username || root.systemIdentity)
                         avatarSource: ValoraPaths.fileUrl(ValoraConfig.profileAvatarPath)
                         timeText: Qt.formatTime(root.now, ValoraConfig.barClock24Hour ? "HH:mm" : "h:mm AP")
                         dateText: root.now.toLocaleDateString(Qt.locale(ValoraLocale.language), "ddd, d MMM") + (ValoraWeather.available ? " · " + ValoraWeather.temperature : "")
@@ -283,11 +286,33 @@ Scope {
                     }
 
                     GridLayout {
+                        id: dashboard
                         Layout.fillWidth: true
                         Layout.fillHeight: !root.compactPanel || !root.expanded
                         // One column on compact outputs, two balanced lanes on
                         // medium displays, and a dedicated activity lane when
                         // the output can support three cards without squeezing.
+                        // Resize the Wayland layer once. Only the contents
+                        // settle, so the existing controls retain focus.
+                        property real entrance: 1
+                        readonly property real arrival: ValoraMotion.panelTransformEnabled ? entrance : 1
+                        opacity: 0.68 + arrival * 0.32
+                        transform: Translate { y: (1 - dashboard.arrival) * 9 }
+                        NumberAnimation {
+                            id: rearrange
+                            target: dashboard
+                            property: "entrance"
+                            from: 0
+                            to: 1
+                            duration: ValoraMotion.panelEnterDuration
+                            easing.type: ValoraMotion.easeEmphasized
+                        }
+                        Connections {
+                            target: root
+                            function onExpandedChanged(): void {
+                                if (dashboard.visible && ValoraMotion.panelTransformEnabled) rearrange.restart()
+                            }
+                        }
                         columns: root.dashboardColumns
                         rowSpacing: root.gap
                         columnSpacing: ValoraTheme.spacing
@@ -295,14 +320,15 @@ Scope {
                         ValoraSurface {
                             readonly property int padding: root.expanded ? ValoraTheme.spacing : 0
                             transparentIdle: !root.expanded
-                            Layout.preferredWidth: root.compactPanel ? -1 : 380
+                            Layout.preferredWidth: root.compactPanel ? -1 : 430
                             Layout.fillWidth: true
                             // A Bluetooth/Wi-Fi picker needs the whole row;
                             // there is still only one live Quick Controls tree.
                             Layout.columnSpan: quickControls.pickerOpen && !root.compactPanel ? root.dashboardColumns : 1
                             Layout.fillHeight: !root.compactPanel
                             Layout.maximumHeight: !root.expanded ? quickControls.implicitHeight + 2 * padding : Infinity
-                            Layout.preferredHeight: !root.expanded ? quickControls.implicitHeight + 2 * padding : Math.max(520, quickControls.implicitHeight + 68)
+                            Layout.preferredHeight: quickStack.implicitHeight + 2 * padding
+                            Layout.minimumWidth: 0
                             surfaceRadius: ValoraTheme.radiusHero
                             raised: root.expanded
                             showSheen: root.expanded
@@ -311,12 +337,13 @@ Scope {
                             idleBorderColor: ValoraTheme.borderFaint
 
                             ColumnLayout {
+                                id: quickStack
                                 anchors.fill: parent
                                 anchors.margins: parent.padding
                                 spacing: ValoraTheme.spacingSmall
 
                                 RowLayout {
-                                    visible: root.expanded && !quickControls.pickerOpen
+                                    visible: root.expanded && !root.shortDashboard && !quickControls.pickerOpen
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: visible ? 30 : 0
 
@@ -332,7 +359,7 @@ Scope {
                                     Text {
                                         text: ValoraScenes.autoSceneActive ? qsTr("Automatic") : qsTr("Manual")
                                         color: ValoraScenes.autoSceneActive ? ValoraTheme.accent : ValoraTheme.textFaint
-                                        font.pixelSize: ValoraTheme.typeTiny
+                                        font.pixelSize: ValoraTheme.typeLabel
                                         font.weight: Font.Medium
                                     }
                                 }
@@ -345,7 +372,8 @@ Scope {
                                     screen: panelWindow.screen
                                     tileColumns: 2
                                     drawer: !root.expanded
-                                    showTileLabels: root.panelHeight >= 610
+                                    condensed: root.shortDashboard
+                                    showTileLabels: root.expanded || root.panelHeight >= 610
                                     onPickerModeChanged: panelScroll.contentY = 0
                                 }
 
@@ -355,7 +383,7 @@ Scope {
 
                         ColumnLayout {
                             visible: root.expanded && !quickControls.pickerOpen
-                            Layout.preferredWidth: root.compactPanel ? -1 : (visible ? 300 : 0)
+                            Layout.preferredWidth: root.compactPanel ? -1 : (visible ? 320 : 0)
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
                             Layout.fillHeight: !root.compactPanel
@@ -394,6 +422,7 @@ Scope {
                             ValoraControlCenterActionDock {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: implicitHeight
+                                Layout.fillHeight: !root.compactPanel
 
                                 recording: ValoraRecorder.ownedRecording
                                 elapsed: ValoraRecorder.elapsedText
@@ -409,10 +438,9 @@ Scope {
                                 onTranslatorRequested: panelWindow.openSurface("screenTranslator")
                                 onOskRequested: panelWindow.openTransient("osk")
                                 onWallpaperRequested: panelWindow.openSurface("wallpaper")
-                                onPowerRequested: powerStrip.focusActions()
+                                onClipboardRequested: ValoraState.openClipboardSearch()
                             }
 
-                            Item { Layout.fillHeight: !root.compactPanel }
                         }
 
                         ValoraNotificationCenter {
@@ -421,7 +449,8 @@ Scope {
                             Layout.columnSpan: root.dashboardColumns === 2 ? 2 : 1
                             Layout.preferredWidth: root.compactPanel ? -1 : 280
                             Layout.fillHeight: !root.compactPanel || !root.expanded
-                            Layout.preferredHeight: !root.expanded ? (root.panelHeight < 610 ? 86 : 156) : root.compactPanel ? 260 : 520
+                            Layout.preferredHeight: !root.expanded ? (root.panelHeight < 610 ? 86 : 156)
+                                : root.dashboardColumns === 3 ? 250 : 208
                             Layout.minimumWidth: 0
                         }
                     }
@@ -447,6 +476,20 @@ Scope {
                 }
             }
 
+            // Mark the boundary with the fixed power controls when there
+            // is more to scroll. The fade consumes no pointer input.
+            Rectangle {
+                anchors.bottom: panelScroll.bottom
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.max(0, panelScroll.width - 2 * root.inset)
+                height: 24
+                visible: !panelScroll.atYEnd
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Qt.alpha(panelSurface.color, 0) }
+                    GradientStop { position: 1; color: panelSurface.color }
+                }
+            }
+
             Keys.onPressed: event => {
                 if (event.key !== Qt.Key_Escape)
                     return
@@ -463,31 +506,6 @@ Scope {
                 panelWindow.hide()
                 event.accepted = true
             }
-        }
-    }
-
-    component SectionLabel: Item {
-        id: sectionLabel
-        required property string label
-        required property string icon
-
-        Layout.fillWidth: true
-        Layout.preferredHeight: 18
-
-        RowLayout {
-            anchors.fill: parent
-            spacing: ValoraTheme.spacingSmall
-
-            ValoraIcon { text: sectionLabel.icon; iconSize: 12; color: ValoraTheme.textFaint }
-            Text {
-                text: sectionLabel.label.toUpperCase()
-                color: ValoraTheme.textFaint
-                font.pixelSize: ValoraTheme.typeTiny
-                font.weight: Font.DemiBold
-                font.letterSpacing: 0.7
-            }
-            Item { Layout.fillWidth: true }
-            Rectangle { Layout.preferredWidth: 44; Layout.preferredHeight: 1; color: ValoraTheme.borderFaint }
         }
     }
 }

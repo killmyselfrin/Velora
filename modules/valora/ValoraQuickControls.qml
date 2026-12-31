@@ -13,6 +13,8 @@ Item {
     property string pickerMode: ""
     property int tileColumns: 2
     property bool drawer: false
+    property bool condensed: false
+    readonly property bool compactRows: drawer || condensed
     property bool showTileLabels: true
     property Component sceneControls
     readonly property bool pickerOpen: root.pickerMode.length > 0
@@ -134,15 +136,15 @@ Item {
             id: toggleGrid
             visible: !root.pickerOpen
             Layout.fillWidth: true
-            readonly property bool detailedDrawer: root.drawer && root.showTileLabels && root.width >= 368
+            readonly property bool detailedDrawer: root.compactRows && root.showTileLabels && root.width >= 368
             // Only group a leading pair. A custom order must retain both its
             // reading order and its keyboard order, even with a radio removed.
             readonly property int utilities: root.tileLayout.length - 2
             readonly property bool splitRows: detailedDrawer && ValoraQuickControlRegistry.groupedRadios(root.tileLayout)
             columns: splitRows ? 2 * utilities
                 : detailedDrawer ? 2
-                : root.drawer ? Math.max(1, Math.min(root.tileLayout.length, Math.floor((root.width + columnSpacing) / (58 + columnSpacing))))
-                : Math.min(Math.max(1, root.tileColumns), Math.max(1, Math.floor((root.width + columnSpacing) / (184 + columnSpacing))))
+                : root.compactRows ? Math.max(1, Math.min(root.tileLayout.length, Math.floor((root.width + columnSpacing) / (58 + columnSpacing))))
+                : Math.min(Math.max(1, root.tileColumns), Math.max(1, Math.floor((root.width + columnSpacing) / (176 + columnSpacing))))
             uniformCellWidths: true
             columnSpacing: ValoraTheme.spacingSmall
             rowSpacing: ValoraTheme.spacingSmall
@@ -166,7 +168,7 @@ Item {
                     Layout.preferredWidth: 1
                     Layout.minimumWidth: 0
                     Layout.columnSpan: toggleGrid.splitRows ? (showMenu ? toggleGrid.utilities : 2) : 1
-                    iconOnly: root.drawer && (!toggleGrid.detailedDrawer || (toggleGrid.splitRows && !showMenu))
+                    iconOnly: root.compactRows && (!toggleGrid.detailedDrawer || (toggleGrid.splitRows && !showMenu))
                     tileId: String(modelData)
                     unavailableHover: !enabled && gridHover.underPointer === tile
                     onPickerRequested: mode => root.togglePicker(mode)
@@ -211,13 +213,13 @@ Item {
             || (control.pickerEnabled && pickerButton.hovered)
 
         ValoraHint {
-            visible: control.visible && root.drawer && (control.rowHovered || valueSlider.activeFocus)
+            visible: control.visible && root.compactRows && (control.rowHovered || valueSlider.activeFocus)
             delay: valueSlider.activeFocus ? 0 : 450
             text: control.title + (!control.available ? " · " + control.unavailableText
                 : control.width < 260 ? " · " + control.displayText : "")
                 + (control.contextText ? " · " + control.contextText : "")
         }
-        implicitHeight: root.drawer ? 32 : 42
+        implicitHeight: root.compactRows ? 32 : 42
         surfaceRadius: ValoraTheme.radius
         transparentIdle: true
         showSheen: false
@@ -272,7 +274,7 @@ Item {
             }
 
             ColumnLayout {
-                visible: !root.drawer && control.available
+                visible: !root.compactRows && control.available
                 Layout.preferredWidth: control.width < 340 ? 100 : 128
                 Layout.alignment: Qt.AlignVCenter
                 spacing: 0
@@ -333,15 +335,15 @@ Item {
                 from: 0
                 to: 1
                 stepSize: 0.01
-                trackHeight: root.drawer ? 16 : 7
-                handleSize: root.drawer ? 16 : 14
+                trackHeight: root.compactRows ? 16 : 7
+                handleSize: root.compactRows ? 16 : 14
                 value: control.clampedLiveValue
-                showHandle: root.drawer || control.rowHovered || activeFocus || control.pickerActive
+                showHandle: root.compactRows || control.rowHovered || activeFocus || control.pickerActive
                 onMoved: value => control.valueChangedByUser(value)
             }
 
             Text {
-                visible: root.drawer && control.width >= 260 && control.available
+                visible: root.compactRows && control.width >= 260 && control.available
                 Layout.preferredWidth: 42
                 horizontalAlignment: Text.AlignRight
                 color: control.rowHovered || valueSlider.activeFocus ? ValoraTheme.text : ValoraTheme.textMuted
@@ -353,7 +355,7 @@ Item {
             }
 
             Item {
-                visible: root.drawer && !control.pickerEnabled && (ValoraConfig.quickSliderVolume || ValoraConfig.quickSliderMic)
+                visible: root.compactRows && !control.pickerEnabled && (ValoraConfig.quickSliderVolume || ValoraConfig.quickSliderMic)
                 Layout.preferredWidth: 28
             }
 
