@@ -138,6 +138,7 @@ ValoraMediaOverlay 1.0 ValoraMediaOverlay.qml
 ValoraSpectrum 1.0 ValoraSpectrum.qml
 ValoraMediaStudio 1.0 ValoraMediaStudio.qml
 ValoraMediaPlayerHud 1.0 ValoraMediaPlayerHud.qml
+ValoraPlaybackControls 1.0 ValoraPlaybackControls.qml
 ValoraMediaLyricLine 1.0 ValoraMediaLyricLine.qml
 ValoraMediaLyricEffect 1.0 ValoraMediaLyricEffect.qml
 ValoraMediaLyricWings 1.0 ValoraMediaLyricWings.qml

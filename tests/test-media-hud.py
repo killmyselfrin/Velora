@@ -49,6 +49,35 @@ Window {
     }
 
     property real seekRatio: -1
+    property int trackActions: 0
+    property int commits: 0
+
+    ValoraControlCenterMediaCard {
+        id: card
+        visible: false
+        width: 304
+        height: implicitHeight
+        mediaAvailable: true
+        canGoNext: true
+        canTogglePlaying: true
+        hasDuration: true
+        canSeek: true
+        title: "<i>После дождя на улицах города</i>"
+        subtitle: "Астра и летний оркестр"
+        artUrl: hud.artUrl
+        playerName: "Local Player"
+        totalText: "1:03:58"
+        elapsedText: "1:00:15"
+        onNextRequested: scene.trackActions++
+        onSeekRequested: ratio => { scene.seekRatio = ratio; scene.commits++ }
+    }
+
+    function descendants(parent) {
+        let all = []
+        for (const child of parent.children)
+            all = all.concat(child, descendants(child))
+        return all
+    }
 
     function lookup(item, name) {
         if (item.objectName === name)
@@ -81,6 +110,11 @@ Window {
             const fallback = scene.lookup(hud, "mediaHudCoverFallback")
             const meter = scene.lookup(hud, "mediaHudProgress")
             const title = scene.lookup(hud, "mediaHudTrackTitle")
+            const contents = scene.descendants(card)
+            const preview = contents.find(item => item instanceof ValoraPreviewFrame)
+            const seek = contents.find(item => item instanceof ValoraSlider)
+            const controls = contents.find(item => item instanceof ValoraPlaybackControls)
+            const track = contents.find(item => item instanceof Text && item.text === card.title)
             switch (step) {
             case 0:
                 if (cover.status === Image.Loading && ++loadTicks < 12)
@@ -121,6 +155,45 @@ Window {
                 scene.check(!cover.visible && fallback.visible && String(cover.source) === "",
                             "artwork released when player disappears")
                 scene.check(!meter.enabled && !meter.visible, "idle player retained a seek control")
+                hud.visible = false
+                scene.height = 300
+                card.visible = true
+                break
+            case 5:
+                if (!preview.imageReady && ++loadTicks < 16)
+                    return
+                scene.check(preview.imageReady && preview.resolution === 2 * card.artSize,
+                            "dashboard artwork did not load at bounded size")
+                scene.check(track.textFormat === Text.PlainText && track.lineCount === 2,
+                            "long track titles must stay literal and wrap")
+                scene.check(seek.width > 145 && seek.enabled && !seek.wheelEnabled, "timeline too narrow")
+                seek.applyX(seek.width / 2)
+                scene.check(scene.commits === 0, "pointer samples sent seeks before release")
+                seek.commitStep(0.75)
+                scene.check(scene.commits === 1 && scene.seekRatio === 0.75, "committed seek")
+                scene.check(!controls.children[0].enabled && controls.children[2].enabled,
+                            "controls ignored MPRIS capabilities")
+                controls.children[2].clicked()
+                scene.check(scene.trackActions === 1, "transport did not forward command once")
+                card.width = 208
+                card.canSeek = false
+                break
+            case 6:
+                scene.check(!seek.enabled && seek.visible && seek.width > 42, "read-only timeline missing")
+                for (const item of [track, controls, preview, seek]) {
+                    const corner = item.mapToItem(card, item.width, item.height)
+                    scene.check(corner.x <= card.width && corner.y <= card.height, "compact card clips controls")
+                }
+                card.hasDuration = false
+                scene.check(!seek.visible, "live stream showed a false duration")
+                card.visible = false
+                scene.check(!String(preview.wallpaper), "hidden card retained cover")
+                card.mediaAvailable = false
+                card.visible = true
+                break
+            case 7:
+                scene.check(card.height < 100 && !String(preview.wallpaper) && !controls.visible,
+                            "empty card retained transport or decode work")
                 console.log("media HUD fixture passed")
                 Qt.quit()
             }
@@ -142,8 +215,13 @@ COVER = """<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180" view
 
 def prepare(folder):
     fixture.prepare(folder)
-    for name in ("MediaPlayerHud", "Slider"):
+    for name in ("MediaPlayerHud", "PlaybackControls", "ControlCenterMediaCard", "PreviewFrame", "Slider"):
         shutil.copy(fixture.SOURCE / f"Valora{name}.qml", folder)
+    theme = folder / "ValoraTheme.qml"
+    theme.write_text(theme.read_text().replace("typeBody: 10", "typeBody: 13").rstrip()[:-1]
+                     + "property int radiusHero: 20; property int typeMicro: 9\n}")
+    motion = folder / "ValoraMotion.qml"
+    motion.write_text(motion.read_text().rstrip()[:-1] + "property bool conserving: false\n}")
     (folder / "Check.qml").write_text(CHECK)
     (folder / "cover.svg").write_text(COVER)
 

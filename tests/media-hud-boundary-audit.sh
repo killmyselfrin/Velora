@@ -67,12 +67,23 @@ for contract in \
   'onMoved: ratio => root\.seekRequested\(ratio\)' \
   'onClicked: root\.cyclePlayerRequested\(-1\)' \
   'onClicked: root\.cyclePlayerRequested\(1\)' \
-  'onClicked: root\.previousRequested\(\)' \
-  'onClicked: root\.togglePlayingRequested\(\)' \
-  'onClicked: root\.nextRequested\(\)' \
+  'onPreviousRequested: root\.previousRequested\(\)' \
+  'onTogglePlayingRequested: root\.togglePlayingRequested\(\)' \
+  'onNextRequested: root\.nextRequested\(\)' \
   'onMoved: value => root\.volumeRequested\(value\)'; do
   rg -q "$contract" "$HUD" || fail "HUD lost presentation contract: $contract"
 done
+
+transport='modules/valora/ValoraPlaybackControls.qml'
+for view in "$HUD" modules/valora/{ValoraDesktopContextWidget,ValoraLockSurface,ValoraControlCenterMediaCard}.qml; do
+  rg -q 'ValoraPlaybackControls[[:space:]]*\{' "$view" || fail "missing shared transport in $view"
+done
+for action in previous togglePlaying next; do
+  rg -Fq "onClicked: root.${action}Requested()" "$transport" || fail "lost transport intent: $action"
+done
+if rg -n '^import qs\.|Valora(Media|State|Config)\.|playerctl|Quickshell\.execDetached|\bProcess[[:space:]]*\{' "$transport"; then
+  fail 'playback controls bypass their owner'
+fi
 
 # Gaming stays a denser presentation of the same HUD. Secondary controls and
 # metadata disappear in Gaming instead of creating a second player surface.

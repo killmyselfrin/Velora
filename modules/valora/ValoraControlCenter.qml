@@ -398,6 +398,8 @@ Scope {
                                 canGoPrevious: ValoraMedia.canGoPrevious
                                 canTogglePlaying: ValoraMedia.canTogglePlaying
                                 canGoNext: ValoraMedia.canGoNext
+                                hasDuration: ValoraMedia.length > 0
+                                canSeek: ValoraMedia.canSeek
                                 progress: ValoraMedia.progress
                                 artUrl: ValoraMedia.artUrl
                                 playerName: ValoraMedia.available ? ValoraMedia.playerName : ""
@@ -414,6 +416,7 @@ Scope {
                                     : "—"
 
                                 onOpenRequested: ValoraState.toggleSurface("mediaOverlay")
+                                onSeekRequested: ratio => ValoraMedia.seekRatio(ratio)
                                 onPreviousRequested: ValoraMedia.previous()
                                 onTogglePlayingRequested: ValoraMedia.togglePlaying()
                                 onNextRequested: ValoraMedia.next()

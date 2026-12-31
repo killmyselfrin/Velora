@@ -334,10 +334,17 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         Caption { Layout.fillWidth: true; text: ValoraMedia.title || qsTr("Nothing playing"); font.weight: Font.DemiBold }
-                        Row {
-                            ValoraIconButton { icon: "skip_previous"; buttonSize: 34; enabled: ValoraMedia.canGoPrevious; onClicked: ValoraMedia.previous() }
-                            ValoraIconButton { icon: ValoraMedia.isPlaying ? "pause" : "play_arrow"; buttonSize: 34; emphasized: true; enabled: ValoraMedia.canTogglePlaying; onClicked: ValoraMedia.togglePlaying() }
-                            ValoraIconButton { icon: "skip_next"; buttonSize: 34; enabled: ValoraMedia.canGoNext; onClicked: ValoraMedia.next() }
+                        ValoraPlaybackControls {
+                            visible: ValoraMedia.available
+                            buttonSize: 34
+                            playSize: 34
+                            playing: ValoraMedia.isPlaying
+                            canGoPrevious: ValoraMedia.canGoPrevious
+                            canTogglePlaying: ValoraMedia.canTogglePlaying
+                            canGoNext: ValoraMedia.canGoNext
+                            onPreviousRequested: ValoraMedia.previous()
+                            onTogglePlayingRequested: ValoraMedia.togglePlaying()
+                            onNextRequested: ValoraMedia.next()
                         }
                     }
                 }
