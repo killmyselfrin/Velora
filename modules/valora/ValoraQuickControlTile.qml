@@ -78,7 +78,7 @@ ValoraSurface {
             : ValoraConfig.nightLightAutomatic ? qsTr("Automatic") : qsTr("Manual"))
         : root.tileId === "gameMode" ? (root.tileBusy
             ? qsTr("Applying…")
-            : ValoraPerformance.probeError ? ValoraPerformance.probeError
+            : ValoraPerformance.probeError ? qsTr("Unavailable")
             : root.tileError
                 ? qsTr("Hyprland rejected the change")
                 : ValoraPerformance.gameModeActive ? qsTr("Low latency") : qsTr("Desktop effects"))
@@ -102,12 +102,13 @@ ValoraSurface {
     Accessible.role: Accessible.CheckBox
     Accessible.name: root.title
     Accessible.description: root.tileId === "network" && !root.serviceAvailable
-        ? ValoraNetwork.unavailableMessage : root.subtitle
+        ? ValoraNetwork.unavailableMessage
+        : root.tileId === "gameMode" && !root.serviceAvailable ? ValoraPerformance.probeError : root.subtitle
     Accessible.checked: root.tileActive
     Accessible.onPressAction: root.triggerPrimary()
     ValoraHint {
         visible: root.visible && (root.unavailableHover
-            || (root.hovered && (root.iconOnly || detail.truncated || root.tileError)))
+            || (root.hovered && (root.iconOnly || label.truncated || detail.truncated || root.tileError)))
         text: root.title + (root.Accessible.description ? " · " + root.Accessible.description : "")
     }
 
@@ -139,9 +140,6 @@ ValoraSurface {
     stateRailOpacity: root.tileError ? 0.92 : 0
     stateRailWidth: 3
     stateRailLength: 26
-    opacity: root.serviceAvailable ? 1 : 0.62
-
-    Behavior on opacity { enabled: root.transformMotionAllowed; NumberAnimation { duration: ValoraMotion.micro } }
 
     function triggerPrimary(): void {
         if (!root.enabled || root.tileBusy)
@@ -213,9 +211,9 @@ ValoraSurface {
 
     RowLayout {
         anchors.centerIn: parent
-        width: root.iconOnly ? 32 : parent.width - ValoraTheme.spacing - (root.showMenu ? 48 : ValoraTheme.spacing)
+        width: root.iconOnly ? 32 : parent.width - ValoraTheme.spacing - (details.visible ? 48 : ValoraTheme.spacing)
         height: parent.height
-        anchors.horizontalCenterOffset: root.showMenu && !root.iconOnly ? (ValoraTheme.spacing - 48) / 2 : 0
+        anchors.horizontalCenterOffset: details.visible ? (ValoraTheme.spacing - 48) / 2 : 0
         spacing: ValoraTheme.spacingSmall
 
         ValoraSurface {
@@ -237,6 +235,10 @@ ValoraSurface {
             ValoraIcon {
                 id: busyIcon
                 anchors.centerIn: parent
+                // Dim only the pictogram. The reason a control is unavailable
+                // needs just as much contrast as any other status.
+                opacity: root.serviceAvailable ? 1 : 0.62
+                Behavior on opacity { enabled: root.transformMotionAllowed; NumberAnimation { duration: ValoraMotion.micro } }
                 text: root.currentIcon
                 iconSize: root.iconOnly ? 21 : 16
                 fill: root.tileActive || root.tileError ? 1 : root.hovered ? 0.4 : 0
@@ -269,9 +271,11 @@ ValoraSurface {
             spacing: Math.max(1, ValoraTheme.spacingTiny - 2)
 
             Text {
+                id: label
                 Layout.fillWidth: true
                 text: root.title
-                color: root.ink
+                color: root.serviceAvailable || root.tileError ? root.ink : ValoraTheme.textMuted
+                font.family: ValoraTheme.interfaceFont
                 font.pixelSize: ValoraTheme.typeBody
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
@@ -282,15 +286,15 @@ ValoraSurface {
                 Layout.fillWidth: true
                 text: root.subtitle
                 textFormat: Text.PlainText
-                color: root.tileError || root.filled ? root.ink
-                    : root.tileActive ? ValoraTheme.textMuted : ValoraTheme.textFaint
+                color: root.tileError || root.filled ? root.ink : ValoraTheme.textMuted
+                font.family: ValoraTheme.interfaceFont
                 font.pixelSize: ValoraTheme.typeLabel
                 elide: Text.ElideRight
             }
         }
 
         Rectangle {
-            visible: !root.showMenu && !root.iconOnly
+            visible: root.serviceAvailable && !root.showMenu && !root.iconOnly
             Layout.preferredWidth: 7
             Layout.preferredHeight: 7
             Layout.alignment: Qt.AlignVCenter
@@ -305,7 +309,7 @@ ValoraSurface {
 
     ValoraIconButton {
         id: details
-        visible: root.showMenu && !root.iconOnly
+        visible: root.showMenu && !root.iconOnly && root.serviceAvailable
         anchors.right: parent.right
         anchors.rightMargin: 6
         anchors.verticalCenter: parent.verticalCenter

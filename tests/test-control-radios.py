@@ -110,7 +110,17 @@ Window {
             triggerSecondary()
             check(!enabled && !filled && ValoraNetwork.wifiEnabled && Accessible.description === "nmcli",
                 "missing service must not look or act like Wi-Fi off")
+            iconOnly = false
+            const arrow = children.find(child => child instanceof ValoraIconButton && child.icon === "chevron_right")
+            check(arrow && !arrow.visible && opacity === 1, "inactive radio advertised a menu or faded its reason")
             ValoraNetwork.canManage = true
+            check(arrow.visible, "restored radio did not regain details")
+            tileId = "gameMode"
+            ValoraPerformance.probeError = "Could not query Hyprland performance state"
+            check(!enabled && subtitle === "Unavailable" && Accessible.description === ValoraPerformance.probeError,
+                "game mode should retain the full probe error outside its short status")
+            ValoraPerformance.probeError = ""
+            iconOnly = true
             tileId = "bluetooth"
             ValoraBluetooth.available = false
             triggerPrimary()

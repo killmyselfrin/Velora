@@ -358,6 +358,7 @@ for contract in \
   'property bool mediaAvailable: false' \
   'property bool playing: false' \
   'property real progress: 0' \
+  'signal seekRequested\(real ratio\)' \
   'signal openRequested\(\)' \
   'signal previousRequested\(\)' \
   'signal togglePlayingRequested\(\)' \
@@ -371,6 +372,9 @@ for contract in \
   'mediaAvailable: ValoraMedia\.available' \
   'playing: ValoraMedia\.isPlaying' \
   'progress: ValoraMedia\.progress' \
+  'canSeek: ValoraMedia\.canSeek' \
+  'hasDuration: ValoraMedia\.length > 0' \
+  'onSeekRequested: ratio => ValoraMedia\.seekRatio\(ratio\)' \
   'onOpenRequested: ValoraState\.toggleSurface\("mediaOverlay"\)' \
   'onPreviousRequested: ValoraMedia\.previous\(\)' \
   'onTogglePlayingRequested: ValoraMedia\.togglePlaying\(\)' \
@@ -386,10 +390,14 @@ for contract in \
   'idleBorderColor: ValoraTheme.borderFaint' \
   'hoverBorderColor: ValoraTheme.borderStrong' \
   'interactive: root.mediaAvailable' \
-  'source: root.mediaAvailable && root.visible ? root.artUrl : ""' \
+  'wallpaper: root.mediaAvailable && root.visible ? root.artUrl : ""' \
+  'resolution: root.artSize * 2' \
   'Layout.maximumWidth: root.width * 0.36' \
-  'Layout.preferredHeight: visible ? 5 : 0' \
-  'emphasized: root.canTogglePlaying' \
+  'trackHeight: 5' \
+  'enabled: root.mediaAvailable && root.hasDuration && root.canSeek' \
+  'onCommitted: ratio => root.seekRequested(ratio)' \
+  'canTogglePlaying: root.canTogglePlaying' \
+  'maximumLineCount: 2' \
   'enabled: root.mediaAvailable'; do
   rg -Fq "$contract" "$control_media" \
     || fail "Control Center media card lost the Valora Flow contract: $contract"
@@ -629,7 +637,9 @@ rg -Fq 'readonly property string tileState:' "$quick_tile" \
 rg -Fq 'enabled: root.available && root.serviceAvailable && !root.tileBusy' "$quick_tile" \
   || fail 'Unavailable or busy Quick Control tile is still actionable'
 rg -Fq 'opacity: root.serviceAvailable ? 1 : 0.62' "$quick_tile" \
-  || fail 'Unavailable Quick Control tile lost its subdued visual state'
+  || fail 'Unavailable Quick Control lost its subdued icon'
+rg -Fq 'visible: root.showMenu && !root.iconOnly && root.serviceAvailable' "$quick_tile" \
+  || fail 'Unavailable Quick Control advertises an unusable detail button'
 rg -Fq 'qsTr("Unavailable")' "$quick_tile" \
   || fail 'Unavailable EasyEffects state has no honest status label'
 rg -Fq 'readonly property string statusMessage:' "$device_picker" \
