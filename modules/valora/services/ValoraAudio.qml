@@ -144,7 +144,7 @@ Singleton {
 
     function nextOutputDevice(): var {
         const devices = Array.isArray(root.outputDevices) ? root.outputDevices : []
-        if (devices.length === 0)
+        if (devices.length < 2)
             return null
 
         const activeIndex = devices.findIndex(device => Boolean(device?.active))
@@ -157,10 +157,6 @@ Singleton {
     }
 
     function cycleDefaultSink(): bool {
-        const devices = Array.isArray(root.outputDevices) ? root.outputDevices : []
-        if (devices.length < 2)
-            return false
-
         const next = root.nextOutputDevice()
         if (!next)
             return false

@@ -100,6 +100,29 @@ Window {
                 check(search.results[0].iconName === "focus-icon", "scene did not use catalog icon")
                 search.results[0].execute()
                 check(ValoraScenes.activeSceneId === "focus", "scene was not selected")
+                ValoraScenes.activeSceneId = "gaming"
+                search.query = "/"
+                const speaker = { id: 1, name: "Speaker", isSink: true, ready: true, audio: {} }
+                const headset = { id: 2, name: "Headset", isSink: true, ready: true, audio: {} }
+                Pipewire.defaultAudioSink = speaker
+                Pipewire.nodes = { values: [speaker] }
+                check(search.results.length === 4 && !ValoraAudio.cycleDefaultSink(),
+                      "unusable audio commands shown for a single sink and no microphone")
+                Pipewire.defaultAudioSource = { name: "Mic", ready: true, audio: { muted: false } }
+                Pipewire.nodes = { values: [speaker, headset] }
+                check(search.results.length === 6 && search.results[0].comment === "Mic"
+                    && search.results[1].comment === "Speaker → Headset", "live audio actions missing")
+                search.results[0].execute()
+                search.results[1].execute()
+                check(Pipewire.defaultAudioSource.audio.muted && Pipewire.preferredDefaultAudioSink === headset,
+                      "gaming action used the wrong PipeWire node")
+                Pipewire.defaultAudioSource = null
+                Pipewire.nodes = { values: [] }
+                check(search.results.length === 4, "phantom devices after disconnect")
+                ValoraScenes.activeSceneId = "balanced"
+                search.mathResult = "42"
+                check(search.calculatorResults("42")[0].comment === ""
+                    && search.calculatorResults("6*7")[0].comment === "6*7", "duplicate or missing expression")
                 search.query = ">  Demo Arg"
                 check(search.mode === "command" && search.body === "Demo Arg", "command case or whitespace")
                 search.query = "= 42"
@@ -185,6 +208,8 @@ Window {
                 check(rowAt(0).selected && !rowAt(2).selected, "focus waited for animation")
                 ValoraMotion.panelMotionEnabled = false
                 check(mark().y === rowAt(0).y, "reduced motion did not snap to the current row")
+                ValoraMotion.panelMotionEnabled = true
+                check(mark().y === rowAt(0).y, "interrupted animation replayed after opt-in")
                 viewport.results = []
                 check(!mark().visible, "highlight left behind after list emptied")
                 console.log("launcher results viewport passed")
@@ -206,6 +231,23 @@ with tempfile.TemporaryDirectory() as directory:
     service = "\n".join(line for line in service.splitlines() if not line.startswith(
         ("import Quickshell", "import qs.", "pragma Singleton")))
     (folder / "LauncherModel.qml").write_text(service.replace("Singleton {", "Item {", 1))
+    audio = (fixture.SOURCE / "services/ValoraAudio.qml").read_text()
+    audio = "\n".join(line for line in audio.splitlines() if not line.startswith("import Quickshell"))
+    (folder / "ValoraAudio.qml").write_text(audio.replace("Singleton {", "Item {", 1))
+    with (folder / "qmldir").open("a") as manifest:
+        manifest.write("singleton ValoraAudio 1.0 ValoraAudio.qml\n")
+    (folder / "PwObjectTracker.qml").write_text("import QtQuick\nQtObject { property var objects }\n")
+    fixture.singleton(folder, "Pipewire", """
+        property bool ready: true
+        property var defaultAudioSource: null
+        property var defaultAudioSink: null
+        property var preferredDefaultAudioSink: null
+        property var nodes: ({ values: [] })
+    """)
+    fixture.singleton(folder, "ValoraRecorder", "property bool ownedRecording; property bool available")
+    fixture.singleton(folder, "ValoraPerformance", "property bool gameModeActive")
+    fixture.singleton(folder, "ValoraMedia", "property bool available; property bool isPlaying")
+    fixture.singleton(folder, "ValoraNotifications", "property bool silent")
     shutil.copy(fixture.SOURCE / "services/ClipboardPrivacy.js", folder)
     (folder / "Process.qml").write_text("""import QtQuick
 Item {

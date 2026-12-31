@@ -264,13 +264,9 @@ Singleton {
         if (ValoraScenes.activeSceneId !== "gaming")
             return []
 
-        const nextOutput = ValoraAudio.nextOutputName()
-        const outputDetail = nextOutput.length > 0 && nextOutput !== ValoraAudio.sinkName
-            ? qsTr("%1 → %2").arg(ValoraAudio.sinkName || qsTr("Current output")).arg(nextOutput)
-            : (ValoraAudio.sinkName || qsTr("Audio output"))
-
-        return [
-            {
+        const actions = []
+        if (ValoraAudio.microphoneReady) {
+            actions.push({
                 name: qsTr("Microphone"),
                 iconName: ValoraAudio.microphoneMuted ? "mic_off" : "mic",
                 iconType: "material",
@@ -278,16 +274,23 @@ Singleton {
                 type: qsTr("Gaming action"),
                 comment: ValoraAudio.sourceName || qsTr("Microphone input"),
                 execute: () => ValoraAudio.toggleMicrophoneMute()
-            },
-            {
+            })
+        }
+
+        const nextOutput = ValoraAudio.nextOutputName()
+        if (nextOutput.length > 0) {
+            actions.push({
                 name: qsTr("Audio output"),
                 iconName: "speaker",
                 iconType: "material",
                 verb: qsTr("SWITCH"),
                 type: qsTr("Gaming action"),
-                comment: outputDetail,
+                comment: nextOutput === ValoraAudio.sinkName ? nextOutput
+                    : qsTr("%1 → %2").arg(ValoraAudio.sinkName || qsTr("Current output")).arg(nextOutput),
                 execute: () => ValoraAudio.cycleDefaultSink()
-            },
+            })
+        }
+        return actions.concat([
             {
                 name: ValoraRecorder.ownedRecording ? qsTr("Stop recording") : qsTr("Record gameplay"),
                 iconName: ValoraRecorder.ownedRecording ? "stop_circle" : "fiber_manual_record",
@@ -337,7 +340,7 @@ Singleton {
                         Quickshell.execDetached(["valora", "media"])
                 }
             }
-        ]
+        ])
     }
 
     function sceneManagementResults(needle: string): var {
@@ -451,12 +454,12 @@ Singleton {
             return []
         const answer = root.mathResult
         return [{
-            name: root.mathResult.length > 0 ? root.mathResult : qsTr("Calculating…"),
+            name: answer.length > 0 ? answer : qsTr("Calculating…"),
             iconName: "calculate",
             iconType: "material",
-            verb: root.mathResult.length > 0 ? qsTr("COPY") : "",
+            verb: answer.length > 0 ? qsTr("COPY") : "",
             type: qsTr("Calculator"),
-            comment: expression,
+            comment: answer === expression ? "" : expression,
             execute: answer.length > 0 ? () => { Quickshell.clipboardText = answer } : null
         }]
     }
