@@ -27,7 +27,9 @@ for contract in \
   'function reveal\(item\): void' \
   'settingsList\.forceLayout\(\)' \
   'sectionColumn\.forceLayout\(\)' \
-  'item\.mapToItem\(sectionColumn, 0, 0\)\.y' \
+  'item\.mapToItem\(settingsFlick\.contentItem, 0, 0\)\.y' \
+  'onContentHeightChanged: if \(root\.revealTarget\) root\.revealCurrent\(\)' \
+  'settingsFlick\.cancelFlick\(\)' \
   'root\.reveal\(settingsRows\.itemAt\(index\)\)' \
   'settingsFlick\.contentHeight - settingsFlick\.height' \
   'width: ValoraTheme\.settingsWidth\(settingsFlick.width\)' \
