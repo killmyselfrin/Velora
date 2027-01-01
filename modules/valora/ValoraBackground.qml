@@ -38,12 +38,12 @@ Variants {
         readonly property string requestedPath: {
             if (ValoraState.wallpaperSelectorOpen && ValoraWallpapers.previewPath.length > 0
                     && (ValoraWallpapers.previewScreenName.length === 0
-                        || ValoraWallpapers.previewScreenName === String(modelData.name)))
+                        || ValoraWallpapers.previewScreenName === String(modelData?.name)))
                 return ValoraWallpapers.previewPath
             // Monitor overrides are optional and fall back to the existing
             // global wallpaper. A configured monitor keeps its own background
             // even when other outputs change or the global slideshow runs.
-            const configured = ValoraConfig.wallpaperPathForScreen(String(modelData.name))
+            const configured = ValoraConfig.wallpaperPathForScreen(String(modelData?.name))
             return configured.length > 0 ? configured : ValoraPaths.defaultWallpaperPath
         }
 
@@ -62,7 +62,7 @@ Variants {
             && ValoraState.wallpaperSelectorOpen
             && ValoraWallpapers.previewPath === currentPath
             && (ValoraWallpapers.previewScreenName.length === 0
-                || ValoraWallpapers.previewScreenName === String(modelData.name))
+                || ValoraWallpapers.previewScreenName === String(modelData?.name))
         readonly property bool previousIsVideo: ValoraWallpapers.isVideo(previousPath)
 
         readonly property int transitionDuration: ValoraMotion.panelMotionEnabled
@@ -132,7 +132,7 @@ Variants {
             id: content
             anchors.fill: parent
             scale: ValoraMotion.editorScale(ValoraState.desktopWidgetEditMode
-                && ValoraState.desktopWidgetEditScreenName === backgroundWindow.modelData.name
+                && ValoraState.desktopWidgetEditScreenName === backgroundWindow.modelData?.name
                 && !ValoraState.screenLocked)
             Behavior on scale {
                 enabled: ValoraMotion.panelTransformEnabled
@@ -215,7 +215,7 @@ Variants {
                         // the output behind Settings is obscured. A manual
                         // preview pause still owns playback after uncovering.
                         readonly property bool playbackPaused: ValoraState.screenLocked
-                            || ValoraSettingsRouter.covers(backgroundWindow.modelData.name)
+                            || ValoraSettingsRouter.covers(backgroundWindow.modelData?.name)
                             || (backgroundWindow.previewingVideo && ValoraWallpapers.videoPreviewPaused)
                         function syncPlayback(): void {
                             if (playbackPaused)

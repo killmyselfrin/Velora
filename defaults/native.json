@@ -51,6 +51,7 @@
     "showOnSuper": false,
     "showOnSuperDelay": 140,
     "screenList": [],
+    "outputModules": {},
     "showDate": true,
     "modules": {
       "left": [

@@ -43,7 +43,9 @@ with tempfile.TemporaryDirectory() as tmp:
     config = folder / "qs/modules/valora/config/ValoraConfig.qml"
     native = (source / "config/ValoraConfig.qml").read_text()
     edits = native[native.index("function editGroup"):native.index("property bool ready:")]
-    config.write_text(config.read_text().rstrip()[:-1] + edits + """
+    layouts = native[native.index("function defaultBarModuleLayout"):native.index("function defaultQuickControlTiles")]
+    config.write_text(config.read_text().rstrip()[:-1] + edits + layouts + """
+        property var barOutputLayouts: ({})
         id: root
         property var lastControlEdit: null
         property bool barKeepLayout: false
@@ -59,6 +61,38 @@ ValoraBarLayoutEditor {
     width: 824; height: 1000
     property string snapshot: JSON.stringify(layout)
     property bool keep: ValoraConfig.barKeepLayout
+    function exerciseOutputs(): bool {
+        const c = ValoraConfig
+        const original = JSON.stringify(c.barModuleLayout)
+        outputName = "DP-1"
+        previewOnly = true
+        commit({ left:["settings"], center:["clock"], right:["audio"] })
+        if (!draft || c.barOutputLayouts["DP-1"] || layout.right.join() !== "audio") return false
+        applyDraft()
+        if (draft || previewOnly || c.barOutputLayouts["DP-1"].horizontal.right.join() !== "audio") return false
+        orientation = "vertical"
+        if (customLayout) return false
+        commit({ left:["launcher"], center:["clock"], right:["settings"] })
+        const saved = JSON.stringify(c.barOutputLayouts["DP-1"])
+        outputName = "DP-2"
+        if (customLayout) return false
+        previewOnly = true
+        resetLayout()
+        outputName = "DP-1"
+        if (draft || JSON.stringify(c.barOutputLayouts["DP-1"]) !== saved) return false
+        c.setOutputModules("DP-1", "vertical", null)
+        if (customLayout || !c.barOutputLayouts["DP-1"].horizontal) return false
+        c.undoControlEdit()
+        if (JSON.stringify(c.barOutputLayouts["DP-1"]) !== saved) return false
+        const restored = c.sanitizeBarOutputLayouts(JSON.parse(JSON.stringify(c.barOutputLayouts)))
+        if (JSON.stringify(restored["DP-1"]) !== saved || Object.keys(c.sanitizeBarOutputLayouts({
+                constructor: restored["DP-1"], "invalid/path": restored["DP-1"], x: { vertical: {} }
+            })).length) return false
+        outputName = ""
+        orientation = "horizontal"
+        previewOnly = false
+        return JSON.stringify(c.barModuleLayout) === original && !c.barKeepLayout
+    }
     function fill(): void {
         ValoraConfig.barModuleLayout = {left:["launcher"], center:Array(16).fill("separator"), right:[]}
     }
@@ -87,6 +121,7 @@ ValoraQuickControlsStudio {
     page = view.rootObject()
     QTest.qWait(85)
     assert page, warnings
+    assert page.exerciseOutputs(), warnings
 
     def snapshot():
         return json.loads(page.property("snapshot"))

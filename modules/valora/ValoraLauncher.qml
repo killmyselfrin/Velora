@@ -22,7 +22,9 @@ Scope {
             return false
         const screens = ValoraBarModuleRegistry.selectBarScreens(
             Quickshell.screens, ValoraConfig.barScreenList, Hyprland.focusedMonitor?.name ?? "")
-        const center = ValoraBarModuleRegistry.sanitizeLayout(ValoraConfig.barModuleLayout, "horizontal").center
+        const layout = ValoraConfig.barOutputLayouts[focusedScreen.name]?.horizontal ?? ValoraConfig.barModuleLayout
+        const center = ValoraBarModuleRegistry.sanitizeLayoutForBar(layout, "horizontal",
+            ValoraContext.privacyActive, ValoraConfig.contextIslandEnabled).center
         return screens.some(screen => screen.name === focusedScreen.name)
             && Placement.launcherCanDock(ValoraConfig.barVertical, ValoraConfig.barBottom,
                 ValoraConfig.barSurfaceStyle, ValoraConfig.barStylePreset, ValoraConfig.barShowBackground, center)

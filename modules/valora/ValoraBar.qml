@@ -17,14 +17,7 @@ Scope {
 
     readonly property var focusedScreen: Quickshell.screens.find(screen => screen.name === Hyprland.focusedMonitor?.name)
         ?? Quickshell.screens[0]
-    readonly property var activeLayout: ValoraBarModuleRegistry.sanitizeLayoutForBar(
-        ValoraConfig.barModuleLayout,
-        "horizontal", ValoraContext.privacyActive, ValoraConfig.contextIslandEnabled
-    )
     readonly property bool showDateConfigured: ValoraConfig.barShowDate
-    readonly property bool contextConfigured: root.activeLayout.left.includes("context")
-        || root.activeLayout.center.includes("context")
-        || root.activeLayout.right.includes("context")
 
     readonly property alias panels: windows.instances
     Variants {
@@ -38,6 +31,11 @@ Scope {
         PanelWindow {
             id: barWindow
             required property ShellScreen modelData
+            readonly property var activeLayout: ValoraBarModuleRegistry.sanitizeLayoutForBar(
+                ValoraConfig.barOutputLayouts[modelData?.name]?.horizontal ?? ValoraConfig.barModuleLayout,
+                "horizontal", ValoraContext.privacyActive, ValoraConfig.contextIslandEnabled)
+            readonly property bool contextConfigured: activeLayout.left.includes("context")
+                || activeLayout.center.includes("context") || activeLayout.right.includes("context")
             readonly property Item panelContent: barContent
 
             screen: modelData
@@ -47,7 +45,7 @@ Scope {
 
             readonly property bool superShow: ValoraState.superDown
             readonly property bool autoHide: ValoraConfig.barAutoHide
-            readonly property bool contextAttention: root.contextConfigured
+            readonly property bool contextAttention: barWindow.contextConfigured
                 && (ValoraContext.mode === "event"
                     || ValoraContext.mode === "recording"
                     || ValoraContext.mode === "privacy")
@@ -60,13 +58,13 @@ Scope {
             readonly property bool fullscreenSuppressed: effectiveFullscreen && !superShow
             readonly property bool contentShown: !fullscreenSuppressed && mustShow
             readonly property bool liveContent: visible && contentShown
-                && !ValoraSettingsRouter.covers(modelData.name)
+                && !ValoraSettingsRouter.covers(modelData?.name)
             readonly property real podScale: Number(ValoraTheme.styleValue("barScale", 1.0))
             readonly property var dockGeometry: Placement.horizontalBar(ValoraConfig.barHeight, podScale, surfaceStyle)
             readonly property int podHeight: dockGeometry.podHeight
             readonly property bool canDockLauncher: Placement.launcherCanDock(ValoraConfig.barVertical,
                 ValoraConfig.barBottom, surfaceStyle, ValoraConfig.barStylePreset,
-                ValoraConfig.barShowBackground, root.activeLayout.center)
+                ValoraConfig.barShowBackground, barWindow.activeLayout.center)
             readonly property bool launcherDockActive: canDockLauncher
                 && (ValoraState.launcherOpen || ValoraState.launcherReveal > 0)
                 && barWindow.screen?.name === root.focusedScreen?.name && !effectiveFullscreen
@@ -286,7 +284,7 @@ Scope {
 
                 ValoraSurface {
                     id: leftIsland
-                    visible: root.activeLayout.left.length > 0
+                    visible: barWindow.activeLayout.left.length > 0
                     anchors {
                         left: parent.left
                         leftMargin: barContent.sideInset
@@ -346,7 +344,7 @@ Scope {
                             spacing: barWindow.effectiveModuleSpacing
 
                             Repeater {
-                                model: root.activeLayout.left
+                                model: barWindow.activeLayout.left
 
                                 delegate: ValoraBarModule {
                                     required property var modelData
@@ -409,7 +407,7 @@ Scope {
 
                 ValoraSurface {
                     id: centerIsland
-                    visible: root.activeLayout.center.length > 0
+                    visible: barWindow.activeLayout.center.length > 0
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.verticalCenterOffset: launcherExtension / 2
@@ -496,7 +494,7 @@ Scope {
                         spacing: barWindow.effectiveModuleSpacing
 
                         Repeater {
-                            model: root.activeLayout.center
+                            model: barWindow.activeLayout.center
 
                             delegate: ValoraBarModule {
                                 required property var modelData
@@ -524,7 +522,7 @@ Scope {
 
                 ValoraSurface {
                     id: rightIsland
-                    visible: root.activeLayout.right.length > 0
+                    visible: barWindow.activeLayout.right.length > 0
                     anchors {
                         right: parent.right
                         rightMargin: barContent.sideInset + Math.min(barContent.radioShift, Math.max(0, barContent.sideIslandLimit - rightIsland.width))
@@ -585,7 +583,7 @@ Scope {
                             spacing: barWindow.effectiveModuleSpacing
 
                             Repeater {
-                                model: root.activeLayout.right
+                                model: barWindow.activeLayout.right
 
                                 delegate: ValoraBarModule {
                                     required property var modelData

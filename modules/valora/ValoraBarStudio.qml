@@ -10,6 +10,8 @@ Item {
     property string highlightedControl: ""
     property string wallpaperPreviewUrl: ""
     property int subpage: -1
+    property string moduleOutput: ""
+    readonly property var moduleEditor: modules.item
     readonly property bool modulesOnly: subpage === 2
 
     property string moduleOrientation: ValoraConfig.barVertical ? "vertical" : "horizontal"
@@ -32,6 +34,7 @@ Item {
 
         ValoraSettingsTabs {
             id: orientationTabs
+            enabled: !root.moduleEditor?.draft
             visible: root.modulesOnly
             Layout.fillWidth: true
             Layout.maximumWidth: 420
@@ -67,10 +70,14 @@ Item {
         }
 
         Loader {
+            id: modules
             active: root.modulesOnly
             visible: active
             Layout.fillWidth: true
-            sourceComponent: ValoraBarLayoutEditor { orientation: root.orientation }
+            sourceComponent: ValoraBarLayoutEditor {
+                orientation: root.orientation
+                outputName: root.moduleOutput
+            }
         }
     }
 }

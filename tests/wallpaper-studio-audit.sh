@@ -70,7 +70,7 @@ rg -Fq 'ValoraWallpapers.previewScreenName ===' "$background" \
   || fail 'preview leaks onto other monitors'
 rg -Fq 'ValoraWallpapers.autoAdvance' "$background" \
   || fail 'background lost native scheduler source selection'
-for token in 'playbackPaused: ValoraState.screenLocked' 'ValoraSettingsRouter.covers(backgroundWindow.modelData.name)' \
+for token in 'playbackPaused: ValoraState.screenLocked' 'ValoraSettingsRouter.covers(backgroundWindow.modelData?.name)' \
   'backgroundWindow.previewingVideo && ValoraWallpapers.videoPreviewPaused' \
   'onPlaybackPausedChanged: Qt.callLater(syncPlayback)' 'if (playbackPaused)' 'pause()' 'play()'; do
   rg -Fq "$token" "$background" || fail "paused previews must resume on application: $token"

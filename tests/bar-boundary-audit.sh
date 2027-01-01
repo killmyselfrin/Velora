@@ -142,7 +142,7 @@ rg -Fxq 'ValoraBarFlow 1.0 ValoraBarFlow.qml' "$qmldir" || fail 'shared Bar cloc
 for host in "$bar" "$vertical"; do
   [[ "$(rg -Fc 'ValoraBarFlow {' "$host")" == 1 ]] || fail "expected one clock in $host"
   rg -Fq 'readonly property bool liveContent: visible && contentShown' "$host" || fail "ungated panel in $host"
-  rg -Fq '!ValoraSettingsRouter.covers(modelData.name)' "$host" || fail "covered panel in $host"
+  rg -Fq '!ValoraSettingsRouter.covers(modelData?.name)' "$host" || fail "covered panel in $host"
   rg -Fq '&& barWindow.liveContent && !ValoraPerformance.gameModeActive' "$host" || fail "unnecessary winter rendering in $host"
   rg -Fq 'onScreen: barWindow.liveContent'  "$host" || fail "hidden clock in $host"
 done
@@ -281,6 +281,9 @@ if rg -Fq 'Timer {' "$bar_appearance" "$bar_styles"; then
 fi
 
 
+for surface in "$bar" "$vertical"; do
+  rg -Fq 'ValoraConfig.barOutputLayouts[modelData?.name]' "$surface" || fail 'bar ignored its output layout'
+done
 rg -q 'ValoraConfig\.barModuleLayout' "$bar" \
   || fail 'horizontal bar does not consume persisted module layout'
 rg -q 'readonly property var activeLayout:[[:space:]]*ValoraBarModuleRegistry\.sanitizeLayout' "$bar" \
@@ -288,7 +291,7 @@ rg -q 'readonly property var activeLayout:[[:space:]]*ValoraBarModuleRegistry\.s
 rg -q 'ValoraBarModule[[:space:]]*\{' "$bar" \
   || fail 'horizontal bar does not compose registered module hosts'
 for zone in left center right; do
-  rg -q "root\.activeLayout\.${zone}" "$bar" || fail "horizontal bar does not render persisted $zone zone"
+  rg -q "barWindow\.activeLayout\.${zone}" "$bar" || fail "horizontal bar does not render persisted $zone zone"
 done
 
 rg -q 'ValoraConfig\.barVerticalModuleLayout' "$vertical" \
@@ -298,7 +301,7 @@ rg -q 'readonly property var activeLayout:[[:space:]]*ValoraBarModuleRegistry\.s
 rg -q 'orientation:[[:space:]]*"vertical"' "$vertical" \
   || fail 'vertical bar does not request vertical module rendering'
 for zone in left center right; do
-  rg -q "root\.activeLayout\.${zone}" "$vertical" || fail "vertical bar does not render persisted $zone zone"
+  rg -q "barWindow\.activeLayout\.${zone}" "$vertical" || fail "vertical bar does not render persisted $zone zone"
 done
 
 for component in ValoraWorkspaces ValoraSysTray ValoraSystemIcons ValoraClock ValoraContextIsland; do

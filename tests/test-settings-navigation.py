@@ -173,6 +173,10 @@ Item {
     property string wallpaperPreviewUrl
     property string orientation
     property string wallpaper
+    property string outputName
+    property var previewLayout
+    property var draft: null
+    property bool previewOnly: false
     property string target
     implicitHeight: 84
 }""")
