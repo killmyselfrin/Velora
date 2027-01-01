@@ -24,6 +24,14 @@ load("ValoraMaterialsEditor.qml", ["chooseMaterial", "resetMaterial"]);
 load("ValoraInterfaceSettings.qml", ["setStyle"]);
 
 config.style = config.sanitizeStyle({ interfaceFont: "Inter", frostedWallpaper: true, liquidGlass: true });
+assert.equal(config.style.motionAmount, 1, "old profiles retain their previous travel");
+assert.equal(require("../defaults/native.json").style.motionAmount, config.defaultStyle().motionAmount);
+for (const [amount, expected] of [[-1, 0], [0, 0], [0.55, 0.55], [2, 1]]) {
+    const restored = config.sanitizeStyle({ motionScale: 0.8, motionAmount: amount });
+    assert.equal(restored.motionAmount, expected);
+    assert.equal(restored.motionScale, 0.8);
+}
+config.setStyle("motionAmount", 0.35);
 assert.equal(config.style.glassFinish, "clear");
 assert.equal(config.style.glassBlur, config.defaultStyle().glassBlur);
 for (const mode of ["off", "blur", "prism", "satin", "grain", "clear", "blur"]) {
@@ -47,6 +55,7 @@ assert.equal(config.style.glassDepth, 0);
 assert.equal(config.style.glassGloss, 1);
 assert.equal(config.style.glassTint, 0.88);
 config.resetMaterial();
+assert.equal(config.style.motionAmount, 0.35);
 assert.equal(config.style.interfaceFont, "Inter");
 for (const [key, value] of Object.entries(config.defaultStyle())) {
     if (/^(glass|frosted|liquid)/.test(key)) {

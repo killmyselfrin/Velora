@@ -215,7 +215,12 @@ with tempfile.TemporaryDirectory() as tmp:
         win.fill(scale)
         QTest.qWait(100)
         win.focusAction()
-        QTest.qWait(80)
+        # Nested Flickables reveal focus after layout. Wait for the event
+        # loop to deliver both scrolls, including on a loaded software host.
+        for _ in range(25):
+            QTest.qWait(20)
+            if win.verify():
+                break
         assert win.verify(), scale
     win.empty()
     QTest.qWait(120)

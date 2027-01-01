@@ -189,6 +189,34 @@ Scope {
             focus: ValoraState.controlCenterOpen
             enabled: ValoraState.controlCenterOpen
 
+            // One wallpaper texture behind the entire panel. Avoid a layer
+            // and blur pass per card. Matte and software paths stay solid.
+            Loader {
+                anchors.fill: parent
+                anchors.margins: 1
+                active: panelWindow.visible && !ValoraState.screenLocked && ValoraTheme.material !== "off"
+                    && !panelSurface.opaqueFallback && !ValoraMotion.conserving
+                    && GraphicsInfo.api !== GraphicsInfo.Software
+                asynchronous: true
+                sourceComponent: ValoraGlassBackdrop {
+                    transientPanel: true
+                    outputName: panelWindow.screen?.name ?? ""
+                    viewport: Qt.size(root.screenWidth, root.screenHeight)
+                    offset: Qt.point((root.placement.right
+                        ? root.screenWidth - panelWindow.width - root.placement.rightMargin
+                        : root.placement.leftMargin) + 1,
+                        (root.placement.bottom
+                        ? root.screenHeight - panelWindow.height - root.placement.bottomMargin
+                        : root.placement.topMargin) + 1)
+                    paneRadius: Math.max(1, panelSurface.surfaceRadius - 1)
+                    opacity: ready && !fallback ? 1 : 0
+                    Behavior on opacity {
+                        enabled: ValoraMotion.panelMotionEnabled
+                        NumberAnimation { duration: ValoraMotion.micro; easing.type: ValoraMotion.easeEnter }
+                    }
+                }
+            }
+
             // The switcher moves between the dashboard, fixed footer and
             // scrollable footer. Only the visible placement instantiates it.
             Component {
