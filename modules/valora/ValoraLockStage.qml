@@ -16,10 +16,15 @@ Rectangle {
     property real viewportHeight: parent?.height ?? 0
     property bool entered: false
     property bool preview: false
+    // Settings can stage presentation-only values. The session lock always
+    // follows the committed model, regardless of a preview's draft.
+    property string previewLayout: ValoraConfig.lockStyle
+    property bool previewPrivate: ValoraConfig.lockPrivate
+    readonly property string effectiveLayout: preview ? previewLayout : ValoraConfig.lockStyle
     readonly property bool sidesReady: information.status === Loader.Ready && activity.status === Loader.Ready
-    readonly property bool cinema: ValoraConfig.lockStyle === "cinematic"
-    readonly property bool minimal: ValoraConfig.lockStyle === "minimal"
-    readonly property bool privateMode: ValoraConfig.lockPrivate || minimal
+    readonly property bool cinema: effectiveLayout === "cinematic"
+    readonly property bool minimal: effectiveLayout === "minimal"
+    readonly property bool privateMode: (preview ? previewPrivate : ValoraConfig.lockPrivate) || minimal
     readonly property bool compact: privateMode || cinema || viewportWidth < 920 || viewportHeight < 650
     readonly property string displayName: privateMode ? "" : ValoraConfig.profileDisplayName
         || ValoraPaths.username || qsTr("User")

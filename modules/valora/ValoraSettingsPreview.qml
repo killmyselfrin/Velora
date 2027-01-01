@@ -27,7 +27,6 @@ Item {
             switch (root.sectionKey) {
             case "profile": return identity
             case "notifications": return message
-            case "lockscreen": return lock
             case "weather": return ValoraWeather.city ? forecast : null
             case "wellbeing": return screenTime
             case "hyprland": return edges
@@ -196,77 +195,6 @@ Item {
                     body: qsTr("This sample shows how longer messages wrap. Adjust the card size and line limit to see the result before the next notification arrives."),
                     actions: [], urgency: "normal"
                 })
-            }
-        }
-    }
-
-    Component {
-        id: lock
-
-        ValoraPreviewFrame {
-            id: sample
-            readonly property int baseHeight: width < 500 ? 166 : 210
-            readonly property int zoomHeight: Math.round(Math.min(414, 22 + (width - 110) * stage.height / stage.fullWidth))
-            readonly property bool canZoom: zoomHeight > baseHeight + 40
-            property bool enlarged: false
-            implicitHeight: enlarged && canZoom ? zoomHeight : baseHeight
-            Behavior on implicitHeight {
-                enabled: sample.visible && root.inViewport && ValoraMotion.panelTransformEnabled
-                NumberAnimation { duration: ValoraMotion.panelEnterDuration; easing.type: ValoraMotion.easeEmphasized }
-            }
-            wallpaper: root.wallpaperPreviewUrl
-            resolution: stage.cinema ? 820 : 300
-            shadeGradient: ValoraLockTint {}
-
-            ValoraTimeSource {
-                id: clock
-                running: stage.visible
-            }
-            ValoraLockStage {
-                id: stage
-                anchors.centerIn: parent
-                viewportWidth: Screen.width
-                viewportHeight: Screen.height
-                visible: root.inViewport
-                enabled: false
-                preview: true
-                entered: true
-                now: clock.now
-                scale: Math.max(0, Math.min((sample.width - 24) / fullWidth, (sample.height - 22) / height))
-
-                // Match the form's footprint without constructing interactive
-                // controls or looking up any authentication state.
-                controls: [
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 52
-                        radius: 14
-                        color: ValoraTheme.surfaceHover
-                        border.color: ValoraTheme.accentBorder
-                        ValoraIcon {
-                            anchors.centerIn: parent
-                            text: stage.privateMode ? "shield" : "lock"
-                            color: ValoraTheme.textMuted
-                            iconSize: 24
-                        }
-                    },
-                    Item { Layout.preferredHeight: 32 }
-                ]
-            }
-            ValoraIconButton {
-                id: zoom
-                visible: sample.canZoom
-                anchors { top: parent.top; right: parent.right; margins: 10 }
-                buttonSize: 34
-                iconSize: 19
-                icon: sample.enlarged ? "zoom_out" : "zoom_in"
-                idleColor: Qt.alpha(ValoraTheme.background, 0.94)
-                hoverColor: Qt.alpha(ValoraTheme.surfaceHover, 0.98)
-                Accessible.name: sample.enlarged ? qsTr("Shrink preview") : qsTr("Enlarge preview")
-                Accessible.role: Accessible.Button
-                Accessible.onPressAction: clicked()
-                onClicked: sample.enlarged = !sample.enlarged
-                ValoraHint { visible: zoom.pointerInside; text: zoom.Accessible.name }
             }
         }
     }

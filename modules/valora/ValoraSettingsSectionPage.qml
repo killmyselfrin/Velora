@@ -17,6 +17,7 @@ Item {
 
     readonly property var pageInfo: ValoraSettingsPageRegistry.page(root.sectionKey)
     readonly property var entries: ValoraSettingsPageRegistry.sectionEntries(root.sectionKey)
+        .filter(row => !ValoraSettingsSectionRegistry.previewReplaces(root.sectionKey, row.key))
     readonly property string sectionTitle: ValoraSettingsPageRegistry.sectionTitle(root.sectionKey)
     readonly property string sectionDescription: ValoraSettingsPageRegistry.sectionDescription(root.sectionKey)
     readonly property string extensionSource: ValoraSettingsSectionRegistry.source(root.sectionKey)
@@ -245,7 +246,7 @@ Item {
 
             ValoraSurface {
                 id: settingsSurface
-                visible: root.inBaseTab
+                visible: root.inBaseTab && root.entries.length > 0
                 width: parent.width
                 height: settingsList.implicitHeight
                 surfaceRadius: ValoraTheme.radiusLarge
