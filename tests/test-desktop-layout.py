@@ -263,6 +263,53 @@ Window {
                 break
             case 13:
                 win.check(!win.cursor.visible && config.iconsBuilt > 0, "number preset missing app badge")
+                config.desktopWidgetsLayout = "free"
+                ValoraState.desktopWidgetEditScreenName = "DP-1"
+                ValoraState.desktopWidgetEditWidgetId = "context"
+                ValoraState.desktopWidgetEditMode = true
+                break
+            case 14:
+                const editor = desktop.editor
+                win.check(editor && editor.selectedItem && editor.monitorName === "DP-1", "no live widget editor")
+                const tile = editor.selectedItem
+                editor.gridVisible = true
+                tile.beginInteraction(tile.x, tile.y)
+                tile.finishInteraction()
+                win.check(!editor.past.length, "selecting a widget moved it")
+                tile.beginInteraction(tile.x, tile.y)
+                tile.moveTo(tile.travelX / 2 + 5, 95)
+                win.check(tile.centeredX && tile.x === tile.travelX / 2 && tile.y === 96, "live guide and snap")
+                tile.finishInteraction()
+                win.check(editor.past.length === 1 && editor.placement.x === 0.5
+                    && Math.abs(tile.y - 96) < 0.01, "drag differed from preview")
+                tile.beginInteraction(0, 0)
+                tile.resizeTo(90, 0)
+                tile.finishInteraction()
+                win.check(editor.past.length === 2 && editor.placement.size > 1, "resize was lost")
+                config.setDesktopWidgetPlacement("DP-2", "clock", 0.8, 0.65, 1)
+                editor.step(false)
+                win.check(editor.placement.size === 1 && editor.placement.x === 0.5, "undo resize")
+                editor.step(false)
+                win.check(!config.desktopWidgetFreeLayouts["DP-1"]
+                    && config.desktopWidgetFreeLayouts["DP-2"].clock.x === 0.8, "undo changed another screen")
+                editor.step(true)
+                win.check(editor.placement.x === 0.5 && editor.future.length === 1, "redo drag")
+                editor.resizeBy(-0.1)
+                win.check(editor.placement.size === 0.9 && editor.future.length === 0, "new branch kept redo")
+                editor.toggleWidget(editor.definition, false)
+                win.check(!config.desktopWidgetContext, "hide")
+                editor.step(false)
+                win.check(config.desktopWidgetContext && editor.currentId === "context", "undo hide")
+                for (let i = 0; i < 38; ++i) editor.resizeBy(i % 2 ? 0.05 : -0.05)
+                win.check(editor.past.length === 32, "unbounded edit history")
+                config.setDesktopWidgetPlacement("DP-1", "context", 0.3, 0.7, 0.7)
+                editor.step(false)
+                win.check(!editor.past.length && editor.placement.x === 0.3, "stale history overwrote external change")
+                tile.beginInteraction(0, 0)
+                tile.moveTo(100, 100)
+                ValoraState.desktopWidgetEditMode = false
+                tile.finishInteraction()
+                win.check(!desktop.editor && !tile.editingInteraction && tile.placement.x === 0.3, "cancel committed")
                 console.log("desktop layout and input checks passed")
                 Qt.quit()
             }
@@ -293,7 +340,7 @@ Item {
 }
 """)
     for name in ("ValoraOverviewGroup.qml", "ValoraWorkspaces.qml", "ValoraDesktopWidgets.qml", "ValoraDesktopWidgetHost.qml",
-                 "ValoraDesktopWidgetRegistry.qml", "ValoraWidgetSurface.qml", "ValoraPanelPlacement.js",
+                 "ValoraDesktopWidgetRegistry.qml", "ValoraDesktopEditGrid.qml", "ValoraWidgetSurface.qml", "ValoraPanelPlacement.js",
                  "ValoraSettingsRouter.qml"):
         shutil.copy(source / name, folder)
     with (folder / "qmldir").open("a") as manifest:
@@ -307,7 +354,7 @@ Item {
         property string mediaOverlayOutput: ""
     """)
     motion = folder / "ValoraMotion.qml"
-    motion.write_text(motion.read_text().rstrip()[:-1] + "property int standard: 0; property bool enabled: false\n}")
+    motion.write_text(motion.read_text().rstrip()[:-1] + "property int standard: 0; property bool enabled: false; function editorScale(editing) { return editing ? 0.955 : 1 }\n}")
     theme = folder / "ValoraTheme.qml"
     theme.write_text(theme.read_text().rstrip()[:-1] + "property int radiusHero: 20\n}")
     config = folder / "qs/modules/valora/config/ValoraConfig.qml"

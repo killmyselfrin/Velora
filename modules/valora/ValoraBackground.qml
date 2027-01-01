@@ -131,6 +131,13 @@ Variants {
         Item {
             id: content
             anchors.fill: parent
+            scale: ValoraMotion.editorScale(ValoraState.desktopWidgetEditMode
+                && ValoraState.desktopWidgetEditScreenName === backgroundWindow.modelData.name
+                && !ValoraState.screenLocked)
+            Behavior on scale {
+                enabled: ValoraMotion.panelTransformEnabled
+                NumberAnimation { duration: ValoraMotion.panelEnterDuration; easing.type: ValoraMotion.easeEnter }
+            }
             opacity: backgroundWindow.hiddenForFullscreen ? 0 : 1
             enabled: !backgroundWindow.hiddenForFullscreen
 

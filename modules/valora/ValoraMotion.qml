@@ -75,5 +75,9 @@ QtObject {
     readonly property real softPressScale: 1 - 0.016 * strength
     readonly property real hoverScale: 1 + 0.01 * strength
     readonly property real subtleHoverScale: 1 + 0.004 * strength
+    function editorScale(editing: bool): real {
+        return editing ? 1 - 0.045 * strength : 1
+    }
+
     readonly property real disabledOpacity: 0.42
 }

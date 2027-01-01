@@ -1,4 +1,6 @@
 {
+  "Undo": "Отменить",
+  "Redo": "Повторить",
   "Movement intensity": "Интенсивность движения",
   "Adjust travel and spring feedback. Zero keeps fades without movement.": "Дальность движения и упругость отклика. При нуле остаются плавные изменения прозрачности.",
   "Shrink preview": "Уменьшить предпросмотр",
