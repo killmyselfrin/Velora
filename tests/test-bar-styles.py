@@ -31,8 +31,18 @@ with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     fx["prepare"](folder)
     module = folder / "qs/modules/valora"
-    for name in ("ValoraPreviewFrame", "ValoraStyleCard", "ValoraBarStyleCard", "ValoraBarModuleRegistry", "ValoraSwitch"):
+    for name in ("ValoraPreviewFrame", "ValoraStyleCard", "ValoraBarStyleCard", "ValoraBarModuleRegistry",
+                 "ValoraSwitch", "ValoraDockPreview", "ValoraSettingsFilter"):
         shutil.copy(source / f"{name}.qml", folder)
+    (folder / "ValoraAdaptiveIcon.qml").write_text("""
+import QtQuick
+Item { property string iconSource; property real iconSize }
+""")
+    single(module / "services", "ValoraSearch", """
+        function normalized(text) { return text.toLowerCase() }
+        function desktopEntry(id) { return null }
+        property var indexedApplications: [{haystack:"test", entry:{id:"test", name:"Test"}}]
+    """)
     with (folder / "qmldir").open("a") as out:
         out.write("singleton ValoraBarModuleRegistry 1.0 ValoraBarModuleRegistry.qml\n")
     styles = (source / "ValoraBarStyles.qml").read_text().replace("import Quickshell\n", "")
@@ -61,7 +71,7 @@ with tempfile.TemporaryDirectory() as tmp:
         property int barHorizontalPadding: 8
         property string wallpaperPath: ""
         property var barModuleLayout: defaultBarModuleLayout()
-    """ + native[native.index("property int dockHeight"):native.index("property bool barBottom")] + default_layout + native[native.index("function editGroup"):native.index("property bool ready:")])
+    """ + native[native.index("property bool dockEnabled"):native.index("property bool barBottom")] + default_layout + native[native.index("function editGroup"):native.index("property bool ready:")])
     single(module / "config", "ValoraPaths", 'property string defaultWallpaperPath: ""; function fileUrl(s) { return "" }')
     single(module / "services", "ValoraUiFeedback", "function play(name) {}")
     single(module / "services", "ValoraWallpapers", "function isVideo(path) { return false }")
@@ -138,6 +148,17 @@ ValoraBarStyles {
     }
 }
 """)
+    (folder / "Dock.qml").write_text("""
+import QtQuick
+import qs.modules.valora.config
+ValoraDockPreview {
+    width: 400
+    height: implicitHeight
+    property bool pinned: ValoraConfig.dockPinned
+    function follow(key: string): void { controlTarget(key).forceActiveFocus(Qt.TabFocusReason) }
+    function added(): bool { return pins.includes("test") }
+}
+""")
     view = QQuickView()
     view.engine().addImportPath(tmp)
     warnings = []
@@ -178,6 +199,18 @@ ValoraBarStyles {
     assert len(seen) == page.property("total") == 18
     assert page.undoAll() and page.monitors() and page.dock()
     assert page.preserve()
+    view.setSource(QUrl.fromLocalFile(str(folder / "Dock.qml")))
+    dock = view.rootObject()
+    assert dock, warnings
+    dock.follow("dockPinnedApps")
+    QTest.keyClick(view, Qt.Key_T)
+    QTest.keyClick(view, Qt.Key_Return)
+    assert dock.added()
+    dock.follow("dockPinned")
+    QTest.qWait(20)
+    before = dock.property("pinned")
+    QTest.keyClick(view, Qt.Key_Space)
+    assert dock.property("pinned") != before and not dock.property("editing")
     assert not warnings, warnings[:6]
     view.close()
-print("18 style cards, pointer, keyboard, narrow layout and module preservation passed")
+print("18 style cards, pointer, keyboard, narrow layout, module preservation and dock search passed")
