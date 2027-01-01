@@ -66,6 +66,17 @@ function horizontalBar(height, scale, surface) {
     }
 }
 
+// Use exactly the same integer edge for the island and launcher. Layer-shell
+// positions are whole logical pixels; quantising the extension in both owners
+// avoids a one-pixel seam at fractional compositor scale.
+function launcherExtension(geometry, progress) {
+    return Math.round(geometry.launcherStretch * Math.max(0, Math.min(1, progress)))
+}
+
+function launcherAttachmentTop(geometry, progress) {
+    return geometry.launcherTop - geometry.launcherStretch + launcherExtension(geometry, progress)
+}
+
 function launcherCanDock(vertical, bottom, surface, preset, showBackground, centeredModules) {
     return !vertical && !bottom && surface !== "panel" && preset !== "halo"
         && preset !== "orbit" && showBackground && centeredModules.includes("context")

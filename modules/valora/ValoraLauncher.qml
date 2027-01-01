@@ -97,7 +97,7 @@ Scope {
         implicitWidth: Math.max(1, Math.min(ValoraConfig.launcherWidth,
             (root.focusedScreen?.width ?? 1024) - 2 * ValoraTheme.panelPadding))
         readonly property int usableHeight: Math.min(690,
-            Math.max(0, (root.focusedScreen?.height ?? 768) - margins.top - ValoraTheme.panelPadding))
+            Math.max(0, (root.focusedScreen?.height ?? 768) - (root.dockedToIsland ? root.dockGeometry.launcherTop : margins.top) - ValoraTheme.panelPadding))
         implicitHeight: Math.max(1, Math.min(usableHeight, launcherSurface.implicitHeight))
         color: "transparent"
         mask: Region {
@@ -113,7 +113,7 @@ Scope {
 
         // With only the top edge anchored, layer-shell centers horizontally.
         anchors.top: true
-        margins.top: root.dockedToIsland ? root.dockGeometry.launcherTop
+        margins.top: root.dockedToIsland ? Placement.launcherAttachmentTop(root.dockGeometry, ValoraState.launcherReveal)
             : ValoraTheme.barHeight + ValoraTheme.spacingSmall
 
         function present(): void {
@@ -229,7 +229,10 @@ Scope {
 
             implicitHeight: content.implicitHeight + 2 * inset
             transformOrigin: Item.Top
-            entryOffset: Qt.point(0, root.dockedToIsland ? -root.dockGeometry.launcherStretch : -12)
+            entryOffset: Qt.point(0, root.dockedToIsland ? 0 : -12)
+            // While attached the layer itself follows the shared seam. Do not
+            // translate or shrink the QML card out of its compositor bounds.
+            lockSurfaceGeometry: root.dockedToIsland
             // The Island and this pane share a fill at the seam.
             idleBorderColor: root.dockedToIsland ? "transparent" : ValoraTheme.border
             showSheen: !root.dockedToIsland && !opaqueFallback && ValoraTheme.sheenEnabled

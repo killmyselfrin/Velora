@@ -11,6 +11,10 @@ Item {
 
     required property string outputName
     required property real paneRadius
+    // TL, TR, BR, BL and top, right, bottom, left. The base radius remains
+    // useful for isolated cards and backwards-compatible consumers.
+    property vector4d paneCorners: Qt.vector4d(paneRadius, paneRadius, paneRadius, paneRadius)
+    property vector4d paneJoins: Qt.vector4d(0, 0, 0, 0)
     required property point offset
     required property size viewport
     // Transient panels share one low-resolution sample. They never start
@@ -112,7 +116,8 @@ Item {
         readonly property vector2d origin: Qt.vector2d(root.offset.x, root.offset.y)
         readonly property vector2d light: pointer.hovered
             ? Qt.vector2d(pointer.point.position.x, pointer.point.position.y) : Qt.vector2d(width * 0.15, -height * 0.3)
-        readonly property real curve: root.paneRadius
+        readonly property vector4d corners: root.paneCorners
+        readonly property vector4d joins: root.paneJoins
         readonly property real depth: root.depth * (root.satin ? 0.45 : root.sand ? 0.3 : 1)
         readonly property real gloss: root.gloss * (root.sand ? 0.48 : root.satin ? 0.6 : 1)
         readonly property real grain: (root.sand ? 1 : root.satin ? 0.32 : 0) * Number(root.style.glassGrain ?? 0.28)

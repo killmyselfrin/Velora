@@ -169,7 +169,9 @@ assert "anchors.fill: parent" in surface
 assert 'function onFrameSwapped()' in surface and 'onInputFocused:' in source
 assert 'property: "launcherReveal"' in surface and 'launcherSurface.reveal' in surface
 bar = pathlib.Path("modules/valora/ValoraBar.qml").read_text()
-assert "launcherStretch * ValoraState.launcherReveal" in bar
+assert "Placement.launcherExtension(barWindow.dockGeometry, ValoraState.launcherReveal)" in bar
+assert "Placement.launcherAttachmentTop(root.dockGeometry, ValoraState.launcherReveal)" in window
+assert "lockSurfaceGeometry: root.dockedToIsland" in surface
 assert "Behavior on launcherExtension" not in bar, "island must follow the launcher on reversal"
 PYTEST
 
