@@ -225,6 +225,9 @@ def prepare(folder):
     """)
     singleton(folder, "ValoraMotion", """
         property bool transformMotionEnabled: false
+        property real strength: 1
+        property real response: 0.24
+        property real resistance: 0.78
         property bool panelMotionEnabled: false
         property bool panelTransformEnabled: panelMotionEnabled
         property int panelEnterDuration: 220

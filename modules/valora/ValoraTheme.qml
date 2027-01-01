@@ -117,6 +117,7 @@ QtObject {
     readonly property real borderStrength: Number(styleValue("borderStrength", 1.0))
     readonly property real radiusScale: Number(styleValue("radiusScale", 1.0))
     readonly property real densityScale: Number(styleValue("densityScale", 1.0))
+    readonly property real motionAmount: Number(styleValue("motionAmount", 1.0))
     readonly property real motionScale: Number(styleValue("motionScale", 1.0))
     readonly property real accentStrength: Number(styleValue("accentStrength", 1.0))
     readonly property bool sheenEnabled: Boolean(styleValue("sheenEnabled", true))

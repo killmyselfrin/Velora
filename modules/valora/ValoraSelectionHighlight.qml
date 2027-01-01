@@ -29,7 +29,7 @@ Rectangle {
     property int previousIndex: -1
     readonly property real stretch: {
         if (!capsule || !motionAllowed || !visible) return 0
-        const limit = Math.min(12, (horizontal ? bounds.width : bounds.height) * 0.5)
+        const limit = Math.min(12, (horizontal ? bounds.width : bounds.height) * 0.5) * ValoraMotion.strength
         const delta = tail - (horizontal ? bounds.x : bounds.y)
         return Math.max(-limit, Math.min(delta, limit))
     }
@@ -64,7 +64,7 @@ Rectangle {
         slide.restart()
         if (capsule) {
             follow.to = horizontal ? destination.x : destination.y
-            follow.restart()
+            if (!follow.running) follow.start()
         }
     }
 
@@ -90,12 +90,13 @@ Rectangle {
         easing.type: ValoraMotion.easeEmphasized
     }
 
-    NumberAnimation {
+    SpringAnimation {
         id: follow
         target: root
         property: "tail"
-        duration: Math.round(ValoraMotion.panelEnterDuration * 1.4)
-        easing.type: ValoraMotion.easeStandard
+        spring: ValoraMotion.response * 0.68
+        damping: ValoraMotion.resistance
+        epsilon: 0.15
     }
 
     Rectangle {

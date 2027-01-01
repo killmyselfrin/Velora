@@ -22,7 +22,7 @@ Item {
 
     function goTo(control: string): void {
         const name = control.toLowerCase()
-        section = name === "motion" || name === "settingstransition" || name.startsWith("timing-")
+        section = name === "motion" || name === "motionamount" || name === "settingstransition" || name.startsWith("timing-")
             ? "motion" : name === "applications" ? "applications" : "keybinds"
         target = name === "settingstransition" ? "settingsTransition" : control
         feedback = ""
@@ -400,6 +400,7 @@ Item {
 
             function select(key: string): Item {
                 if (key === "settingsTransition") return opening
+                if (key === "motionAmount") return amplitude
                 const rows = ValoraSettingsPageRegistry.animationRows
                 const index = rows.findIndex(row => "timing-" + row.key === key)
                 return index < 0 ? null : timings.itemAt(index)
@@ -453,6 +454,18 @@ Item {
                     label: qsTr("Valora shell motion"),
                     detail: qsTr("Scale QML surface transitions independently from Hyprland"),
                     min: 0, max: 1.4, step: 0.05, unit: "percent"
+                })
+            }
+
+            ValoraSettingsControlRow {
+                id: amplitude
+                Layout.fillWidth: true
+                standalone: true
+                entry: ({
+                    key: "motionAmount", style: true, type: "number", icon: "swap_horiz",
+                    label: qsTr("Movement intensity"),
+                    detail: qsTr("Adjust travel and spring feedback. Zero keeps fades without movement."),
+                    min: 0, max: 1, step: 0.05, unit: "percent"
                 })
             }
 

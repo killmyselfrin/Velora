@@ -214,8 +214,15 @@ Window {
                 }
                 win.check(win.cursor.x > win.start && win.cursor.x < win.cursor.destination.x
                     && win.cursor.width > 20 && win.cursor.width <= 30, "horizontal travel or stretch")
+                const previousPosition = win.cursor.bounds.x
+                const previousTail = win.cursor.tail
+                win.focusSpace(9)
+                win.check(win.cursor.bounds.x === previousPosition && win.cursor.tail === previousTail,
+                    "reversing a moving indicator jumped to an endpoint")
+                win.focusSpace(11)
                 ValoraPerformance.gameModeActive = true
                 win.checkCursor(11, 20, 10)
+                win.check(win.cursor.tail === win.cursor.destination.x, "spring kept an abandoned target")
                 ValoraPerformance.gameModeActive = false
                 win.checkCursor(11, 20, 10)
                 ValoraMotion.transformMotionEnabled = false

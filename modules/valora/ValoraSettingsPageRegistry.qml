@@ -492,6 +492,8 @@ QtObject {
         { section: "preferences", key: "applications", icon: "app_registration", label: qsTr("Application shortcuts"),
             detail: qsTr("Keyboard & Motion"), keywords: "custom command запуск приложений команды" },
         { section: "preferences", key: "motion", icon: "animation", label: qsTr("Motion & animations"), detail: qsTr("Keyboard & Motion") },
+        { section: "preferences", key: "motionAmount", icon: "swap_horiz", label: qsTr("Movement intensity"),
+            detail: qsTr("Keyboard & Motion"), keywords: "travel distance spring amplitude амплитуда движение анимации пружина" },
         { section: "preferences", key: "settingsTransition", icon: "unfold_more", label: qsTr("Opening settings"), detail: qsTr("Keyboard & Motion"),
             keywords: qsTr("Desktop preview, wallpaper and blur") }
     ]

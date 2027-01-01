@@ -13,7 +13,7 @@ ValoraSurface {
     property point entryOffset: Qt.point(0, -8)
     property real progress: entered ? 1 : 0
     readonly property real reveal: ValoraMotion.panelMotionEnabled ? progress : (entered ? 1 : 0)
-    readonly property real retreat: ValoraMotion.panelTransformEnabled ? 1 - reveal : 0
+    readonly property real retreat: ValoraMotion.panelTransformEnabled ? (1 - reveal) * ValoraMotion.strength : 0
     Behavior on progress {
         enabled: ValoraMotion.panelMotionEnabled
         NumberAnimation {
