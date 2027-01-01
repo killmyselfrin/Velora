@@ -227,7 +227,10 @@ Scope {
 
             implicitHeight: content.implicitHeight + 2 * inset
             transformOrigin: Item.Top
-            entryOffset: Qt.point(0, -12)
+            entryOffset: Qt.point(0, root.dockedToIsland ? -root.dockGeometry.launcherStretch : -12)
+            // The Island and this pane share a fill at the seam.
+            idleBorderColor: root.dockedToIsland ? "transparent" : ValoraTheme.border
+            showSheen: !root.dockedToIsland && !opaqueFallback && ValoraTheme.sheenEnabled
 
             ColumnLayout {
                 id: content

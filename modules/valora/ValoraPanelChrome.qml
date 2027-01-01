@@ -42,12 +42,20 @@ ValoraSurface {
     idleColor: opaqueFallback ? Qt.rgba(matte.r, matte.g, matte.b, 1) : ValoraTheme.surface
     idleBorderColor: ValoraTheme.border
     showSheen: !opaqueFallback && ValoraTheme.sheenEnabled
-    showInnerRim: true
+    showInnerRim: false
+    // Fold only the edge facing the anchor. The input region stays put.
+    joinTop: entryOffset.y < 0 ? 0.62 * retreat : 0
+    joinBottom: entryOffset.y > 0 ? 0.62 * retreat : 0
+    joinLeft: entryOffset.x < 0 ? 0.62 * retreat : 0
+    joinRight: entryOffset.x > 0 ? 0.62 * retreat : 0
     clip: true
 
     Rectangle {
         anchors.fill: parent
-        radius: root.surfaceRadius
+        topLeftRadius: root.topLeftRadius
+        topRightRadius: root.topRightRadius
+        bottomLeftRadius: root.bottomLeftRadius
+        bottomRightRadius: root.bottomRightRadius
         visible: root.lightStrength > 0 && !root.opaqueFallback && ValoraTheme.sheenEnabled
         gradient: Gradient {
             GradientStop {

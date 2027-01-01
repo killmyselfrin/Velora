@@ -42,6 +42,25 @@ Window {
 
         onTriggered: {
             if (step++ === 0) {
+                for (const style of ["hug", "floating", "panel"]) {
+                    for (const scale of [0.75, 1, 1.25, 1.5, 2]) {
+                        for (let h = 33; h <= 65; ++h) {
+                            const bar = Placement.horizontalBar(h, scale, style)
+                            const bottom = bar.outerGap + (bar.baseHeight + bar.podHeight) / 2
+                            win.check(bar.launcherTop === Math.floor(bottom) + bar.launcherStretch,
+                                "launcher must share the logical edge of the extended island")
+                        }
+                    }
+                }
+                for (const [vertical, bottom, surface, preset, background, modules, expected] of [
+                    [false, false, "hug", "nocturne", true, ["context"], true],
+                    [false, true, "hug", "nocturne", true, ["context"], false],
+                    [true, false, "floating", "nocturne", true, ["context"], false],
+                    [false, false, "hug", "orbit", true, ["context"], false],
+                    [false, false, "hug", "nocturne", true, ["clock"], false],
+                    [false, false, "hug", "nocturne", false, ["context"], false]
+                ]) win.check(Placement.launcherCanDock(vertical, bottom, surface, preset, background, modules)
+                    === expected, "only attach to an available top island")
                 const side = Placement.verticalBar(44, "floating", 12)
                 win.check(side.thickness === 62 && side.gap === 4, "floating vertical geometry")
                 win.check(Placement.verticalBar(90, "panel", 30).gap === 0, "flush bar must touch edge")

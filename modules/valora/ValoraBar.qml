@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import QtQml
 import Quickshell
 import Quickshell.Wayland
@@ -372,6 +373,40 @@ Scope {
                     }
                 }
 
+                // Concave shoulders grow into the launcher without enlarging
+                // the input mask or moving any module in the bar.
+                Loader {
+                    active: centerIsland.attachment > 0 && barWindow.liveContent
+                    x: centerIsland.x - 1
+                    width: centerIsland.width + 2
+                    height: centerIsland.launcherExtension
+                    y: centerIsland.y + centerIsland.height - height
+                    sourceComponent: Item {
+                        id: joint
+                        readonly property real flare: Math.min(20, height * 1.4) * centerIsland.attachment
+                        Repeater {
+                            model: 2
+                            delegate: Shape {
+                                required property int index
+                                x: index ? joint.width - 2 : 2
+                                width: joint.flare
+                                height: joint.height
+                                transform: Scale { xScale: index ? 1 : -1 }
+                                preferredRendererType: Shape.CurveRenderer
+                                ShapePath {
+                                    strokeWidth: -1
+                                    fillColor: ValoraTheme.surface
+                                    startX: 0
+                                    startY: 0
+                                    PathQuad { x: joint.flare; y: joint.height; controlX: 0; controlY: joint.height }
+                                    PathLine { x: 0; y: joint.height }
+                                    PathLine { x: 0; y: 0 }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 ValoraSurface {
                     id: centerIsland
                     visible: root.activeLayout.center.length > 0
@@ -380,6 +415,8 @@ Scope {
                     anchors.verticalCenterOffset: launcherExtension / 2
                     readonly property real launcherExtension: barWindow.launcherDockActive
                         ? barWindow.dockGeometry.launcherStretch * ValoraState.launcherReveal : 0
+                    readonly property real attachment: launcherExtension / barWindow.dockGeometry.launcherStretch
+                    joinBottom: attachment
                     readonly property bool ownsBackdrop: barWindow.zoneBackgroundVisible || launcherExtension > 0
 
                     width: visible
@@ -388,20 +425,20 @@ Scope {
                     height: visible ? barWindow.podHeight + launcherExtension : 0
                     clip: true
                     surfaceRadius: barWindow.effectiveRadius
-                    materialOpacity: ValoraConfig.barOpacity
+                    materialOpacity: ValoraConfig.barOpacity + (1 - ValoraConfig.barOpacity) * attachment
                     raised: !barWindow.chromaticFlowEnabled
                         && !barWindow.haloPreset && ValoraConfig.barShadow
-                    transparentIdle: barWindow.chromaticFlowEnabled
+                    transparentIdle: (barWindow.chromaticFlowEnabled && attachment === 0)
                         || barWindow.haloPreset || !ownsBackdrop
                     showSheen: !barWindow.chromaticFlowEnabled
                         && barWindow.cinematicPreset && ValoraConfig.barShowBackground
-                    showInnerRim: !barWindow.chromaticFlowEnabled && !barWindow.nocturnePreset
-                    border.color: ownsBackdrop
+                    showInnerRim: attachment === 0 && !barWindow.chromaticFlowEnabled && !barWindow.nocturnePreset
+                    border.color: ownsBackdrop && attachment === 0
                         ? (barWindow.cinematicPreset || barWindow.nocturnePreset ? ValoraTheme.accentBorder : ValoraTheme.border)
                         : "transparent"
 
                     ValoraBarChromaticWash {
-                        visible: barWindow.chromaticFlowEnabled && parent.visible
+                        visible: centerIsland.attachment < 1 && barWindow.chromaticFlowEnabled && parent.visible
                             && (!barWindow.panelPreset || parent === panelSurface)
                             && (!barWindow.haloPreset || parent === panelSurface)
                         flow: barFlow

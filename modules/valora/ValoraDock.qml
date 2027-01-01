@@ -241,6 +241,10 @@ Scope {
                     showSheen: false
                     border.color: ValoraTheme.borderStrong
                     opacity: dockWindow.revealed ? 1 : 0
+                    joinBottom: ValoraConfig.dockBottomMargin === 0 ? 1 : 1 - opacity
+                    transform: Translate {
+                        y: dockSurface.transformMotionAllowed ? (1 - dockSurface.opacity) * 9 : 0
+                    }
 
                     Behavior on opacity {
                         enabled: dockSurface.transformMotionAllowed
