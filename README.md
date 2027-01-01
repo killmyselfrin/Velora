@@ -111,7 +111,7 @@ The flake exports a package, a NixOS module and a Home Manager module. See the [
 
 [Éther desktop tour · 12 seconds](https://raw.githubusercontent.com/killmyselfrin/Velora/main/docs/media/Valora-Ether.mp4) uses a Sway test session with sample weather and lyrics. Its wallpaper is Ian Hex’s [Evening Glow](assets/wallpapers/catalog.json), LGPLv3.
 
-After Rain features excerpts from **Staind — Raining Again**; the recording is excluded from the software license. [Previous visual preview (GIF)](assets/showcase/valora/preview.gif) · [Wallpaper credits](assets/wallpapers/catalog.json). See [capture environment notes](assets/screenshots/README.md).
+After Rain features excerpts from **Staind — Raining Again**; the recording is excluded from the software license. [Previous visual preview (GIF)](assets/showcase/valora/preview.gif) · [Wallpaper credits](assets/wallpapers/catalog.json). [Separate November 2026 PNG captures and their environment](assets/screenshots/README.md).
 
 </details>
 
