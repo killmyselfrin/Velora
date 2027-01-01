@@ -63,3 +63,15 @@ for (const [key, value] of Object.entries(config.defaultStyle())) {
         assert.equal(require("../defaults/native.json").style[key], value, key);
     }
 }
+
+// The low-power backend must not decode another wallpaper or paint a square
+// over a rounded surface. The same corner contract drives the shader.
+const backdrop = fs.readFileSync(path.join(__dirname, "../modules/valora/ValoraGlassBackdrop.qml"), "utf8");
+const shader = fs.readFileSync(path.join(__dirname, "../modules/valora/shaders/liquid.frag"), "utf8");
+assert.match(backdrop, /visible: root\.fallback[\s\S]*?topLeftRadius: root\.paneCorners\.x/);
+assert.match(backdrop, /source: root\.visible && !root\.fallback \? root\.picture : ""/);
+assert.match(backdrop, /active: root\.visible && !root\.fallback && root\.video/);
+assert.match(shader, /vec4 corners;/);
+assert.match(shader, /vec4 joins;/);
+assert.match(shader, /joinedWeight/);
+assert.doesNotMatch(shader, /float time;/);
