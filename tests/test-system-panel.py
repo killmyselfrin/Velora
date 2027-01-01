@@ -123,8 +123,10 @@ Window {
                 const halfway = frame.reveal
                 frame.entered = false
                 win.check(Math.abs(halfway - frame.reveal) < 0.001, "interrupted entry jumped")
+                win.check(frame.transitionDuration < ValoraMotion.panelExitDuration, "partial close uses full traversal duration")
                 frame.entered = true
                 win.check(Math.abs(halfway - frame.reveal) < 0.001, "reopen restarted at zero")
+                win.check(frame.transitionDuration < Math.round(ValoraMotion.panelEnterDuration * 1.28), "partial reopen uses full traversal duration")
             } else if (step >= 11) {
                 win.check(frame.opacity === 1 && frame.scale === 1, "reopened frame must settle")
                 ValoraMotion.panelMotionEnabled = false
