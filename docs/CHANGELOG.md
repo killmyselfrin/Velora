@@ -2,6 +2,8 @@
 
 ## Unreleased · Éther
 
+- Edit the real desktop in a reduced, aspect-preserving canvas beside a scrollable widget catalog. Preview actual widget faces, select or add them, and edit placement without scaling the controls. Narrow screens use a compact bottom catalog.
+
 - Switch launcher modes with **Ctrl + 1** through **Ctrl + 5**. Keep the query and follow the selection in Context Island, settings, search and workspace indicators. Interrupt opening or closing panels without waiting for the animation.
 - Open the expanded Control Center on smaller displays. Navigate power actions with the keyboard, open the clipboard and seek through a track on release. Missing audio devices have a separate state from mute.
 - Use the same icon to identify a control on its settings page, in search and on Home. Keyboard focus follows the selected control as a page resizes.
@@ -11,6 +13,8 @@
 - Limit the artwork color cache, stop scheduling extractions in the background and report QML assignment errors without echoing private log messages.
 
 **Изменения в разработке**
+
+- Рабочий стол уменьшается с сохранением пропорций, рядом открывается прокручиваемый каталог с живыми предпросмотрами виджетов. На узких экранах каталог располагается снизу; элементы управления не масштабируются.
 
 - **Ctrl + 1** … **Ctrl + 5** меняют режим поиска с сохранением запроса. Активный режим виден в Context Island. Панели можно закрыть или открыть повторно во время перехода.
 - Развёрнутый Центр управления помещается на небольшом экране. Доступны буфер обмена, выбор действий питания с клавиатуры и перемотка при отпускании ползунка. Отсутствие аудиоустройства отображается отдельно от выключенного звука.

@@ -70,3 +70,33 @@ function launcherCanDock(vertical, bottom, surface, preset, showBackground, cent
     return !vertical && !bottom && surface !== "panel" && preset !== "halo"
         && preset !== "orbit" && showBackground && centeredModules.includes("context")
 }
+
+// A shared aspect-preserving canvas for wallpaper and actual desktop faces.
+// The editor is a separate, unscaled surface; normalized saved placements
+// remain in the full-size desktop coordinates. Small outputs use a bottom tray.
+function desktopEditor(width, height, vertical, barRight, barBottom, barHeight, dockEnabled, dockHeight) {
+    const gap = 14
+    const left = gap + (vertical && !barRight ? barHeight + 26 : 0)
+    const right = gap + (vertical && barRight ? barHeight + 26 : 0)
+    const top = gap + (!vertical && !barBottom ? barHeight + 12 : 0)
+    const bottom = gap + Math.max(!vertical && barBottom ? barHeight + 12 : 0,
+        dockEnabled ? dockHeight + 8 : 0)
+    const usableWidth = Math.max(1, width - left - right)
+    const usableHeight = Math.max(1, height - top - bottom)
+    const stacked = usableWidth < 660 || usableHeight < 320
+    const panelWidth = stacked ? usableWidth : Math.min(320, Math.max(232, Math.round(usableWidth * 0.24)))
+    const panelHeight = stacked ? Math.min(200, Math.max(1, Math.round(usableHeight * 0.47))) : usableHeight
+    const viewWidth = Math.max(1, usableWidth - (stacked ? 0 : panelWidth + gap))
+    const viewHeight = Math.max(1, usableHeight - (stacked ? panelHeight + gap : 0))
+    const scale = Math.min(1, viewWidth / Math.max(1, width), viewHeight / Math.max(1, height))
+    return {
+        stacked: stacked,
+        scale: scale,
+        x: left + (viewWidth - width * scale) / 2,
+        y: top + (viewHeight - height * scale) / 2,
+        panelX: stacked ? left : left + viewWidth + gap,
+        panelY: stacked ? top + viewHeight + gap : top,
+        panelWidth: panelWidth,
+        panelHeight: panelHeight
+    }
+}

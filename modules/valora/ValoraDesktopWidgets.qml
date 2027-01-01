@@ -26,9 +26,12 @@ Item {
     readonly property string monitorName: String(root.screen?.name ?? "default")
     readonly property var initial: root.layoutPreset === "free"
         ? ValoraDesktopWidgetRegistry.initialLayout(width, height, ValoraConfig) : null
-    readonly property bool desktopEditActive: root.shown && !ValoraState.screenLocked
+    readonly property bool desktopEditActive: root.shown && root.layoutPreset === "free" && !ValoraState.screenLocked
         && ValoraState.desktopWidgetEditMode
         && ValoraState.desktopWidgetEditScreenName === root.monitorName
+    readonly property var editorGeometry: Placement.desktopEditor(width, height,
+        ValoraConfig.barVertical, ValoraConfig.barRight, ValoraConfig.barBottom,
+        ValoraConfig.barHeight, ValoraConfig.dockEnabled, ValoraConfig.dockHeight)
     readonly property bool flying: root.shown && !ValoraState.screenLocked && ValoraConfig.desktopWidgetVela
         && !root.desktopEditActive && ValoraMotion.transformMotionEnabled
     Loader {
@@ -184,8 +187,8 @@ Item {
         if (!item || !item.visible || item.height <= 0)
             return Qt.rect(0, 0, 0, 0)
         const zoom = freeLayer.scale
-        return Qt.rect(item.x * zoom + root.width * (1 - zoom) / 2,
-            item.y * zoom + root.height * (1 - zoom) / 2,
+        return Qt.rect(item.x * zoom + freeLayer.x,
+            item.y * zoom + freeLayer.y,
             item.width * item.scale * zoom, item.height * item.scale * zoom)
     }
 
@@ -224,12 +227,24 @@ Item {
     // so returning to Balanced/Left/Right never changes previous preferences.
     Item {
         id: freeLayer
-        scale: ValoraMotion.editorScale(root.desktopEditActive)
+        width: root.width
+        height: root.height
+        transformOrigin: Item.TopLeft
+        scale: root.desktopEditActive ? root.editorGeometry.scale : 1
+        x: root.desktopEditActive ? root.editorGeometry.x : 0
+        y: root.desktopEditActive ? root.editorGeometry.y : 0
         Behavior on scale {
             enabled: ValoraMotion.panelTransformEnabled
             NumberAnimation { duration: ValoraMotion.panelEnterDuration; easing.type: ValoraMotion.easeEnter }
         }
-        anchors.fill: parent
+        Behavior on x {
+            enabled: ValoraMotion.panelTransformEnabled
+            NumberAnimation { duration: ValoraMotion.panelEnterDuration; easing.type: ValoraMotion.easeEnter }
+        }
+        Behavior on y {
+            enabled: ValoraMotion.panelTransformEnabled
+            NumberAnimation { duration: ValoraMotion.panelEnterDuration; easing.type: ValoraMotion.easeEnter }
+        }
         visible: root.layoutPreset === "free"
 
         Repeater {
@@ -285,7 +300,6 @@ Item {
                 z: editMode && selected ? 5 : 1
 
                 function beginInteraction(px: real, py: real): void {
-                    if (editGridLoader.item) editGridLoader.item.category = -1
                     ValoraState.desktopWidgetEditWidgetId = widgetId
                     originLayout = ValoraConfig.desktopWidgetFreeLayouts[root.monitorName] ?? null
                     resizing = false
@@ -415,65 +429,79 @@ Item {
                 }
             }
         }
+    }
 
-        // The grid is completely unloaded outside editing sessions, so
-        // normal desktop rendering does not keep a fullscreen QML grid alive.
-        Loader {
-            id: editGridLoader
-            anchors.fill: parent
-            z: 30
-            active: root.desktopEditActive
-            visible: active
-            // Loading by URL avoids a hard QML type dependency during shell
-            // startup. A missing/broken edit-only file must not crash Valora.
-            source: active ? Qt.resolvedUrl("ValoraDesktopEditGrid.qml") : ""
+    // The grid is completely unloaded outside editing sessions, so
+    // normal desktop rendering does not keep a fullscreen QML grid alive.
+    Loader {
+        id: editGridLoader
+        anchors.fill: parent
+        z: 30
+        active: root.desktopEditActive
+        visible: active
+        // Loading by URL avoids a hard QML type dependency during shell
+        // startup. A missing/broken edit-only file must not crash Valora.
+        source: active ? Qt.resolvedUrl("ValoraDesktopEditGrid.qml") : ""
 
-            onStatusChanged: {
-                if (status === Loader.Error && root.desktopEditActive) {
-                    console.warn("[Valora] Desktop grid failed to load; leaving edit mode")
-                    ValoraState.desktopWidgetEditMode = false
-                }
-            }
-        }
-
-        Binding {
-            target: editGridLoader.item
-            property: "selectedItem"
-            value: {
-                const index = ValoraDesktopWidgetRegistry.widgetIds.indexOf(ValoraState.desktopWidgetEditWidgetId)
-                return index >= 0 && index < freeWidgets.count ? freeWidgets.itemAt(index) : null
-            }
-            when: editGridLoader.item !== null
-        }
-
-        Binding {
-            target: editGridLoader.item
-            property: "editing"
-            value: root.desktopEditActive
-            when: editGridLoader.item !== null
-        }
-
-        Binding {
-            target: editGridLoader.item
-            property: "initial"
-            value: root.initial
-            when: editGridLoader.item !== null
-        }
-
-        Binding {
-            target: editGridLoader.item
-            property: "monitorName"
-            value: root.monitorName
-            when: editGridLoader.item !== null
-        }
-
-        Connections {
-            target: editGridLoader.item
-            ignoreUnknownSignals: true
-            function onDoneRequested(): void {
+        onStatusChanged: {
+            if (status === Loader.Error && root.desktopEditActive) {
+                console.warn("[Valora] Desktop grid failed to load; leaving edit mode")
                 ValoraState.desktopWidgetEditMode = false
             }
         }
+    }
+
+    Binding {
+        target: editGridLoader.item
+        property: "selectedItem"
+        value: {
+            const index = ValoraDesktopWidgetRegistry.widgetIds.indexOf(ValoraState.desktopWidgetEditWidgetId)
+            return index >= 0 && index < freeWidgets.count ? freeWidgets.itemAt(index) : null
+        }
+        when: editGridLoader.item !== null
+    }
+
+    Binding {
+        target: editGridLoader.item
+        property: "editing"
+        value: root.desktopEditActive
+        when: editGridLoader.item !== null
+    }
+
+    Binding {
+        target: editGridLoader.item
+        property: "initial"
+        value: root.initial
+        when: editGridLoader.item !== null
+    }
+
+    Binding {
+        target: editGridLoader.item
+        property: "monitorName"
+        value: root.monitorName
+        when: editGridLoader.item !== null
+    }
+
+    Connections {
+        target: editGridLoader.item
+        ignoreUnknownSignals: true
+        function onDoneRequested(): void {
+            ValoraState.desktopWidgetEditMode = false
+        }
+    }
+
+    Binding {
+        target: editGridLoader.item
+        property: "canvas"
+        value: freeLayer
+        when: editGridLoader.item !== null
+    }
+
+    Binding {
+        target: editGridLoader.item
+        property: "geometry"
+        value: root.editorGeometry
+        when: editGridLoader.item !== null
     }
 
     ColumnLayout {
