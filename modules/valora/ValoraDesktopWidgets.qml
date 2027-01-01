@@ -155,19 +155,21 @@ Item {
         primaryColumn.width, primaryColumn.height, secondaryColumn.width, secondaryColumn.height)
     readonly property real railOffsetX: (root.width - root.width * root.railScale) / 2
     readonly property real railOffsetY: (root.height - root.height * root.railScale) / 2
+    readonly property bool acceptsInput: shown && visible
+    readonly property bool railInput: acceptsInput && layoutPreset !== "free"
     readonly property rect primaryHitRect: Qt.rect(
         root.railOffsetX + primaryColumn.x * root.railScale,
         root.railOffsetY + primaryColumn.y * root.railScale,
-        root.shown && root.layoutPreset !== "free" ? primaryColumn.width * root.railScale : 0,
-        root.shown && root.layoutPreset !== "free" ? primaryColumn.height * root.railScale : 0)
+        root.railInput ? primaryColumn.width * root.railScale : 0,
+        root.railInput ? primaryColumn.height * root.railScale : 0)
     readonly property rect secondaryHitRect: Qt.rect(
         root.railOffsetX + secondaryColumn.x * root.railScale,
         root.railOffsetY + secondaryColumn.y * root.railScale,
-        root.shown && root.layoutPreset !== "free" ? secondaryColumn.width * root.railScale : 0,
-        root.shown && root.layoutPreset !== "free" ? secondaryColumn.height * root.railScale : 0)
+        root.railInput ? secondaryColumn.width * root.railScale : 0,
+        root.railInput ? secondaryColumn.height * root.railScale : 0)
 
     function freeHitRect(id: string): rect {
-        if (!root.shown || root.layoutPreset !== "free" || (id === "vela" && root.flying))
+        if (!root.acceptsInput || root.layoutPreset !== "free" || (id === "vela" && root.flying))
             return Qt.rect(0, 0, 0, 0)
         // A face can change height after loading, on a track switch or
         // when lyrics become available. Read the actual delegate so the
@@ -199,7 +201,8 @@ Item {
     // clamping still uses the physical monitor bounds, not a scaled canvas.
     scale: root.railScale
     transformOrigin: Item.Center
-    visible: opacity > 0
+    // Hide the tree without unloading its faces or resetting Vela's flight.
+    visible: opacity > 0 && !ValoraSettingsRouter.covers(monitorName)
 
     Behavior on opacity {
         enabled: ValoraMotion.enabled

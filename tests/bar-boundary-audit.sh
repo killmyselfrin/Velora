@@ -142,7 +142,7 @@ rg -Fxq 'ValoraBarFlow 1.0 ValoraBarFlow.qml' "$qmldir" || fail 'shared Bar cloc
 for host in "$bar" "$vertical"; do
   [[ "$(rg -Fc 'ValoraBarFlow {' "$host")" == 1 ]] || fail "expected one clock in $host"
   rg -Fq 'readonly property bool liveContent: visible && contentShown' "$host" || fail "ungated panel in $host"
-  rg -Fq 'modelData.name !== ValoraSettingsRouter.coveredOutputName' "$host" || fail "covered panel in $host"
+  rg -Fq '!ValoraSettingsRouter.covers(modelData.name)' "$host" || fail "covered panel in $host"
   rg -Fq '&& barWindow.liveContent && !ValoraPerformance.gameModeActive' "$host" || fail "unnecessary winter rendering in $host"
   rg -Fq 'onScreen: barWindow.liveContent'  "$host" || fail "hidden clock in $host"
 done

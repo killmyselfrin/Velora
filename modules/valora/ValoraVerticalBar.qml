@@ -48,7 +48,7 @@ Scope {
             readonly property bool fullscreenSuppressed: effectiveFullscreen && !superShow
             readonly property bool contentShown: !fullscreenSuppressed && mustShow
             readonly property bool liveContent: visible && contentShown
-                && modelData.name !== ValoraSettingsRouter.coveredOutputName
+                && !ValoraSettingsRouter.covers(modelData.name)
             readonly property string surfaceStyle: ValoraConfig.barSurfaceStyle
             readonly property string groupStyle: ValoraConfig.barGroupStyle
             readonly property var barGeometry: Placement.verticalBar(ValoraConfig.barHeight, surfaceStyle, ValoraConfig.barEdgeMargin)

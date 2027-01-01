@@ -59,7 +59,7 @@ Scope {
             readonly property bool fullscreenSuppressed: effectiveFullscreen && !superShow
             readonly property bool contentShown: !fullscreenSuppressed && mustShow
             readonly property bool liveContent: visible && contentShown
-                && modelData.name !== ValoraSettingsRouter.coveredOutputName
+                && !ValoraSettingsRouter.covers(modelData.name)
             readonly property real podScale: Number(ValoraTheme.styleValue("barScale", 1.0))
             readonly property var dockGeometry: Placement.horizontalBar(ValoraConfig.barHeight, podScale, surfaceStyle)
             readonly property int podHeight: dockGeometry.podHeight

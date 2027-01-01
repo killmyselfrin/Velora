@@ -34,7 +34,7 @@ Variants {
             && !ValoraState.calendarOpen
             && !ValoraState.launcherOpen
             && !(ValoraConfig.wallpaperHideWhenFullscreen && fullscreenActive)
-        readonly property bool editInputEnabled: canvasVisible && !fullscreenActive
+        readonly property bool editInputEnabled: desktopWidgets.acceptsInput && !fullscreenActive
             && ValoraState.desktopWidgetEditMode
             && ValoraState.desktopWidgetEditScreenName === String(modelData.name)
 

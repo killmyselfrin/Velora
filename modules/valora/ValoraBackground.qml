@@ -204,19 +204,21 @@ Variants {
                         activeAudioTrack: -1
                         onTracksChanged: activeAudioTrack = -1
 
-                        // Applying a paused preview clears previewPath before
-                        // videoPreviewPaused. Observe both so the loop resumes.
-                        readonly property bool pausePreview: backgroundWindow.previewingVideo
-                            && ValoraWallpapers.videoPreviewPaused
+                        // Keep the frame and position during short covers. Only
+                        // the output behind Settings is obscured. A manual
+                        // preview pause still owns playback after uncovering.
+                        readonly property bool playbackPaused: ValoraState.screenLocked
+                            || ValoraSettingsRouter.covers(backgroundWindow.modelData.name)
+                            || (backgroundWindow.previewingVideo && ValoraWallpapers.videoPreviewPaused)
                         function syncPlayback(): void {
-                            if (pausePreview)
+                            if (playbackPaused)
                                 pause()
                             else
                                 play()
                         }
                         Component.onCompleted: syncPlayback()
                         onSourceChanged: Qt.callLater(syncPlayback)
-                        onPausePreviewChanged: Qt.callLater(syncPlayback)
+                        onPlaybackPausedChanged: Qt.callLater(syncPlayback)
                     }
                 }
             }

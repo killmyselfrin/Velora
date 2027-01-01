@@ -32,6 +32,7 @@ Item {
     property real animatedReveal: opened && revealed ? 1 : 0
     readonly property real distance: motion ? animatedDistance : (started && opened ? 1 : 0)
     readonly property real reveal: motion ? animatedReveal : (opened && revealed ? 1 : 0)
+    readonly property bool cacheWallpaper: opened && visible && accelerated && distance === 1 && !requestedOutput
     // Incubate the page while the desktop moves. At full depth, finish any
     // remaining items on this turn. Slow renderers can otherwise starve an
     // asynchronous Loader indefinitely while the opening mark animates.
@@ -172,6 +173,11 @@ Item {
             id: backdrop
             anchors.fill: parent
             visible: root.accelerated
+            // Once the desktop frame has been released, this is only the
+            // softened wallpaper. Reuse it while controls and cursors move.
+            layer.enabled: root.cacheWallpaper
+            layer.textureSize: texture.textureSize
+            layer.smooth: true
             readonly property variant source: texture
             readonly property vector2d paneSize: Qt.vector2d(Math.max(1, width), Math.max(1, height))
             readonly property real curve: ValoraTheme.radiusHero * 1.4

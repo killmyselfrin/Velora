@@ -138,6 +138,16 @@ Window {
             case 1:
                 win.checkCard()
                 win.check(hit.height === 176, "compact player did not acquire its entire hit area")
+                const card = config.activeCard
+                ValoraSettingsRouter.coveredOutputName = "DP-2"
+                win.check(desktop.visible && desktop.freeHitRect("context").height === 176,
+                          "settings suspended the wrong output")
+                ValoraSettingsRouter.coveredOutputName = "DP-1"
+                win.check(!desktop.visible && !desktop.acceptsInput && !desktop.freeHitRect("context").height,
+                          "covered free widget still active")
+                ValoraSettingsRouter.coveredOutputName = ""
+                win.check(desktop.visible && desktop.freeHitRect("context").height === 176
+                          && config.activeCard === card, "uncovering the widget recreated its face")
                 win.width = 1280
                 win.height = 720
                 ValoraState.mediaOverlayOutput = "DP-2"
@@ -179,6 +189,11 @@ Window {
             case 7:
                 win.checkCard()
                 win.check(desktop.primaryHitRect.height === 360 && hit.height === 0, "rail not restored")
+                ValoraSettingsRouter.coveredOutputName = "DP-1"
+                win.check(!desktop.visible && !desktop.primaryHitRect.height && !desktop.secondaryHitRect.width,
+                          "covered rail blocks input")
+                ValoraSettingsRouter.coveredOutputName = ""
+                win.check(desktop.primaryHitRect.height === 360, "covered rail did not resume")
                 win.focusSpace(9)
                 break
             case 8:
@@ -271,10 +286,12 @@ Item {
 }
 """)
     for name in ("ValoraOverviewGroup.qml", "ValoraWorkspaces.qml", "ValoraDesktopWidgets.qml", "ValoraDesktopWidgetHost.qml",
-                 "ValoraDesktopWidgetRegistry.qml", "ValoraWidgetSurface.qml", "ValoraPanelPlacement.js"):
+                 "ValoraDesktopWidgetRegistry.qml", "ValoraWidgetSurface.qml", "ValoraPanelPlacement.js",
+                 "ValoraSettingsRouter.qml"):
         shutil.copy(source / name, folder)
     with (folder / "qmldir").open("a") as manifest:
         manifest.write("singleton ValoraDesktopWidgetRegistry 1.0 ValoraDesktopWidgetRegistry.qml\n")
+        manifest.write("singleton ValoraSettingsRouter 1.0 ValoraSettingsRouter.qml\n")
     fixture["singleton"](folder, "ValoraState", """
         property bool screenLocked: false
         property bool desktopWidgetEditMode: false

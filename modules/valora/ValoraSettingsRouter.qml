@@ -10,6 +10,10 @@ QtObject {
     // Set only while the opaque desktop layer covers this exact output.
     property string coveredOutputName: ""
 
+    function covers(outputName: string): bool {
+        return root.coveredOutputName !== "" && root.coveredOutputName === outputName
+    }
+
     // Keep the last native Settings route outside the presentation lifetime.
     // This makes cold on-demand opens deterministic and lets Settings restore
     // the last page after its window has been destroyed. A deep-link control is
