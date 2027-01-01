@@ -17,7 +17,7 @@ The tour uses a Sway test session with sample weather and lyrics. Valora targets
 ### Try Éther
 
 - Open **Bar & Dock** to compare Éther, Silk, Nova and Minimal. Nova expands on track changes. Existing layouts stay untouched until you select a preset.
-- Choose **Dashboard**, **Cinematic** or **Minimal** under Lock screen. Private mode omits the profile, weather, app names and media. Keep-awake rules are on the same page.
+- Preview **Dashboard**, **Cinematic** or **Minimal** under Lock screen. Use the magnifier to inspect the layout on this display. Private mode omits the profile, weather, app names and media. Keep-awake rules are on the same page.
 - Start a 25-minute focus session from the notification header. The timer temporarily pauses popups and preserves your manual Do Not Disturb preference.
 - Open lyrics and select fullscreen. Click the view to exit. Local enhanced LRC files can highlight individual words. Optional CAVA uses the PulseAudio monitor during fullscreen playback.
 - **About** offers the main and experimental update channels. Experimental updates require manual approval. Switching channels turns off automatic installation.

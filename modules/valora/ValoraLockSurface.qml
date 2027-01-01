@@ -17,16 +17,9 @@ Item {
     readonly property date now: timeSource.now
     property bool entered: false
 
-    readonly property bool cinema: ValoraConfig.lockStyle === "cinematic"
-    readonly property bool minimal: ValoraConfig.lockStyle === "minimal"
-    readonly property bool privateMode: ValoraConfig.lockPrivate || minimal
-    readonly property bool compact: privateMode || cinema || width < 920 || height < 650
     readonly property bool motionAllowed: ValoraMotion.transformMotionEnabled
     property string outputName: ""
     readonly property string wallpaperSource: ValoraConfig.wallpaperPathForScreen(outputName) || ValoraPaths.defaultWallpaperPath
-    readonly property string displayName: ValoraConfig.profileDisplayName.length > 0
-        ? ValoraConfig.profileDisplayName
-        : (ValoraPaths.username.length > 0 ? ValoraPaths.username : qsTr("User"))
 
     property string layoutName: ""
     Process {
@@ -76,7 +69,7 @@ Item {
         readonly property bool softFocus: !ValoraMotion.conserving && !ValoraPerformance.gameModeActive
             && GraphicsInfo.api !== GraphicsInfo.Software
         layer.enabled: root.visible && status === Image.Ready && softFocus
-        layer.effect: MultiEffect { blurEnabled: true; blur: root.cinema ? 0.12 : 0.46; blurMax: 36 }
+        layer.effect: MultiEffect { blurEnabled: true; blur: stage.cinema ? 0.12 : 0.46; blurMax: 36 }
         source: root.videoWallpaper ? root.poster : ValoraPaths.fileUrl(root.wallpaperSource)
         sourceSize: Qt.size(Math.max(1, root.width), Math.max(1, root.height))
         fillMode: Image.PreserveAspectCrop
@@ -118,105 +111,14 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        gradient: Gradient {
-            GradientStop { position: 0; color: Qt.rgba(0.03, 0.04, 0.08, ValoraConfig.lockWallpaperDim * 0.65) }
-            GradientStop { position: 0.45; color: Qt.rgba(0.03, 0.04, 0.08, ValoraConfig.lockWallpaperDim) }
-            GradientStop { position: 1; color: Qt.rgba(0.03, 0.04, 0.08, Math.max(0.35, ValoraConfig.lockWallpaperDim)) }
-        }
+        gradient: ValoraLockTint {}
     }
 
-    component Caption: Text {
-        font.family: ValoraTheme.interfaceFont
-        font.pixelSize: 13
-        color: ValoraTheme.text
-        elide: Text.ElideRight
-        textFormat: Text.PlainText
-    }
-
-    component Tile: Rectangle {
-        radius: ValoraTheme.radiusLarge
-        color: ValoraTheme.surfaceRaised
-        border.color: ValoraTheme.borderFaint
-    }
-
-    component Meter: Tile {
-        id: meter
-        required property string title
-        required property string symbol
-        required property string value
-        required property real level
-        property bool wide: false
-        readonly property real fraction: Math.min(1, Math.max(0, level / 100))
-        readonly property int inset: width < 150 ? 10 : 14
-        Layout.columnSpan: wide ? 2 : 1
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        Layout.preferredWidth: 1
-        Layout.preferredHeight: wide ? 0.6 : 1
-        Rectangle {
-            anchors { bottom: parent.bottom; left: parent.left; margins: 4 }
-            width: Math.max(0, meter.width - 8) * (meter.wide ? meter.fraction : 1)
-            height: Math.max(0, meter.height - 8) * (meter.wide ? 1 : meter.fraction)
-            radius: Math.min(ValoraTheme.radius, height / 2, width / 2)
-            color: ValoraTheme.accentSoft
-            Behavior on height {
-                enabled: meter.visible && root.motionAllowed && !meter.wide
-                NumberAnimation { duration: ValoraMotion.standard; easing.type: ValoraMotion.easeStandard }
-            }
-            Behavior on width {
-                enabled: meter.visible && root.motionAllowed && meter.wide
-                NumberAnimation { duration: ValoraMotion.standard; easing.type: ValoraMotion.easeStandard }
-            }
-        }
-        RowLayout {
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: meter.inset }
-            spacing: 5
-            ValoraIcon { text: meter.symbol; iconSize: 17; color: ValoraTheme.accent }
-            Caption {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                text: meter.title
-                color: ValoraTheme.textMuted
-                font.pixelSize: meter.width < 150 ? ValoraTheme.typeClock : ValoraTheme.typeBody
-            }
-        }
-        Caption {
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: meter.inset }
-            horizontalAlignment: Text.AlignRight
-            text: meter.value
-            font.pixelSize: 24
-            minimumPixelSize: 15
-            fontSizeMode: Text.HorizontalFit
-            font.weight: Font.DemiBold
-        }
-    }
-
-    Item {
+    ValoraLockStage {
         id: stage
         anchors.centerIn: parent
-        readonly property real fullWidth: Math.min(root.width - 36, root.compact ? 410 : 1216)
-        width: root.compact ? fullWidth : (sideWidth + 36) * (1 - reveal) + fullWidth * reveal
-        // Restrict only the expanding frames. The lateral panels keep their
-        // final geometry and can never paint beyond the credential backdrop.
-        clip: !root.compact && width < fullWidth
-        height: root.compact ? Math.max(168, Math.min(root.minimal ? 298 : 460, root.height - 112)) : Math.min(520, root.height - 132)
-        // Lay out the credential column once. Reveal the two slower panels
-        // together without moving the field or changing its focus.
-        readonly property real sideWidth: (fullWidth - 100) / 3
-        readonly property real sideInset: 22 + (width - fullWidth) / 2
-        property real reveal: !root.compact && information.status === Loader.Ready
-            && activity.status === Loader.Ready ? 1 : 0
-        Behavior on reveal {
-            enabled: root.motionAllowed && root.visible && !root.compact
-            NumberAnimation { duration: ValoraMotion.enter; easing.type: ValoraMotion.easeEnter }
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            radius: 28
-            color: Qt.alpha(ValoraTheme.surfaceDeep, root.cinema ? 0.75 : 0.94)
-            border.color: ValoraTheme.borderStrong
-        }
+        now: root.now
+        entered: root.entered
 
         // Never fade out credentials. Input and focus are usable while this
         // small translation settles or when the compositor skips a frame.
@@ -226,258 +128,7 @@ Item {
             NumberAnimation { duration: ValoraMotion.enter; easing.type: ValoraMotion.easeEnter }
         }
 
-        Loader {
-            id: information
-            active: !root.compact && root.visible
-            asynchronous: true
-            opacity: stage.reveal * stage.reveal
-            x: stage.sideInset; y: 22
-            width: stage.sideWidth
-            height: stage.height - 44
-            sourceComponent: ColumnLayout {
-                id: left
-                spacing: 14
-                readonly property var stats: ValoraSystemInfo.lockStats
-                readonly property var weather: ValoraWeather.result
-                readonly property int hour: ValoraWeather.hourIndex(ValoraWeather.cityTime(root.now))
-                readonly property bool showWeather: !!ValoraWeather.city && ValoraWeather.available
-                Component.onCompleted: ValoraSystemInfo.lockReaders++
-                Component.onDestruction: ValoraSystemInfo.lockReaders--
-
-                // The lock cannot change location settings. Keep the space
-                // useful offline and never initiate a location request here.
-                ColumnLayout {
-                    visible: !left.showWeather
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 116
-                    spacing: 6
-                    RowLayout {
-                        spacing: 8
-                        ValoraIcon { text: "calendar_month"; color: ValoraTheme.accent; iconSize: 19 }
-                        Caption {
-                            Layout.fillWidth: true
-                            text: week.locale.standaloneMonthName(root.now.getMonth(), Locale.LongFormat)
-                            font.capitalization: Font.Capitalize
-                            font.pixelSize: ValoraTheme.typeTitle
-                            font.weight: Font.DemiBold
-                        }
-                        Caption { text: root.now.getFullYear(); color: ValoraTheme.textMuted }
-                    }
-                    ValoraWeekStrip {
-                        id: week
-                        Layout.fillWidth: true
-                        today: root.now
-                        todayIndex: (today.getDay() + 6) % 7
-                    }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: left.showWeather
-                    Layout.preferredHeight: 116
-                    spacing: 6
-                    Column {
-                        spacing: 5
-                        ValoraIcon { text: ValoraWeather.currentIcon; iconSize: 36; color: ValoraTheme.accent }
-                        Caption { text: ValoraWeather.temperature || "—"; font.pixelSize: stage.sideWidth < 308 ? 24 : 30; font.weight: Font.DemiBold }
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 15
-                        Caption {
-                            Layout.fillWidth: true
-                            horizontalAlignment: Text.AlignRight
-                            text: left.weather.city || ValoraWeather.city || qsTr("Weather")
-                            font.weight: Font.DemiBold
-                            font.pixelSize: 16
-                        }
-                        ValoraForecastStrip {
-                            id: forecast
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            hour: left.showWeather ? left.hour : -1
-                            futureOnly: true
-                        }
-                        Caption {
-                            visible: !forecast.hourSlots
-                            Layout.alignment: Qt.AlignRight
-                            color: ValoraTheme.textMuted
-                            Layout.fillWidth: true
-                            horizontalAlignment: Text.AlignRight
-                            text: qsTr("Forecast unavailable")
-                        }
-                    }
-                }
-                GridLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    columns: 2; columnSpacing: 10; rowSpacing: 10
-                    Meter { title: qsTr("CPU"); symbol: "memory"; level: left.stats.cpu ?? 0; value: left.stats.cpu == null ? "—" : level + "%" }
-                    Meter { title: qsTr("RAM"); symbol: "memory_alt"; level: left.stats.ram ?? 0; value: left.stats.memory == null ? "—" : left.stats.memory + " GiB" }
-                    Meter {
-                        visible: left.stats.temp != null
-                        title: qsTr("Temperature")
-                        symbol: "thermostat"
-                        level: left.stats.temp ?? 0
-                        value: level + "°"
-                    }
-                    Meter {
-                        wide: left.stats.temp == null
-                        title: qsTr("Disk")
-                        symbol: "hard_drive"
-                        level: left.stats.disk ?? 0
-                        value: left.stats.disk == null ? "—" : level + "%"
-                    }
-                }
-            }
-        }
-
-        Loader {
-            id: activity
-            active: !root.compact && root.visible
-            asynchronous: true
-            opacity: stage.reveal * stage.reveal
-            width: stage.sideWidth
-            height: stage.height - 44
-            x: stage.width - width - stage.sideInset; y: 22
-            sourceComponent: ColumnLayout {
-                spacing: 12
-                Tile {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: 16
-                        spacing: 10
-                        RowLayout {
-                            Caption { Layout.fillWidth: true; text: qsTr("Notifications"); font.weight: Font.DemiBold }
-                            ValoraIcon { text: "lock"; iconSize: 16; color: ValoraTheme.accent }
-                            Caption { text: ValoraNotifications.history.length }
-                        }
-                        Rectangle { Layout.fillWidth: true; height: 1; color: ValoraTheme.border }
-                        Repeater {
-                            model: ValoraNotifications.appNameList.slice(0, 4)
-                            delegate: RowLayout {
-                                required property string modelData
-                                Layout.preferredHeight: 44
-                                ValoraIcon { text: "notifications"; color: ValoraTheme.accent; iconSize: 19 }
-                                Caption { Layout.fillWidth: true; text: parent.modelData }
-                                Caption { text: ValoraNotifications.groupsByAppName[parent.modelData]?.count ?? 0 }
-                            }
-                        }
-                        Item { Layout.fillHeight: true }
-                        ValoraIcon {
-                            visible: !ValoraNotifications.history.length
-                            Layout.alignment: Qt.AlignHCenter
-                            text: "notifications_none"; iconSize: 34; color: ValoraTheme.textMuted
-                        }
-                        Caption {
-                            Layout.alignment: Qt.AlignHCenter
-                            color: ValoraTheme.textMuted
-                            text: ValoraNotifications.history.length ? qsTr("Unlock to read") : qsTr("No notifications")
-                        }
-                        Item { Layout.fillHeight: true }
-                    }
-                }
-                RowLayout {
-                    spacing: 12
-                    Tile {
-                        Layout.preferredWidth: ValoraMedia.available && stage.sideWidth >= 310 ? 72 : 48
-                        Layout.preferredHeight: Layout.preferredWidth
-                        ValoraIcon {
-                            anchors.centerIn: parent
-                            text: "music_note"
-                            iconSize: 24
-                            color: ValoraMedia.available ? ValoraTheme.accent : ValoraTheme.textMuted
-                        }
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Caption {
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            text: ValoraMedia.title || qsTr("Nothing playing")
-                            font.weight: ValoraMedia.available ? Font.DemiBold : Font.Normal
-                            color: ValoraMedia.available ? ValoraTheme.text : ValoraTheme.textMuted
-                            wrapMode: Text.Wrap
-                            maximumLineCount: 2
-                        }
-                        ValoraPlaybackControls {
-                            visible: ValoraMedia.available
-                            buttonSize: 34
-                            playSize: 34
-                            playing: ValoraMedia.isPlaying
-                            canGoPrevious: ValoraMedia.canGoPrevious
-                            canTogglePlaying: ValoraMedia.canTogglePlaying
-                            canGoNext: ValoraMedia.canGoNext
-                            onPreviousRequested: ValoraMedia.previous()
-                            onTogglePlayingRequested: ValoraMedia.togglePlaying()
-                            onNextRequested: ValoraMedia.next()
-                        }
-                    }
-                }
-            }
-        }
-
-        ColumnLayout {
-            id: credentials
-            anchors.centerIn: parent
-            width: root.compact ? stage.width - 36 : stage.sideWidth
-            spacing: 12
-            Rectangle {
-                visible: stage.height >= 368 && !root.minimal
-                Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: Math.min(142, stage.height - (root.cinema ? 306 : 276))
-                Layout.preferredHeight: Layout.preferredWidth
-                radius: width / 2
-                color: ValoraTheme.accentSoft
-                border.color: ValoraTheme.accentBorder
-                Image {
-                    id: avatar
-                    anchors.fill: parent
-                    anchors.margins: 4
-                    source: root.privateMode ? "" : ValoraPaths.fileUrl(ValoraConfig.profileAvatarPath)
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    layer.enabled: status === Image.Ready
-                    layer.effect: MultiEffect { maskEnabled: true; maskSource: avatarMask }
-                }
-                Rectangle { id: avatarMask; anchors.fill: avatar; radius: width / 2; visible: false; layer.enabled: avatar.status === Image.Ready }
-                ValoraDesktopVelaWidget {
-                    anchors.centerIn: parent
-                    visible: avatar.status !== Image.Ready
-                    width: 154
-                    height: 138
-                    scale: parent.width / 212
-                    flutter: arrival.running
-                    Timer {
-                        id: arrival
-                        running: root.entered && root.motionAllowed && avatar.visible && avatar.status !== Image.Ready
-                        interval: 3800
-                    }
-                }
-            }
-            Caption {
-                Layout.alignment: Qt.AlignHCenter
-                visible: stage.height >= 240
-                text: Qt.formatTime(root.now, ValoraConfig.barClock24Hour ? "HH:mm" : "h:mm AP")
-                font.pixelSize: root.cinema && stage.height >= 420 ? 66 : 42; font.weight: root.cinema ? Font.Light : Font.DemiBold
-            }
-            Caption {
-                visible: stage.height >= 280
-                Layout.alignment: Qt.AlignHCenter
-                text: Qt.locale(ValoraLocale.language).toString(root.now, "dddd, d MMMM")
-                color: ValoraTheme.textMuted
-            }
-            Caption {
-                visible: !root.privateMode
-                Layout.fillWidth: true
-                Layout.topMargin: stage.height > 320 ? 10 : 0
-                horizontalAlignment: Text.AlignHCenter
-                text: root.privateMode ? "" : root.displayName
-                font.weight: Font.DemiBold
-                font.pixelSize: 15
-            }
-
+        controls: [
             ValoraSurface {
                 id: passwordBox
                 Layout.fillWidth: true
@@ -510,7 +161,9 @@ Item {
                         Layout.preferredHeight: 38
                         verticalAlignment: TextInput.AlignVCenter
                         Accessible.name: qsTr("Password")
-                        text: root.context.currentText
+                        // Keep the edit across output changes without mirroring
+                        // its length on every locked display.
+                        text: root.Window.active ? root.context.currentText : ""
                         color: ValoraTheme.text
                         selectionColor: ValoraTheme.accentSoft
                         selectedTextColor: ValoraTheme.text
@@ -534,7 +187,7 @@ Item {
                             }
                         }
                         Component.onCompleted: forceActiveFocus()
-                        Caption {
+                        ValoraLabel {
                             anchors.fill: parent
                             anchors.leftMargin: 4
                             visible: !passwordInput.length && !passwordInput.preeditText && !root.context.unlockInProgress
@@ -543,7 +196,7 @@ Item {
                             color: ValoraTheme.textMuted
                         }
                     }
-                    Caption {
+                    ValoraLabel {
                         visible: root.layoutName.length > 0
                         Layout.maximumWidth: 74
                         text: root.layoutName
@@ -557,14 +210,14 @@ Item {
                         buttonSize: 39
                         iconSize: 18
                         icon: root.context.unlockInProgress ? "hourglass_top" : "arrow_forward"
-                        emphasized: !root.context.unlockInProgress && root.context.currentText.length > 0
+                        emphasized: enabled
                         transparentIdle: !emphasized
                         showSheen: false
-                        enabled: !root.context.unlockInProgress && root.context.currentText.length > 0
+                        enabled: !root.context.unlockInProgress && passwordInput.length > 0
                         onClicked: root.context.tryUnlock()
                     }
                 }
-            }
+            },
             RowLayout {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 32
@@ -579,7 +232,7 @@ Item {
                     color: root.context.showFailure ? ValoraTheme.critical
                         : root.context.fingerprintsConfigured ? ValoraTheme.accent : ValoraTheme.textMuted
                 }
-                Caption {
+                ValoraLabel {
                     Layout.fillWidth: true
                     text: root.context.showFailure
                         ? qsTr("Authentication failed. Check your password and try again.")
@@ -594,7 +247,7 @@ Item {
                     Behavior on color { ColorAnimation { duration: ValoraMotion.micro } }
                 }
             }
-        }
+        ]
     }
 
     Row {
@@ -606,14 +259,14 @@ Item {
         anchors.bottom: parent.bottom
         anchors.margins: 16
         spacing: 6
-        Caption {
+        ValoraLabel {
             visible: root.width > 550 && !!powerActions.current
             anchors.verticalCenter: parent.verticalCenter
             text: powerActions.current?.hint ?? ""
-            color: "#fafafa"
+            color: ValoraTheme.photoInk
             font.pixelSize: 12
             style: Text.Raised
-            styleColor: "#66101218"
+            styleColor: Qt.alpha(ValoraTheme.photoShade, 0.8)
         }
         SystemButton {
             id: suspendButton

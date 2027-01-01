@@ -146,12 +146,13 @@ import sys
 fatal = re.compile(
     r"QQmlApplicationEngine failed to load|is not a type|ReferenceError:|TypeError:|"
     r"Unable to assign|Cannot assign|Invalid property assignment|Cannot set activeFocusOnTab|"
-    r"Cannot anchor|Detected anchors on an item that is managed by a layout|Binding loop detected|"
+    r"Cannot instantiate bound inline component|Cannot anchor|"
+    r"Detected anchors on an item that is managed by a layout|Binding loop detected|"
     r"Cannot read property|Cannot call method|Required property \w+ was not initialized|"
     r"module .* is not installed|module .* plugin .* not found|Singleton.*(?:not creatable|pragma Singleton|qmldir)",
     re.IGNORECASE,
 )
-location = re.compile(r"\b((?:Valora\w*|shell)\.qml)(?:\[|:)(\d+)(?::(\d+))?")
+location = re.compile(r"\b((?:Valora\w*|shell)\.qml)(?:\[|:)(-?\d+)(?::(-?\d+))?")
 report = deque(maxlen=24)
 with open(sys.argv[1], encoding="utf-8", errors="replace") as stream:
     for number, line in enumerate(stream, 1):

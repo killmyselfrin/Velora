@@ -67,7 +67,7 @@ scan_fixture() {
 echo 'Qt: optional audio backend not present' > "$fixture/foreground"
 scan_fixture || fail 'healthy foreground log was rejected'
 for signature in 'Invalid property assignment' 'Cannot set activeFocusOnTab' \
-    'Required property layout was not initialized' 'TypeError:'; do
+    'Cannot instantiate bound inline component in different file' 'Required property layout was not initialized' 'TypeError:'; do
   echo "WARN @modules/valora/ValoraSettingsPreview.qml[20:21]: $signature private-test-data" > "$fixture/foreground"
   if scan_fixture; then fail "missed $signature"; fi
   grep -Fq 'ValoraSettingsPreview.qml:20:21' "$fixture/report" || fail 'missing component location'

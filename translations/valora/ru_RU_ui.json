@@ -1,4 +1,7 @@
 {
+  "Shrink preview": "Уменьшить предпросмотр",
+  "Enlarge preview": "Увеличить предпросмотр",
+  "Preview the lock screen without locking your session.": "Здесь можно проверить вид экрана блокировки без ввода пароля.",
   "Quick actions": "Быстрые действия",
   "Clipboard": "Буфер обмена",
   "Brightness unavailable": "Яркость недоступна",
@@ -620,7 +623,6 @@
   "Maximum number of visible lines": "Максимальное количество видимых строк",
   "Message lines": "Строки сообщения",
   "Notification style": "Стиль уведомлений",
-  "Preview the background without locking your session.": "Проверьте вид фона без блокировки сеанса.",
   "This sample shows how longer messages wrap. Adjust the card size and line limit to see the result before the next notification arrives.": "Так выглядит длинное сообщение с переносом строк. Измените размер карточки и число строк, чтобы увидеть результат до прихода следующего уведомления.",
   "Updates or downloads in progress": "Идёт обновление или загрузка файлов",
   "Use smaller cards and up to two lines of text": "Уменьшить карточки и показывать до двух строк текста",

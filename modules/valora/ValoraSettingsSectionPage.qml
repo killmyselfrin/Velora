@@ -215,6 +215,9 @@ Item {
                 visible: active && height > 0
                 height: item?.implicitHeight ?? 0
                 onLoaded: {
+                    if (item.hasOwnProperty("inViewport"))
+                        item.inViewport = Qt.binding(() => sectionColumn.y + previewLoader.y + previewLoader.height
+                            > settingsFlick.contentY)
                     for (const key of ["sectionKey", "outputName", "wallpaperPreviewUrl", "highlightedControl"]) {
                         if (item.hasOwnProperty(key))
                             item[key] = Qt.binding(() => root[key])

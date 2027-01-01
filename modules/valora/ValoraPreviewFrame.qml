@@ -12,6 +12,7 @@ Item {
     required property url wallpaper
     property int resolution: 820
     property real shade: 0.26
+    property alias shadeGradient: tint.gradient
     property real rounding: ValoraTheme.radius
     property int alignment: Image.AlignVCenter
     property real zoom: 1
@@ -46,6 +47,7 @@ Item {
             asynchronous: true
         }
         Rectangle {
+            id: tint
             anchors.fill: parent
             color: Qt.alpha(ValoraTheme.background, root.shade)
         }

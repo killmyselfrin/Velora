@@ -75,7 +75,7 @@ for contract in \
 done
 
 transport='modules/valora/ValoraPlaybackControls.qml'
-for view in "$HUD" modules/valora/{ValoraDesktopContextWidget,ValoraLockSurface,ValoraControlCenterMediaCard}.qml; do
+for view in "$HUD" modules/valora/{ValoraDesktopContextWidget,ValoraLockStage,ValoraControlCenterMediaCard}.qml; do
   rg -q 'ValoraPlaybackControls[[:space:]]*\{' "$view" || fail "missing shared transport in $view"
 done
 for action in previous togglePlaying next; do

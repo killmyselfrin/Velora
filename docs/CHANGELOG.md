@@ -6,6 +6,7 @@
 - Open the expanded Control Center on smaller displays. Navigate power actions with the keyboard, open the clipboard and seek through a track on release. Missing audio devices have a separate state from mute.
 - Use the same icon to identify a control on its settings page, in search and on Home. Keyboard focus follows the selected control as a page resizes.
 - Use the calendar on compact displays, including a vertical bar. The clock, lock dashboard and Weather page share one forecast. The lock falls back to the current week and hides missing sensors.
+- Zoom the lock preview without starting authentication. Password dots appear only on the active display. A covered video wallpaper resumes at the same position while other displays keep playing.
 - Limit the artwork color cache, stop scheduling extractions in the background and report QML assignment errors without echoing private log messages.
 
 **Изменения в разработке**
@@ -14,6 +15,7 @@
 - Развёрнутый Центр управления помещается на небольшом экране. Доступны буфер обмена, выбор действий питания с клавиатуры и перемотка при отпускании ползунка. Отсутствие аудиоустройства отображается отдельно от выключенного звука.
 - У параметра один значок в настройках, поиске и закреплённых строках. При изменении размера окна выделенное поле остаётся в зоне видимости.
 - Календарь учитывает размер экрана и положение бара. Раздел погоды, календарь и блокировка показывают общий прогноз. Без прогноза на экране блокировки видна неделя, без датчика температуры скрывается пустая карточка.
+- В настройках можно увеличить предпросмотр блокировки. При вводе пароля точки видны только на активном мониторе. Видеообои под непрозрачными настройками встают на паузу и продолжаются с прежней позиции. На остальных мониторах воспроизведение продолжается.
 - Обработка обложек запускается только при открытом плеере. Диагностика распознаёт ошибки присваивания QML и скрывает содержимое строк журнала.
 
 ## 2.0.0-rc.1 — Éther

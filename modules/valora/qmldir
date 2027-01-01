@@ -28,6 +28,7 @@ ValoraQuickControlTile 1.0 ValoraQuickControlTile.qml
 ValoraSceneSwitcher 1.0 ValoraSceneSwitcher.qml
 ValoraSelectionHighlight 1.0 ValoraSelectionHighlight.qml
 ValoraIcon 1.0 ValoraIcon.qml
+ValoraLabel 1.0 ValoraLabel.qml
 ValoraAdaptiveIcon 1.0 ValoraAdaptiveIcon.qml
 ValoraSurface 1.0 ValoraSurface.qml
 ValoraDivider 1.0 ValoraDivider.qml
@@ -174,6 +175,8 @@ ValoraVideoPoster 1.0 ValoraVideoPoster.qml
 ValoraDesktopMenu 1.0 ValoraDesktopMenu.qml
 ValoraSessionScreen 1.0 ValoraSessionScreen.qml
 ValoraLockContext 1.0 ValoraLockContext.qml
+ValoraLockStage 1.0 ValoraLockStage.qml
+ValoraLockTint 1.0 ValoraLockTint.qml
 ValoraLockSurface 1.0 ValoraLockSurface.qml
 ValoraLock 1.0 ValoraLock.qml
 ValoraPolkit 1.0 ValoraPolkit.qml

@@ -171,7 +171,7 @@ After the automated sequence, verify the normal product flow once on the same in
 5. Type immediately after opening the launcher. Repeat with a cold process and a warm one. Check the first character, **Ctrl + 1** through **Ctrl + 5**, arrow navigation, closing during entry and reopening during exit. The clipboard query must clear on dismissal.
 6. Check Wi-Fi, Bluetooth, audio, microphone, brightness, night light and notifications in Control Center. Disconnect an audio device during playback. Verify that mute, zero volume and missing devices remain distinguishable.
 7. Check Theme Library, search and pinned controls in both languages and both palettes. Navigate into a nested section, resize the window and confirm the focused row stays visible. Repeat with motion off. Confirm changes survive a restart.
-8. Wallpaper image/video preview, apply and random/slideshow behavior.
+8. Wallpaper image/video preview, apply and random/slideshow behavior. Open Settings with a video on two outputs. Only the covered wallpaper should pause. Close Settings to resume, then lock to pause both.
 9. Notification popup, history and actions.
 10. OSD for audio/display changes.
 11. Test a native MPRIS player and a browser. Seek, change tracks before cover art loads, then try a live stream with no duration. Check that the closed fullscreen player starts no new color extractions.
@@ -180,7 +180,7 @@ After the automated sequence, verify the normal product flow once on the same in
 14. Command Deck in a normal workspace and in a real fullscreen application.
 15. Screenshot/OCR/translation/recording.
 16. OSK and DropShelf.
-17. Check the wallpaper on each locked display. Attach and remove an output while locked. Verify `qs -c valora ipc call lock secure` and test password, configured fingerprints and Polkit separately.
+17. Compare the normal and enlarged lock previews with the wallpaper and layout on each locked display. Attach and remove an output while locked. With disposable text, confirm the dots follow keyboard focus, survive output removal and clear with Escape. Verify `qs -c valora ipc call lock secure` and test password, configured fingerprints and Polkit separately.
 18. Session actions/warnings.
 19. Open the calendar with a horizontal and a vertical bar. Check the offline week strip, a configured forecast and its last day. Toggle weather off while its settings page is open. The preview should collapse without a blank row.
 

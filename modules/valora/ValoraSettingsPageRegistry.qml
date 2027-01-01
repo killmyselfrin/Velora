@@ -168,7 +168,7 @@ QtObject {
         },
         lockscreen: {
             title: qsTr("Lock screen"),
-            description: qsTr("Preview the background without locking your session."),
+            description: qsTr("Preview the lock screen without locking your session."),
             entries: [
                 { type: "choice", key: "lockStyle", icon: "lock", label: qsTr("Lock layout"), detail: qsTr("Use the desktop wallpaper on each display"), options: [
                     { label: qsTr("Dashboard"), value: "dashboard" },

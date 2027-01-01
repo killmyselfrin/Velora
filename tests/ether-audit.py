@@ -17,9 +17,11 @@ assert 'ValoraBarStyles { wallpaperPreviewUrl: root.wallpaperPreviewUrl }' in (q
 for preset in ['silk', 'ether', 'nova', 'minimal', 'nocturne']:
     assert f'id: "{preset}"' in (qml / 'ValoraBarStyles.qml').read_text()
     assert f'"{preset}"' in cfg
-lock = (qml / 'ValoraLockSurface.qml').read_text()
+assert 'ValoraLockStage {' in (qml / 'ValoraLockSurface.qml').read_text()
+lock = (qml / 'ValoraLockStage.qml').read_text()
 assert 'compact: privateMode || cinema' in lock and lock.count('active: !root.compact') == 2
-assert 'visible: !root.privateMode' in lock and 'source: root.privateMode ? ""' in lock
+assert 'visible: !root.privateMode' in lock and 'source: root.privateMode || !visible ? ""' in lock
+assert 'displayName: privateMode ? ""' in lock and 'model: root.preview ? []' in lock
 assert 'popup: !root.popupInhibited' in (qml / 'services/ValoraNotifications.qml').read_text()
 assert 'root.silent || root.focusActive' in (qml / 'services/ValoraNotifications.qml').read_text()
 assert 'ClipboardPrivacy.safePreview(line)' in (qml / 'services/ValoraSearch.qml').read_text()

@@ -140,14 +140,11 @@ Item {
                                 active: !still.imageReady
                                 sourceComponent: ValoraDesktopVelaWidget { flutter: false; enabled: false }
                             }
-                            // The caption is always light on the photo, including Paper.
-                            Rectangle {
-                                anchors.fill: parent
-                                gradient: Gradient {
-                                    GradientStop { position: 0.26; color: Qt.rgba(0.03, 0.03, 0.07, 0) }
-                                    GradientStop { position: 0.78; color: Qt.rgba(0.03, 0.03, 0.07, 0.72) }
-                                    GradientStop { position: 1; color: Qt.rgba(0.03, 0.03, 0.07, 0.89) }
-                                }
+                            // Keep the caption legible on a bright wallpaper in either theme.
+                            shadeGradient: Gradient {
+                                GradientStop { position: 0.20; color: Qt.alpha(ValoraTheme.photoShade, 0) }
+                                GradientStop { position: 0.67; color: Qt.alpha(ValoraTheme.photoShade, 0.74) }
+                                GradientStop { position: 1; color: Qt.alpha(ValoraTheme.photoShade, 0.89) }
                             }
                         }
                     }
@@ -170,7 +167,7 @@ Item {
                                     font.family: ValoraTheme.interfaceFont
                                     font.pixelSize: ValoraTheme.typeTitle
                                     font.weight: Font.DemiBold
-                                    color: "white"
+                                    color: ValoraTheme.photoInk
                                     elide: Text.ElideRight
                                 }
                                 Text {
@@ -182,7 +179,7 @@ Item {
                                     textFormat: Text.PlainText
                                     font.family: ValoraTheme.interfaceFont
                                     font.pixelSize: ValoraTheme.typeClock
-                                    color: Qt.alpha("white", 0.87)
+                                    color: Qt.alpha(ValoraTheme.photoInk, 0.87)
                                     elide: Text.ElideMiddle
                                 }
                             }
@@ -190,13 +187,13 @@ Item {
                                 implicitWidth: 34
                                 implicitHeight: 34
                                 radius: width / 2
-                                color: postcard.highlighted ? ValoraTheme.accent : Qt.alpha("white", 0.17)
-                                border.color: Qt.alpha("white", 0.24)
+                                color: postcard.highlighted ? ValoraTheme.accent : Qt.alpha(ValoraTheme.photoInk, 0.17)
+                                border.color: Qt.alpha(ValoraTheme.photoInk, 0.24)
                                 ValoraIcon {
                                     anchors.centerIn: parent
                                     text: "north_east"
                                     iconSize: 18
-                                    color: postcard.highlighted ? ValoraTheme.onAccent : "white"
+                                    color: postcard.highlighted ? ValoraTheme.onAccent : ValoraTheme.photoInk
                                 }
                             }
                         }

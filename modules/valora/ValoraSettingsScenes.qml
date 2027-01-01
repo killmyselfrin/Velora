@@ -319,13 +319,7 @@ Item {
         }
     }
 
-    component Caption: Text {
-        font.family: ValoraTheme.interfaceFont
-        font.pixelSize: ValoraTheme.typeBody
-        font.weight: Font.DemiBold
-        color: ValoraTheme.text
-        elide: Text.ElideRight
-    }
+    component Caption: ValoraLabel { font.weight: Font.DemiBold }
 
     component Rule: ValoraSurface {
         id: ruleCard
