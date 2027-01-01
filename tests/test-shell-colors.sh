@@ -36,6 +36,9 @@ QtObject {
     property var panelMotionEnabled: 0
     property bool panelTransformEnabled: false
     property int panelEnterDuration: 0
+    property real strength: 1
+    property real response: 0.24
+    property real resistance: 0.78
     property bool conserving: false
     readonly property bool transformMotionEnabled: enabled && !conserving
 }
