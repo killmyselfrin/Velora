@@ -49,6 +49,10 @@ The launcher is `valora`, the user service is `valora.service`, and the default 
 | **Super + W** | Browse wallpapers and transitions |
 | **Super + Esc** | Open settings |
 
+In the launcher, **Ctrl + 1** through **Ctrl + 5** switch between apps, actions, commands, calculator and clipboard. The query stays in the field. Type `/`, `>`, `=` or `:` at the start of a query to enter one of the last four modes directly.
+
+In the calendar, **←** and **→** change the month. Tab to the forecast to move between days instead. **Home** returns to today. Set a city under **Settings → Weather** to see a forecast. The lock dashboard shows the current week when weather is unavailable.
+
 ### Screenshots and recordings
 
 Drag across one display or press **Enter** to capture the whole display under the pointer. **Esc** and right-click cancel. The capture button in Control Center opens the same toolbar.
