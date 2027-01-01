@@ -21,6 +21,18 @@ def pos(item, x=0.5):
     return item.mapToScene(QPointF(item.width() * x, item.height() / 2)).toPoint()
 
 
+def find_item(parent, name):
+    # Repeater delegates are visual children; their QObject ownership is not
+    # guaranteed to follow the same tree.
+    if parent.objectName() == name:
+        return parent
+    for child in parent.childItems():
+        result = find_item(child, name)
+        if result is not None:
+            return result
+    return None
+
+
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     fixture["prepare"](folder)
@@ -147,7 +159,15 @@ ValoraAppearanceStudio {
     assert "foot" in page.property("snapshot")
     QTest.qWait(20)
     assert page.exerciseQueue()
-    QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPointF(180, 26).toPoint())
+    # The shared strip sizes localized tabs with the actual font metrics.
+    # An absolute x offset inherited from equal-width tabs can hit Interface
+    # rather than Themes on a machine with a different default font.
+    theme_tab = find_item(page, "settingsTab-0")
+    viewport = find_item(page, "settingsTabViewport")
+    assert theme_tab is not None and viewport is not None
+    target = theme_tab.mapToItem(viewport, QPointF(theme_tab.width() / 2, theme_tab.height() / 2))
+    assert 0 <= target.x() < viewport.width() and 0 <= target.y() < viewport.height()
+    QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, pos(theme_tab))
     assert page.property("currentIndex") == 0
     assert page.findChild(QQuickItem, "themeCatalog")
     QTest.keyClick(view, Qt.Key_End)
