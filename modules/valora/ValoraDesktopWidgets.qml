@@ -131,12 +131,17 @@ Item {
             }
         }
     }
-    readonly property int editGridStep: 32
+    readonly property Item editor: editGridLoader.item
+    readonly property int editGridStep: editor?.gridStep ?? 32
 
     Keys.onPressed: event => {
-        if (root.desktopEditActive && event.key === Qt.Key_Escape) {
-            ValoraState.desktopWidgetEditMode = false
+        if (!root.desktopEditActive || !root.editor) return
+        if (event.key === Qt.Key_Escape) {
+            if (root.editor.busy) root.editor.selectedItem.editingInteraction = false
+            else ValoraState.desktopWidgetEditMode = false
             event.accepted = true
+        } else {
+            root.editor.handleKey(event)
         }
     }
 
@@ -155,19 +160,21 @@ Item {
         primaryColumn.width, primaryColumn.height, secondaryColumn.width, secondaryColumn.height)
     readonly property real railOffsetX: (root.width - root.width * root.railScale) / 2
     readonly property real railOffsetY: (root.height - root.height * root.railScale) / 2
+    readonly property bool acceptsInput: shown && visible
+    readonly property bool railInput: acceptsInput && layoutPreset !== "free"
     readonly property rect primaryHitRect: Qt.rect(
         root.railOffsetX + primaryColumn.x * root.railScale,
         root.railOffsetY + primaryColumn.y * root.railScale,
-        root.shown && root.layoutPreset !== "free" ? primaryColumn.width * root.railScale : 0,
-        root.shown && root.layoutPreset !== "free" ? primaryColumn.height * root.railScale : 0)
+        root.railInput ? primaryColumn.width * root.railScale : 0,
+        root.railInput ? primaryColumn.height * root.railScale : 0)
     readonly property rect secondaryHitRect: Qt.rect(
         root.railOffsetX + secondaryColumn.x * root.railScale,
         root.railOffsetY + secondaryColumn.y * root.railScale,
-        root.shown && root.layoutPreset !== "free" ? secondaryColumn.width * root.railScale : 0,
-        root.shown && root.layoutPreset !== "free" ? secondaryColumn.height * root.railScale : 0)
+        root.railInput ? secondaryColumn.width * root.railScale : 0,
+        root.railInput ? secondaryColumn.height * root.railScale : 0)
 
     function freeHitRect(id: string): rect {
-        if (!root.shown || root.layoutPreset !== "free" || (id === "vela" && root.flying))
+        if (!root.acceptsInput || root.layoutPreset !== "free" || (id === "vela" && root.flying))
             return Qt.rect(0, 0, 0, 0)
         // A face can change height after loading, on a track switch or
         // when lyrics become available. Read the actual delegate so the
@@ -176,7 +183,10 @@ Item {
         const item = index >= 0 && index < freeWidgets.count ? freeWidgets.itemAt(index) : null
         if (!item || !item.visible || item.height <= 0)
             return Qt.rect(0, 0, 0, 0)
-        return Qt.rect(item.x, item.y, item.width * item.scale, item.height * item.scale)
+        const zoom = freeLayer.scale
+        return Qt.rect(item.x * zoom + root.width * (1 - zoom) / 2,
+            item.y * zoom + root.height * (1 - zoom) / 2,
+            item.width * item.scale * zoom, item.height * item.scale * zoom)
     }
 
     function showFace(id: string, free: bool): bool {
@@ -199,7 +209,8 @@ Item {
     // clamping still uses the physical monitor bounds, not a scaled canvas.
     scale: root.railScale
     transformOrigin: Item.Center
-    visible: opacity > 0
+    // Hide the tree without unloading its faces or resetting Vela's flight.
+    visible: opacity > 0 && !ValoraSettingsRouter.covers(monitorName)
 
     Behavior on opacity {
         enabled: ValoraMotion.enabled
@@ -213,6 +224,11 @@ Item {
     // so returning to Balanced/Left/Right never changes previous preferences.
     Item {
         id: freeLayer
+        scale: ValoraMotion.editorScale(root.desktopEditActive)
+        Behavior on scale {
+            enabled: ValoraMotion.panelTransformEnabled
+            NumberAnimation { duration: ValoraMotion.panelEnterDuration; easing.type: ValoraMotion.easeEnter }
+        }
         anchors.fill: parent
         visible: root.layoutPreset === "free"
 
@@ -253,13 +269,26 @@ Item {
                 height: widgetContent.implicitHeight
                 scale: renderedScale
                 transformOrigin: Item.TopLeft
-                x: editingInteraction ? workingX : travelX * (placement?.x ?? 0)
-                y: editingInteraction ? workingY : travelY * (placement?.y ?? 0)
+                readonly property bool snapping: editingInteraction && !resizing && !!root.editor?.gridVisible
+                readonly property bool centeredX: snapping && Math.abs(workingX - travelX / 2) <= 8
+                readonly property bool centeredY: snapping && Math.abs(workingY - travelY / 2) <= 8
+                readonly property real snapX: centeredX ? travelX / 2 : !snapping ? workingX
+                    : Math.min(travelX, Math.round(workingX / root.editGridStep) * root.editGridStep)
+                readonly property real snapY: centeredY ? travelY / 2 : !snapping ? workingY
+                    : Math.min(travelY, Math.round(workingY / root.editGridStep) * root.editGridStep)
+                property bool resizing: false
+                property var originLayout: null
+                onEditingInteractionChanged: if (!editingInteraction) originLayout = null
+                x: editingInteraction ? snapX : travelX * (placement?.x ?? 0)
+                y: editingInteraction ? snapY : travelY * (placement?.y ?? 0)
+                onEditModeChanged: if (!editMode) editingInteraction = false
                 z: editMode && selected ? 5 : 1
 
                 function beginInteraction(px: real, py: real): void {
                     if (editGridLoader.item) editGridLoader.item.category = -1
                     ValoraState.desktopWidgetEditWidgetId = widgetId
+                    originLayout = ValoraConfig.desktopWidgetFreeLayouts[root.monitorName] ?? null
+                    resizing = false
                     workingX = x
                     workingY = y
                     workingSize = itemSize
@@ -284,6 +313,7 @@ Item {
                 function resizeTo(px: real, py: real): void {
                     if (!editingInteraction)
                         return
+                    resizing = true
                     const dx = (px - pointerStartX) / resizeReferenceWidth
                     const dy = (py - pointerStartY) / resizeReferenceHeight
                     const delta = Math.abs(dx) >= Math.abs(dy) ? dx : dy
@@ -295,14 +325,14 @@ Item {
                 function finishInteraction(): void {
                     if (!editingInteraction)
                         return
-                    const snapX = !editGridLoader.item?.gridVisible ? workingX : Math.max(0, Math.min(travelX,
-                        Math.round(workingX / root.editGridStep) * root.editGridStep))
-                    const snapY = !editGridLoader.item?.gridVisible ? workingY : Math.max(0, Math.min(travelY,
-                        Math.round(workingY / root.editGridStep) * root.editGridStep))
-                    const xFraction = travelX > 0 ? snapX / travelX : 0
-                    const yFraction = travelY > 0 ? snapY / travelY : 0
-                    ValoraConfig.setDesktopWidgetPlacement(root.monitorName, widgetId,
-                        xFraction, yFraction, workingSize, root.initial)
+                    const changed = workingX !== originX || workingY !== originY || workingSize !== originSize
+                    if (changed && editMode && root.editor && selected
+                            && originLayout === (ValoraConfig.desktopWidgetFreeLayouts[root.monitorName] ?? null)) {
+                        const xFraction = travelX > 0 ? snapX / travelX : placement.x
+                        const yFraction = travelY > 0 ? snapY / travelY : placement.y
+                        root.editor.capture("layout", () => ValoraConfig.setDesktopWidgetPlacement(
+                            root.monitorName, widgetId, xFraction, yFraction, workingSize, root.initial))
+                    }
                     editingInteraction = false
                 }
 
@@ -334,13 +364,13 @@ Item {
                         acceptedButtons: Qt.LeftButton
                         cursorShape: Qt.SizeAllCursor
                         onPressed: mouse => {
-                            const p = mapToItem(root, mouse.x, mouse.y)
+                            const p = mapToItem(freeLayer, mouse.x, mouse.y)
                             placedWidget.beginInteraction(p.x, p.y)
                         }
                         onPositionChanged: mouse => {
                             if (!pressed)
                                 return
-                            const p = mapToItem(root, mouse.x, mouse.y)
+                            const p = mapToItem(freeLayer, mouse.x, mouse.y)
                             placedWidget.moveTo(p.x, p.y)
                         }
                         onReleased: placedWidget.finishInteraction()
@@ -369,13 +399,13 @@ Item {
                             acceptedButtons: Qt.LeftButton
                             cursorShape: Qt.SizeFDiagCursor
                             onPressed: mouse => {
-                                const p = mapToItem(root, mouse.x, mouse.y)
+                                const p = mapToItem(freeLayer, mouse.x, mouse.y)
                                 placedWidget.beginInteraction(p.x, p.y)
                             }
                             onPositionChanged: mouse => {
                                 if (!pressed)
                                     return
-                                const p = mapToItem(root, mouse.x, mouse.y)
+                                const p = mapToItem(freeLayer, mouse.x, mouse.y)
                                 placedWidget.resizeTo(p.x, p.y)
                             }
                             onReleased: placedWidget.finishInteraction()

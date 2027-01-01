@@ -34,7 +34,11 @@ Item {
 
     onFilteredEntriesChanged: {
         root.currentIndex = 0
-        Qt.callLater(() => resultsList.positionViewAtBeginning())
+        Qt.callLater(root.rewindResults)
+    }
+
+    function rewindResults(): void {
+        resultsList.positionViewAtBeginning()
     }
 
     function focusSearch(): void {
@@ -198,7 +202,7 @@ Item {
         showSheen: false
         showInnerRim: false
         idleColor: Qt.alpha(ValoraTheme.backgroundElevated, 1)
-        border.color: ValoraTheme.borderStrong
+        border.color: ValoraTheme.border
         clip: true
         z: 101
         opacity: root.searching ? 1 : 0
@@ -226,7 +230,9 @@ Item {
             visible: root.filteredEntries.length > 0
             anchors.fill: parent
             anchors.margins: 7
-            model: root.filteredEntries
+            // A stable delegate pool keeps focus and ink in place as the
+            // query changes. Index the current results even when counts tie.
+            model: root.filteredEntries.length
             reuseItems: true
             spacing: 3
             clip: true
@@ -236,15 +242,22 @@ Item {
 
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
+            highlightFollowsCurrentItem: false
+            highlight: ValoraSelectionHighlight {
+                readonly property Item row: resultsList.currentItem
+                leadingMark: true
+                destination: row ? Qt.rect(row.x, row.y, row.width, row.height) : Qt.rect(0, 0, 0, 0)
+            }
+
             delegate: FocusScope {
                 id: resultRow
-                required property var modelData
                 required property int index
+                readonly property var entry: root.filteredEntries[index] ?? ({})
                 width: resultsList.width
                 height: width < 440 ? 56 : 46
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
-                Accessible.name: modelData.label + ", " + modelData.detail
+                Accessible.name: (entry.label ?? "") + ", " + (entry.detail ?? "")
                 Accessible.onPressAction: root.activate(resultRow.index)
                 onActiveFocusChanged: { if (activeFocus) root.selectResult(index) }
 
@@ -252,8 +265,10 @@ Item {
                     anchors.fill: parent
                     surfaceRadius: ValoraTheme.radiusSmall
                     raised: false
-                    active: resultRow.index === root.currentIndex || resultRow.activeFocus
-                    hovered: resultMouse.containsMouse
+                    active: resultRow.activeFocus
+                    activeColor: "transparent"
+                    activeBorderColor: ValoraTheme.accent
+                    hovered: false
                     pressed: resultMouse.pressed
                     showSheen: false
                     showInnerRim: false
@@ -261,12 +276,12 @@ Item {
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 9
+                        anchors.leftMargin: 14
                         anchors.rightMargin: 9
                         spacing: 9
 
                         ValoraIcon {
-                            text: resultRow.modelData.icon ?? "tune"
+                            text: resultRow.entry.icon ?? "tune"
                             iconSize: 14
                             fill: resultRow.index === root.currentIndex ? 1 : 0
                             color: resultRow.index === root.currentIndex ? ValoraTheme.accent : ValoraTheme.textMuted
@@ -281,7 +296,7 @@ Item {
                             Text {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
-                                text: resultRow.modelData.label
+                                text: resultRow.entry.label ?? ""
                                 color: ValoraTheme.text
                                 font.family: ValoraTheme.interfaceFont
                                 font.pixelSize: ValoraTheme.typeBody
@@ -290,7 +305,7 @@ Item {
                             }
                             Text {
                                 Layout.maximumWidth: resultRow.width * (parent.columns === 1 ? 0.7 : 0.36)
-                                text: resultRow.modelData.detail
+                                text: resultRow.entry.detail ?? ""
                                 color: ValoraTheme.textMuted
                                 font.family: ValoraTheme.interfaceFont
                                 font.pixelSize: ValoraTheme.typeLabel
@@ -313,7 +328,8 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onPositionChanged: if (containsMouse && resultRow.index !== root.currentIndex) root.selectResult(resultRow.index)
+                    // Reflow and scrolling move rows under a stationary mouse.
+                    // Only a press should take the selection from the keyboard.
                     onPressed: resultRow.forceActiveFocus()
                     onClicked: root.activate(resultRow.index)
                 }

@@ -69,10 +69,15 @@ Singleton {
             comment: qsTr("Appearance, desktop and shortcuts"), keywords: "valora preferences config settings настройки" }
     ]
 
-    function navigationResults(needle: string): var {
+    function destinationResult(item): var {
+        return Object.assign({iconType: "material", type: qsTr("Valora action")}, item)
+    }
+
+    function navigationResults(needle: string, listed = []): var {
         // An exact destination such as /settings beats "quick settings"
         // in another destination's tags. Preserve the idle order on ties.
-        return root.destinations.map(item => {
+        const shown = new Set(listed.map(result => result.surface).filter(Boolean))
+        return root.destinations.filter(item => !shown.has(item.surface)).map(item => {
             const name = root.normalized(item.name)
             const haystack = root.normalized([name, item.comment, item.surface, item.keywords].join(" "))
             const score = !needle ? 1 : root.normalized(item.surface) === needle ? 1100
@@ -80,7 +85,7 @@ Singleton {
             return {item, score}
         }).filter(match => match.score > 0)
             .sort((a, b) => b.score - a.score)
-            .map(match => Object.assign({iconType: "material", type: qsTr("Valora action")}, match.item))
+            .map(match => root.destinationResult(match.item))
     }
 
     readonly property var builtInActions: [
@@ -99,9 +104,16 @@ Singleton {
 
     // One interpretation of a prefix for typing, mode switching, search and
     // service activation. Pin and action rows share one keyboard selection.
-    readonly property var modes: ({"/": "action", ">": "command", ":": "clipboard", "=": "calculator"})
-    readonly property string mode: modes[query.trim().charAt(0)] ?? "app"
-    readonly property string body: query.trim().slice(mode === "app" ? 0 : 1).trim()
+    readonly property var modes: [
+        { id: "app", prefix: "", label: qsTr("Apps"), icon: "apps" },
+        { id: "action", prefix: "/", label: qsTr("Actions"), icon: "bolt" },
+        { id: "command", prefix: ">", label: qsTr("Commands"), icon: "terminal" },
+        { id: "calculator", prefix: "=", label: qsTr("Calculator"), icon: "calculate" },
+        { id: "clipboard", prefix: ":", label: qsTr("Clipboard"), icon: "content_paste" }
+    ]
+    readonly property int modeIndex: Math.max(0, modes.findIndex(item => item.prefix === query.trim().charAt(0)))
+    readonly property string mode: modes[modeIndex].id
+    readonly property string body: query.trim().slice(modes[modeIndex].prefix.length).trim()
     readonly property bool clipboardMode: mode === "clipboard"
     readonly property bool readHistory: clipboardMode && ValoraTools.has("cliphist") && ValoraTools.has("wl-copy")
     readonly property string calculation: mode === "calculator" && ValoraTools.has("qalc") ? body : ""
@@ -194,6 +206,12 @@ Singleton {
     }
 
     function applicationResult(entry): var {
+        // The installer also provides this desktop entry for other launchers.
+        // Keep its pin and search terms but open the native route only once.
+        if (entry.id === "valora-settings" || entry.id === "valora-settings.desktop") {
+            const settings = root.destinations.find(item => item.surface === "settings")
+            return Object.assign(root.destinationResult(settings), {id: entry.id})
+        }
         return {
             id: entry.id,
             name: entry.name,
@@ -219,7 +237,7 @@ Singleton {
         }
         // With no desktop entries only offer passive destinations. Keep
         // Settings reachable even at the smallest configured result limit.
-        const navigation = root.navigationResults("")
+        const navigation = root.navigationResults("", entries)
         if (!entries.length)
             navigation.sort((a, b) => Number(b.surface === "settings") - Number(a.surface === "settings"))
         return entries.concat(navigation.slice(0, Math.min(entries.length ? 4 : limit, limit - entries.length)))
@@ -246,13 +264,9 @@ Singleton {
         if (ValoraScenes.activeSceneId !== "gaming")
             return []
 
-        const nextOutput = ValoraAudio.nextOutputName()
-        const outputDetail = nextOutput.length > 0 && nextOutput !== ValoraAudio.sinkName
-            ? qsTr("%1 → %2").arg(ValoraAudio.sinkName || qsTr("Current output")).arg(nextOutput)
-            : (ValoraAudio.sinkName || qsTr("Audio output"))
-
-        return [
-            {
+        const actions = []
+        if (ValoraAudio.microphoneReady) {
+            actions.push({
                 name: qsTr("Microphone"),
                 iconName: ValoraAudio.microphoneMuted ? "mic_off" : "mic",
                 iconType: "material",
@@ -260,16 +274,23 @@ Singleton {
                 type: qsTr("Gaming action"),
                 comment: ValoraAudio.sourceName || qsTr("Microphone input"),
                 execute: () => ValoraAudio.toggleMicrophoneMute()
-            },
-            {
+            })
+        }
+
+        const nextOutput = ValoraAudio.nextOutputName()
+        if (nextOutput.length > 0) {
+            actions.push({
                 name: qsTr("Audio output"),
                 iconName: "speaker",
                 iconType: "material",
                 verb: qsTr("SWITCH"),
                 type: qsTr("Gaming action"),
-                comment: outputDetail,
+                comment: nextOutput === ValoraAudio.sinkName ? nextOutput
+                    : qsTr("%1 → %2").arg(ValoraAudio.sinkName || qsTr("Current output")).arg(nextOutput),
                 execute: () => ValoraAudio.cycleDefaultSink()
-            },
+            })
+        }
+        return actions.concat([
             {
                 name: ValoraRecorder.ownedRecording ? qsTr("Stop recording") : qsTr("Record gameplay"),
                 iconName: ValoraRecorder.ownedRecording ? "stop_circle" : "fiber_manual_record",
@@ -319,7 +340,7 @@ Singleton {
                         Quickshell.execDetached(["valora", "media"])
                 }
             }
-        ]
+        ])
     }
 
     function sceneManagementResults(needle: string): var {
@@ -433,12 +454,12 @@ Singleton {
             return []
         const answer = root.mathResult
         return [{
-            name: root.mathResult.length > 0 ? root.mathResult : qsTr("Calculating…"),
+            name: answer.length > 0 ? answer : qsTr("Calculating…"),
             iconName: "calculate",
             iconType: "material",
-            verb: root.mathResult.length > 0 ? qsTr("COPY") : "",
+            verb: answer.length > 0 ? qsTr("COPY") : "",
             type: qsTr("Calculator"),
-            comment: expression,
+            comment: answer === expression ? "" : expression,
             execute: answer.length > 0 ? () => { Quickshell.clipboardText = answer } : null
         }]
     }
@@ -474,7 +495,8 @@ Singleton {
         case "clipboard": return root.readHistory ? root.clipboardResults(needle) : []
         }
         if (!needle) return []
-        return root.appResults(needle).concat(root.navigationResults(needle))
+        const apps = root.appResults(needle)
+        return apps.concat(root.navigationResults(needle, apps))
     }
 
     Timer {

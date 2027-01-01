@@ -23,7 +23,13 @@ ValoraSurface {
     showInnerRim: false
     showSheen: false
     idleColor: ValoraTheme.surfaceDeep
-    idleBorderColor: highlighted ? ValoraTheme.accent : ValoraTheme.borderFaint
+    idleBorderColor: highlighted || activeFocus ? ValoraTheme.accent : ValoraTheme.borderFaint
+
+    function focusEditor(): void {
+        const action = buttons.item?.primaryAction ?? buttons.item
+        const target = action?.enabled && action.visible && action.activeFocusOnTab ? action : root
+        target.forceActiveFocus(Qt.TabFocusReason)
+    }
 
     GridLayout {
         id: body

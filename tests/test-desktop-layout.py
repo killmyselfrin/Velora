@@ -13,6 +13,7 @@ CHECK = r"""
 import QtQuick
 import Quickshell.Hyprland
 import qs.modules.valora.config
+import qs.modules.valora.services
 
 Window {
     id: win
@@ -21,6 +22,23 @@ Window {
     visible: true
 
     ValoraOverviewGroup { id: spaces }
+    ValoraWorkspaces { id: bar }
+    readonly property Item cursor: Array.from(bar.children).find(c => c instanceof ValoraSelectionHighlight) ?? null
+    property Item firstButton
+    property real start
+
+    function focusSpace(id) {
+        Hyprland.focusedMonitor = { activeWorkspace: { id: id } }
+    }
+
+    function checkCursor(id, w, h) {
+        const c = cursor
+        win.check(c?.visible && c.selected?.workspaceId === id, "missing active workspace " + id)
+        const center = c.selected.mapToItem(bar, c.selected.width / 2, c.selected.height / 2)
+        win.check(Math.abs(c.x + c.width / 2 - center.x) <= 1
+            && Math.abs(c.y + c.height / 2 - center.y) <= 1
+            && c.width === w && c.height === h, "misaligned workspace " + id)
+    }
 
     ValoraDesktopWidgets {
         id: desktop
@@ -78,6 +96,7 @@ Window {
         running: true
         repeat: true
         property int step: 0
+        property int firstFrameWaits: 0
         onTriggered: {
             const config = ValoraConfig
             const hit = desktop.freeHitRect("context")
@@ -119,6 +138,16 @@ Window {
             case 1:
                 win.checkCard()
                 win.check(hit.height === 176, "compact player did not acquire its entire hit area")
+                const card = config.activeCard
+                ValoraSettingsRouter.coveredOutputName = "DP-2"
+                win.check(desktop.visible && desktop.freeHitRect("context").height === 176,
+                          "settings suspended the wrong output")
+                ValoraSettingsRouter.coveredOutputName = "DP-1"
+                win.check(!desktop.visible && !desktop.acceptsInput && !desktop.freeHitRect("context").height,
+                          "covered free widget still active")
+                ValoraSettingsRouter.coveredOutputName = ""
+                win.check(desktop.visible && desktop.freeHitRect("context").height === 176
+                          && config.activeCard === card, "uncovering the widget recreated its face")
                 win.width = 1280
                 win.height = 720
                 ValoraState.mediaOverlayOutput = "DP-2"
@@ -160,6 +189,127 @@ Window {
             case 7:
                 win.checkCard()
                 win.check(desktop.primaryHitRect.height === 360 && hit.height === 0, "rail not restored")
+                ValoraSettingsRouter.coveredOutputName = "DP-1"
+                win.check(!desktop.visible && !desktop.primaryHitRect.height && !desktop.secondaryHitRect.width,
+                          "covered rail blocks input")
+                ValoraSettingsRouter.coveredOutputName = ""
+                win.check(desktop.primaryHitRect.height === 360, "covered rail did not resume")
+                win.focusSpace(9)
+                break
+            case 8:
+                win.checkCursor(9, 20, 10)
+                win.check(config.iconsBuilt === 0, "dot preset builds hidden application icons")
+                win.firstButton = win.cursor.strip.children[0]
+                win.start = win.cursor.x
+                ValoraMotion.easeEmphasized = Easing.OutQuart
+                ValoraMotion.easeStandard = Easing.OutCubic
+                ValoraMotion.panelEnterDuration = 1200
+                ValoraMotion.transformMotionEnabled = true
+                win.focusSpace(11)
+                break
+            case 9:
+                if (win.cursor.x === win.start && firstFrameWaits++ < 4) {
+                    step = 9
+                    return
+                }
+                win.check(win.cursor.x > win.start && win.cursor.x < win.cursor.destination.x
+                    && win.cursor.width > 20 && win.cursor.width <= 30, "horizontal travel or stretch")
+                const previousPosition = win.cursor.bounds.x
+                const previousTail = win.cursor.tail
+                win.focusSpace(9)
+                win.check(win.cursor.bounds.x === previousPosition && win.cursor.tail === previousTail,
+                    "reversing a moving indicator jumped to an endpoint")
+                win.focusSpace(11)
+                ValoraPerformance.gameModeActive = true
+                win.checkCursor(11, 20, 10)
+                win.check(win.cursor.tail === win.cursor.destination.x, "spring kept an abandoned target")
+                ValoraPerformance.gameModeActive = false
+                win.checkCursor(11, 20, 10)
+                ValoraMotion.transformMotionEnabled = false
+                win.focusSpace(14)
+                win.checkCursor(14, 20, 10)
+                win.check(win.cursor.strip.children[0] === win.firstButton, "group rebuilt all targets")
+                bar.orientation = "vertical"
+                config.barWorkspaceStyle = "minimal"
+                break
+            case 10:
+                win.checkCursor(14, 3, 12)
+                win.start = win.cursor.y
+                firstFrameWaits = 0
+                ValoraMotion.transformMotionEnabled = true
+                win.focusSpace(17)
+                break
+            case 11:
+                if (win.cursor.y === win.start && firstFrameWaits++ < 4) {
+                    step = 11
+                    return
+                }
+                win.check(win.cursor.y > win.start && win.cursor.y < win.cursor.destination.y
+                    && win.cursor.height > 12 && win.cursor.height <= 18, "vertical travel or stretch")
+                ValoraMotion.transformMotionEnabled = false
+                win.checkCursor(17, 3, 12)
+                bar.compactMode = true
+                bar.orientation = "horizontal"
+                win.focusSpace(9)
+                break
+            case 12:
+                win.checkCursor(9, 12, 3)
+                win.firstButton = win.cursor.selected
+                win.focusSpace(10)
+                win.check(win.cursor.selected === win.firstButton && bar.workspaceIds.join() === "9,10,11",
+                    "compact group lost stable hit targets")
+                config.barWorkspaceStyle = "numbers"
+                win.focusSpace(9)
+                break
+            case 13:
+                win.check(!win.cursor.visible && config.iconsBuilt > 0, "number preset missing app badge")
+                config.desktopWidgetsLayout = "free"
+                ValoraState.desktopWidgetEditScreenName = "DP-1"
+                ValoraState.desktopWidgetEditWidgetId = "context"
+                ValoraState.desktopWidgetEditMode = true
+                break
+            case 14:
+                const editor = desktop.editor
+                win.check(editor && editor.selectedItem && editor.monitorName === "DP-1", "no live widget editor")
+                const tile = editor.selectedItem
+                editor.gridVisible = true
+                tile.beginInteraction(tile.x, tile.y)
+                tile.finishInteraction()
+                win.check(!editor.past.length, "selecting a widget moved it")
+                tile.beginInteraction(tile.x, tile.y)
+                tile.moveTo(tile.travelX / 2 + 5, 95)
+                win.check(tile.centeredX && tile.x === tile.travelX / 2 && tile.y === 96, "live guide and snap")
+                tile.finishInteraction()
+                win.check(editor.past.length === 1 && editor.placement.x === 0.5
+                    && Math.abs(tile.y - 96) < 0.01, "drag differed from preview")
+                tile.beginInteraction(0, 0)
+                tile.resizeTo(90, 0)
+                tile.finishInteraction()
+                win.check(editor.past.length === 2 && editor.placement.size > 1, "resize was lost")
+                config.setDesktopWidgetPlacement("DP-2", "clock", 0.8, 0.65, 1)
+                editor.step(false)
+                win.check(editor.placement.size === 1 && editor.placement.x === 0.5, "undo resize")
+                editor.step(false)
+                win.check(!config.desktopWidgetFreeLayouts["DP-1"]
+                    && config.desktopWidgetFreeLayouts["DP-2"].clock.x === 0.8, "undo changed another screen")
+                editor.step(true)
+                win.check(editor.placement.x === 0.5 && editor.future.length === 1, "redo drag")
+                editor.resizeBy(-0.1)
+                win.check(editor.placement.size === 0.9 && editor.future.length === 0, "new branch kept redo")
+                editor.toggleWidget(editor.definition, false)
+                win.check(!config.desktopWidgetContext, "hide")
+                editor.step(false)
+                win.check(config.desktopWidgetContext && editor.currentId === "context", "undo hide")
+                for (let i = 0; i < 38; ++i) editor.resizeBy(i % 2 ? 0.05 : -0.05)
+                win.check(editor.past.length === 32, "unbounded edit history")
+                config.setDesktopWidgetPlacement("DP-1", "context", 0.3, 0.7, 0.7)
+                editor.step(false)
+                win.check(!editor.past.length && editor.placement.x === 0.3, "stale history overwrote external change")
+                tile.beginInteraction(0, 0)
+                tile.moveTo(100, 100)
+                ValoraState.desktopWidgetEditMode = false
+                tile.finishInteraction()
+                win.check(!desktop.editor && !tile.editingInteraction && tile.placement.x === 0.3, "cancel committed")
                 console.log("desktop layout and input checks passed")
                 Qt.quit()
             }
@@ -176,13 +326,26 @@ with tempfile.TemporaryDirectory() as directory:
     (hyprland / "qmldir").write_text("module Quickshell.Hyprland\n")
     fixture["singleton"](hyprland, "Hyprland", """
         property var focusedMonitor: ({ activeWorkspace: { id: 9 } })
-        property var workspaces: ({ values: [{ id: 9, name: "Work" }] })
+        property var workspaces: ({ values: [{ id: 9, name: "Work",
+            toplevels: { values: [{ wayland: { appId: "editor" } }] } }] })
     """)
-    for name in ("ValoraOverviewGroup.qml", "ValoraDesktopWidgets.qml", "ValoraDesktopWidgetHost.qml",
-                 "ValoraDesktopWidgetRegistry.qml", "ValoraWidgetSurface.qml", "ValoraPanelPlacement.js"):
+    (folder / "ValoraAdaptiveIcon.qml").write_text("""
+import QtQuick
+import qs.modules.valora.config
+Item {
+    property string iconSource
+    property int iconSize
+    property color fallbackColor
+    Component.onCompleted: ValoraConfig.iconsBuilt++
+}
+""")
+    for name in ("ValoraOverviewGroup.qml", "ValoraWorkspaces.qml", "ValoraDesktopWidgets.qml", "ValoraDesktopWidgetHost.qml",
+                 "ValoraDesktopWidgetRegistry.qml", "ValoraDesktopEditGrid.qml", "ValoraWidgetSurface.qml", "ValoraPanelPlacement.js",
+                 "ValoraSettingsRouter.qml"):
         shutil.copy(source / name, folder)
     with (folder / "qmldir").open("a") as manifest:
         manifest.write("singleton ValoraDesktopWidgetRegistry 1.0 ValoraDesktopWidgetRegistry.qml\n")
+        manifest.write("singleton ValoraSettingsRouter 1.0 ValoraSettingsRouter.qml\n")
     fixture["singleton"](folder, "ValoraState", """
         property bool screenLocked: false
         property bool desktopWidgetEditMode: false
@@ -191,7 +354,7 @@ with tempfile.TemporaryDirectory() as directory:
         property string mediaOverlayOutput: ""
     """)
     motion = folder / "ValoraMotion.qml"
-    motion.write_text(motion.read_text().rstrip()[:-1] + "property int standard: 0; property bool enabled: false\n}")
+    motion.write_text(motion.read_text().rstrip()[:-1] + "property int standard: 0; property bool enabled: false; function editorScale(editing) { return editing ? 0.955 : 1 }\n}")
     theme = folder / "ValoraTheme.qml"
     theme.write_text(theme.read_text().rstrip()[:-1] + "property int radiusHero: 20\n}")
     config = folder / "qs/modules/valora/config/ValoraConfig.qml"
@@ -204,6 +367,10 @@ with tempfile.TemporaryDirectory() as directory:
     config.write_text(config.read_text().rstrip()[:-1] + """
         id: root
         property int overviewWorkspaceCount: 6
+        property int barWorkspaceCount: 6
+        property string barWorkspaceStyle: "dots"
+        property string barStylePreset: "halo"
+        property int iconsBuilt: 0
         property int overviewColumns: 3
         property bool desktopWidgetsCompact: false
         property string desktopWidgetsLayout: "free"

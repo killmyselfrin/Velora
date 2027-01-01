@@ -20,6 +20,11 @@ import "ValoraShortcuts.js" as Shortcuts
 Window {
     id: win
     visible: true
+    FontMetrics {
+        id: symbols
+        font.family: "Material Symbols Rounded"
+        font.pixelSize: 20
+    }
     QtObject {
         id: picker
         property bool visible: false
@@ -64,13 +69,26 @@ Window {
                 seen.add(id)
                 labels.add(entry.label)
             }
-            for (const page of registry.pages)
+            for (const page of registry.pages) {
                 win.check(seen.has(page.key + ":"), "page missing from search " + page.key)
+                const first = registry.rankedSearch(index, page.key)[0]
+                win.check(first?.section === page.key && !first.key, "page id eclipsed by a field " + page.key)
+            }
+            win.check(index.every(entry => entry.icon), "missing icons in search")
+            // Arch ships the variable font. A partially matched ligature can
+            // render literal text after the glyph and push its label aside.
+            if (Qt.fontFamilies().includes(symbols.font.family)) {
+                for (const entry of index)
+                    win.check(symbols.advanceWidth(entry.icon) <= 30, "unknown symbol " + entry.icon)
+                console.log("Search icons rendered", index.length)
+            }
 
             const keys = new Set()
             for (const section of registry.sectionOrder) {
                 for (const entry of registry.sectionEntries(section)) {
                     win.check(!keys.has(entry.key), "two owners for " + entry.key)
+                    const result = index.find(item => item.section === section && item.key === entry.key)
+                    win.check(entry.icon && entry.icon === result?.icon, "inconsistent control icon " + entry.key)
                     keys.add(entry.key)
                     win.check(seen.has(section + ":" + entry.key), "missing control " + entry.key)
                 }
@@ -78,6 +96,7 @@ Window {
 
             const pins = registry.pinnableSettings()
             win.check(new Set(pins.map(item => item.key)).size === pins.length, "duplicate pin")
+            win.check(pins.every(pin => pin.icon && pin.icon === pin.entry.icon), "inconsistent pin icons")
             win.check(pins.some(item => item.key === "contextIslandEnabled"), "island pin")
             win.check(pins.some(item => item.key === "dockAutoHide"), "dock pin")
             win.check(!pins.some(item => item.entry.type === "text" || item.key === "networkCommand"), "pinned command")

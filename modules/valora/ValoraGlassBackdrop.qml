@@ -13,6 +13,10 @@ Item {
     required property real paneRadius
     required property point offset
     required property size viewport
+    // Transient panels share one low-resolution sample. They never start
+    // a second player if a video wallpaper has no cached poster.
+    property bool transientPanel: false
+    readonly property int sampleLimit: transientPanel ? 640 : 960
     readonly property var style: ValoraConfig.style
     readonly property bool liquid: style.liquidGlass === true
     readonly property bool accelerated: root.visible && GraphicsInfo.api !== GraphicsInfo.Software
@@ -41,7 +45,7 @@ Item {
         x: root.fallback ? -root.offset.x : 0
         y: root.fallback ? -root.offset.y : 0
         opacity: root.fallback ? 1 - root.tint : 1
-        width: root.fallback ? root.viewport.width : Math.min(960, root.viewport.width)
+        width: root.fallback ? root.viewport.width : Math.min(root.sampleLimit, root.viewport.width)
         height: Math.max(1, Math.round(width * root.viewport.height / Math.max(1, root.viewport.width)))
         layer.enabled: !root.fallback
         layer.smooth: true
@@ -51,7 +55,7 @@ Item {
             source: root.visible ? root.picture : ""
             // Software rendering softens the wallpaper by upscaling a thumbnail.
             sourceSize.width: root.fallback ? Math.round(1280 / (1 + root.strength * 64))
-                : Math.max(1, Math.min(1280, Math.ceil(root.viewport.width)))
+                : Math.max(1, Math.min(root.transientPanel ? root.sampleLimit : 1280, Math.ceil(root.viewport.width)))
             smooth: true
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
@@ -59,7 +63,7 @@ Item {
         Loader {
             id: still
             anchors.fill: parent
-            active: root.visible && root.video && !root.picture
+            active: root.visible && root.video && !root.picture && !root.transientPanel
             sourceComponent: VideoOutput {
                 id: frame
                 property bool ready: false
@@ -96,7 +100,7 @@ Item {
         layer.smooth: true
     }
 
-    HoverHandler { id: pointer; enabled: root.liquid && root.accelerated && ValoraMotion.panelTransformEnabled }
+    HoverHandler { id: pointer; enabled: root.liquid && root.ready && !root.fallback && root.gloss > 0 && ValoraMotion.panelTransformEnabled }
 
     ShaderEffect {
         id: lens
@@ -110,12 +114,12 @@ Item {
             ? Qt.vector2d(pointer.point.position.x, pointer.point.position.y) : Qt.vector2d(width * 0.15, -height * 0.3)
         readonly property real curve: root.paneRadius
         readonly property real depth: root.depth * (root.satin ? 0.45 : root.sand ? 0.3 : 1)
-        readonly property real gloss: root.gloss * (root.sand ? 0.48 : 1)
+        readonly property real gloss: root.gloss * (root.sand ? 0.48 : root.satin ? 0.6 : 1)
         readonly property real grain: (root.sand ? 1 : root.satin ? 0.32 : 0) * Number(root.style.glassGrain ?? 0.28)
         readonly property real silk: root.satin ? 1 : 0
         readonly property real dispersion: root.prism ? 1 : 0
         readonly property real saturation: root.satin ? 0.65 : root.liquid ? 1.25 : 1
-        readonly property real density: 1 - root.tint
+        readonly property real density: (1 - root.tint) * (root.transientPanel ? 0.26 : 1)
         readonly property color tone: ValoraTheme.backgroundElevated
         fragmentShader: Qt.resolvedUrl("shaders/liquid.frag.qsb")
     }

@@ -35,8 +35,8 @@ Scope {
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         mask: Region {
-            width: ValoraDialogs.active ? 0 : panelWindow.width
-            height: ValoraDialogs.active ? 0 : panelWindow.height
+            width: ValoraState.settingsOpen && !ValoraDialogs.active ? panelWindow.width : 0
+            height: ValoraState.settingsOpen && !ValoraDialogs.active ? panelWindow.height : 0
         }
         WlrLayershell.namespace: "quickshell:valora-settings"
         WlrLayershell.layer: WlrLayer.Overlay
@@ -157,7 +157,7 @@ Scope {
             readonly property int rail: contentLoader.item?.railWidth ?? (compact ? 58 : 244)
             readonly property int gutter: compact ? 8 : 12
             readonly property int mainOffset: rail + gutter
-            readonly property real split: transition.motion ? (1 - progress) * 27 : 0
+            readonly property real split: transition.motion ? (1 - progress) * 16 : 0
             width: Math.max(1, Math.min(parent.width - (parent.width < 700 ? 20 : parent.width < 900 ? 32 : 84), 1160))
             height: Math.max(1, Math.min(parent.height - (parent.height < 500 ? 24 : parent.height < 630 ? 44 : 84), 810))
             property real dx: 0
@@ -173,14 +173,14 @@ Scope {
             }
             readonly property real arrival: transition.motion && transition.opened ? progress : 1
             opacity: transition.opened ? Math.min(1, progress * 1.65) : progress
-            scale: transition.motion ? 0.91 + progress * 0.09 : 1
+            scale: transition.motion ? 0.955 + progress * 0.045 : 1
             transform: Translate { y: workspace.split }
 
             // Do not activate controls behind the loading mark.
             MouseArea {
                 anchors.fill: parent
                 z: 100
-                visible: workspace.progress < 0.6
+                visible: workspace.progress < 0.45
                 acceptedButtons: Qt.AllButtons
             }
 
@@ -189,9 +189,9 @@ Scope {
                 x: -workspace.split
                 width: workspace.rail
                 height: workspace.height
-                surfaceRadius: ValoraTheme.radiusHero
+                surfaceRadius: ValoraTheme.radiusHero + ValoraTheme.radiusSmall
                 idleColor: Qt.alpha(ValoraTheme.surfaceDeep, 1)
-                idleBorderColor: ValoraTheme.borderStrong
+                idleBorderColor: ValoraTheme.border
                 showInnerRim: false
                 MouseArea { anchors.fill: parent }
             }
@@ -201,9 +201,9 @@ Scope {
                 x: workspace.mainOffset + workspace.split
                 width: Math.max(1, workspace.width - workspace.mainOffset)
                 height: workspace.height
-                surfaceRadius: ValoraTheme.radiusHero
+                surfaceRadius: railPanel.surfaceRadius
                 idleColor: Qt.alpha(ValoraTheme.background, 0.98)
-                idleBorderColor: ValoraTheme.borderStrong
+                idleBorderColor: ValoraTheme.border
                 showInnerRim: false
                 MouseArea { anchors.fill: parent }
 
@@ -243,6 +243,8 @@ Scope {
                     split: workspace.split
                     outputName: panelWindow.screen?.name ?? ""
                     wallpaperPreviewUrl: transition.picture
+                    wallpaperTitle: ValoraWallpapers.displayName(transition.path, "")
+                    onCurrentPageInfoChanged: if (currentPageInfo?.key === "home") ValoraWallpapers.load()
                 }
             }
 
@@ -368,7 +370,7 @@ Scope {
                     }
                     event.accepted = true
                 } else if (workspace.activeFocus && panelWindow.acceptsKeys
-                        && transition.contentReady && event.text.trim().length > 0
+                        && event.text.trim().length > 0
                         && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
                         && event.text.charCodeAt(0) >= 32 && event.text.charCodeAt(0) !== 127) {
                     settingsSearch.beginSearch(event.text)

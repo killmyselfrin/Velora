@@ -70,16 +70,20 @@ for contract in \
 done
 
 for contract in \
-  'required property string currentMode' \
+  'required property int currentIndex' \
   'signal modeRequested\(string prefix\)' \
-  'root\.currentMode === "app"' \
-  'root\.currentMode === "action"' \
-  'root\.currentMode === "command"' \
-  'root\.currentMode === "calculator"' \
-  'root\.currentMode === "clipboard"'; do
+  'required property var modes' \
+  'model: root\.modes' \
+  'root\.currentIndex === index' \
+  'currentIndex: root\.currentIndex' \
+  'Keys\.onLeftPressed' 'Keys\.onRightPressed'; do
   grep -Eq "$contract" "$mode_bar" \
     || fail "Launcher ModeBar lost contract: $contract"
 done
+for id in app action command calculator clipboard; do
+  grep -Fq "id: \"$id\", prefix:" "$search" || fail "missing Launcher mode: $id"
+done
+grep -Fq 'modes: ValoraSearch.modes' "$launcher" || fail 'Launcher lost the shared mode catalog'
 
 # Idle pins and filtered matches use the same presentation and selection.
 if grep -Eq 'ValoraLauncherIdleContent|idleViewport|executePinned' "$launcher"; then
@@ -89,7 +93,7 @@ for contract in \
   'function browseResults(limit: int)' \
   'for (const group of [root.pinnedApps, root.applications])' \
   'root.applicationResult(app)' 'root.applicationResult(match.candidate.entry)' \
-  'root.navigationResults("")' 'readonly property bool clipboardMode:' \
+  'root.navigationResults("", entries)' 'root.navigationResults(needle, apps)' 'readonly property bool clipboardMode:' \
   'readonly property string mode:' 'readonly property string body:'; do
   grep -Fq "$contract" "$search" || fail "Launcher search lost contract: $contract"
 done
@@ -137,7 +141,7 @@ done
 for contract in \
   'ValoraSearch\.results\.slice\(0, ValoraConfig\.launcherResults\)' \
   'ValoraSearch\.browseResults\(ValoraConfig\.launcherResults\)' \
-  'currentMode: ValoraSearch\.mode' \
+  'currentIndex: ValoraSearch\.modeIndex' \
   'ValoraSearch\.query = prefix \+ ValoraSearch\.body' \
   'function executeSelected\(\): void' \
   'ValoraState\.screenLocked' \
@@ -162,6 +166,11 @@ assert 'root.focusedScreen?.width' in window
 assert "Math.min(usableHeight, launcherSurface.implicitHeight)" in window
 surface = source.split("id: launcherSurface", 1)[1].split("ColumnLayout {", 1)[0]
 assert "anchors.fill: parent" in surface
+assert 'function onFrameSwapped()' in surface and 'onInputFocused:' in source
+assert 'property: "launcherReveal"' in surface and 'launcherSurface.reveal' in surface
+bar = pathlib.Path("modules/valora/ValoraBar.qml").read_text()
+assert "launcherStretch * ValoraState.launcherReveal" in bar
+assert "Behavior on launcherExtension" not in bar, "island must follow the launcher on reversal"
 PYTEST
 
 printf 'launcher-boundary-audit: extracted SearchBar/ModeBar/ResultsView/Footer remain presentation-only while query, selection and execution stay coordinator-owned\n'

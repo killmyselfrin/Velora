@@ -10,6 +10,8 @@ Item {
     property string highlightedControl: ""
     property string wallpaperPreviewUrl: ""
     property int subpage: -1
+    property string moduleOutput: ""
+    readonly property var moduleEditor: modules.item
     readonly property bool modulesOnly: subpage === 2
 
     property string moduleOrientation: ValoraConfig.barVertical ? "vertical" : "horizontal"
@@ -17,6 +19,7 @@ Item {
         : ValoraConfig.barVertical ? "vertical" : "horizontal"
 
     function controlTarget(group: string, key: string): var {
+        if (group === "modules") return orientationTabs
         if (group === "winter") return winter.item?.controlTarget(key)
         if (group === "presets") return styles.item?.controlTarget(key)
         return appearance.item?.controlTarget(group, key)
@@ -30,6 +33,8 @@ Item {
         spacing: 10
 
         ValoraSettingsTabs {
+            id: orientationTabs
+            enabled: !root.moduleEditor?.draft
             visible: root.modulesOnly
             Layout.fillWidth: true
             Layout.maximumWidth: 420
@@ -65,10 +70,14 @@ Item {
         }
 
         Loader {
+            id: modules
             active: root.modulesOnly
             visible: active
             Layout.fillWidth: true
-            sourceComponent: ValoraBarLayoutEditor { orientation: root.orientation }
+            sourceComponent: ValoraBarLayoutEditor {
+                orientation: root.orientation
+                outputName: root.moduleOutput
+            }
         }
     }
 }

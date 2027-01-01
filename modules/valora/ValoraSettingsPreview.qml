@@ -8,23 +8,32 @@ import qs.modules.valora.config
 
 // Load a single preview. A trip to Profile must not construct notification,
 // weather or clock bindings (or start any of their background work).
-Loader {
+Item {
     id: root
 
     property string sectionKey: ""
     property string wallpaperPreviewUrl: ""
+    property bool inViewport: true
     signal editRequested(string key, var value)
 
-    sourceComponent: {
-        switch (sectionKey) {
-        case "profile": return identity
-        case "notifications": return message
-        case "lockscreen": return lock
-        case "weather": return forecast
-        case "wellbeing": return screenTime
-        case "hyprland": return edges
-        case "launcher": return search
-        default: return null
+    // Loader retains the old item's size after its source is cleared.
+    // Collapse the preview when a live setting removes its last row.
+    implicitHeight: preview.item?.implicitHeight ?? 0
+
+    Loader {
+        id: preview
+        width: parent.width
+        sourceComponent: {
+            switch (root.sectionKey) {
+            case "profile": return identity
+            case "notifications": return message
+            case "lockscreen": return lock
+            case "weather": return ValoraWeather.city ? forecast : null
+            case "wellbeing": return screenTime
+            case "hyprland": return edges
+            case "launcher": return search
+            default: return null
+            }
         }
     }
 
@@ -75,18 +84,29 @@ Loader {
     Component {
         id: forecast
 
-        ValoraSettingsSummary {
-            title: !ValoraConfig.weatherEnabled ? qsTr("Weather is off")
-                : !ValoraWeather.city ? qsTr("Enter a city")
-                : ValoraWeather.available ? ValoraWeather.result.city + "   " + ValoraWeather.temperature
-                : ValoraWeather.loading ? qsTr("Loading…") : qsTr("Check the city name and connection")
-            detail: "Open-Meteo" + (ValoraWeather.city ? "  ·  " + ValoraConfig.weatherMinutes + " " + qsTr("min") : "")
-            icon: !ValoraConfig.weatherEnabled ? "cloud_off" : "partly_cloudy_day"
-            actions: ValoraActionButton {
-                label: qsTr("Refresh")
-                icon: "refresh"
-                enabled: ValoraWeather.city !== "" && !ValoraWeather.loading
-                onTriggered: ValoraWeather.refresh()
+        Column {
+            spacing: ValoraTheme.spacingSmall
+            ValoraSettingsSummary {
+                width: parent.width
+                title: ValoraWeather.available ? ValoraWeather.result.city + "   " + ValoraWeather.temperature
+                    : ValoraWeather.loading ? qsTr("Loading…") : qsTr("Check the city name and connection")
+                detail: "Open-Meteo  ·  " + ValoraConfig.weatherMinutes + " " + qsTr("min")
+                icon: ValoraWeather.currentIcon
+                actions: ValoraActionButton {
+                    label: qsTr("Refresh")
+                    icon: "refresh"
+                    enabled: !ValoraWeather.loading
+                    onTriggered: ValoraWeather.refresh()
+                }
+            }
+            ValoraTimeSource {
+                id: weatherClock
+                running: ValoraWeather.available && forecastHours.visible
+            }
+            ValoraForecastStrip {
+                id: forecastHours
+                width: parent.width
+                hour: ValoraWeather.available ? ValoraWeather.hourIndex(ValoraWeather.cityTime(weatherClock.now)) : -1
             }
         }
     }
@@ -183,78 +203,70 @@ Loader {
     Component {
         id: lock
 
-        Rectangle {
-            id: stage
-            readonly property bool minimal: ValoraConfig.lockStyle === "minimal"
-            readonly property bool cinema: ValoraConfig.lockStyle === "cinematic"
-            readonly property bool hideData: minimal || ValoraConfig.lockPrivate
-
-            implicitHeight: width < 500 ? 132 : 168
-            color: ValoraTheme.surfaceDeep
-            clip: true
-            ValoraTimeSource { id: clock; running: stage.visible }
-            Image {
-                anchors.fill: parent
-                asynchronous: true
-                sourceSize.width: 1024
-                fillMode: Image.PreserveAspectCrop
-                source: root.wallpaperPreviewUrl
-                cache: false
+        ValoraPreviewFrame {
+            id: sample
+            readonly property int baseHeight: width < 500 ? 166 : 210
+            readonly property int zoomHeight: Math.round(Math.min(414, 22 + (width - 110) * stage.height / stage.fullWidth))
+            readonly property bool canZoom: zoomHeight > baseHeight + 40
+            property bool enlarged: false
+            implicitHeight: enlarged && canZoom ? zoomHeight : baseHeight
+            Behavior on implicitHeight {
+                enabled: sample.visible && root.inViewport && ValoraMotion.panelTransformEnabled
+                NumberAnimation { duration: ValoraMotion.panelEnterDuration; easing.type: ValoraMotion.easeEmphasized }
             }
-            Rectangle {
-                anchors.fill: parent
-                color: Qt.rgba(0.03, 0.04, 0.08, ValoraConfig.lockWallpaperDim)
-            }
+            wallpaper: root.wallpaperPreviewUrl
+            resolution: stage.cinema ? 820 : 300
+            shadeGradient: ValoraLockTint {}
 
-            Rectangle {
+            ValoraTimeSource {
+                id: clock
+                running: stage.visible
+            }
+            ValoraLockStage {
+                id: stage
                 anchors.centerIn: parent
-                width: stage.cinema ? Math.min(stage.width - 22, 400) : stage.minimal ? 156 : Math.min(stage.width - 22, 330)
-                height: stage.height - (stage.height < 155 ? 12 : 28)
-                color: stage.cinema ? "#32000000" : "#9921222a"
-                radius: ValoraTheme.radiusLarge
-                border.color: "#34ffffff"
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 12
-                    ValoraProfileAvatar {
-                        visible: !stage.hideData && !stage.cinema && stage.width > 330
-                        identity: ValoraConfig.profileDisplayName || ValoraSystemInfo.username
-                        source: visible ? ValoraPaths.fileUrl(ValoraConfig.profileAvatarPath) : ""
-                        implicitWidth: 52
-                    }
-                    ColumnLayout {
-                        spacing: 3
+                viewportWidth: Screen.width
+                viewportHeight: Screen.height
+                visible: root.inViewport
+                enabled: false
+                preview: true
+                entered: true
+                now: clock.now
+                scale: Math.max(0, Math.min((sample.width - 24) / fullWidth, (sample.height - 22) / height))
+
+                // Match the form's footprint without constructing interactive
+                // controls or looking up any authentication state.
+                controls: [
+                    Rectangle {
                         Layout.fillWidth: true
+                        Layout.preferredHeight: 52
+                        radius: 14
+                        color: ValoraTheme.surfaceHover
+                        border.color: ValoraTheme.accentBorder
                         ValoraIcon {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: stage.hideData ? "shield" : "lock"
-                            iconSize: 17
-                            color: "white"
+                            anchors.centerIn: parent
+                            text: stage.privateMode ? "shield" : "lock"
+                            color: ValoraTheme.textMuted
+                            iconSize: 24
                         }
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: clock.formatted(ValoraConfig.barClock24Hour)
-                            font.family: ValoraTheme.interfaceFont
-                            font.pixelSize: stage.cinema ? 41 : 29
-                            font.weight: Font.DemiBold
-                            color: "white"
-                            style: Text.Raised
-                            styleColor: "#78000000"
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            visible: !stage.hideData
-                            horizontalAlignment: Text.AlignHCenter
-                            text: visible ? ValoraConfig.profileDisplayName || ValoraSystemInfo.username : ""
-                            textFormat: Text.PlainText
-                            font.pixelSize: ValoraTheme.typeClock
-                            font.family: ValoraTheme.interfaceFont
-                            elide: Text.ElideRight
-                            color: "white"
-                        }
-                    }
-                }
+                    },
+                    Item { Layout.preferredHeight: 32 }
+                ]
+            }
+            ValoraIconButton {
+                id: zoom
+                visible: sample.canZoom
+                anchors { top: parent.top; right: parent.right; margins: 10 }
+                buttonSize: 34
+                iconSize: 19
+                icon: sample.enlarged ? "zoom_out" : "zoom_in"
+                idleColor: Qt.alpha(ValoraTheme.background, 0.94)
+                hoverColor: Qt.alpha(ValoraTheme.surfaceHover, 0.98)
+                Accessible.name: sample.enlarged ? qsTr("Shrink preview") : qsTr("Enlarge preview")
+                Accessible.role: Accessible.Button
+                Accessible.onPressAction: clicked()
+                onClicked: sample.enlarged = !sample.enlarged
+                ValoraHint { visible: zoom.pointerInside; text: zoom.Accessible.name }
             }
         }
     }

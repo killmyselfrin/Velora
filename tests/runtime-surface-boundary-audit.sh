@@ -284,11 +284,17 @@ for spec in \
     rg -Fq 'ValoraSettingsDepth {' "$path" || fail 'Settings has no opening transition'
     rg -Fq 'progress: transition.reveal' "$path" || fail 'Settings workspace no longer follows the transition'
     motion_path=modules/valora/ValoraSettingsDepth.qml
+  else
+    rg -Fq 'ValoraPanelChrome {' "$path" || fail "$file lost its shared frame"
+    rg -Fq 'mask: Region {' "$path" || fail "$file captures clicks during exit"
+    motion_path=modules/valora/ValoraPanelChrome.qml
   fi
   for symbol in 'ValoraMotion.panelEnterDuration' 'ValoraMotion.panelExitDuration' 'ValoraMotion.panelMotionEnabled' 'ValoraMotion.panelTransformEnabled'; do
     rg -Fq "$symbol" "$motion_path" || fail "$file lost panel motion contract: $symbol"
   done
 done
+rg -Fq 'entered: root.entered' modules/valora/ValoraRadioPanel.qml \
+  || fail 'Radio panel is no longer connected to the shared panel transition'
 for path in modules/valora/ValoraLauncher.qml modules/valora/ValoraSettings.qml modules/valora/ValoraControlCenter.qml; do
   rg -q 'visible:[[:space:]]*(heldVisible|presented)' "$path" \
     || fail "$path unmaps its layer before exit transition"

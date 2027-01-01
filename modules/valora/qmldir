@@ -26,7 +26,9 @@ ValoraBarModule 1.0 ValoraBarModule.qml
 ValoraBarViewport 1.0 ValoraBarViewport.qml
 ValoraQuickControlTile 1.0 ValoraQuickControlTile.qml
 ValoraSceneSwitcher 1.0 ValoraSceneSwitcher.qml
+ValoraSelectionHighlight 1.0 ValoraSelectionHighlight.qml
 ValoraIcon 1.0 ValoraIcon.qml
+ValoraLabel 1.0 ValoraLabel.qml
 ValoraAdaptiveIcon 1.0 ValoraAdaptiveIcon.qml
 ValoraSurface 1.0 ValoraSurface.qml
 ValoraDivider 1.0 ValoraDivider.qml
@@ -68,6 +70,8 @@ ValoraVerticalBar 1.0 ValoraVerticalBar.qml
 ValoraWorkspaces 1.0 ValoraWorkspaces.qml
 ValoraSystemIcons 1.0 ValoraSystemIcons.qml
 ValoraTimeSource 1.0 ValoraTimeSource.qml
+ValoraWeekStrip 1.0 ValoraWeekStrip.qml
+ValoraForecastStrip 1.0 ValoraForecastStrip.qml
 ValoraClock 1.0 ValoraClock.qml
 ValoraSysTray 1.0 ValoraSysTray.qml
 ValoraContextIsland 1.0 ValoraContextIsland.qml
@@ -137,6 +141,7 @@ ValoraMediaOverlay 1.0 ValoraMediaOverlay.qml
 ValoraSpectrum 1.0 ValoraSpectrum.qml
 ValoraMediaStudio 1.0 ValoraMediaStudio.qml
 ValoraMediaPlayerHud 1.0 ValoraMediaPlayerHud.qml
+ValoraPlaybackControls 1.0 ValoraPlaybackControls.qml
 ValoraMediaLyricLine 1.0 ValoraMediaLyricLine.qml
 ValoraMediaLyricEffect 1.0 ValoraMediaLyricEffect.qml
 ValoraMediaLyricWings 1.0 ValoraMediaLyricWings.qml
@@ -159,6 +164,7 @@ ValoraTaskManager 1.0 ValoraTaskManager.qml
 ValoraOsd 1.0 ValoraOsd.qml
 ValoraNotificationPopup 1.0 ValoraNotificationPopup.qml
 ValoraDayPanel 1.0 ValoraDayPanel.qml
+ValoraDayBoard 1.0 ValoraDayBoard.qml
 ValoraWallpaperSelector 1.0 ValoraWallpaperSelector.qml
 ValoraWallpaperTransitionEffect 1.0 ValoraWallpaperTransitionEffect.qml
 ValoraWallpaperTransitions 1.0 ValoraWallpaperTransitions.qml
@@ -169,6 +175,8 @@ ValoraVideoPoster 1.0 ValoraVideoPoster.qml
 ValoraDesktopMenu 1.0 ValoraDesktopMenu.qml
 ValoraSessionScreen 1.0 ValoraSessionScreen.qml
 ValoraLockContext 1.0 ValoraLockContext.qml
+ValoraLockStage 1.0 ValoraLockStage.qml
+ValoraLockTint 1.0 ValoraLockTint.qml
 ValoraLockSurface 1.0 ValoraLockSurface.qml
 ValoraLock 1.0 ValoraLock.qml
 ValoraPolkit 1.0 ValoraPolkit.qml

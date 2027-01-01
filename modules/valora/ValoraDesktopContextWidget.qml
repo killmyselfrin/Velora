@@ -150,28 +150,18 @@ ValoraWidgetSurface {
                     Item { Layout.fillWidth: true }
                     Text { font.family: ValoraTheme.interfaceFont; text: ValoraMedia.formatTime(ValoraMedia.length); color: ValoraTheme.textMuted; font.pixelSize: 10 }
                 }
-                RowLayout {
+                ValoraPlaybackControls {
                     visible: root.hasMedia
                     spacing: 8
-                    ValoraIconButton {
-                        icon: "skip_previous"; buttonSize: 28
-                        enabled: ValoraMedia.canGoPrevious
-                        Accessible.name: qsTr("Previous track")
-                        onClicked: ValoraMedia.previous()
-                    }
-                    ValoraIconButton {
-                        icon: ValoraMedia.isPlaying ? "pause" : "play_arrow"
-                        buttonSize: 34; emphasized: true
-                        enabled: ValoraMedia.canTogglePlaying
-                        Accessible.name: ValoraMedia.isPlaying ? qsTr("Pause") : qsTr("Play")
-                        onClicked: ValoraMedia.togglePlaying()
-                    }
-                    ValoraIconButton {
-                        icon: "skip_next"; buttonSize: 28
-                        enabled: ValoraMedia.canGoNext
-                        Accessible.name: qsTr("Next track")
-                        onClicked: ValoraMedia.next()
-                    }
+                    buttonSize: 28
+                    playSize: 34
+                    playing: ValoraMedia.isPlaying
+                    canGoPrevious: ValoraMedia.canGoPrevious
+                    canTogglePlaying: ValoraMedia.canTogglePlaying
+                    canGoNext: ValoraMedia.canGoNext
+                    onPreviousRequested: ValoraMedia.previous()
+                    onTogglePlayingRequested: ValoraMedia.togglePlaying()
+                    onNextRequested: ValoraMedia.next()
                 }
             }
         }

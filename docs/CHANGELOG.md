@@ -1,5 +1,25 @@
 # Valora changelog
 
+## Unreleased · Éther
+
+- Switch launcher modes with **Ctrl + 1** through **Ctrl + 5**. Keep the query and follow the selection in Context Island, settings, search and workspace indicators. Interrupt opening or closing panels without waiting for the animation.
+- Open the expanded Control Center on smaller displays. Navigate power actions with the keyboard, open the clipboard and seek through a track on release. Missing audio devices have a separate state from mute.
+- Use the same icon to identify a control on its settings page, in search and on Home. Keyboard focus follows the selected control as a page resizes.
+- Open a search result for recording, a bar style or a quick tile and use the keyboard straight away. Jumping to an unavailable action clears focus from the previous setting.
+- Use the calendar on compact displays, including a vertical bar. The clock, lock dashboard and Weather page share one forecast. The lock falls back to the current week and hides missing sensors.
+- Zoom the lock preview without starting authentication. Password dots appear only on the active display. A covered video wallpaper resumes at the same position while other displays keep playing.
+- Limit the artwork color cache, stop scheduling extractions in the background and report QML assignment errors without echoing private log messages.
+
+**Изменения в разработке**
+
+- **Ctrl + 1** … **Ctrl + 5** меняют режим поиска с сохранением запроса. Активный режим виден в Context Island. Панели можно закрыть или открыть повторно во время перехода.
+- Развёрнутый Центр управления помещается на небольшом экране. Доступны буфер обмена, выбор действий питания с клавиатуры и перемотка при отпускании ползунка. Отсутствие аудиоустройства отображается отдельно от выключенного звука.
+- У параметра один значок в настройках, поиске и закреплённых строках. При изменении размера окна выделенное поле остаётся в зоне видимости.
+- Из поиска можно сразу перейти с клавиатуры к записи экрана, выбранному стилю панели или плитке быстрых настроек. Если действие недоступно, Enter и пробел больше не меняют предыдущий параметр.
+- Календарь учитывает размер экрана и положение бара. Раздел погоды, календарь и блокировка показывают общий прогноз. Без прогноза на экране блокировки видна неделя, без датчика температуры скрывается пустая карточка.
+- В настройках можно увеличить предпросмотр блокировки. При вводе пароля точки видны только на активном мониторе. Видеообои под непрозрачными настройками встают на паузу и продолжаются с прежней позиции. На остальных мониторах воспроизведение продолжается.
+- Обработка обложек запускается только при открытом плеере. Диагностика распознаёт ошибки присваивания QML и скрывает содержимое строк журнала.
+
 ## 2.0.0-rc.1 — Éther
 
 **Release candidate.** Physical Hyprland, GPU, PAM and long-session validation are still required. See the [release checks](RELEASE-VALIDATION.md).

@@ -327,7 +327,7 @@ Scope {
                         }
 
                         ValoraIcon {
-                            text: ValoraAudio.muted ? "volume_off" : "volume_up"
+                            text: ValoraAudio.volumeIcon
                             iconSize: 12
                             color: ValoraTheme.textMuted
                         }

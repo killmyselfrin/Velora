@@ -125,6 +125,7 @@ Singleton {
     property int barShowOnSuperDelay: 140
     property var barScreenList: []
     property bool barShowDate: true
+    property var barOutputLayouts: ({})
     property var barModuleLayout: root.defaultBarModuleLayout()
     property var barVerticalModuleLayout: root.defaultVerticalBarModuleLayout()
     property string barStylePreset: "mosaic"
@@ -263,6 +264,7 @@ Singleton {
         radiusScale: 1.0,
         densityScale: 1.0,
         motionScale: 0.92,
+        motionAmount: 1.0,
         settingsTransition: "desktop",
         accentStrength: 1.0,
         sheenEnabled: true,
@@ -396,6 +398,38 @@ Singleton {
             center: root.sanitizeBarModuleZone(input.center, defaults.center),
             right: root.sanitizeBarModuleZone(input.right, defaults.right)
         }
+    }
+
+    // Per-output entries are sparse. Missing orientations always inherit
+    // the live global layout, including future changes of the bar preset.
+    function sanitizeBarOutputLayouts(value): var {
+        const result = {}
+        if (!value || typeof value !== "object" || Array.isArray(value)) return result
+        for (const name of Object.keys(value)) {
+            if (Object.keys(result).length >= 16) break
+            if (!/^[a-zA-Z0-9_.:-]{1,80}$/.test(name) || ["__proto__", "prototype", "constructor"].includes(name))
+                continue
+            const entry = {}
+            for (const axis of ["horizontal", "vertical"]) {
+                const modules = value[name]?.[axis]
+                if (modules && ["left", "center", "right"].every(zone => Array.isArray(modules[zone])))
+                    entry[axis] = axis === "vertical" ? root.sanitizeVerticalBarModuleLayout(modules)
+                        : root.sanitizeBarModuleLayout(modules)
+            }
+            if (entry.horizontal || entry.vertical) result[name] = entry
+        }
+        return result
+    }
+
+    function setOutputModules(name: string, axis: string, layout: var): void {
+        if (!name || !["horizontal", "vertical"].includes(axis)) return
+        const entry = Object.assign({}, root.barOutputLayouts[name])
+        if (layout) entry[axis] = layout
+        else delete entry[axis]
+        const next = Object.assign({}, root.barOutputLayouts)
+        if (entry.horizontal || entry.vertical) next[name] = entry
+        else delete next[name]
+        root.editGroup({ barOutputLayouts: root.sanitizeBarOutputLayouts(next) })
     }
 
     function defaultQuickControlTiles(): var {
@@ -590,6 +624,7 @@ Singleton {
             radiusScale: 1.0,
             densityScale: 1.0,
             motionScale: 0.92,
+            motionAmount: 1.0,
             settingsTransition: "desktop",
             accentStrength: 1.0,
             sheenEnabled: true,
@@ -658,6 +693,7 @@ Singleton {
             radiusScale: root.clampNumber(input.radiusScale, 0.7, 1.4, 1.0),
             densityScale: root.clampNumber(input.densityScale, 0.82, 1.18, 1.0),
             motionScale: root.clampNumber(input.motionScale, 0.0, 1.4, 0.92),
+            motionAmount: root.clampNumber(input.motionAmount, 0.0, 1.0, 1.0),
             settingsTransition: ["wallpaper", "off"].includes(input.settingsTransition) ? input.settingsTransition : "desktop",
             accentStrength: root.clampNumber(input.accentStrength, 0.45, 1.5, 1.0),
             sheenEnabled: input.sheenEnabled === undefined ? true : Boolean(input.sheenEnabled),
@@ -839,6 +875,7 @@ Singleton {
                 showOnSuperDelay: root.barShowOnSuperDelay,
                 screenList: root.barScreenList,
                 showDate: root.barShowDate,
+                outputModules: root.sanitizeBarOutputLayouts(root.barOutputLayouts),
                 modules: root.sanitizeBarModuleLayout(root.barModuleLayout),
                 verticalModules: root.sanitizeVerticalBarModuleLayout(root.barVerticalModuleLayout),
                 stylePreset: root.barStylePreset,
@@ -1077,6 +1114,7 @@ Singleton {
         root.assignIfPresent(bar, "showOnSuperDelay", value => root.barShowOnSuperDelay = Math.round(root.clampNumber(value, 0, 2000, 140)))
         root.assignIfPresent(bar, "screenList", value => root.barScreenList = Array.isArray(value) ? value.map(item => String(item)) : [])
         root.assignIfPresent(bar, "showDate", value => root.barShowDate = Boolean(value))
+        root.barOutputLayouts = root.sanitizeBarOutputLayouts(bar.outputModules)
         root.assignIfPresent(bar, "modules", value => root.barModuleLayout = root.sanitizeBarModuleLayout(value))
         root.assignIfPresent(bar, "verticalModules", value => root.barVerticalModuleLayout = root.sanitizeVerticalBarModuleLayout(value))
         root.assignIfPresent(bar, "stylePreset", value => {
@@ -1365,6 +1403,7 @@ Singleton {
     onBarShowOnSuperDelayChanged: scheduleSave()
     onBarScreenListChanged: scheduleSave()
     onBarShowDateChanged: scheduleSave()
+    onBarOutputLayoutsChanged: scheduleSave()
     onBarModuleLayoutChanged: scheduleSave()
     onBarVerticalModuleLayoutChanged: scheduleSave()
     onBarStylePresetChanged: scheduleSave()

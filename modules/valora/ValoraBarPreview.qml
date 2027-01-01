@@ -11,9 +11,10 @@ ValoraPreviewFrame {
     property string orientation: ValoraConfig.barVertical ? "vertical" : "horizontal"
 
     readonly property bool vertical: orientation === "vertical"
-    readonly property var sourceLayout: vertical
+    property var previewLayout: null
+    readonly property var sourceLayout: previewLayout ?? (vertical
         ? ValoraConfig.barVerticalModuleLayout
-        : ValoraConfig.barModuleLayout
+        : ValoraConfig.barModuleLayout)
     readonly property var layout: ValoraBarModuleRegistry.sanitizeLayoutForBar(
         sourceLayout, orientation, ValoraContext.privacyActive, ValoraConfig.contextIslandEnabled)
 

@@ -161,7 +161,10 @@ ColumnLayout {
     Component.onCompleted: page = Math.max(0, collections.findIndex(c => c.ids.includes(ValoraConfig.barStylePreset)))
 
     function controlTarget(key: string): Item {
-        return key === "barKeepLayout" ? keep : null
+        if (key === "barKeepLayout") return keep
+        if (key !== "barStylePreset") return null
+        const current = root.collection.ids.indexOf(ValoraConfig.barStylePreset)
+        return cards.itemAt(Math.max(0, current))
     }
 
     function step(delta: int): void {
@@ -220,6 +223,7 @@ ColumnLayout {
         columnSpacing: 10
         rowSpacing: 10
         Repeater {
+            id: cards
             model: root.collection.ids
             delegate: ValoraBarStyleCard {
                 required property string modelData

@@ -17,7 +17,7 @@ The tour uses a Sway test session with sample weather and lyrics. Valora targets
 ### Try Éther
 
 - Open **Bar & Dock** to compare Éther, Silk, Nova and Minimal. Nova expands on track changes. Existing layouts stay untouched until you select a preset.
-- Choose **Dashboard**, **Cinematic** or **Minimal** under Lock screen. Private mode omits the profile, weather, app names and media. Keep-awake rules are on the same page.
+- Preview **Dashboard**, **Cinematic** or **Minimal** under Lock screen. Use the magnifier to inspect the layout on this display. Private mode omits the profile, weather, app names and media. Keep-awake rules are on the same page.
 - Start a 25-minute focus session from the notification header. The timer temporarily pauses popups and preserves your manual Do Not Disturb preference.
 - Open lyrics and select fullscreen. Click the view to exit. Local enhanced LRC files can highlight individual words. Optional CAVA uses the PulseAudio monitor during fullscreen playback.
 - **About** offers the main and experimental update channels. Experimental updates require manual approval. Switching channels turns off automatic installation.
@@ -48,6 +48,10 @@ The launcher is `valora`, the user service is `valora.service`, and the default 
 | **Super + Shift + R** | Select what to record or stop the current recording |
 | **Super + W** | Browse wallpapers and transitions |
 | **Super + Esc** | Open settings |
+
+In the launcher, **Ctrl + 1** through **Ctrl + 5** switch between apps, actions, commands, calculator and clipboard. The query stays in the field. Type `/`, `>`, `=` or `:` at the start of a query to enter one of the last four modes directly.
+
+In the calendar, **←** and **→** change the month. Tab to the forecast to move between days instead. **Home** returns to today. Set a city under **Settings → Weather** to see a forecast. The lock dashboard shows the current week when weather is unavailable.
 
 ### Screenshots and recordings
 
@@ -253,7 +257,7 @@ The left sidebar and its managed Super+A binding have been retired. The shell le
 
 Use **Settings → Wallpapers** to select a persistent picker layout. Under **Transitions**, hover a card to preview it or select one to switch from random to fixed mode. Duration zero disables desktop transitions. Strength controls distortion in Silk wave, Lens and Glass blinds, and the scale of Zoom. Videos use a fade. Qt Quick's software renderer substitutes a zoom fade for the three shader effects. The compiled shader is shipped with its source in `modules/valora/shaders`.
 
-Launcher search supports app names, `/` for actions, `>` for commands, `=` for calculations and `:` for clipboard history.
+**Super + R** opens search. Use **Ctrl + 1** through **Ctrl + 5** to switch between apps, actions, commands, calculator and clipboard history without retyping your query. You can also start with `/`, `>`, `=` or `:` for the last four modes. With focus on a tab, use **←** and **→** to change modes.
 
 ## Appearance and configuration
 

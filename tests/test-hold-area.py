@@ -67,10 +67,14 @@ Window {
     win.setProperty("enabledArea", True)
     check(0)
     press()
-    QTest.qWait(480)
+    QTest.qWait(80)
+    assert 0 < win.property("level") < 1
+    win.setProperty("animated", False)
+    assert win.property("level") == 0
+    check(0)
+    QTest.qWait(400)
     release()
     check(1)
-    win.setProperty("animated", False)
     QTest.keyClick(win, Qt.Key_Space)
     QTest.qWait(260)
     check(1)

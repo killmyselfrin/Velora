@@ -1,0 +1,188 @@
+"""Exercise the actual lock chrome, privacy switch and synchronous input slot in Qt Quick."""
+
+import os
+from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import tempfile
+
+fixture = runpy.run_path(str(Path(__file__).with_name("test-control-radios.py")))
+source = fixture["SOURCE"]
+singleton = fixture["singleton"]
+
+CHECK = """
+import QtQuick
+import QtQuick.Layouts
+import qs.modules.valora.config
+import qs.modules.valora.services
+
+Window {
+    id: win
+    visible: true
+    width: 1280
+    height: 720
+
+    ValoraLockStage {
+        id: stage
+        anchors.centerIn: parent
+        now: new Date(2027, 0, 1, 15, 5)
+        controls: [
+            TextInput {
+                id: field
+                Layout.fillWidth: true
+                Layout.preferredHeight: 52
+                focus: true
+                text: "initial"
+            },
+            Item { Layout.preferredHeight: 32 }
+        ]
+    }
+    function check(ok, label) {
+        if (!ok) {
+            console.error(label)
+            Qt.exit(1)
+            throw Error(label)
+        }
+    }
+    function tree(item) {
+        const values = [item]
+        for (const child of item.children) values.push(...win.tree(child))
+        return values
+    }
+    function texts() {
+        return tree(stage).filter(item => item.visible && item instanceof Text).map(item => item.text)
+    }
+    function verifyInput() {
+        const pos = field.mapToItem(win.contentItem, 0, 0)
+        check(field.visible && field.activeFocus && field.text === "initial", "lost input focus")
+        check(pos.x >= 0 && pos.y >= 0 && pos.x + field.width <= width
+              && pos.y + field.height <= height && field.width > 200, "input outside viewport")
+        check(Math.abs(pos.x + field.width / 2 - width / 2) < 1, "input moved during entry")
+    }
+    onActiveChanged: if (active) field.forceActiveFocus()
+
+    Timer {
+        interval: 65
+        running: true
+        repeat: true
+        property int step: 0
+        property int checks: 0
+        onTriggered: {
+            if (++checks > 80) win.check(false, "stage timeout " + step)
+            win.verifyInput()
+            const avatar = win.tree(stage).find(item => item instanceof ValoraProfileAvatar)
+            win.check(!!avatar, "avatar missing")
+            const config = ValoraConfig
+            const readers = ValoraSystemInfo.lockReaders
+            switch (step) {
+            case 0:
+                if (!stage.sidesReady) return
+                win.check(!stage.compact && readers === 1 && stage.displayName === config.profileDisplayName,
+                          "dashboard missing")
+                win.check(win.texts().includes("Player title") && win.texts().includes("Mail"), "live data missing")
+                stage.preview = true
+                break
+            case 1:
+                win.check(!win.texts().includes("Player title") && !win.texts().includes("Mail"),
+                          "private metadata in preview")
+                win.check(avatar.source.toString().length > 0, "configured photo missing")
+                config.lockPrivate = true
+                break
+            case 2:
+                win.check(stage.privateMode && stage.compact && !readers && !stage.displayName
+                          && !avatar.source.toString() && !avatar.identity && !win.texts().includes(config.profileDisplayName),
+                          "private profile still loaded")
+                config.lockPrivate = false
+                config.lockStyle = "minimal"
+                break
+            case 3:
+                win.check(!readers && stage.minimal && !avatar.visible && !stage.displayName, "minimal mode")
+                config.lockStyle = "cinematic"
+                config.barClock24Hour = false
+                win.width = 352
+                win.height = 540
+                break
+            case 4:
+                win.check(stage.cinema && stage.compact && !readers && stage.displayName.length > 0, "cinema")
+                config.lockStyle = "dashboard"
+                win.width = 800
+                win.height = 540
+                break
+            case 5:
+                win.check(stage.compact && !readers && !stage.sidesReady, "compact dashboard acquired sensors")
+                ValoraMotion.transformMotionEnabled = true
+                stage.preview = false
+                win.width = 1280
+                win.height = 720
+                break
+            case 6:
+                if (!stage.sidesReady || stage.reveal < 1) return
+                win.check(readers === 1 && !stage.compact, "dashboard did not resume")
+                console.log("lock presentation passed")
+                Qt.quit()
+            }
+            step++
+        }
+    }
+}
+"""
+
+
+def extend(path, code):
+    path.write_text(path.read_text().rstrip()[:-1] + code + "\n}\n")
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    folder = Path(tmp)
+    fixture["prepare"](folder)
+    for name in ("LockStage", "Label", "PlaybackControls", "ForecastStrip", "WeekStrip"):
+        shutil.copy(source / f"Valora{name}.qml", folder)
+    config = folder / "qs/modules/valora/config"
+    services = config.parent / "services"
+    extend(folder / "ValoraMotion.qml", "property int enter: 190; property int standard: 100")
+    extend(config / "ValoraConfig.qml", """
+        property string lockStyle: "dashboard"
+        property bool lockPrivate: false
+        property string profileDisplayName: "<i>Тест</i>"
+        property string profileAvatarPath: "portrait.ppm"
+    """)
+    (folder / "portrait.ppm").write_bytes(b"P6\n1 1\n255\nabc")
+    singleton(config, "ValoraLocale", 'property string language: "ru_RU"')
+    singleton(config, "ValoraPaths", """
+        property string username: "test"
+        function fileUrl(path) { return Qt.resolvedUrl("../../../../" + path) }
+    """)
+    singleton(services, "ValoraWeather", """
+        property string city: ""
+        property string temperature: ""
+        property string currentIcon: "cloud"
+        property bool available: false
+        property var result: ({})
+        function cityTime(t) { return t }
+        function hourIndex(t) { return -1 }
+    """)
+    singleton(services, "ValoraSystemInfo", """
+        property int lockReaders: 0
+        property var lockStats: ({cpu: 17, ram: 33, memory: 4, disk: 72})
+    """)
+    singleton(services, "ValoraNotifications", """
+        property var history: [{}]
+        property var appNameList: ["Mail"]
+        property var groupsByAppName: ({Mail: {count: 1}})
+    """)
+    singleton(services, "ValoraMedia", """
+        property string title: "Player title"
+        property bool available: true
+        property bool isPlaying: true
+        property bool canGoNext: true
+        property bool canGoPrevious: true
+        property bool canTogglePlaying: true
+    """)
+    (folder / "Check.qml").write_text(CHECK)
+    env = dict(os.environ, QML_IMPORT_PATH=tmp, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
+    run = subprocess.run([env.get("QML", "qml"), "Check.qml"], cwd=folder, env=env, timeout=10,
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    print(run.stdout, end="")
+    if run.returncode or "lock presentation passed" not in run.stdout or "file:///" in run.stdout:
+        raise SystemExit(1)

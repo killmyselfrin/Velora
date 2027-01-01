@@ -36,8 +36,6 @@ with tempfile.TemporaryDirectory() as tmp:
     extend(folder / "ValoraTheme.qml", "property int radiusHero: 12")
     extend(folder / "ValoraMotion.qml", """
         property int relaxed: 90
-        property int panelExitDuration: 55
-        property int easeExit: Easing.InCubic
         property bool conserving: false
     """)
     extend(module / "config/ValoraConfig.qml", """
@@ -185,17 +183,22 @@ Item {
 
     def close():
         change(requested=False)
-        assert not get("held") and not get("showingLoader")
+        assert not get("held") and not get("showingLoader") and not get("cacheWallpaper")
         wait_for(lambda: get("distance") == get("reveal") == 0)
 
     change(requested=True)
     wait_for(lambda: get("started"))
     assert get("held") and get("captures") == 1 and get("lastDisplay") == "DP-1"
+    assert not get("cacheWallpaper")
     wait_for(lambda: get("distance") == 1)
-    assert not get("held") and get("showingLoader") and not get("revealed")
+    assert not get("held") and get("cacheWallpaper") and get("showingLoader") and not get("revealed")
     assert not get("deferLoading")
     change(contentReady=True)
     wait_for(lambda: get("reveal") == 1)
+    change(visible=False)
+    assert not get("cacheWallpaper")
+    change(visible=True)
+    assert get("cacheWallpaper") and not get("held")
     # Switching tabs must not replay the desktop or request another frame.
     change(contentReady=False, display="HDMI-A-1")
     assert get("path") == "HDMI-A-1.jpg" and get("reveal") == 1 and not get("showingLoader")
@@ -226,7 +229,16 @@ Item {
     wait_for(lambda: get("reveal") == 1)
     assert get("contentReady") and not get("deferLoading")
     close()
-    change(finishOnDeadline=False)
+    change(finishOnDeadline=False, requested=True)
+    wait_for(lambda: get("started"))
+    assert get("held")
+    # Dropping into game mode mid-flight must discard the compositor still
+    # and display the ready controls immediately, even inside a Behavior.
+    change(game=True)
+    assert not get("held") and not get("showingLoader")
+    assert get("distance") == get("reveal") == 1
+    close()
+    change(game=False)
     count = get("captures")
     for option, value in (("animate", False), ("hardware", False), ("lowPower", True),
                           ("game", True), ("recorded", True), ("available", False), ("authenticating", True),
@@ -238,6 +250,7 @@ Item {
             assert get("reveal") == 1 and not get("showingLoader") and not get("deferLoading"), option
         wait_for(lambda: get("reveal") == 1)
         assert not get("held") and get("captures") == count, option
+        assert get("cacheWallpaper") == get("accelerated"), option
         close()
         change(**{option: previous})
     assert not warnings, warnings

@@ -10,6 +10,9 @@ QtObject {
     id: root
 
     property bool launcherOpen: false
+    // Drives only the island's extension. The launcher retains ownership
+    // of keyboard focus and the panel animation, including reversals.
+    property real launcherReveal: 0
     // The launcher loads asynchronously. Pass just the requested mode
     // across that boundary, never clipboard entries or the previous query.
     property bool launcherClipboardRequested: false

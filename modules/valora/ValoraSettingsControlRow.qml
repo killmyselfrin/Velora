@@ -141,34 +141,8 @@ ValoraSurface {
         root.setChoice((current + delta + root.choiceOptions.length) % root.choiceOptions.length)
     }
 
-    readonly property string rowIcon: {
-        if (entry?.icon) return entry.icon
-        const key = String(entry?.key ?? "").toLowerCase()
-        if (key.includes("volume")) return "volume_up"
-        if (key.includes("mic")) return "mic"
-        if (key.includes("brightness")) return "brightness_6"
-        if (key.includes("night") || key.includes("temperature")) return "nightlight"
-        if (key.includes("wallpaper")) return "wallpaper"
-        if (key.includes("dock")) return "dock_to_bottom"
-        if (key.includes("notification")) return "notifications"
-        if (key.includes("capture")) return "screenshot"
-        if (key.includes("awake")) return "bedtime"
-        if (key.includes("launcher")) return "search"
-        if (key.includes("media")) return "music_note"
-        if (key.includes("avatar")) return "account_circle"
-        if (key.includes("profile")) return "person"
-        if (key.includes("ethernet")) return "lan"
-        if (key.includes("network")) return "wifi"
-        if (key.includes("bluetooth")) return "bluetooth"
-        if (key.includes("password")) return "password"
-        if (key.includes("weather")) return "partly_cloudy_day"
-        if (key.includes("corner")) return "crop_free"
-        if (key.includes("lock")) return "lock"
-        if (key.includes("osd")) return "tune"
-        if (key.includes("workspace")) return "grid_view"
-        if (key.includes("focustime")) return "timelapse"
-        return numberRow ? "tune" : textRow ? "edit" : "settings"
-    }
+    // The catalog owns each glyph across the row, search and Home pins.
+    readonly property string rowIcon: entry?.icon || (numberRow ? "tune" : textRow ? "edit" : "settings")
 
     // Each row builds just its own editor. In particular sliders no longer
     // create hidden popup windows and text fields for every number.

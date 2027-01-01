@@ -110,33 +110,8 @@ PanelWindow {
         anchors.fill: parent
         focus: root.requested
         enabled: root.requested
-        opacity: root.entered ? 1 : 0
-
-        transform: Translate {
-            x: root.entered || !ValoraMotion.panelTransformEnabled ? 0 : root.placement.enterX
-            y: root.entered || !ValoraMotion.panelTransformEnabled ? 0 : root.placement.enterY
-            Behavior on x {
-                enabled: ValoraMotion.panelTransformEnabled
-                NumberAnimation {
-                    duration: root.entered ? ValoraMotion.panelEnterDuration : ValoraMotion.panelExitDuration
-                    easing.type: root.entered ? ValoraMotion.easeEnter : ValoraMotion.easeExit
-                }
-            }
-            Behavior on y {
-                enabled: ValoraMotion.panelTransformEnabled
-                NumberAnimation {
-                    duration: root.entered ? ValoraMotion.panelEnterDuration : ValoraMotion.panelExitDuration
-                    easing.type: root.entered ? ValoraMotion.easeEnter : ValoraMotion.easeExit
-                }
-            }
-        }
-        Behavior on opacity {
-            enabled: ValoraMotion.panelMotionEnabled
-            NumberAnimation {
-                duration: root.entered ? ValoraMotion.panelEnterDuration : ValoraMotion.panelExitDuration
-                easing.type: root.entered ? ValoraMotion.easeEnter : ValoraMotion.easeExit
-            }
-        }
+        entered: root.entered
+        entryOffset: Qt.point(root.placement.enterX, root.placement.enterY)
 
         Keys.onEscapePressed: root.closePanel()
 

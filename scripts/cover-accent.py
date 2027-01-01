@@ -17,6 +17,7 @@ except ImportError:
     raise SystemExit(2)
 
 MAX_REMOTE_BYTES = 12 * 1024 * 1024
+MAX_COVER_PIXELS = 24 * 1024 * 1024
 THUMBNAIL_SIZE = (96, 96)
 
 
@@ -41,6 +42,8 @@ def _open_source(source: str) -> Image.Image:
     else:
         raise ValueError("unsupported artwork URL")
 
+    if not path.is_file():
+        raise ValueError("artwork is not a regular file")
     return Image.open(path)
 
 
@@ -49,15 +52,19 @@ def _luma(r: float, g: float, b: float) -> float:
 
 
 def _extract_accent(image: Image.Image) -> str | None:
+    if image.width * image.height > MAX_COVER_PIXELS:
+        return None
+    # Let JPEG decoders downsample before allocating full-resolution RGBA.
+    image.thumbnail(THUMBNAIL_SIZE, Image.Resampling.LANCZOS)
     rgba = image.convert("RGBA")
-    rgba.thumbnail(THUMBNAIL_SIZE, Image.Resampling.LANCZOS)
 
     buckets: dict[tuple[int, int, int], list[float]] = defaultdict(
         lambda: [0.0, 0.0, 0.0, 0.0]
     )
     accepted = 0
 
-    for red, green, blue, alpha in rgba.getdata():
+    pixels = rgba.get_flattened_data() if hasattr(rgba, "get_flattened_data") else rgba.getdata()
+    for red, green, blue, alpha in pixels:
         if alpha < 96:
             continue
 
@@ -134,8 +141,8 @@ def main() -> int:
     if len(sys.argv) != 2:
         return 2
 
-    source = sys.argv[1].strip()
-    if not source:
+    source = sys.stdin.read(8194).strip() if sys.argv[1] == "--stdin" else sys.argv[1].strip()
+    if not source or len(source) > 8192 or "\n" in source or "\r" in source:
         return 1
 
     try:

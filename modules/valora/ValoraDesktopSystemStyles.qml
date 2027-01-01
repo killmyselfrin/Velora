@@ -16,8 +16,6 @@ ValoraWidgetSurface {
     readonly property bool online: ValoraNetwork.wifiConnected || ValoraNetwork.ethernet
     readonly property string connectionName: ValoraNetwork.networkName
         || (ValoraNetwork.ethernet ? qsTr("Ethernet") : qsTr("Offline"))
-    readonly property string audioLabel: ValoraAudio.muted
-        ? qsTr("Muted") : Math.round(ValoraAudio.volume * 100) + "%"
 
     implicitHeight: compact ? 122 : 142
 
@@ -90,9 +88,9 @@ ValoraWidgetSurface {
             InfoTile {
                 Layout.fillWidth: true
                 title: qsTr("SOUND")
-                info: root.audioLabel
-                glyph: ValoraAudio.muted ? "volume_off" : "volume_up"
-                active: !ValoraAudio.muted
+                info: ValoraAudio.volumeLabel
+                glyph: ValoraAudio.volumeIcon
+                active: ValoraAudio.ready && !ValoraAudio.muted
             }
         }
 

@@ -65,9 +65,9 @@ ValoraWidgetSurface {
         }
 
         StatusTile {
-            icon: ValoraAudio.muted ? "volume_off" : "volume_up"
+            icon: ValoraAudio.volumeIcon
             label: qsTr("Audio")
-            value: ValoraAudio.muted ? qsTr("Muted") : Math.round(ValoraAudio.volume * 100) + "%"
+            value: ValoraAudio.volumeLabel
             statusActive: !ValoraAudio.muted && ValoraAudio.volume > 0
             onTriggered: ValoraState.togglePrimary("controlCenter")
         }

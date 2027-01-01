@@ -22,9 +22,12 @@ Item {
     implicitHeight: pending >= 0 ? 78 : 50
 
     function cancel(): void {
+        const previous = pending
         timeout.stop()
         pending = -1
         highlighted = -1
+        if (previous >= 0 && enabled && visible)
+            buttons.itemAt(previous)?.focusButton()
     }
     function focusActions(): void {
         if (pending >= 0)
@@ -33,7 +36,7 @@ Item {
             buttons.itemAt(0).focusButton()
     }
     function request(index: int): void {
-        if (!enabled || pending >= 0) return
+        if (!enabled || pending >= 0 || !actions[index]) return
         const action = actions[index]
         if (action.danger) {
             pending = index
@@ -44,6 +47,13 @@ Item {
         }
     }
     onEnabledChanged: if (!enabled) cancel()
+    onVisibleChanged: if (!visible) cancel()
+
+    // Directions only move focus. A hold must start on its own button.
+    function moveFocus(index: int, step: int): void {
+        if (pending >= 0 || !enabled) return
+        buttons.itemAt((index + step + buttons.count) % buttons.count)?.focusButton()
+    }
     Timer { id: timeout; interval: 8000; onTriggered: root.cancel() }
 
     Text {
@@ -58,11 +68,29 @@ Item {
         font.pixelSize: ValoraTheme.typeLabel
         text: root.warning ? qsTr("Updates or downloads in progress") : qsTr("Confirm %1").arg(root.selected?.title ?? "")
     }
+    // Keep power apart from lock and suspend without giving all six
+    // controls the same visual urgency as a shutdown.
+    Repeater {
+        model: 2
+        delegate: Rectangle {
+            required property int index
+            anchors.bottom: parent.bottom
+            x: index * (width + actionRow.spacing)
+            width: Math.max(0, (root.width - actionRow.spacing) / 2)
+            height: actionRow.height
+            radius: ValoraTheme.radiusLarge
+            visible: root.pending < 0
+            color: ValoraTheme.surfaceSubtle
+            border.color: ValoraTheme.borderFaint
+        }
+    }
+
     RowLayout {
+        id: actionRow
         anchors.bottom: parent.bottom
         width: parent.width
         height: 50
-        spacing: 6
+        spacing: 5
         visible: root.pending < 0
         Repeater {
             id: buttons
@@ -76,11 +104,20 @@ Item {
                 Layout.preferredWidth: 1
                 Layout.minimumWidth: 0
                 Layout.fillHeight: true
-                surfaceRadius: ValoraTheme.radiusSmall
-                hovered: input.containsMouse || input.activeFocus
+                readonly property bool danger: modelData.danger === true
+                readonly property bool shutdown: modelData.key === "shutdown"
+                readonly property bool pointed: root.highlighted === index && (input.containsMouse || input.activeFocus)
+                surfaceRadius: ValoraTheme.radiusLarge
+                hovered: pointed
                 pressed: input.charging
                 showSheen: false
-                idleColor: ValoraTheme.surfaceSubtle
+                showInnerRim: false
+                transparentIdle: !shutdown
+                idleColor: shutdown ? Qt.alpha(ValoraTheme.critical, 0.13) : "transparent"
+                idleBorderColor: Qt.alpha(ValoraTheme.critical, 0.2)
+                hoverColor: danger ? Qt.alpha(ValoraTheme.critical, 0.16) : ValoraTheme.accentSoft
+                hoverBorderColor: input.ink
+                pressedColor: hoverColor
                 ValoraHint {
                     visible: tile.visible && tile.hovered && root.highlighted === tile.index && root.pending < 0
                     delay: input.activeFocus || input.charging ? 0 : 160
@@ -88,9 +125,11 @@ Item {
                 }
                 ValoraIcon {
                     anchors.centerIn: parent
-                    iconSize: 19
+                    iconSize: 20
                     text: tile.modelData.icon
-                    color: tile.modelData.danger ? ValoraTheme.critical : ValoraTheme.text
+                    fill: tile.pointed ? 1 : 0
+                    color: tile.pointed || tile.shutdown ? input.ink : ValoraTheme.text
+                    scale: input.animateFill ? 1 - input.progress * 0.13 : 1
                 }
                 ValoraHoldArea {
                     id: input
@@ -108,6 +147,8 @@ Item {
                         if (activeFocus) root.highlighted = tile.index
                         else if (!containsMouse && root.highlighted === tile.index) root.highlighted = -1
                     }
+                    Keys.onLeftPressed: root.moveFocus(tile.index, -1)
+                    Keys.onRightPressed: root.moveFocus(tile.index, 1)
                     onCommitted: root.request(tile.index)
                 }
             }
@@ -119,55 +160,32 @@ Item {
         height: 50
         spacing: 8
         visible: root.pending >= 0
-        Decision {
+        ValoraActionButton {
             id: cancelButton
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            Layout.fillHeight: true
             label: qsTr("Cancel")
-            onChosen: root.cancel()
+            icon: "close"
+            onTriggered: root.cancel()
+            KeyNavigation.right: confirmButton
         }
-        Decision {
+        ValoraActionButton {
+            id: confirmButton
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            Layout.fillHeight: true
             label: root.selected?.title ?? ""
-            danger: true
-            onChosen: {
+            icon: root.selected?.icon ?? ""
+            destructive: true
+            idleColor: Qt.alpha(ValoraTheme.critical, 0.14)
+            KeyNavigation.left: cancelButton
+            onTriggered: {
                 if (!root.enabled || root.pending < 0) return
                 const key = root.selected.key
                 root.cancel()
                 root.execute(key)
             }
-        }
-    }
-    component Decision: ValoraSurface {
-        id: decision
-        required property string label
-        property bool danger: false
-        signal chosen()
-        Layout.fillWidth: true
-        Layout.preferredWidth: 1
-        Layout.fillHeight: true
-        activeFocusOnTab: true
-        surfaceRadius: ValoraTheme.radiusSmall
-        hovered: mouse.containsMouse || activeFocus
-        Accessible.role: Accessible.Button
-        Accessible.name: label
-        Accessible.onPressAction: chosen()
-        Keys.onPressed: event => {
-            if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) {
-                event.accepted = true
-                if (!event.isAutoRepeat) decision.chosen()
-            }
-        }
-        Text {
-            anchors.centerIn: parent
-            text: decision.label
-            font.pixelSize: 12
-            font.weight: Font.DemiBold
-            color: decision.danger ? ValoraTheme.critical : ValoraTheme.text
-        }
-        MouseArea {
-            id: mouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: decision.chosen()
         }
     }
 }

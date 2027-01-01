@@ -22,7 +22,9 @@ Scope {
             return false
         const screens = ValoraBarModuleRegistry.selectBarScreens(
             Quickshell.screens, ValoraConfig.barScreenList, Hyprland.focusedMonitor?.name ?? "")
-        const center = ValoraBarModuleRegistry.sanitizeLayout(ValoraConfig.barModuleLayout, "horizontal").center
+        const layout = ValoraConfig.barOutputLayouts[focusedScreen.name]?.horizontal ?? ValoraConfig.barModuleLayout
+        const center = ValoraBarModuleRegistry.sanitizeLayoutForBar(layout, "horizontal",
+            ValoraContext.privacyActive, ValoraConfig.contextIslandEnabled).center
         return screens.some(screen => screen.name === focusedScreen.name)
             && Placement.launcherCanDock(ValoraConfig.barVertical, ValoraConfig.barBottom,
                 ValoraConfig.barSurfaceStyle, ValoraConfig.barStylePreset, ValoraConfig.barShowBackground, center)
@@ -98,6 +100,10 @@ Scope {
             Math.max(0, (root.focusedScreen?.height ?? 768) - margins.top - ValoraTheme.panelPadding))
         implicitHeight: Math.max(1, Math.min(usableHeight, launcherSurface.implicitHeight))
         color: "transparent"
+        mask: Region {
+            width: ValoraState.launcherOpen ? panelWindow.width : 0
+            height: ValoraState.launcherOpen ? panelWindow.height : 0
+        }
 
         WlrLayershell.namespace: "quickshell:valora-launcher"
         WlrLayershell.layer: WlrLayer.Overlay
@@ -120,12 +126,9 @@ Scope {
             }
             root.consumeClipboardRequest()
             ValoraFocusGrab.addDismissable(panelWindow)
-            Qt.callLater(() => {
-                if (!ValoraState.launcherOpen)
-                    return
+            searchBar.focusSearch()
+            if (!firstPresentation || !ValoraMotion.panelMotionEnabled)
                 launcherSurface.entered = true
-                searchBar.focusSearch()
-            })
         }
 
         function dismissVisual(): void {
@@ -175,12 +178,44 @@ Scope {
             function onDismissed(): void { root.close() }
         }
 
-        ValoraSurface {
+        ValoraPanelChrome {
             id: launcherSurface
-            property bool entered: false
+            entered: false
+            enabled: ValoraState.launcherOpen
+            // Wayland grants focus after the layer has a buffer. Present the
+            // input first, without competing with icon decoding or a second
+            // animation on the bar. Pointer-only seats use the first frame.
+            property bool rowsReady: false
+            function showRows(): void {
+                if (ValoraState.launcherOpen) rowsReady = true
+            }
+            onRevealChanged: if (reveal >= 1) Qt.callLater(launcherSurface.showRows)
+            Connections {
+                target: ValoraState.launcherOpen && !launcherSurface.entered
+                    ? launcherSurface.Window.window : null
+                function onFrameSwapped(): void {
+                    if (ValoraState.launcherOpen)
+                        launcherSurface.entered = true
+                }
+            }
+            Binding {
+                target: ValoraState
+                property: "launcherReveal"
+                value: !root.dockedToIsland || !panelWindow.heldVisible ? 0
+                    : ValoraMotion.panelTransformEnabled ? launcherSurface.reveal
+                    : launcherSurface.entered ? 1 : 0
+            }
+
             Keys.onEscapePressed: root.close()
             Keys.onUpPressed: navigate(-1)
             Keys.onDownPressed: navigate(1)
+            Keys.onPressed: event => {
+                if (event.modifiers !== Qt.ControlModifier) return
+                const index = event.key - Qt.Key_1
+                if (index < 0 || index >= modeBar.modes.length) return
+                if (!event.isAutoRepeat) modeBar.choose(index, false)
+                event.accepted = true
+            }
             function navigate(delta: int): void {
                 searchBar.focusSearch()
                 selection.move(delta)
@@ -193,44 +228,15 @@ Scope {
                 - searchBar.implicitHeight - modeBar.implicitHeight - footer.implicitHeight - 3 * content.spacing)
 
             implicitHeight: content.implicitHeight + 2 * inset
-            surfaceRadius: ValoraTheme.radiusLarge
-            raised: true
-            showSheen: false
-            idleBorderColor: ValoraTheme.borderStrong
-            clip: true
-            opacity: entered ? 1 : 0
-
-            // Animate inside the tight layer bounds instead of translating
-            // the card outside the compositor's blur area.
             transformOrigin: Item.Top
-            scale: entered || !ValoraMotion.panelTransformEnabled ? 1 : 0.965
-            Behavior on scale {
-                enabled: ValoraMotion.panelTransformEnabled
-                NumberAnimation {
-                    duration: launcherSurface.entered
-                        ? ValoraMotion.panelEnterDuration : ValoraMotion.panelExitDuration
-                    easing.type: launcherSurface.entered ? ValoraMotion.easeEnter : ValoraMotion.easeExit
-                }
-            }
-
-            Behavior on opacity {
-                enabled: ValoraMotion.panelMotionEnabled
-                NumberAnimation {
-                    duration: launcherSurface.entered
-                        ? ValoraMotion.panelEnterDuration : ValoraMotion.panelExitDuration
-                    easing.type: launcherSurface.entered ? ValoraMotion.easeEnter : ValoraMotion.easeExit
-                }
-            }
+            entryOffset: Qt.point(0, root.dockedToIsland ? -root.dockGeometry.launcherStretch : -12)
+            // The Island and this pane share a fill at the seam.
+            idleBorderColor: root.dockedToIsland ? "transparent" : ValoraTheme.border
+            showSheen: !root.dockedToIsland && !opaqueFallback && ValoraTheme.sheenEnabled
 
             ColumnLayout {
                 id: content
-                transform: Translate {
-                    y: launcherSurface.entered || !ValoraMotion.panelTransformEnabled ? 0 : -10
-                    Behavior on y {
-                        enabled: ValoraMotion.panelTransformEnabled
-                        NumberAnimation { duration: ValoraMotion.panelEnterDuration; easing.type: Easing.OutCubic }
-                    }
-                }
+                transform: Translate { y: -8 * launcherSurface.retreat }
 
                 anchors {
                     left: parent.left
@@ -246,6 +252,11 @@ Scope {
                     Layout.fillWidth: true
                     Layout.preferredHeight: implicitHeight
                     queryText: ValoraSearch.query
+                    onInputFocused: {
+                        if (!ValoraState.launcherOpen) return
+                        launcherSurface.entered = true
+                        Qt.callLater(launcherSurface.showRows)
+                    }
 
                     onQueryEdited: text => {
                         if (ValoraSearch.query !== text)
@@ -266,7 +277,8 @@ Scope {
                     id: modeBar
 
                     Layout.fillWidth: true
-                    currentMode: ValoraSearch.mode
+                    modes: ValoraSearch.modes
+                    currentIndex: ValoraSearch.modeIndex
                     onModeRequested: prefix => root.setMode(prefix)
                 }
 
@@ -280,6 +292,8 @@ Scope {
                     hint: ValoraSearch.hint
                     mode: ValoraSearch.mode
                     browsing: root.browsing
+                    populate: launcherSurface.rowsReady || !ValoraMotion.panelMotionEnabled
+                    arrival: launcherSurface.reveal
                     selectedIndex: selection.currentIndex
                     onSelectionHovered: index => selection.select(index)
                     onActivateRequested: index => {

@@ -42,6 +42,25 @@ Window {
 
         onTriggered: {
             if (step++ === 0) {
+                for (const style of ["hug", "floating", "panel"]) {
+                    for (const scale of [0.75, 1, 1.25, 1.5, 2]) {
+                        for (let h = 33; h <= 65; ++h) {
+                            const bar = Placement.horizontalBar(h, scale, style)
+                            const bottom = bar.outerGap + (bar.baseHeight + bar.podHeight) / 2
+                            win.check(bar.launcherTop === Math.floor(bottom) + bar.launcherStretch,
+                                "launcher must share the logical edge of the extended island")
+                        }
+                    }
+                }
+                for (const [vertical, bottom, surface, preset, background, modules, expected] of [
+                    [false, false, "hug", "nocturne", true, ["context"], true],
+                    [false, true, "hug", "nocturne", true, ["context"], false],
+                    [true, false, "floating", "nocturne", true, ["context"], false],
+                    [false, false, "hug", "orbit", true, ["context"], false],
+                    [false, false, "hug", "nocturne", true, ["clock"], false],
+                    [false, false, "hug", "nocturne", false, ["context"], false]
+                ]) win.check(Placement.launcherCanDock(vertical, bottom, surface, preset, background, modules)
+                    === expected, "only attach to an available top island")
                 const side = Placement.verticalBar(44, "floating", 12)
                 win.check(side.thickness === 62 && side.gap === 4, "floating vertical geometry")
                 win.check(Placement.verticalBar(90, "panel", 30).gap === 0, "flush bar must touch edge")
@@ -77,9 +96,28 @@ Window {
                           "extreme small screen must remain bounded")
                 win.check(frame.color.a < 1 && !frame.opaqueFallback, "normal translucent material")
                 ValoraPerformance.gameModeActive = true
-            } else {
+            } else if (step === 2) {
                 win.check(frame.opaqueFallback && frame.color.a === 1,
                           "gaming mode must use a fully opaque frame")
+                frame.entered = false
+                win.check(frame.opacity === 0 && frame.scale === 1, "motion disabled must close immediately")
+                ValoraPerformance.gameModeActive = false
+                ValoraMotion.panelMotionEnabled = true
+                ValoraMotion.panelEnterDuration = 480
+                frame.entered = true
+            } else if (step === 3) {
+                win.check(frame.reveal > 0 && frame.reveal < 1 && frame.scale < 1,
+                          "opening must animate inside the layer")
+                const halfway = frame.reveal
+                frame.entered = false
+                win.check(Math.abs(halfway - frame.reveal) < 0.001, "interrupted entry jumped")
+                frame.entered = true
+                win.check(Math.abs(halfway - frame.reveal) < 0.001, "reopen restarted at zero")
+            } else if (step >= 11) {
+                win.check(frame.opacity === 1 && frame.scale === 1, "reopened frame must settle")
+                ValoraMotion.panelMotionEnabled = false
+                frame.entered = false
+                win.check(frame.opacity === 0 && frame.scale === 1, "reduced motion after a full animation")
                 probe.stop()
                 console.log("system panel checks passed")
                 Qt.quit()

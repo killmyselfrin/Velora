@@ -51,6 +51,7 @@
     "showOnSuper": false,
     "showOnSuperDelay": 140,
     "screenList": [],
+    "outputModules": {},
     "showDate": true,
     "modules": {
       "left": [
@@ -302,6 +303,7 @@
     "radiusScale": 1,
     "densityScale": 1,
     "motionScale": 0.92,
+    "motionAmount": 1.0,
     "settingsTransition": "desktop",
     "accentStrength": 1,
     "sheenEnabled": true,

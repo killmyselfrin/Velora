@@ -53,13 +53,16 @@ function horizontalBar(height, scale, surface) {
     const podHeight = Math.max(34, Math.min(64, Math.round(height * scale)))
     const outerGap = surface === "hug" || surface === "panel" ? 0 : 6
     const baseHeight = Math.max(40, podHeight + 2 * outerGap)
-    const launcherStretch = 9
+    const launcherStretch = Math.max(12, Math.round(podHeight * 0.32))
+    // Layer-shell margins use integer logical pixels. Both surfaces meet on
+    // a shared row, independent of the output scale and odd pod heights.
+    const dockLine = Math.floor(outerGap + (baseHeight + podHeight) / 2) + launcherStretch
     return {
         podHeight: podHeight,
         outerGap: outerGap,
         baseHeight: baseHeight,
         launcherStretch: launcherStretch,
-        launcherTop: Math.ceil(outerGap + (baseHeight + podHeight) / 2) + launcherStretch + 6
+        launcherTop: dockLine
     }
 }
 

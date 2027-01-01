@@ -18,7 +18,7 @@ ColumnLayout {
     }
 
     readonly property bool hasPainter: ValoraTools.has("QtCanvas2D")
-    readonly property bool blocked: ValoraSeasonalEvents.presentationBlocked
+    readonly property bool blocked: ValoraSeasonalEvents.previewBlocked
     readonly property var options: [
         { key: "barWinter", type: "toggle", icon: "ac_unit", label: qsTr("Winter theme"),
             detail: qsTr("Decorate the bar on all selected displays.") },

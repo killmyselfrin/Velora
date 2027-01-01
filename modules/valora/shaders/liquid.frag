@@ -46,23 +46,35 @@ void main() {
     }
     float luma = dot(rgb, vec3(.2126,.7152,.0722));
     rgb = mix(vec3(luma), rgb, saturation);
-    vec2 direction = normalize(light - local + vec2(.01));
-    float fresnel = pow(abs(dot(direction, n)), 3.);
-    float rim = 1. - smoothstep(.3, 1.8, d);
-    float reflection = gloss * (.15 + fresnel) * (rim * .65 + slope * .23);
+    // A broad source softens the transition through the pointer. The two
+    // faces return unequal glints, leaving the opposite lip in relief.
+    vec2 ray = light - local;
+    float incidence = dot(n, ray) * inversesqrt(dot(ray, ray) + 576.);
+    float facing = incidence * incidence;
+    float glint = facing * facing * (.78 + .22 * incidence);
+    float rim = 1. - smoothstep(.25, 1.65, d);
+    float hollow = smoothstep(1., 3., d) * (1. - smoothstep(3., 12., d));
+    float reflection = gloss * ((.12 + glint) * (rim * .54 + slope * .16)
+                              - hollow * (.035 + .04 * incidence) * depth);
     // A broad, oblique highlight for satin. Grain is tied to the panel, so
     // sliding the window never makes it sparkle or require a frame timer.
     if (silk > 0.) {
-        float band = abs(dot(qt_TexCoord0, vec2(.63, .37)) - .38);
-        reflection += .085 * gloss * (1. - smoothstep(.0, .24, band));
+        float band = dot(qt_TexCoord0, vec2(.63, .37));
+        reflection += gloss * (.062 * (1. - smoothstep(.0, .26, abs(band - .36)))
+                             - .021 * (1. - smoothstep(.0, .18, abs(band - .64))));
     }
     if (grain > 0.) {
         vec2 cell = floor(local * vec2(1.0, 1.0 + silk));
         vec3 h = fract(vec3(cell.xyx) * vec3(.1031, .1030, .0973));
         h += dot(h, h.yxz + 33.33);
-        float noise = fract((h.x + h.y) * h.z) - .5;
-        reflection += noise * grain * .18;
+        // Triangular noise has fewer glaring outliers than uniform grain.
+        vec2 pair = fract((h.xx + h.yz) * h.zy);
+        float noise = pair.x + pair.y - 1.;
+        reflection += noise * grain * .12;
     }
     float alpha = smoothstep(0., max(fwidth(d), .5), d) * qt_Opacity;
-    fragColor = vec4(clamp(mix(tone.rgb, rgb, density) + vec3(reflection), 0., 1.) * alpha, alpha);
+    vec3 surface = mix(tone.rgb, rgb, density);
+    // Keep detail in bright wallpaper samples instead of clipping the rim.
+    vec3 lift = mix(vec3(1.), 1. - surface, .72 * step(0., reflection));
+    fragColor = vec4(clamp(surface + lift * reflection, 0., 1.) * alpha, alpha);
 }

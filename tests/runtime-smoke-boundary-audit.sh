@@ -50,6 +50,30 @@ if grep -Eq '_COMM=qs|journalctl.*qs[^a-zA-Z]' "$smoke"; then
   fail 'runtime smoke validator scans generic qs journals and may mix unrelated Quickshell configs'
 fi
 
+# Test the command that Settings runs. A healthy IPC snapshot alone must
+# not mask an error raised while a lazy page was being constructed.
+fixture="$(mktemp -d)"
+trap 'rm -rf -- "$fixture"' EXIT
+cat >"$fixture/qs" <<'STUB'
+#!/usr/bin/env bash
+[[ "$*" == '-c valora ipc call runtime phase4' ]] || exit 1
+echo '{"ready":true,"bar":{"ready":true,"open":true,"vertical":false},"monitors":["TEST"],"settings":{"open":false},"lock":{"locked":false},"capture":{},"chrome":{},"primaryOpen":false}'
+STUB
+chmod +x "$fixture/qs"
+scan_fixture() {
+  PATH="$fixture:$PATH" VALORA_QS_CONFIG=valora \
+    bash "$smoke" --strict-logs --log-file "$fixture/foreground" > "$fixture/report"
+}
+echo 'Qt: optional audio backend not present' > "$fixture/foreground"
+scan_fixture || fail 'healthy foreground log was rejected'
+for signature in 'Invalid property assignment' 'Cannot set activeFocusOnTab' \
+    'Cannot instantiate bound inline component in different file' 'Required property layout was not initialized' 'TypeError:'; do
+  echo "WARN @modules/valora/ValoraSettingsPreview.qml[20:21]: $signature private-test-data" > "$fixture/foreground"
+  if scan_fixture; then fail "missed $signature"; fi
+  grep -Fq 'ValoraSettingsPreview.qml:20:21' "$fixture/report" || fail 'missing component location'
+  if grep -Fq 'private-test-data' "$fixture/report"; then fail 'leaked diagnostic payload'; fi
+done
+
 grep -Eq 'scripts/runtime-smoke-check\.sh' "$payload" \
   || fail 'runtime payload does not require runtime-smoke-check.sh'
 grep -Fq 'bash -n "$TARGET/$path"' "$payload" \

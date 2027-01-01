@@ -10,13 +10,14 @@ ValoraSurface {
     property bool emphasized: false
     property color emphasisColor: ValoraTheme.accent
     property bool filledWhenActive: true
+    readonly property bool pointerInside: pointer.containsMouse
     signal clicked()
 
     implicitWidth: buttonSize
     implicitHeight: buttonSize
     surfaceRadius: Math.round(buttonSize / 3.1)
     active: emphasized
-    hovered: pointer.containsMouse || activeFocus
+    hovered: pointerInside || activeFocus
     pressed: pointer.pressed
     interactive: true
     hoverScale: 1

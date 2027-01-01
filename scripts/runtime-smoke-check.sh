@@ -104,7 +104,7 @@ if [[ -n "$LOG_FILE" ]]; then
   if [[ -r "$LOG_FILE" ]]; then
     cat -- "$LOG_FILE" >"$log_tmp"
     log_source="file:$LOG_FILE"
-    ok "using explicit log file: $LOG_FILE"
+    ok 'using the supplied foreground log'
   else
     bad "explicit log file is not readable: $LOG_FILE"
   fi
@@ -135,11 +135,43 @@ if [[ -n "$log_source" ]]; then
 
   # Deliberately narrow high-signal patterns. Do not fail on every Qt warning:
   # desktop environments routinely emit harmless backend/theme warnings.
-  fatal_pattern='QQmlApplicationEngine failed to load|is not a type|ReferenceError:|TypeError:|Unable to assign|Cannot assign|Cannot anchor|Detected anchors on an item that is managed by a layout|Binding loop detected|Cannot read property|Cannot call method|module .* is not installed|module .* plugin .* not found|Singleton.*(not creatable|pragma Singleton|qmldir)'
+  # Limit output to locations and diagnostic classes. Messages can include
+  # application data, local paths and complete URLs. Even a log with many
+  # repeated warnings should require only a fixed-size report.
+  if ! matches="$(python3 - "$log_tmp" <<'PY'
+from collections import deque
+import re
+import sys
 
-  if matches="$(grep -EinE "$fatal_pattern" "$log_tmp" 2>/dev/null || true)" && [[ -n "$matches" ]]; then
+fatal = re.compile(
+    r"QQmlApplicationEngine failed to load|is not a type|ReferenceError:|TypeError:|"
+    r"Unable to assign|Cannot assign|Invalid property assignment|Cannot set activeFocusOnTab|"
+    r"Cannot instantiate bound inline component|Cannot anchor|"
+    r"Detected anchors on an item that is managed by a layout|Binding loop detected|"
+    r"Cannot read property|Cannot call method|Required property \w+ was not initialized|"
+    r"module .* is not installed|module .* plugin .* not found|Singleton.*(?:not creatable|pragma Singleton|qmldir)",
+    re.IGNORECASE,
+)
+location = re.compile(r"\b((?:Valora\w*|shell)\.qml)(?:\[|:)(-?\d+)(?::(-?\d+))?")
+report = deque(maxlen=24)
+with open(sys.argv[1], encoding="utf-8", errors="replace") as stream:
+    for number, line in enumerate(stream, 1):
+        match = fatal.search(line)
+        if not match:
+            continue
+        source = location.search(line)
+        at = ":".join(filter(None, source.groups())) if source else "Qt"
+        kind = match.group().rstrip(":")
+        if kind.lower().startswith(("module ", "singleton", "required property")):
+            kind = kind.split()[0] + " load error"
+        report.append(f"    {number}  {at}  {kind}")
+print("\n".join(report))
+PY
+)"; then
+    bad 'could not inspect the runtime log'
+  elif [[ -n "$matches" ]]; then
     bad 'high-signal QML/Qt runtime failures found'
-    printf '%s\n' "$matches" | tail -n 24 | sed 's/^/    /'
+    printf '%s\n' "$matches"
   else
     ok 'no high-signal QML/Qt runtime failures found'
   fi

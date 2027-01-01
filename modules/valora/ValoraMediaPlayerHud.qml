@@ -284,37 +284,20 @@ Item {
 
             Item { visible: !root.lyricsOpen; Layout.fillHeight: true }
 
-            RowLayout {
+            ValoraPlaybackControls {
                 objectName: "mediaHudTransport"
                 visible: root.mediaAvailable
-                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignHCenter
                 Layout.preferredHeight: 42
                 spacing: root.gamingEdgeMode ? 3 : 5
-
-                MainButton {
-                    icon: "skip_previous"
-                    Accessible.name: qsTr("Previous track")
-                    enabled: root.canGoPrevious
-                    compact: root.gamingEdgeMode
-                    onClicked: root.previousRequested()
-                }
-
-                MainButton {
-                    icon: root.playing ? "pause" : "play_arrow"
-                    Accessible.name: root.playing ? qsTr("Pause") : qsTr("Play")
-                    enabled: root.canTogglePlaying
-                    emphasized: true
-                    compact: root.gamingEdgeMode
-                    onClicked: root.togglePlayingRequested()
-                }
-
-                MainButton {
-                    icon: "skip_next"
-                    Accessible.name: qsTr("Next track")
-                    enabled: root.canGoNext
-                    compact: root.gamingEdgeMode
-                    onClicked: root.nextRequested()
-                }
+                buttonSize: root.gamingEdgeMode ? 32 : 36
+                playing: root.playing
+                canGoPrevious: root.canGoPrevious
+                canTogglePlaying: root.canTogglePlaying
+                canGoNext: root.canGoNext
+                onPreviousRequested: root.previousRequested()
+                onTogglePlayingRequested: root.togglePlayingRequested()
+                onNextRequested: root.nextRequested()
             }
 
             RowLayout {
@@ -353,21 +336,6 @@ Item {
         buttonSize: 28
         iconSize: 17
         transparentIdle: true
-        showSheen: false
-        hoverScale: 1
-        pressedScale: 1
-    }
-
-    component MainButton: ValoraIconButton {
-        id: control
-        property bool compact: false
-        buttonSize: control.compact
-            ? (control.emphasized ? 36 : 32)
-            : (control.emphasized ? 40 : 36)
-        iconSize: control.compact
-            ? (control.emphasized ? 18 : 16)
-            : (control.emphasized ? 20 : 17)
-        surfaceRadius: control.emphasized ? 13 : 11
         showSheen: false
         hoverScale: 1
         pressedScale: 1

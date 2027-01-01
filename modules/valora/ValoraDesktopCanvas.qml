@@ -34,23 +34,27 @@ Variants {
             && !ValoraState.calendarOpen
             && !ValoraState.launcherOpen
             && !(ValoraConfig.wallpaperHideWhenFullscreen && fullscreenActive)
-        readonly property bool editInputEnabled: canvasVisible && !fullscreenActive
+        // A disappearing ShellScreen becomes null before the destruction
+        // signal. Retain the identity that owns any unfinished gesture.
+        property string editOutput: ""
+        readonly property bool editInputEnabled: desktopWidgets.acceptsInput && !fullscreenActive
             && ValoraState.desktopWidgetEditMode
-            && ValoraState.desktopWidgetEditScreenName === String(modelData.name)
+            && ValoraState.desktopWidgetEditScreenName === String(modelData?.name)
 
         onFullscreenActiveChanged: {
             if (fullscreenActive && ValoraState.desktopWidgetEditMode
-                    && ValoraState.desktopWidgetEditScreenName === String(modelData.name))
+                    && ValoraState.desktopWidgetEditScreenName === String(modelData?.name))
                 ValoraState.desktopWidgetEditMode = false
         }
 
         Component.onDestruction: {
             if (ValoraState.desktopWidgetEditMode
-                    && ValoraState.desktopWidgetEditScreenName === String(modelData.name))
+                    && ValoraState.desktopWidgetEditScreenName === editOutput)
                 ValoraState.desktopWidgetEditMode = false
         }
         onEditInputEnabledChanged: {
             if (editInputEnabled) {
+                editOutput = String(modelData?.name ?? "")
                 Qt.callLater(() => {
                     if (!desktopWindow.editInputEnabled)
                         return
@@ -107,7 +111,7 @@ Variants {
                     return 0
                 const screens = ValoraBarModuleRegistry.selectBarScreens(
                     Quickshell.screens, ValoraConfig.barScreenList, Hyprland.focusedMonitor?.name ?? "")
-                if (!screens.some(s => s.name === desktopWindow.modelData.name))
+                if (!screens.some(s => s.name === desktopWindow.modelData?.name))
                     return 0
                 const bar = Placement.verticalBar(ValoraConfig.barHeight, ValoraConfig.barSurfaceStyle, ValoraConfig.barEdgeMargin)
                 return bar.thickness + bar.gap + 12

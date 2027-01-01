@@ -24,20 +24,10 @@ Rectangle {
         root.chosen(next)
     }
 
-    Rectangle {
-        visible: root.currentIndex >= 0 && root.currentIndex < root.labels.length
-        x: 3 + root.currentIndex * root.slotWidth
-        y: 3
-        width: root.slotWidth
-        height: parent.height - 6
-        radius: ValoraTheme.radiusSmall
-        color: ValoraTheme.accentSoft
-        border.width: 1
-        border.color: ValoraTheme.accentBorder
-        Behavior on x {
-            enabled: root.visible && ValoraMotion.panelTransformEnabled
-            NumberAnimation { duration: ValoraMotion.panelEnterDuration; easing.type: ValoraMotion.easeEmphasized }
-        }
+    ValoraSelectionHighlight {
+        destination: root.currentIndex >= 0 && root.currentIndex < root.labels.length
+            ? Qt.rect(3 + root.currentIndex * root.slotWidth, 3, root.slotWidth, root.height - 6)
+            : Qt.rect(0, 0, 0, 0)
     }
 
     Repeater {
@@ -53,7 +43,7 @@ Rectangle {
             height: root.height - 6
             width: root.slotWidth
             radius: ValoraTheme.radiusSmall
-            activeFocusOnTab: selected
+            activeFocusOnTab: selected || activeFocus
             color: pointer.hovered && !selected ? ValoraTheme.surfaceHover : "transparent"
             border.width: activeFocus ? 2 : 0
             border.color: ValoraTheme.accent

@@ -117,6 +117,7 @@ QtObject {
     readonly property real borderStrength: Number(styleValue("borderStrength", 1.0))
     readonly property real radiusScale: Number(styleValue("radiusScale", 1.0))
     readonly property real densityScale: Number(styleValue("densityScale", 1.0))
+    readonly property real motionAmount: Number(styleValue("motionAmount", 1.0))
     readonly property real motionScale: Number(styleValue("motionScale", 1.0))
     readonly property real accentStrength: Number(styleValue("accentStrength", 1.0))
     readonly property bool sheenEnabled: Boolean(styleValue("sheenEnabled", true))
@@ -184,6 +185,11 @@ QtObject {
     readonly property color surfacePanel: surfaceRaised
     readonly property color surfaceCard: surface
     readonly property color surfaceMuted: surfaceSubtle
+
+    // Text over photographs needs a stable contrast pair regardless of
+    // Matugen's palette or the active light/dark theme.
+    readonly property color photoShade: "#080a14"
+    readonly property color photoInk: "#ffffff"
 
     readonly property color border: (root.wallpaperAdaptiveThemeActive || root.hasMaterialOverride("outline_variant")) ? root.materialSurface("outline_variant", presetBorder, presetBorder.a * borderStrength) : Qt.rgba(presetBorder.r, presetBorder.g, presetBorder.b, Math.min(1, presetBorder.a * borderStrength))
     readonly property color borderStrong: (root.wallpaperAdaptiveThemeActive || root.hasMaterialOverride("outline")) ? root.materialSurface("outline", presetBorderStrong, presetBorderStrong.a * borderStrength) : Qt.rgba(presetBorderStrong.r, presetBorderStrong.g, presetBorderStrong.b, Math.min(1, presetBorderStrong.a * borderStrength))

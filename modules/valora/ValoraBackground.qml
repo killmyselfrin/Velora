@@ -38,12 +38,12 @@ Variants {
         readonly property string requestedPath: {
             if (ValoraState.wallpaperSelectorOpen && ValoraWallpapers.previewPath.length > 0
                     && (ValoraWallpapers.previewScreenName.length === 0
-                        || ValoraWallpapers.previewScreenName === String(modelData.name)))
+                        || ValoraWallpapers.previewScreenName === String(modelData?.name)))
                 return ValoraWallpapers.previewPath
             // Monitor overrides are optional and fall back to the existing
             // global wallpaper. A configured monitor keeps its own background
             // even when other outputs change or the global slideshow runs.
-            const configured = ValoraConfig.wallpaperPathForScreen(String(modelData.name))
+            const configured = ValoraConfig.wallpaperPathForScreen(String(modelData?.name))
             return configured.length > 0 ? configured : ValoraPaths.defaultWallpaperPath
         }
 
@@ -62,7 +62,7 @@ Variants {
             && ValoraState.wallpaperSelectorOpen
             && ValoraWallpapers.previewPath === currentPath
             && (ValoraWallpapers.previewScreenName.length === 0
-                || ValoraWallpapers.previewScreenName === String(modelData.name))
+                || ValoraWallpapers.previewScreenName === String(modelData?.name))
         readonly property bool previousIsVideo: ValoraWallpapers.isVideo(previousPath)
 
         readonly property int transitionDuration: ValoraMotion.panelMotionEnabled
@@ -131,6 +131,13 @@ Variants {
         Item {
             id: content
             anchors.fill: parent
+            scale: ValoraMotion.editorScale(ValoraState.desktopWidgetEditMode
+                && ValoraState.desktopWidgetEditScreenName === backgroundWindow.modelData?.name
+                && !ValoraState.screenLocked)
+            Behavior on scale {
+                enabled: ValoraMotion.panelTransformEnabled
+                NumberAnimation { duration: ValoraMotion.panelEnterDuration; easing.type: ValoraMotion.easeEnter }
+            }
             opacity: backgroundWindow.hiddenForFullscreen ? 0 : 1
             enabled: !backgroundWindow.hiddenForFullscreen
 
@@ -204,19 +211,21 @@ Variants {
                         activeAudioTrack: -1
                         onTracksChanged: activeAudioTrack = -1
 
-                        // Applying a paused preview clears previewPath before
-                        // videoPreviewPaused. Observe both so the loop resumes.
-                        readonly property bool pausePreview: backgroundWindow.previewingVideo
-                            && ValoraWallpapers.videoPreviewPaused
+                        // Keep the frame and position during short covers. Only
+                        // the output behind Settings is obscured. A manual
+                        // preview pause still owns playback after uncovering.
+                        readonly property bool playbackPaused: ValoraState.screenLocked
+                            || ValoraSettingsRouter.covers(backgroundWindow.modelData?.name)
+                            || (backgroundWindow.previewingVideo && ValoraWallpapers.videoPreviewPaused)
                         function syncPlayback(): void {
-                            if (pausePreview)
+                            if (playbackPaused)
                                 pause()
                             else
                                 play()
                         }
                         Component.onCompleted: syncPlayback()
                         onSourceChanged: Qt.callLater(syncPlayback)
-                        onPausePreviewChanged: Qt.callLater(syncPlayback)
+                        onPlaybackPausedChanged: Qt.callLater(syncPlayback)
                     }
                 }
             }

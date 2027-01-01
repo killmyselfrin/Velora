@@ -22,10 +22,10 @@ Item {
         spacing: 7
 
         StatusChip {
-            symbol: ValoraAudio.muted ? "volume_off" : "volume_up"
-            label: ValoraAudio.muted ? qsTr("Muted") : Math.round(ValoraAudio.volume * 100) + "%"
-            accessibleLabel: qsTr("Volume")
-            highlighted: !ValoraAudio.muted
+            symbol: ValoraAudio.volumeIcon
+            label: ValoraAudio.volumeLabel
+            accessibleLabel: ValoraAudio.ready ? qsTr("Volume") : qsTr("No output device")
+            highlighted: ValoraAudio.ready && !ValoraAudio.muted
             onClicked: root.activated()
         }
         ValoraIcon {

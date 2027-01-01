@@ -14,6 +14,8 @@ qmldir='modules/valora/qmldir'
 lock='modules/valora/ValoraLock.qml'
 context='modules/valora/ValoraLockContext.qml'
 surface='modules/valora/ValoraLockSurface.qml'
+stage='modules/valora/ValoraLockStage.qml'
+preview='modules/valora/ValoraSettingsPreview.qml'
 fingerprint_pam='modules/valora/pam/fprintd.conf'
 session='modules/valora/services/ValoraSession.qml'
 features='install/arch/features.txt'
@@ -24,6 +26,8 @@ done
 
 for registration in \
   'ValoraLockContext 1.0 ValoraLockContext.qml' \
+  'ValoraLockStage 1.0 ValoraLockStage.qml' \
+  'ValoraLockTint 1.0 ValoraLockTint.qml' \
   'ValoraLockSurface 1.0 ValoraLockSurface.qml' \
   'ValoraLock 1.0 ValoraLock.qml'; do
   rg -q "^${registration}$" "$qmldir" || fail "missing qmldir registration: $registration"
@@ -76,7 +80,21 @@ for symbol in 'wallpaperPathForScreen' 'ValoraPaths\.defaultWallpaperPath' 'Valo
   rg -q "$symbol" "$surface" || fail "ValoraLockSurface lost native dependency: $symbol"
 done
 
-for symbol in 'echoMode: TextInput.Password' 'passwordMaskDelay: 0' 'Qt.ImhSensitiveData' 'Qt.ImhNoPredictiveText' 'Qt.ImhHiddenText' 'text: root.privateMode ? "" : root.displayName'; do
+for view in "$surface" "$preview"; do
+  for shared in 'ValoraLockStage {' 'ValoraLockTint {}'; do
+    rg -Fq "$shared" "$view" || fail "Lock presentation is detached in $view"
+  done
+done
+rg -Fq 'displayName: privateMode ? ""' "$stage" || fail 'private lock resolves the account name'
+rg -Fq 'source: root.privateMode || !visible ? ""' "$stage" || fail 'private lock loads the profile photo'
+rg -Fq 'preview: true' "$preview" || fail 'lock preview enables live actions'
+if rg -q 'TextInput|Password|PamContext|ValoraLock(Surface|Context)|tryUnlock|currentText' "$stage" "$preview"; then
+  fail 'The shared lock preview may not accept credentials or start authentication'
+fi
+
+for symbol in 'text: root.Window.active ? root.context.currentText : ""' \
+  'enabled: !root.context.unlockInProgress && passwordInput.length > 0' \
+  'echoMode: TextInput.Password' 'passwordMaskDelay: 0' 'Qt.ImhSensitiveData' 'Qt.ImhNoPredictiveText' 'Qt.ImhHiddenText'; do
   rg -Fq "$symbol" "$surface" || fail "Lock input lost privacy property: $symbol"
 done
 rg -q 'ipc", "call", "lock", "activate"' "$session" \

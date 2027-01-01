@@ -21,20 +21,25 @@ Item {
     readonly property bool canSample: motion && mode === "desktop" && ValoraConfig.ready
         && opened && !!output && !ValoraState.screenLocked
         && !ValoraContext.recording && !ValoraState.authenticating
-    readonly property int travel: Math.max(1, Math.round(ValoraMotion.relaxed * 2.6))
+    // Let the page and the desktop travel together. Even a warm page used
+    // to wait through half a second of desktop motion and a second fade.
+    readonly property int travel: Math.max(1, Math.round(ValoraMotion.relaxed * 1.65))
     property var requestedOutput: null
     property bool waiting: false
     property bool started: false
     property bool revealed: false
-    property real distance: started && opened ? 1 : 0
-    property real reveal: opened && revealed ? 1 : 0
+    property real animatedDistance: started && opened ? 1 : 0
+    property real animatedReveal: opened && revealed ? 1 : 0
+    readonly property real distance: motion ? animatedDistance : (started && opened ? 1 : 0)
+    readonly property real reveal: motion ? animatedReveal : (opened && revealed ? 1 : 0)
+    readonly property bool cacheWallpaper: opened && visible && accelerated && distance === 1 && !requestedOutput
     // Incubate the page while the desktop moves. At full depth, finish any
     // remaining items on this turn. Slow renderers can otherwise starve an
     // asynchronous Loader indefinitely while the opening mark animates.
     // The parent starts loading just before the layer becomes visible.
     // Completing a Loader can reveal the page synchronously. Its loading
     // policy must depend only on travel, never on the result of that load.
-    readonly property bool deferLoading: motion && distance < 0.96
+    readonly property bool deferLoading: motion && distance < 0.88
     readonly property bool showingLoader: opened && started && reveal < 0.6
     readonly property string path: ValoraConfig.wallpaperPathForScreen(output?.name ?? "") || ValoraPaths.defaultWallpaperPath
     readonly property string picture: ValoraWallpapers.isVideo(path)
@@ -60,7 +65,7 @@ Item {
     }
 
     function tryReveal(): void {
-        if (root.opened && root.started && root.contentReady && (!root.motion || root.distance >= 0.52))
+        if (root.opened && root.started && root.contentReady && (!root.motion || root.distance >= 0.38))
             root.revealed = true
     }
 
@@ -95,18 +100,18 @@ Item {
         onTriggered: root.begin(false)
     }
 
-    Behavior on distance {
+    Behavior on animatedDistance {
         enabled: root.motion
         NumberAnimation {
             duration: root.opened ? root.travel : ValoraMotion.panelExitDuration
             easing.type: root.opened ? Easing.InOutCubic : ValoraMotion.easeExit
         }
     }
-    Behavior on reveal {
+    Behavior on animatedReveal {
         enabled: root.motion && ValoraMotion.panelMotionEnabled
         NumberAnimation {
-            duration: root.opened ? Math.round(ValoraMotion.panelEnterDuration * 2.65) : ValoraMotion.panelExitDuration
-            easing.type: root.opened ? Easing.InOutCubic : ValoraMotion.easeExit
+            duration: root.opened ? Math.round(ValoraMotion.panelEnterDuration * 1.85) : ValoraMotion.panelExitDuration
+            easing.type: root.opened ? Easing.InOutQuad : ValoraMotion.easeExit
         }
     }
 
@@ -168,6 +173,11 @@ Item {
             id: backdrop
             anchors.fill: parent
             visible: root.accelerated
+            // Once the desktop frame has been released, this is only the
+            // softened wallpaper. Reuse it while controls and cursors move.
+            layer.enabled: root.cacheWallpaper
+            layer.textureSize: texture.textureSize
+            layer.smooth: true
             readonly property variant source: texture
             readonly property vector2d paneSize: Qt.vector2d(Math.max(1, width), Math.max(1, height))
             readonly property real curve: ValoraTheme.radiusHero * 1.4
