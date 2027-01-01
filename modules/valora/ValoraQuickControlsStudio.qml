@@ -19,6 +19,10 @@ ColumnLayout {
     property int dropIndex: -1
     spacing: 10
 
+    function controlTarget(group: string, key: string): Item {
+        return key === "quickControlTiles" ? tiles.itemAt(root.selection) : null
+    }
+
     function focusTile(index: int): void {
         const bounded = Math.min(layout.length - 1, Math.max(0, index))
         selectedId = layout[bounded]

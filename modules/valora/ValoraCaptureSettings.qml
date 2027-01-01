@@ -63,6 +63,7 @@ Column {
             : (root.withSound && ValoraRecorder.soundAvailable ? qsTr("System audio · No microphone") : qsTr("Video only"))
                 + "  ·  MP4\n" + root.recordingPath
         actions: Row {
+            readonly property alias primaryAction: recordButton
             spacing: 8
 
             ValoraIconButton {
@@ -78,6 +79,7 @@ Column {
                 onClicked: root.withSound = !root.withSound
             }
             ValoraActionButton {
+                id: recordButton
                 objectName: "captureVideo"
                 icon: ValoraRecorder.busy ? "stop" : "videocam"
                 label: ValoraRecorder.busy ? qsTr("Stop recording") : qsTr("Select screen area")

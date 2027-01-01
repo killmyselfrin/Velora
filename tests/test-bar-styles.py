@@ -72,6 +72,7 @@ import qs.modules.valora.config
 ValoraBarStyles {
     width: 800
     property string selectedName: ValoraConfig.barStylePreset
+    function selectedCard(): string { return controlTarget("barStylePreset")?.objectName ?? "" }
     property bool lower: ValoraConfig.barBottom
     property int total: presets.length
     function undoAll(): bool {
@@ -163,6 +164,7 @@ ValoraBarStyles {
                 point = tile.mapToScene(QPointF(24, 42)).toPoint()
                 QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, point)
             assert page.property("selectedName") == name and tile.property("selected"), name
+            assert page.selectedCard() == tile.objectName()
             assert sum(t.property("selected") for t in tiles) == 1
             if name == "eclipse":
                 assert page.property("lower")

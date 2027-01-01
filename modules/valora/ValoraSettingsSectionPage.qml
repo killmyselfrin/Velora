@@ -54,10 +54,19 @@ Item {
     function reveal(item): void {
         root.revealTarget = item ?? null
         const editor = item?.row ?? item
-        if (typeof editor?.focusEditor === "function" && editor.enabled)
+        // A deep link must move keyboard activation with the outline. Qt's
+        // tab chain can leave a card if all its actions are unavailable.
+        if (!editor?.enabled || !editor.visible) {
+            settingsFlick.forceActiveFocus(Qt.OtherFocusReason)
+        } else if (typeof editor.focusEditor === "function") {
             editor.focusEditor()
-        else if (editor?.activeFocusOnTab && editor.enabled)
-            editor.forceActiveFocus(Qt.TabFocusReason)
+        } else {
+            const next = editor.activeFocusOnTab ? editor : editor.nextItemInFocusChain(true)
+            let ancestor = next
+            while (ancestor && ancestor !== editor) ancestor = ancestor.parent
+            const target = ancestor === editor ? next : editor
+            target.forceActiveFocus(Qt.TabFocusReason)
+        }
         sectionColumn.forceLayout()
         root.revealCurrent()
         highlightTimer.restart()

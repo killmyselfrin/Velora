@@ -71,6 +71,7 @@ ValoraBarLayoutEditor {
 import QtQuick
 import qs.modules.valora.config
 ValoraQuickControlsStudio {
+    function selectedTile(): string { return controlTarget("", "quickControlTiles")?.objectName ?? "" }
     width: 824; height: implicitHeight
     property string snapshot: JSON.stringify(layout)
     property bool dragging: sourceIndex >= 0
@@ -161,9 +162,11 @@ ValoraQuickControlsStudio {
     assert page, warnings
     original = snapshot()
     assert page.property("grouped") and len(original) == 6
+    assert page.selectedTile() == "tile-" + original[0]
     drag("tile-bluetooth", center(item("tile-gameMode")))
     assert snapshot()[3] == "bluetooth" and not page.property("grouped")
     assert item("tile-bluetooth").hasActiveFocus()
+    assert page.selectedTile() == "tile-bluetooth"
     key(Qt.Key_Left)
     assert snapshot()[2] == "bluetooth" and item("tile-bluetooth").hasActiveFocus()
     key(Qt.Key_Delete)

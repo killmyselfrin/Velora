@@ -17,6 +17,7 @@ Item {
         : ValoraConfig.barVertical ? "vertical" : "horizontal"
 
     function controlTarget(group: string, key: string): var {
+        if (group === "modules") return orientationTabs
         if (group === "winter") return winter.item?.controlTarget(key)
         if (group === "presets") return styles.item?.controlTarget(key)
         return appearance.item?.controlTarget(group, key)
@@ -30,6 +31,7 @@ Item {
         spacing: 10
 
         ValoraSettingsTabs {
+            id: orientationTabs
             visible: root.modulesOnly
             Layout.fillWidth: true
             Layout.maximumWidth: 420
