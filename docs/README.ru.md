@@ -111,7 +111,7 @@ Flake предоставляет пакет, модуль NixOS и модуль 
 
 [Обзор Éther · 12 секунд](https://raw.githubusercontent.com/killmyselfrin/Velora/main/docs/media/Valora-Ether.mp4) записан в тестовом сеансе Sway с демонстрационными данными погоды и текста песни. Обои [Evening Glow](../assets/wallpapers/catalog.json) создал Иэн Хекс, LGPLv3.
 
-В After Rain используются фрагменты **Staind — Raining Again**. Запись не входит в лицензию программного кода. [Предыдущий визуальный обзор (GIF)](../assets/showcase/valora/preview.gif) · [Авторство обоев](../assets/wallpapers/catalog.json). См. [сведения об условиях съёмки](../assets/screenshots/README.md).
+В After Rain используются фрагменты **Staind — Raining Again**. Запись не входит в лицензию программного кода. [Предыдущий визуальный обзор (GIF)](../assets/showcase/valora/preview.gif) · [Авторство обоев](../assets/wallpapers/catalog.json). [Отдельная серия PNG от ноября 2026 года и условия её съёмки](../assets/screenshots/README.md).
 
 </details>
 
