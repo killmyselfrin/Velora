@@ -27,11 +27,12 @@ for contract in \
   'function reveal\(item\): void' \
   'settingsList\.forceLayout\(\)' \
   'sectionColumn\.forceLayout\(\)' \
-  'item\.mapToItem\(settingsFlick\.contentItem, 0, 0\)\.y' \
+  'target\.mapToItem\(settingsFlick\.contentItem, 0, 0\)\.y' \
   'onContentHeightChanged: if \(root\.revealTarget\) root\.revealCurrent\(\)' \
   'settingsFlick\.cancelFlick\(\)' \
   'root\.reveal\(settingsRows\.itemAt\(index\)\)' \
   'settingsFlick\.contentHeight - settingsFlick\.height' \
+  'item.height > settingsFlick.height' \
   'width: ValoraTheme\.settingsWidth\(settingsFlick.width\)' \
   'ValoraSettingsControlRow[[:space:]]*\{'; do
   grep -Eq "$contract" "$section" || fail "Settings section lost form-layout contract: $contract"
@@ -50,7 +51,7 @@ for contract in \
   'sourceComponent: .*root.toggleRow .*switchEditor' \
   'root\.numberRow .*sliderEditor .*root.choiceRow .*choiceEditor .*textEditor' \
   'readonly property bool compactRow:' \
-  'maximumLineCount:[[:space:]]*2' \
+  'maximumLineCount:[[:space:]]*root.compactRow[[:space:]]*\?[[:space:]]*3[[:space:]]*:[[:space:]]*2' \
   'ValoraDivider[[:space:]]*\{' \
   'enabled:[[:space:]]*root\.toggleRow' \
   'root\.numberRow && event\.key === Qt\.Key_Left' \

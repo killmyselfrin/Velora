@@ -3,6 +3,10 @@
 ## Unreleased · Éther
 
 - Edit the real desktop in a reduced, aspect-preserving canvas beside a scrollable widget catalog. Preview actual widget faces, select or add them, and edit placement without scaling the controls. Narrow screens use a compact bottom catalog.
+- Follow the same quantized seam throughout the Context Island/Launcher transition. Partial reversals use the remaining travel; glass follows individual corner contours and fades refraction at joined edges. Sand and Satin have distinct stationary texture, with a rounded matte fallback.
+- Preview lock layout, privacy and dimming against each display's real wallpaper and aspect ratio, then apply or cancel as a single edit without starting authentication. The selected style is shared across displays.
+- Refine the Nocturne briar network with layered roses and adaptive spacing; focus highlights the corresponding branch. Vela makes a short contextual return gesture and rests when idle.
+- Polish all 24 Settings headers and the shared navigation, tab and form components. Long localized tabs scroll instead of clipping; keyboard deep links reveal even oversized cards.
 
 - Switch launcher modes with **Ctrl + 1** through **Ctrl + 5**. Keep the query and follow the selection in Context Island, settings, search and workspace indicators. Interrupt opening or closing panels without waiting for the animation.
 - Open the expanded Control Center on smaller displays. Navigate power actions with the keyboard, open the clipboard and seek through a track on release. Missing audio devices have a separate state from mute.
@@ -15,6 +19,10 @@
 **Изменения в разработке**
 
 - Рабочий стол уменьшается с сохранением пропорций, рядом открывается прокручиваемый каталог с живыми предпросмотрами виджетов. На узких экранах каталог располагается снизу; элементы управления не масштабируются.
+- Поиск следует за краем центрального островка на каждом кадре; при развороте анимации учитывается оставшийся путь. Стекло повторяет отдельные скругления, соединённые края не преломляют фон как отдельные поверхности. Sand и Satin различаются текстурой, упрощённый режим использует матовую форму.
+- Редактор блокировки показывает обои и пропорции выбранного монитора. Компоновку, приватность и затемнение можно проверить, применить или отменить без запуска аутентификации. Применённый стиль общий для всех экранов.
+- Улучшены многослойные розы, ветви и размещение цветов на карте Nocturne; активное устройство подсвечивает ветвь. Vela коротко реагирует на завершение события и возвращается в покой.
+- Доработаны заголовки всех 24 разделов, навигация, общие вкладки и поля настроек. Длинные локализованные вкладки прокручиваются, переход из поиска сохраняет доступность нужного поля.
 
 - **Ctrl + 1** … **Ctrl + 5** меняют режим поиска с сохранением запроса. Активный режим виден в Context Island. Панели можно закрыть или открыть повторно во время перехода.
 - Развёрнутый Центр управления помещается на небольшом экране. Доступны буфер обмена, выбор действий питания с клавиатуры и перемотка при отпускании ползунка. Отсутствие аудиоустройства отображается отдельно от выключенного звука.
