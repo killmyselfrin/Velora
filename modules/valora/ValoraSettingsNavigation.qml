@@ -21,7 +21,7 @@ Item {
     signal pageRequested(int index)
 
     implicitWidth: compact ? 58 : 244
-    readonly property int rowHeight: compact ? 38 : 36
+    readonly property int rowHeight: compact ? 42 : 40
 
     property var collapsed: ({})
 
@@ -105,6 +105,8 @@ Item {
             Keys.onDownPressed: root.focusNext(root.homeIndex, 1)
             ToolTip.visible: root.compact && (homeMouse.containsMouse || activeFocus)
             ToolTip.text: Accessible.name
+            border.width: activeFocus ? 2 : 0
+            border.color: ValoraTheme.accent
 
             RowLayout {
                 anchors.fill: parent
@@ -135,12 +137,14 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
+                onPressed: homeButton.forceActiveFocus(Qt.MouseFocusReason)
                 onClicked: root.pageRequested(root.homeIndex)
             }
         }
 
         Flickable {
             id: navigation
+            objectName: "settingsNavViewport"
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentWidth: width
@@ -224,12 +228,6 @@ Item {
 
                             function focusControl(): void { navItem.forceActiveFocus(Qt.TabFocusReason) }
 
-                            function edgeOpacity(row: Item): real {
-                                const top = navDelegate.y + row.y - navigation.contentY
-                                const fraction = Math.min(row.height + top, navigation.height - top) / row.height
-                                return Math.min(1, Math.max(0, (fraction - 0.42) * 2))
-                            }
-
                             width: navColumn.width
                             readonly property bool pinned: index === root.homeIndex || index === root.profileIndex
                             readonly property bool folded: pinned || (!root.compact && Boolean(root.collapsed[modelData.group]))
@@ -240,7 +238,6 @@ Item {
                             Item {
                                 id: section
                                 visible: navDelegate.heading
-                                opacity: navDelegate.edgeOpacity(section)
                                 width: parent.width
                                 height: 34
                                 activeFocusOnTab: visible
@@ -248,6 +245,9 @@ Item {
                                 onActiveFocusChanged: if (activeFocus) root.revealPage(navDelegate.index)
                                 Accessible.name: navDelegate.modelData.group
                                 Accessible.onPressAction: toggle()
+                                ToolTip.visible: groupLabel.truncated && (groupMouse.containsMouse || activeFocus)
+                                ToolTip.delay: 650
+                                ToolTip.text: Accessible.name
                                 function toggle(): void {
                                     root.setCollapsed(navDelegate.modelData.group, !navDelegate.folded)
                                 }
@@ -257,9 +257,14 @@ Item {
                                 Keys.onRightPressed: root.setCollapsed(navDelegate.modelData.group, false)
                                 Keys.onLeftPressed: root.setCollapsed(navDelegate.modelData.group, true)
                                 Text {
+                                    id: groupLabel
                                     font.family: ValoraTheme.interfaceFont
                                     anchors.left: parent.left
                                     anchors.leftMargin: ValoraTheme.spacing + 2
+                                    anchors.right: groupArrow.left
+                                    anchors.rightMargin: ValoraTheme.spacingSmall
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
                                     font.letterSpacing: 0.65
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: navDelegate.modelData.group
@@ -268,6 +273,7 @@ Item {
                                     font.weight: Font.DemiBold
                                 }
                                 ValoraIcon {
+                                    id: groupArrow
                                     anchors.right: parent.right
                                     anchors.rightMargin: ValoraTheme.spacing
                                     anchors.verticalCenter: parent.verticalCenter
@@ -291,8 +297,8 @@ Item {
 
                             ValoraSurface {
                                 id: navItem
+                                objectName: "settingsNavPage-" + navDelegate.index
                                 visible: !navDelegate.folded
-                                opacity: navDelegate.edgeOpacity(navItem)
                                 anchors {
                                     left: parent.left
                                     right: parent.right
@@ -428,6 +434,8 @@ Item {
             Keys.onUpPressed: root.focusNext(root.pages.length, -1)
             ToolTip.visible: root.compact && (profileMouse.containsMouse || activeFocus)
             ToolTip.text: Accessible.name
+            border.width: activeFocus ? 2 : 0
+            border.color: ValoraTheme.accent
             surfaceRadius: ValoraTheme.radiusLarge
             transparentIdle: true
             showSheen: false
@@ -510,6 +518,7 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
+                onPressed: profileButton.forceActiveFocus(Qt.MouseFocusReason)
                 onClicked: root.pageRequested(root.profileIndex)
             }
         }

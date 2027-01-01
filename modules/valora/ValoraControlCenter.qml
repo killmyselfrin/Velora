@@ -209,6 +209,10 @@ Scope {
                         ? root.screenHeight - panelWindow.height - root.placement.bottomMargin
                         : root.placement.topMargin) + 1)
                     paneRadius: Math.max(1, panelSurface.surfaceRadius - 1)
+                    paneCorners: Qt.vector4d(Math.max(0, panelSurface.topLeftRadius - 1),
+                        Math.max(0, panelSurface.topRightRadius - 1), Math.max(0, panelSurface.bottomRightRadius - 1),
+                        Math.max(0, panelSurface.bottomLeftRadius - 1))
+                    paneJoins: panelSurface.joinedEdges
                     opacity: ready && !fallback ? 1 : 0
                     Behavior on opacity {
                         enabled: ValoraMotion.panelMotionEnabled

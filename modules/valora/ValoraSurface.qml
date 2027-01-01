@@ -20,10 +20,17 @@ Rectangle {
     property real joinBottom: 0
     property real joinLeft: 0
     property real joinRight: 0
-    topLeftRadius: radius * (1 - Math.max(joinTop, joinLeft))
-    topRightRadius: radius * (1 - Math.max(joinTop, joinRight))
-    bottomLeftRadius: radius * (1 - Math.max(joinBottom, joinLeft))
-    bottomRightRadius: radius * (1 - Math.max(joinBottom, joinRight))
+    readonly property real topJoin: Math.max(0, Math.min(1, joinTop))
+    readonly property real rightJoin: Math.max(0, Math.min(1, joinRight))
+    readonly property real bottomJoin: Math.max(0, Math.min(1, joinBottom))
+    readonly property real leftJoin: Math.max(0, Math.min(1, joinLeft))
+    readonly property real contourRadius: Math.max(0, Math.min(radius, width / 2, height / 2))
+    readonly property vector4d cornerRadii: Qt.vector4d(topLeftRadius, topRightRadius, bottomRightRadius, bottomLeftRadius)
+    readonly property vector4d joinedEdges: Qt.vector4d(topJoin, rightJoin, bottomJoin, leftJoin)
+    topLeftRadius: contourRadius * (1 - Math.max(topJoin, leftJoin))
+    topRightRadius: contourRadius * (1 - Math.max(topJoin, rightJoin))
+    bottomLeftRadius: contourRadius * (1 - Math.max(bottomJoin, leftJoin))
+    bottomRightRadius: contourRadius * (1 - Math.max(bottomJoin, rightJoin))
     property bool transformMotion: true
     property real hoverScale: 1
     property real pressedScale: 1
@@ -167,7 +174,7 @@ Rectangle {
         }
         height: 1
         color: root.active ? root.activeBorderColor : ValoraTheme.highlight
-        opacity: root.pressed ? 0.03 : root.active ? 0.24 : root.hovered ? 0.18 : root.raised ? 0.12 : 0.07
+        opacity: (1 - root.topJoin) * (root.pressed ? 0.03 : root.active ? 0.24 : root.hovered ? 0.18 : root.raised ? 0.12 : 0.07)
 
         Behavior on opacity {
             enabled: root.transformMotionAllowed

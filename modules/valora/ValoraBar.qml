@@ -412,7 +412,7 @@ Scope {
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.verticalCenterOffset: launcherExtension / 2
                     readonly property real launcherExtension: barWindow.launcherDockActive
-                        ? barWindow.dockGeometry.launcherStretch * ValoraState.launcherReveal : 0
+                        ? Placement.launcherExtension(barWindow.dockGeometry, ValoraState.launcherReveal) : 0
                     readonly property real attachment: launcherExtension / barWindow.dockGeometry.launcherStretch
                     joinBottom: attachment
                     readonly property bool ownsBackdrop: barWindow.zoneBackgroundVisible || launcherExtension > 0
@@ -424,6 +424,9 @@ Scope {
                     clip: true
                     surfaceRadius: barWindow.effectiveRadius
                     materialOpacity: ValoraConfig.barOpacity + (1 - ValoraConfig.barOpacity) * attachment
+                    // The connector and the launcher use the same material
+                    // rather than joining a raised pod to a darker panel.
+                    idleColor: attachment > 0 ? ValoraTheme.surface : raised ? ValoraTheme.surfaceRaised : transparentIdle ? "transparent" : ValoraTheme.surface
                     raised: !barWindow.chromaticFlowEnabled
                         && !barWindow.haloPreset && ValoraConfig.barShadow
                     transparentIdle: (barWindow.chromaticFlowEnabled && attachment === 0)

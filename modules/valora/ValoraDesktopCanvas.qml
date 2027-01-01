@@ -37,7 +37,7 @@ Variants {
         // A disappearing ShellScreen becomes null before the destruction
         // signal. Retain the identity that owns any unfinished gesture.
         property string editOutput: ""
-        readonly property bool editInputEnabled: desktopWidgets.acceptsInput && !fullscreenActive
+        readonly property bool editInputEnabled: desktopWidgets.acceptsInput && desktopWidgets.desktopEditActive && !fullscreenActive
             && ValoraState.desktopWidgetEditMode
             && ValoraState.desktopWidgetEditScreenName === String(modelData?.name)
 
@@ -60,6 +60,10 @@ Variants {
                         return
                     desktopWidgets.forceActiveFocus()
                 })
+            } else if (editOutput && ValoraState.desktopWidgetEditMode
+                    && ValoraState.desktopWidgetEditScreenName === editOutput) {
+                ValoraState.desktopWidgetEditMode = false
+                editOutput = ""
             }
         }
 

@@ -129,7 +129,7 @@ Item {
                 for (let i = 0; i < nodes.count; ++i) {
                     const edge = nodes.itemAt(i)
                     if (edge && edge.visible)
-                        RoseVine.drawBranch(ctx, edge, i, connected, pigments)
+                        RoseVine.drawBranch(ctx, edge, i, connected, pigments, edge.routeLit)
                 }
             }
         }
@@ -162,6 +162,11 @@ Item {
                 readonly property string glyph: !entry ? modelData.icon
                     : root.wifi ? (entry.secure ? "wifi_lock" : "wifi") : "bluetooth"
                 readonly property bool selectable: !!entry && root.motionActive && root.radioPowerAvailable
+                // The illuminated branch leads the eye from the radio to
+                // the focused candidate. It follows actual pointer/keyboard
+                // focus, not a fabricated networking metric or scanning loop.
+                readonly property bool routeLit: selectable && (pick.containsMouse || activeFocus)
+                onRouteLitChanged: vines.redraw()
                 function choose(): void {
                     if (selectable)
                         root.entryRequested(entry)
@@ -196,7 +201,7 @@ Item {
                 readonly property real controlY1: startY + dy * 0.30 + offsetY
                 readonly property real controlX2: endX - dx * 0.24 + offsetX * 0.86
                 readonly property real controlY2: endY - dy * 0.24 + offsetY * 0.86
-                readonly property var flowerAnchor: RoseVine.flowerAnchor(node, index)
+                readonly property var flowerAnchor: RoseVine.flowerAnchor(node, index, field.width, field.height, core.width / 2)
 
                 Canvas {
                     id: blossom
@@ -215,6 +220,7 @@ Item {
 
                     readonly property int frame: Math.floor(root.bloomProgress * 24)
                     readonly property bool connected: root.connected
+                    readonly property bool routeLit: node.routeLit
                     readonly property var pigments: vines.pigments
                     readonly property real stemAngle: node.flowerAnchor.angle
                     readonly property real stemLength: node.length
@@ -227,6 +233,7 @@ Item {
                     onVisibleChanged: redraw()
                     onFrameChanged: redraw()
                     onConnectedChanged: redraw()
+                    onRouteLitChanged: redraw()
                     onPigmentsChanged: redraw()
                     onStemAngleChanged: redraw()
                     onStemLengthChanged: redraw()
@@ -234,7 +241,7 @@ Item {
                         const ctx = getContext("2d")
                         ctx.clearRect(0, 0, width, height)
                         RoseVine.drawFlower(ctx, width / 2, height / 2, stemAngle, stemLength,
-                                            node.index, frame / 24, connected, pigments)
+                                            node.index, frame / 24, connected, pigments, routeLit)
                     }
                 }
                 Rectangle {

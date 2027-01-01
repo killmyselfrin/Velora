@@ -49,6 +49,11 @@ Window {
                             const bottom = bar.outerGap + (bar.baseHeight + bar.podHeight) / 2
                             win.check(bar.launcherTop === Math.floor(bottom) + bar.launcherStretch,
                                 "launcher must share the logical edge of the extended island")
+                            for (const progress of [0, .13, .33, .57, .81, 1]) {
+                                const extension = Placement.launcherExtension(bar, progress)
+                                win.check(Placement.launcherAttachmentTop(bar, progress) === Math.floor(bottom) + extension,
+                                    "launcher and island diverged during travel")
+                            }
                         }
                     }
                 }
@@ -95,6 +100,13 @@ Window {
                 win.check(tiny.height > 0 && tiny.height < 96 && tiny.width > 0 && tiny.bottomMargin === 12,
                           "extreme small screen must remain bounded")
                 win.check(frame.color.a < 1 && !frame.opaqueFallback, "normal translucent material")
+                frame.joinTop = 1
+                frame.joinRight = .5
+                win.check(frame.cornerRadii.x === 0 && frame.cornerRadii.y === 0
+                    && frame.cornerRadii.z === frame.contourRadius * .5
+                    && frame.cornerRadii.w === frame.contourRadius, "per-edge contour contract")
+                frame.joinTop = 0
+                frame.joinRight = 0
                 ValoraPerformance.gameModeActive = true
             } else if (step === 2) {
                 win.check(frame.opaqueFallback && frame.color.a === 1,
@@ -111,13 +123,18 @@ Window {
                 const halfway = frame.reveal
                 frame.entered = false
                 win.check(Math.abs(halfway - frame.reveal) < 0.001, "interrupted entry jumped")
+                win.check(frame.transitionDuration < ValoraMotion.panelExitDuration, "partial close uses full traversal duration")
                 frame.entered = true
                 win.check(Math.abs(halfway - frame.reveal) < 0.001, "reopen restarted at zero")
+                win.check(frame.transitionDuration < Math.round(ValoraMotion.panelEnterDuration * 1.28), "partial reopen uses full traversal duration")
             } else if (step >= 11) {
                 win.check(frame.opacity === 1 && frame.scale === 1, "reopened frame must settle")
                 ValoraMotion.panelMotionEnabled = false
                 frame.entered = false
                 win.check(frame.opacity === 0 && frame.scale === 1, "reduced motion after a full animation")
+                frame.lockSurfaceGeometry = true
+                frame.progress = .5
+                win.check(frame.scale === 1 && frame.retreat === 0, "joined panel moved outside layer")
                 probe.stop()
                 console.log("system panel checks passed")
                 Qt.quit()

@@ -176,6 +176,7 @@ ValoraDesktopMenu 1.0 ValoraDesktopMenu.qml
 ValoraSessionScreen 1.0 ValoraSessionScreen.qml
 ValoraLockContext 1.0 ValoraLockContext.qml
 ValoraLockStage 1.0 ValoraLockStage.qml
+ValoraLockStudio 1.0 ValoraLockStudio.qml
 ValoraLockTint 1.0 ValoraLockTint.qml
 ValoraLockSurface 1.0 ValoraLockSurface.qml
 ValoraLock 1.0 ValoraLock.qml

@@ -11,14 +11,28 @@ ValoraSurface {
 
     property bool entered: true
     property point entryOffset: Qt.point(0, -8)
+    property bool lockSurfaceGeometry: false
     property real progress: entered ? 1 : 0
     readonly property real reveal: ValoraMotion.panelMotionEnabled ? progress : (entered ? 1 : 0)
-    readonly property real retreat: ValoraMotion.panelTransformEnabled ? (1 - reveal) * ValoraMotion.strength : 0
+    readonly property real retreat: ValoraMotion.panelTransformEnabled && !lockSurfaceGeometry ? (1 - reveal) * ValoraMotion.strength : 0
+    // Reversing a partly open panel should not take a full traversal again.
+    // Calculate once when the target changes, never bind duration to each
+    // animation frame. Keep the existing maximum hold/teardown contract.
+    function travelDuration(from: real, to: real, nominal: int): int {
+        const distance = Math.min(1, Math.abs(to - from))
+        return distance < 0.001 ? 0 : Math.round(nominal * (0.25 + 0.75 * Math.sqrt(distance)))
+    }
+    readonly property int transitionDuration: motion.duration
     Behavior on progress {
+        id: transition
         enabled: ValoraMotion.panelMotionEnabled
+        onTargetValueChanged: {
+            motion.duration = root.travelDuration(root.progress, targetValue, targetValue > root.progress
+                ? Math.round(ValoraMotion.panelEnterDuration * 1.28) : ValoraMotion.panelExitDuration)
+        }
         NumberAnimation {
-            duration: root.entered ? Math.round(ValoraMotion.panelEnterDuration * 1.28)
-                : ValoraMotion.panelExitDuration
+            id: motion
+            duration: Math.round(ValoraMotion.panelEnterDuration * 1.28)
             easing.type: root.entered ? ValoraMotion.easeEnter : ValoraMotion.easeExit
         }
     }

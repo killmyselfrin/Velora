@@ -272,6 +272,14 @@ Window {
                 const editor = desktop.editor
                 win.check(editor && editor.selectedItem && editor.monitorName === "DP-1", "no live widget editor")
                 const tile = editor.selectedItem
+                const geometry = desktop.editorGeometry
+                win.check(!geometry.stacked && geometry.scale < 0.9
+                    && editor.catalogPanel.x > geometry.x + desktop.width * geometry.scale
+                    && editor.catalogPanel.width >= 232
+                    && editor.catalogView.count === ValoraDesktopWidgetRegistry.widgetIds.length,
+                    "catalog is not a separate unscaled sidebar")
+                win.check(Math.abs(hit.x - (tile.x * editor.canvas.scale + editor.canvas.x)) < 0.01,
+                    "scaled widget hit region did not follow canvas")
                 editor.gridVisible = true
                 tile.beginInteraction(tile.x, tile.y)
                 tile.finishInteraction()
@@ -310,6 +318,42 @@ Window {
                 ValoraState.desktopWidgetEditMode = false
                 tile.finishInteraction()
                 win.check(!desktop.editor && !tile.editingInteraction && tile.placement.x === 0.3, "cancel committed")
+                win.width = 600
+                win.height = 540
+                ValoraState.desktopWidgetEditWidgetId = ""
+                ValoraState.desktopWidgetEditMode = true
+                break
+            case 15: {
+                const editor = desktop.editor
+                const g = desktop.editorGeometry
+                win.check(g.stacked && editor.catalogPanel.y >= g.y + desktop.height * g.scale
+                    && editor.catalogPanel.x + editor.catalogPanel.width <= desktop.width
+                    && editor.catalogPanel.y + editor.catalogPanel.height <= desktop.height
+                    && editor.catalogView.height > 25,
+                    "compact catalog overlaps desktop or is clipped")
+                const card = editor.catalogView.itemAtIndex(0)
+                win.check(card && !config.desktopWidgetClock, "preview enabled a disabled widget")
+                card.selectWidget()
+                win.check(config.desktopWidgetClock && editor.currentId === "clock", "catalog did not add widget")
+                editor.step(false)
+                win.check(!config.desktopWidgetClock, "catalog addition not undoable")
+                const before = JSON.stringify(config.desktopWidgetFreeLayouts)
+                editor.dropWidget(ValoraDesktopWidgetRegistry.definition("clock"), Qt.point(g.panelX + 5, g.panelY + 5))
+                win.check(!config.desktopWidgetClock && JSON.stringify(config.desktopWidgetFreeLayouts) === before,
+                    "drop outside canvas changed layout")
+                editor.dropWidget(ValoraDesktopWidgetRegistry.definition("clock"),
+                    Qt.point(g.x + desktop.width * g.scale / 2, g.y + desktop.height * g.scale / 2))
+                win.check(config.desktopWidgetClock && editor.past.length === 1,
+                    "catalog drag did not activate and place atomically")
+                editor.step(false)
+                win.check(!config.desktopWidgetClock && JSON.stringify(config.desktopWidgetFreeLayouts) === before,
+                    "catalog drop undo did not restore both layout and availability")
+                editor.doneRequested()
+                break
+            }
+            case 16:
+                win.check(!desktop.editor && desktop.freeHitRect("context").width > 0
+                    && !ValoraState.desktopWidgetEditMode, "catalog survived exit")
                 console.log("desktop layout and input checks passed")
                 Qt.quit()
             }
@@ -354,7 +398,7 @@ Item {
         property string mediaOverlayOutput: ""
     """)
     motion = folder / "ValoraMotion.qml"
-    motion.write_text(motion.read_text().rstrip()[:-1] + "property int standard: 0; property bool enabled: false; function editorScale(editing) { return editing ? 0.955 : 1 }\n}")
+    motion.write_text(motion.read_text().rstrip()[:-1] + "property int standard: 0; property bool enabled: false;\n}")
     theme = folder / "ValoraTheme.qml"
     theme.write_text(theme.read_text().rstrip()[:-1] + "property int radiusHero: 20\n}")
     config = folder / "qs/modules/valora/config/ValoraConfig.qml"
@@ -378,6 +422,11 @@ Item {
         property real desktopWidgetsOpacity: 1
         property bool desktopWidgetContext: true
         property bool desktopWidgetVela: false
+        property bool desktopWidgetClock: false
+        property bool desktopWidgetCalendar: false
+        property bool desktopWidgetWeather: false
+        property bool desktopWidgetTimer: false
+        property bool desktopWidgetSystem: false
         property bool barVertical: false
         property bool barBottom: false
         property bool barRight: false
@@ -402,6 +451,13 @@ ValoraWidgetSurface {
     readonly property bool emptyFace: !ValoraConfig.playing
     implicitHeight: emptyFace ? 74 : compact ? 176 : 360
 }
+""")
+    # The catalog loads genuine host components even when disabled. Synthetic
+    # read-only faces stand in for system services unavailable in this test.
+    for face in ("Clock", "System", "Calendar", "Weather", "Timer"):
+        (folder / f"ValoraDesktop{face}Widget.qml").write_text("""
+import QtQuick
+Item { property bool compact: false; implicitHeight: 120 }
 """)
     (folder / "Check.qml").write_text(CHECK)
     env = dict(os.environ, QML_IMPORT_PATH=directory, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")

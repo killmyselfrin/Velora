@@ -70,6 +70,28 @@ Window {
                 break
             case 7:
                 win.check(!vela.animating && !vela.fold && !vela.trailingFold, "perched wings did not settle")
+                vela.airborne = false
+                vela.wake("return")
+                win.check(vela.greetingActive && vela.animating, "return cue did not acknowledge a completed event")
+                probe.interval = 110
+                break
+            case 8:
+                win.check(vela.greetingActive && vela.fold > 0, "return cue did not move wings")
+                vela.visible = false
+                win.check(!vela.greetingActive && !vela.animating && !vela.fold, "hidden cue retained animation")
+                vela.wake("return")
+                win.check(!vela.greetingActive, "hidden instance accepted a cue")
+                vela.visible = true
+                ValoraMotion.transformMotionEnabled = false
+                vela.wake("return")
+                win.check(!vela.greetingActive, "reduced motion accepted a return cue")
+                ValoraMotion.transformMotionEnabled = true
+                vela.wake("return")
+                probe.interval = 1300
+                break
+            case 9:
+                win.check(!vela.greetingActive && !vela.animating && !vela.fold && !vela.trailingFold,
+                          "return cue did not return to idle")
                 probe.stop()
                 console.log("Vela motion checks passed")
                 Qt.quit()

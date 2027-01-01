@@ -217,6 +217,10 @@ Scope {
                         offset: Qt.point(workspace.x + mainPanel.x + 1, workspace.y + 1)
                         viewport: Qt.size(panelWindow.width, panelWindow.height)
                         paneRadius: Math.max(1, mainPanel.surfaceRadius - 1)
+                        paneCorners: Qt.vector4d(Math.max(0, mainPanel.topLeftRadius - 1),
+                            Math.max(0, mainPanel.topRightRadius - 1), Math.max(0, mainPanel.bottomRightRadius - 1),
+                            Math.max(0, mainPanel.bottomLeftRadius - 1))
+                        paneJoins: mainPanel.joinedEdges
                     }
                 }
                 Rectangle {

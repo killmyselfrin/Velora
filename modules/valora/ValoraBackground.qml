@@ -8,6 +8,7 @@ import Quickshell.Wayland
 
 import qs.modules.valora.config
 import qs.modules.valora.services
+import "ValoraPanelPlacement.js" as Placement
 
 Variants {
     id: root
@@ -130,10 +131,26 @@ Variants {
 
         Item {
             id: content
-            anchors.fill: parent
-            scale: ValoraMotion.editorScale(ValoraState.desktopWidgetEditMode
+            width: parent.width
+            height: parent.height
+            transformOrigin: Item.TopLeft
+            readonly property bool editing: ValoraConfig.desktopWidgetsLayout === "free" && ValoraState.desktopWidgetEditMode
                 && ValoraState.desktopWidgetEditScreenName === backgroundWindow.modelData?.name
-                && !ValoraState.screenLocked)
+                && !ValoraState.screenLocked
+            readonly property var geometry: Placement.desktopEditor(width, height,
+                ValoraConfig.barVertical, ValoraConfig.barRight, ValoraConfig.barBottom,
+                ValoraConfig.barHeight, ValoraConfig.dockEnabled, ValoraConfig.dockHeight)
+            scale: editing ? geometry.scale : 1
+            x: editing ? geometry.x : 0
+            y: editing ? geometry.y : 0
+            Behavior on x {
+                enabled: ValoraMotion.panelTransformEnabled
+                NumberAnimation { duration: ValoraMotion.panelEnterDuration; easing.type: ValoraMotion.easeEnter }
+            }
+            Behavior on y {
+                enabled: ValoraMotion.panelTransformEnabled
+                NumberAnimation { duration: ValoraMotion.panelEnterDuration; easing.type: ValoraMotion.easeEnter }
+            }
             Behavior on scale {
                 enabled: ValoraMotion.panelTransformEnabled
                 NumberAnimation { duration: ValoraMotion.panelEnterDuration; easing.type: ValoraMotion.easeEnter }

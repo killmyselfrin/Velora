@@ -324,6 +324,21 @@ ValoraSettingsSectionPage {
     QTest.keyClick(view, Qt.Key_Return)
     assert not page.property("saving")
     assert page.property("starts") == page.property("checks") == 2
+    # A short viewport may not fit the full action card. Its actual focused
+    # button still has to land on screen; an input on the old form must not
+    # be reached by mistake.
+    page.setWidth(375)
+    page.setHeight(85)
+    page.openSection("screenshot", "captureTools")
+    QTest.qWait(120)
+    target = page.property("revealTarget")
+    focus = view.activeFocusItem()
+    assert target and focus and target.height() > page.height(), (target, focus, warnings)
+    position = focus.mapToItem(page, 0, 0)
+    assert position.y() >= -1 and position.y() + focus.height() <= page.height() + 1, (position, focus.height())
+    QTest.keyClick(view, Qt.Key_Return)
+    assert page.property("checks") == 3 and not page.property("saving")
+
     assert not warnings, warnings
     view.close()
 

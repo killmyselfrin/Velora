@@ -11,6 +11,10 @@ Item {
 
     required property string outputName
     required property real paneRadius
+    // TL, TR, BR, BL and top, right, bottom, left. The base radius remains
+    // useful for isolated cards and backwards-compatible consumers.
+    property vector4d paneCorners: Qt.vector4d(paneRadius, paneRadius, paneRadius, paneRadius)
+    property vector4d paneJoins: Qt.vector4d(0, 0, 0, 0)
     required property point offset
     required property size viewport
     // Transient panels share one low-resolution sample. They never start
@@ -24,7 +28,7 @@ Item {
     readonly property string path: ValoraConfig.wallpaperPathForScreen(outputName) || ValoraPaths.defaultWallpaperPath
     readonly property bool video: ValoraWallpapers.isVideo(path)
     readonly property string picture: video ? ValoraWallpapers.generatedVideoPosterUrl(path) : ValoraPaths.fileUrl(path)
-    readonly property bool ready: picture.length ? image.status === Image.Ready : still.item?.ready ?? false
+    readonly property bool ready: fallback || (picture.length ? image.status === Image.Ready : still.item?.ready ?? false)
     readonly property real strength: Number(style.glassBlur ?? 0.56)
     readonly property real tint: Number(style.glassTint ?? 0.44)
     readonly property real depth: liquid ? Number(style.glassDepth ?? 0.64) : 0
@@ -35,27 +39,46 @@ Item {
     readonly property bool sand: liquid && style.glassFinish === "grain"
     readonly property bool filtered: accelerated && strength > 0 && !fallback
     readonly property bool fallback: !accelerated || lens.status === ShaderEffect.Error
-    clip: fallback
+    // Software and failed shader paths must never paint a rectangular
+    // wallpaper over rounded/shaped corners. Use a cheap, palette-tinted
+    // matte surface with the exact same corner contract instead.
+    Rectangle {
+        anchors.fill: parent
+        visible: root.fallback
+        topLeftRadius: root.paneCorners.x
+        topRightRadius: root.paneCorners.y
+        bottomRightRadius: root.paneCorners.z
+        bottomLeftRadius: root.paneCorners.w
+        color: ValoraTheme.backgroundElevated
+        gradient: Gradient {
+            GradientStop {
+                position: 0
+                color: Qt.tint(ValoraTheme.backgroundElevated,
+                    Qt.alpha(ValoraTheme.accent, root.satin ? 0.07 : root.sand ? 0.04 : 0.10))
+            }
+            GradientStop { position: 0.65; color: ValoraTheme.backgroundElevated }
+            GradientStop {
+                position: 1
+                color: Qt.tint(ValoraTheme.backgroundElevated,
+                    Qt.alpha(ValoraTheme.surfaceDeep, root.satin ? 0.14 : 0.22))
+            }
+        }
+    }
 
     // A single, bounded texture of the current desktop, never a screen capture.
     // Moving the window changes sample coordinates, not the blur input.
     Item {
         id: wallpaper
-        visible: root.fallback
-        x: root.fallback ? -root.offset.x : 0
-        y: root.fallback ? -root.offset.y : 0
-        opacity: root.fallback ? 1 - root.tint : 1
-        width: root.fallback ? root.viewport.width : Math.min(root.sampleLimit, root.viewport.width)
+        visible: false
+        width: Math.min(root.sampleLimit, root.viewport.width)
         height: Math.max(1, Math.round(width * root.viewport.height / Math.max(1, root.viewport.width)))
         layer.enabled: !root.fallback
         layer.smooth: true
         Image {
             id: image
             anchors.fill: parent
-            source: root.visible ? root.picture : ""
-            // Software rendering softens the wallpaper by upscaling a thumbnail.
-            sourceSize.width: root.fallback ? Math.round(1280 / (1 + root.strength * 64))
-                : Math.max(1, Math.min(root.transientPanel ? root.sampleLimit : 1280, Math.ceil(root.viewport.width)))
+            source: root.visible && !root.fallback ? root.picture : ""
+            sourceSize.width: Math.max(1, Math.min(root.transientPanel ? root.sampleLimit : 1280, Math.ceil(root.viewport.width)))
             smooth: true
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
@@ -63,7 +86,7 @@ Item {
         Loader {
             id: still
             anchors.fill: parent
-            active: root.visible && root.video && !root.picture && !root.transientPanel
+            active: root.visible && !root.fallback && root.video && !root.picture && !root.transientPanel
             sourceComponent: VideoOutput {
                 id: frame
                 property bool ready: false
@@ -112,7 +135,8 @@ Item {
         readonly property vector2d origin: Qt.vector2d(root.offset.x, root.offset.y)
         readonly property vector2d light: pointer.hovered
             ? Qt.vector2d(pointer.point.position.x, pointer.point.position.y) : Qt.vector2d(width * 0.15, -height * 0.3)
-        readonly property real curve: root.paneRadius
+        readonly property vector4d corners: root.paneCorners
+        readonly property vector4d joins: root.paneJoins
         readonly property real depth: root.depth * (root.satin ? 0.45 : root.sand ? 0.3 : 1)
         readonly property real gloss: root.gloss * (root.sand ? 0.48 : root.satin ? 0.6 : 1)
         readonly property real grain: (root.sand ? 1 : root.satin ? 0.32 : 0) * Number(root.style.glassGrain ?? 0.28)

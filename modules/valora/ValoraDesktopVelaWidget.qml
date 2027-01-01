@@ -22,6 +22,24 @@ Item {
     property real trailingFold: 0
     readonly property bool moving: visible && ValoraMotion.transformMotionEnabled
     readonly property bool animating: strokes.running
+    readonly property bool greetingActive: greeting.running
+
+    // A caller can acknowledge a discrete UI event without keeping the
+    // mascot awake. Ignore hidden/reduced-motion instances and active flight.
+    function wake(reason: string): void {
+        if (!root.moving || !root.enabled || root.airborne)
+            return
+        greeting.reason = reason === "return" ? "return" : "hover"
+        greeting.restart()
+    }
+
+    onMovingChanged: {
+        if (!moving) {
+            greeting.stop()
+            settle.stop()
+            fold = trailingFold = 0
+        }
+    }
     readonly property color tip: ValoraTheme.accent
     readonly property color base: ValoraTheme.accentBlue
     readonly property color highlight: Qt.tint(tip, Qt.rgba(ValoraTheme.text.r, ValoraTheme.text.g, ValoraTheme.text.b, 0.62))
@@ -32,11 +50,12 @@ Item {
     HoverHandler {
         id: pointer
         enabled: root.moving && !root.airborne && root.enabled
-        onHoveredChanged: if (hovered) greeting.restart()
+        onHoveredChanged: if (hovered) root.wake("hover")
     }
     Timer {
         id: greeting
-        interval: 1150
+        property string reason: "hover"
+        interval: reason === "return" ? 850 : 1150
     }
 
     FrameAnimation {
@@ -44,10 +63,11 @@ Item {
         running: root.moving && (root.flutter || greeting.running)
         onTriggered: {
             const dt = Math.min(frameTime, 0.05)
-            const hz = !root.airborne ? 1.75 : root.resting ? 0.55 : 3.8 + 2.4 * root.effort
+            const hz = !root.airborne ? (greeting.running && greeting.reason === "return" ? 2.35 : 1.75)
+                : root.resting ? 0.55 : 3.8 + 2.4 * root.effort
             root.beat = (root.beat + dt * hz * 2 * Math.PI) % (2 * Math.PI)
             const stroke = (1 - Math.cos(root.beat)) / 2
-            const target = !root.airborne ? 52 * stroke : root.resting ? 34 + stroke * 12
+            const target = !root.airborne ? (greeting.running && greeting.reason === "return" ? 38 : 52) * stroke : root.resting ? 34 + stroke * 12
                 : root.gliding ? 10 : 4 + 73 * stroke
             root.fold += (target - root.fold) * (1 - Math.exp(-dt * 55))
             root.trailingFold += (root.fold - root.trailingFold) * (1 - Math.exp(-dt * 27))
@@ -75,7 +95,8 @@ Item {
         width: 200
         height: 160
         scale: Math.min(root.width / width, root.height / height)
-        rotation: pointer.hovered ? 10 * (pointer.point.position.x / Math.max(1, root.width) - 0.5) : 0
+        rotation: pointer.hovered ? 10 * (pointer.point.position.x / Math.max(1, root.width) - 0.5)
+            : greeting.running && greeting.reason === "return" ? -5 : 0
         Behavior on rotation {
             enabled: root.moving
             NumberAnimation { duration: 180; easing.type: Easing.OutCubic }

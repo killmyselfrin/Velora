@@ -25,6 +25,15 @@ ValoraSurface {
     // At rest the butterfly takes the place of the app icon. Never let a
     // long title or event displace the adjacent clock on a narrow output.
     readonly property bool resting: ValoraContext.mode === "idle"
+    // Acknowledge the completion of a contextual event with a short return
+    // gesture. Never obscure recording/privacy icons or animate at idle.
+    onRestingChanged: {
+        if (resting && morphMotionAllowed)
+            Qt.callLater(() => {
+                if (root.resting && root.morphMotionAllowed)
+                    idleVela.wake("return")
+            })
+    }
     readonly property bool iconOnly: root.resting || densityMode === "icon"
     readonly property bool folded: root.iconOnly || width < 108
     readonly property var styleConfig: ValoraConfig.style ?? ({})
@@ -205,6 +214,7 @@ ValoraSurface {
         }
 
         ValoraDesktopVelaWidget {
+            id: idleVela
             anchors.centerIn: parent
             width: parent.width - 3
             height: width

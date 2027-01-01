@@ -25,13 +25,17 @@ ValoraSurface {
     readonly property var choiceOptions: root.entry?.options ?? []
     readonly property bool rowHovered: enabled && (rowHover.hovered || activeFocus)
     readonly property bool compactRow: width < 560
-    readonly property bool stacked: (numberRow && compactRow) || ((textRow || choiceRow) && width < 450)
-    readonly property bool showIcon: !compactRow || (root.toggleRow && width >= 274)
+    readonly property int inset: Math.min(Math.max(6, Math.floor(width / 16)),
+        compactRow ? ValoraTheme.spacing : ValoraTheme.panelPadding)
+    readonly property bool stacked: (numberRow && compactRow) || ((textRow || choiceRow) && width < 520)
+    readonly property bool showIcon: width >= 284
 
-    implicitHeight: Math.max(root.stacked ? 82 : 58, editorLayout.implicitHeight + 16)
+    implicitHeight: Math.max(root.stacked ? 88 : 62, editorLayout.implicitHeight + (root.compactRow ? 16 : 20))
     height: implicitHeight
     enabled: !entry?.requiresKey || ValoraConfig[entry.requiresKey] === (entry.requiresValue ?? true)
-    opacity: enabled ? 1 : ValoraMotion.disabledOpacity
+    // Do not fade the whole row: the explanatory text and dependency
+    // reason remain readable when the editor is unavailable.
+    opacity: 1
     objectName: root.entry?.key ?? ""
     activeFocusOnTab: root.toggleRow
     surfaceRadius: standalone ? ValoraTheme.radius : ValoraTheme.radiusSmall
@@ -50,7 +54,8 @@ ValoraSurface {
     activeBorderColor: "transparent"
     border.width: root.activeFocus ? 2 : root.standalone || root.highlighted ? 1 : 0
     border.color: root.highlighted || root.activeFocus ? ValoraTheme.accent : ValoraTheme.borderFaint
-    showStateRail: false
+    showStateRail: root.highlighted
+    stateRailLength: Math.min(24, Math.max(0, root.height - 18))
 
     readonly property var currentValue: !entry ? undefined
         : serviceBinding ? serviceBinding.value
@@ -150,16 +155,16 @@ ValoraSurface {
         id: editorLayout
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.margins: root.width < 380 ? ValoraTheme.spacing : ValoraTheme.panelPadding
+        anchors.margins: root.inset
         anchors.verticalCenter: parent.verticalCenter
         columns: root.stacked ? 1 : 2
-        columnSpacing: ValoraTheme.spacingLarge
-        rowSpacing: 4
+        columnSpacing: root.compactRow ? ValoraTheme.spacingSmall : ValoraTheme.spacingLarge
+        rowSpacing: root.stacked ? 6 : 4
 
         RowLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            spacing: ValoraTheme.spacing + 2
+            spacing: root.compactRow ? ValoraTheme.spacingSmall : ValoraTheme.spacing + 2
 
             Loader {
                 active: root.showIcon && !!root.leading
@@ -170,6 +175,9 @@ ValoraSurface {
             }
             ValoraIcon {
                 visible: root.showIcon && !root.leading
+                Layout.preferredWidth: 22
+                Layout.preferredHeight: 22
+                Layout.alignment: Qt.AlignVCenter
                 text: root.rowIcon
                 iconSize: 18
                 color: root.highlighted || root.activeFocus || (root.toggleRow && root.currentValue)
@@ -180,36 +188,45 @@ ValoraSurface {
                 Layout.minimumWidth: 0
                 spacing: 2
                 Text {
+                    objectName: "settingLabel"
                     Layout.fillWidth: true
                     font.family: ValoraTheme.interfaceFont
                     text: root.entry?.label ?? ""
-                    color: ValoraTheme.text
+                    textFormat: Text.PlainText
+                    color: root.enabled ? ValoraTheme.text : ValoraTheme.textMuted
                     font.pixelSize: ValoraTheme.typeBody
                     font.weight: Font.DemiBold
-                    maximumLineCount: 2
+                    maximumLineCount: root.compactRow ? 3 : 2
                     wrapMode: Text.Wrap
                     elide: Text.ElideRight
                 }
                 Text {
+                    objectName: "settingDetail"
                     Layout.fillWidth: true
                     visible: text.length > 0
                     font.family: ValoraTheme.interfaceFont
                     text: root.entry?.detail ?? ""
+                    textFormat: Text.PlainText
                     color: ValoraTheme.textMuted
                     font.pixelSize: ValoraTheme.typeClock
                     wrapMode: Text.Wrap
                     maximumLineCount: root.compactRow ? 4 : 3
                     elide: Text.ElideRight
-                    ValoraHint { visible: rowHover.hovered && parent.truncated; text: root.entry?.detail ?? "" }
+                    ValoraHint {
+                        visible: rowHover.hovered && parent.truncated
+                        text: root.entry?.detail ?? ""
+                    }
                 }
             }
 
             Text {
                 visible: root.numberRow
-                Layout.minimumWidth: 44
+                Layout.minimumWidth: 42
+                Layout.maximumWidth: Math.max(42, Math.floor(root.width * 0.24))
+                elide: Text.ElideRight
                 horizontalAlignment: Text.AlignRight
                 text: visible ? root.numberText() : ""
-                color: ValoraTheme.accent
+                color: root.enabled ? ValoraTheme.accent : ValoraTheme.textMuted
                 font.family: ValoraTheme.interfaceFont
                 font.pixelSize: ValoraTheme.typeBody
                 font.weight: Font.DemiBold
@@ -219,12 +236,14 @@ ValoraSurface {
 
         Loader {
             id: control
+            objectName: "settingEditor"
             Layout.fillWidth: root.stacked
             Layout.minimumWidth: root.stacked ? 0 : Layout.preferredWidth
             Layout.preferredWidth: root.stacked ? -1 : root.toggleRow ? 44
                 : root.numberRow ? Math.min(256, root.width * 0.32)
                 : root.choiceRow ? Math.min(232, root.width * 0.39) : Math.min(342, root.width * 0.43)
-            Layout.preferredHeight: root.toggleRow ? 26 : root.numberRow ? 26 : 36
+            Layout.preferredHeight: root.toggleRow ? 26 : root.numberRow ? 32 : 40
+            opacity: root.enabled ? 1 : 0.72
             sourceComponent: !root.entry ? null : root.toggleRow ? switchEditor
                 : root.numberRow ? sliderEditor : root.choiceRow ? choiceEditor : textEditor
         }
@@ -314,8 +333,8 @@ ValoraSurface {
             left: parent.left
             right: parent.right
             bottom: parent.bottom
-            leftMargin: ValoraTheme.panelPadding
-            rightMargin: ValoraTheme.panelPadding
+            leftMargin: root.inset
+            rightMargin: root.inset
         }
         height: 1
         color: ValoraTheme.borderFaint

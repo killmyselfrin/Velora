@@ -60,8 +60,20 @@ function leaf(ctx, p, side, size, palette) {
     ctx.fillStyle = fill
     ctx.beginPath()
     ctx.moveTo(0, 0)
-    ctx.bezierCurveTo(0.6, 6.7, 6.2, 11.6, 14.8, 11)
-    ctx.bezierCurveTo(12.2, 5.8, 7.5, 1.4, 0, 0)
+    // Tiny teeth along the rose leaflet: visible as a jagged silhouette at
+    // desktop sizes, but resolved to a single fill at compact scale.
+    ctx.bezierCurveTo(0.6, 3.2, 2.8, 6.7, 4.5, 7.2)
+    ctx.lineTo(4.0, 8.5)
+    ctx.quadraticCurveTo(7.7, 9.0, 8.8, 9.5)
+    ctx.lineTo(8.5, 10.7)
+    ctx.quadraticCurveTo(11.9, 10.9, 14.8, 11)
+    ctx.lineTo(13.4, 8.3)
+    ctx.lineTo(12.2, 8.1)
+    ctx.lineTo(12.1, 6.7)
+    ctx.lineTo(9.2, 5.7)
+    ctx.lineTo(9.0, 4.6)
+    ctx.bezierCurveTo(6.7, 2.9, 3.3, 0.6, 0, 0)
+    ctx.closePath()
     ctx.fill()
     ctx.strokeStyle = palette.leafLight
     ctx.lineWidth = 0.48
@@ -72,6 +84,10 @@ function leaf(ctx, p, side, size, palette) {
     ctx.lineTo(5, 7.4)
     ctx.moveTo(9, 7.1)
     ctx.lineTo(10.3, 5.7)
+    ctx.moveTo(6.1, 5.1)
+    ctx.lineTo(6.8, 3.4)
+    ctx.moveTo(10.1, 7.8)
+    ctx.lineTo(10.3, 9.5)
     ctx.stroke()
     ctx.restore()
 }
@@ -113,15 +129,17 @@ function rose(ctx, radius, opening, palette, angle) {
     ctx.beginPath()
     ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2)
     ctx.fill()
-    for (let i = 0; i < 6; ++i)
-        petal(ctx, r * (i % 3 === 0 ? 1 : 0.91), i * 1.046,
-              0.92 + i % 3 * 0.08, palette.shadow, palette.wine, palette.red, palette.rose)
+    // Give each whorl an irregular silhouette and make the inner cup
+    // unfurl independently. A closed rose remains cup-shaped, not a dot.
+    for (let i = 0; i < 7; ++i)
+        petal(ctx, r * (i % 3 === 0 ? 1 : 0.88 + i % 3 * 0.04), i * 0.897 + (i % 2 ? 0.09 : -0.04),
+              0.73 + opening * 0.25 + i % 3 * 0.07, palette.shadow, palette.wine, palette.red, palette.rose)
     for (let i = 0; i < 5; ++i)
-        petal(ctx, r * (i % 2 ? 0.69 : 0.78), 0.38 + i * 1.257,
-              1.06, palette.wine, palette.red, palette.rose, palette.rim)
-    for (let i = 0; i < 3; ++i)
-        petal(ctx, r * (0.54 - i * 0.065), -0.54 + i * 2.094,
-              0.95, palette.wine, palette.red, palette.rose, palette.rim)
+        petal(ctx, r * (i % 2 ? 0.63 : 0.79), 0.38 + i * 1.257,
+              0.80 + opening * 0.26, palette.wine, palette.red, palette.rose, palette.rim)
+    for (let i = 0; i < 4; ++i)
+        petal(ctx, r * (0.52 - i * 0.055), -0.54 + i * 1.571,
+              0.83 + opening * 0.12, palette.wine, palette.red, palette.rose, palette.rim)
 
     ctx.strokeStyle = palette.shadow
     ctx.lineWidth = Math.max(0.5, r * 0.07)
@@ -181,28 +199,78 @@ function decorationSize(length) {
     return Math.min(1.15, Math.max(0.64, length / 158))
 }
 
-function flowerAnchor(edge, index) {
-    // Shift the upper blooms inward on the wider orbit so their full
-    // silhouettes clear the telemetry cards at either sway extreme.
-    const slot = index < 2 ? (edge.length >= 153 && index === 0 ? 0.57 : 0.49)
+function flowerAnchor(edge, index, fieldWidth, fieldHeight, coreRadius) {
+    // Keep the entire blossom clear of its own telemetry card, the central
+    // disc and the output edge. Test the actual crown offset including the
+    // full subtle sway envelope, rather than only testing the branch point.
+    const preferred = index < 2 ? (edge.length >= 153 && index === 0 ? 0.57 : 0.49)
         : 0.64 + (index % 2) * 0.06
-    return sample(edge, slot)
+    const size = decorationSize(edge.length)
+    const side = index % 2 ? -1 : 1
+    const radius = (index === 0 || index === 2 ? 14.6 : 11.8) * size * 1.1 + 4
+    function score(p) {
+        const x = p.x + size * (14 * Math.cos(p.angle) + 22 * side * Math.sin(p.angle))
+        const y = p.y + size * (14 * Math.sin(p.angle) - 22 * side * Math.cos(p.angle))
+        const dx = x - Math.max(edge.x, Math.min(edge.x + edge.width, x))
+        const dy = y - Math.max(edge.y, Math.min(edge.y + edge.height, y))
+        const cardGap = Math.hypot(dx, dy) - radius
+        const coreGap = Math.hypot(x - edge.x - edge.startX, y - edge.y - edge.startY) - coreRadius - radius
+        const outerGap = Math.min(x, fieldWidth - x, y, fieldHeight - y) - radius
+        // At tiny widths a perfect clearance may not fit. Reduce whichever
+        // overlap is worst while keeping the flower near its intended slot.
+        return 2 * Math.max(0, -cardGap) + Math.max(0, -coreGap) + 3 * Math.max(0, -outerGap)
+    }
+    let best = sample(edge, preferred), bestScore = score(best)
+    if (bestScore === 0)
+        return best
+    for (let t = 0.34; t <= 0.78; t += 0.035) {
+        const candidate = sample(edge, t)
+        const candidateScore = score(candidate) + Math.abs(t - preferred) * 8
+        if (candidateScore < bestScore) {
+            best = candidate
+            bestScore = candidateScore
+        }
+    }
+    return best
 }
 
-function drawFlower(ctx, x, y, angle, length, index, opening, connected, palette) {
+function drawFlower(ctx, x, y, angle, length, index, opening, connected, palette, lit) {
     ctx.save()
-    ctx.globalAlpha = connected ? 1 : 0.44
+    ctx.globalAlpha = connected || lit ? 1 : 0.56
     ctx.lineCap = "round"
     sprig(ctx, { x: x, y: y, angle: angle }, decorationSize(length), index % 2 ? -1 : 1,
           opening, connected, palette, index)
     ctx.restore()
 }
 
-function drawBranch(ctx, edge, index, connected, palette) {
+// Secondary branching is drawn once with the stem, independent of moving
+// blossom textures. The size limit protects compact telemetry lanes.
+function tendril(ctx, p, side, size, palette, open) {
+    ctx.save()
+    ctx.translate(p.x, p.y)
+    ctx.rotate(p.angle)
+    ctx.scale(size, side * size)
+    ctx.strokeStyle = palette.green
+    ctx.lineWidth = 0.75
+    ctx.beginPath()
+    ctx.moveTo(0, 0)
+    ctx.bezierCurveTo(-3, 8, 6, 12, 13, 11)
+    ctx.quadraticCurveTo(17, 10, 15, 5)
+    ctx.stroke()
+    leaf(ctx, { x: 5, y: 9, angle: -0.45 }, 1, 0.72, palette)
+    if (open) {
+        ctx.translate(15, 5)
+        ctx.rotate(-0.88)
+        bud(ctx, 0.67, palette)
+    }
+    ctx.restore()
+}
+
+function drawBranch(ctx, edge, index, connected, palette, lit) {
     const size = decorationSize(edge.length)
     const side = index % 2 ? -1 : 1
     ctx.save()
-    ctx.globalAlpha = connected ? 1 : 0.44
+    ctx.globalAlpha = connected || lit ? 1 : 0.56
     ctx.lineCap = "round"
     ctx.lineJoin = "round"
     ctx.beginPath()
@@ -213,21 +281,26 @@ function drawBranch(ctx, edge, index, connected, palette) {
     ctx.strokeStyle = palette.leafDark
     ctx.lineWidth = 2.45
     ctx.stroke()
-    ctx.strokeStyle = palette.green
-    ctx.lineWidth = 1.35
+    ctx.strokeStyle = lit ? palette.leafLight : palette.green
+    ctx.lineWidth = lit ? 1.85 : 1.35
     ctx.stroke()
     ctx.strokeStyle = palette.stem
     ctx.globalAlpha *= 0.43
     ctx.lineWidth = 0.48
     ctx.stroke()
-    ctx.globalAlpha = connected ? 1 : 0.44
+    ctx.globalAlpha = connected || lit ? 1 : 0.56
 
+    thorn(ctx, sample(edge, 0.35), side, size * 0.69, palette)
     thorn(ctx, sample(edge, 0.47), -side, size, palette)
     thorn(ctx, sample(edge, 0.76), side, size, palette)
     thorn(ctx, sample(edge, 0.86), -side, size * 0.86, palette)
     leaf(ctx, sample(edge, 0.57), side, size, palette)
     if (size >= 0.82)
         leaf(ctx, sample(edge, 0.80), -side, size * 0.78, palette)
+    if (size >= 0.94) {
+        leaf(ctx, sample(edge, 0.42), -side, size * 0.65, palette)
+        tendril(ctx, sample(edge, 0.63), side, size * 0.77, palette, connected || lit)
+    }
 
     if (size >= 0.97 && index % 2 === 0) {
         const p = sample(edge, 0.54)

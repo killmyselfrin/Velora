@@ -169,6 +169,15 @@ Window {
                 const entry = registry.rankedSearch(index, query)[0]
                 win.check(entry?.key === key && extensions.previewOwns(entry.section, key), "missing preview " + query)
             }
+            for (const key of ["lockStyle", "lockPrivate", "lockWallpaperDim"]) {
+                const entry = index.find(row => row.section === "lockscreen" && row.key === key)
+                win.check(entry && extensions.previewOwns("lockscreen", key)
+                    && extensions.previewReplaces("lockscreen", key)
+                    && extensions.preview("lockscreen") === "ValoraLockStudio.qml",
+                    "staged lock editor lost search target " + key)
+                win.check(router.request("lockscreen", key) && router.requestedControlKey === key,
+                    "lock editor route lost " + key)
+            }
             const actions = registry.shellBindings.map(row => row.key)
             win.check(new Set(actions).size === actions.length && actions.length === 20, "shortcut registry mismatch")
             for (const action of actions) {
