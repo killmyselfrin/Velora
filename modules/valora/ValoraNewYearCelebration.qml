@@ -14,7 +14,7 @@ Scope {
 
     PanelWindow {
         id: window
-        visible: ValoraSeasonalEvents.celebrationVisible && !ValoraSeasonalEvents.presentationBlocked
+        visible: ValoraSeasonalEvents.celebrationVisible && !ValoraSeasonalEvents.sceneBlocked
             && !!root.targetScreen
         screen: root.targetScreen
         color: "transparent"
