@@ -191,18 +191,25 @@ Item {
             root.setProperty("targetWidth", width)
             for i in range(root.property("pageCount")):
                 root.pageAt(i)
-                # The subtitle starts out hidden on Home. When it first
-                # becomes visible the parent layout assigns its width in
-                # the next polish pass, which may take more than 8 ms.
+                # The subtitle starts out hidden on Home. The next layout
+                # polish assigns its width, calculates wrapping, then updates
+                # the header's implicit height. A non-truncated Text alone
+                # does not mean all these passes have completed.
+                def fits(item):
+                    if not item.isVisible():
+                        return True
+                    pos = item.mapToItem(header, 0, 0)
+                    return pos.y() >= -1 and pos.y() + item.height() <= header.height() + 1
                 QTest.qWait(8)
                 for _ in range(25):
-                    if not title.property("truncated") and not subtitle.property("truncated"):
+                    if (not title.property("truncated") and not subtitle.property("truncated")
+                            and fits(title) and fits(subtitle)):
                         break
                     QTest.qWait(10)
                 assert title.property("lineCount") <= 2 and subtitle.property("lineCount") <= 3
                 assert not title.property("truncated"), (i, width, title.property("text"))
                 assert not subtitle.property("truncated"), (i, width, subtitle.property("text"))
-                assert subtitle.y() + subtitle.height() <= header.height() + 1
+                assert fits(title) and fits(subtitle), (i, width, header.height(), title.property("text"))
                 if i not in (0, 1):
                     delegate = find_item(root, f"settingsNavPage-{i}")
                     assert delegate.isVisible() and delegate.opacity() == 1

@@ -44,6 +44,9 @@ with tempfile.TemporaryDirectory() as tmp:
                  "Slider", "Switch", "SettingsChoice", "Divider"):
         shutil.copy(source / f"Valora{name}.qml", folder)
     shutil.copy(source / "ValoraShortcuts.js", folder)
+    (folder / "config").mkdir()
+    shutil.copy(source / "config/AudioProfile.js", folder / "config")
+    extend(config / "ValoraConfig.qml", "property bool ready: true; property var audioCustomProfile: null")
     shutil.copy(source / "ValoraSettingsPageRegistry.qml", folder)
     with (folder / "qmldir").open("a") as out:
         out.write("singleton ValoraSettingsPageRegistry 1.0 ValoraSettingsPageRegistry.qml\n")
@@ -260,12 +263,29 @@ ValoraSettingsPreferences {
     (folder / "AudioCheck.qml").write_text("""
 import QtQuick
 import qs.modules.valora.services
+import qs.modules.valora.config
+import "config/AudioProfile.js" as AudioProfile
 ValoraSettingsDevices {
     width: 650
     height: implicitHeight
     sectionKey: "general"
     property int launches: ValoraAudioEffects.launches
     property int stops: ValoraAudioEffects.stops
+    property string savedProfile: JSON.stringify(ValoraConfig.audioCustomProfile)
+    function profileContract(): bool {
+        const profile = AudioProfile.sanitize({gains: [6, 0, -6, 3, 0], balance: 0.3,
+            compressor: true, target: "forbidden", enabled: true})
+        return profile?.gains[0] === 6 && profile?.balance === 0.3 && profile.compressor
+            && profile.target === undefined && profile.enabled === undefined
+            && AudioProfile.sanitize({gains: [9,0,0,0,0], balance: 0, compressor: false}) === null
+            && AudioProfile.sanitize({gains: ["0",0,0,0,0], balance: 0, compressor: false}) === null
+            && AudioProfile.sanitize(undefined) === null
+            && AudioProfile.sanitize({gains: [0,0,0,0,0], balance: 2, compressor: true}) === null
+            && Math.abs(AudioProfile.responseAt([0,0,0,0,0], 1000, 48000)) < 0.00001
+            && Math.abs(AudioProfile.responseAt([0,0,6,0,0], 1000, 48000) - 6) < 0.00001
+            && Math.abs(AudioProfile.responseAt([0,0,-6,0,0], 1000, 48000) + 6) < 0.00001
+            && AudioProfile.responseCurve([4,2,0,-1,0]).length === 101
+    }
     function selectedRoute(): bool { return controlTarget("audioEngine").objectName === "audio-engine-studio" }
 }
 """)
@@ -275,7 +295,7 @@ ValoraSettingsDevices {
     audio_view.show()
     QTest.qWait(120)
     audio_page = audio_view.rootObject()
-    assert audio_page and audio_page.selectedRoute(), audio_view.errors()
+    assert audio_page and audio_page.selectedRoute() and audio_page.profileContract(), audio_view.errors()
     engine_card = find(audio_page, "audio-engine-studio")
     assert engine_card
     toggle = find(audio_page, "audio-engine-toggle")
@@ -291,6 +311,20 @@ ValoraSettingsDevices {
     preset.forceActiveFocus()
     QTest.keyClick(audio_view, Qt.Key_Down)
     assert engine_card.property("gains").toVariant() == [4, 2, 0, -1, 0]
+    save = find(audio_page, "audio-engine-save")
+    load = find(audio_page, "audio-engine-load")
+    assert audio_page.property("savedProfile") == "null" and not load.isEnabled()
+    save.forceActiveFocus()
+    QTest.keyClick(audio_view, Qt.Key_Return)
+    assert '"gains":[4,2,0,-1,0]' in audio_page.property("savedProfile")
+    preset.forceActiveFocus()
+    QTest.keyClick(audio_view, Qt.Key_Down)
+    assert engine_card.property("gains").toVariant() != [4, 2, 0, -1, 0]
+    load.forceActiveFocus()
+    QTest.keyClick(audio_view, Qt.Key_Return)
+    assert engine_card.property("gains").toVariant() == [4, 2, 0, -1, 0]
+    assert audio_page.property("launches") == 0
+    assert find(audio_page, "audio-engine-response").height() > 0
     toggle.forceActiveFocus()
     QTest.keyClick(audio_view, Qt.Key_Return)
     QTest.qWait(40)
@@ -487,4 +521,4 @@ ValoraSettingsDevices {
     assert page.property("compositorCurve") == "balanced"
     assert not warnings, warnings
 
-print("Settings previews: audio engine keyboard routing/rollback, weather states, responsive geometry, refresh, real-result launcher, session ranking, language selection, category filtering, live motion tuning and cancellation passed")
+print("Settings previews: audio routing, custom EQ save/load, calculated response and bypass, weather states, responsive geometry, refresh, real-result launcher, session ranking, language selection, category filtering, live motion tuning and cancellation passed")

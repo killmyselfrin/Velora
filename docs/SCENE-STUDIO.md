@@ -20,13 +20,35 @@ Under **Scene behavior**, each of Gaming, Focus and Work can override the
 base theme (the existing Material You/manual role overrides remain effective)
 and temporarily hide desktop widgets. Missing/deleted theme IDs fall back
 to your regular theme; the widget editor remains visible when explicitly
-opened. Leaving the scene restores your regular theme/widget behavior
-without writing global config or changing widget layout. Existing dock,
-notification, idle inhibition, performance and motion policies still apply.
+opened. Choose a local still image with the native file chooser, review its
+preview, and press Apply. Valid PNG, JPEG, WebP, AVIF or BMP images override
+the desktop background on all displays without replacing saved global or
+per-display files. The existing wallpaper slideshow pauses during a valid
+scene override, and lock/login wallpapers are not rewritten. Unsupported,
+missing or undecodable images inherit the normal wallpaper. No video
+decoder is created by a scene.
+
+Material You (when enabled) receives the displayed scene wallpaper's
+local sampled palette through the existing single palette worker. Until
+sampling succeeds, theme preset colors are used; manual role colors retain
+priority. The scene palette and chromatic-flow colors remain transient,
+and a stale sample cannot replace the persisted regular palette. If you
+manually change the underlying wallpaper while the scene is active, its
+normal palette is refreshed for that user action after the scene ends.
+
+You may also silence Valora's interface clicks and automatic brightness,
+gamma and volume feedback while retaining explicitly invoked OSD and
+ordinary system audio. Notification, privacy and recording indicators
+keep their existing policies. Scene activation does not change physical
+volume or start an equalizer.
+
+Leaving the scene restores regular behavior without writing base settings or
+changing widget layout. Existing dock, notification, idle inhibition,
+performance and motion policies still apply.
 The regular selected scene remains persisted, while active automation
 is evaluated on startup rather than saved as a manual choice.
 
-State file schema 4 extends schema 3 with schedules and two optional policy
+State file schema 4 extends schema 3 with schedules and optional policy
 fields. Older records inherit the theme and widget settings and have no
 schedules. Existing custom app rules are retained.
 
@@ -34,10 +56,11 @@ Local offscreen tests exercise the real scene policy methods with a
 deterministic clock and active application, the actual Settings page through
 its schedule controls, and the actual theme engine with a fixture runtime
 policy. Physical compositor rendering, suspend/resume and clock changes
-need validation on an installed Hyprland session. Per-scene wallpaper files,
-audio DSP and night-light switching are not implemented by this slice:
-uncoordinated changes to those persistent settings would not be reversible
-on scene exit.
+need validation on an installed Hyprland session. Actual Matugen on a
+scene transition, GPU texture changes, native dialog interaction and system
+sound/OSD behavior require the real desktop. Per-scene audio DSP and
+night-light switching remain outside this slice: uncoordinated changes
+to persistent settings would not be reversible on scene exit.
 
 ---
 
@@ -47,5 +70,9 @@ on scene exit.
 «Поведение режима» позволяет временно изменить базовую тему и скрывать
 виджеты без перезаписи их настроек. При выходе из режима обычное оформление
 возвращается. Правила приложений, сохранённые в предыдущей версии,
-переносятся автоматически. Настройка расписания не меняет обои, звук и
-ночное освещение. Проверка на физическом Hyprland пока не выполнена.
+переносятся автоматически. Можно выбрать статичное изображение, просмотреть
+его и применить как временные обои режима для всех мониторов; Material You
+использует временную палитру. Обычные и экранные обои сохраняются.
+Можно отключить звуки интерфейса и автоматические индикаторы, не меняя
+системную громкость. Ночное освещение и DSP в режиме пока не переключаются.
+Проверка на физическом Hyprland пока не выполнена.

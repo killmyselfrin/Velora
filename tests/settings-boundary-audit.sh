@@ -241,7 +241,10 @@ if rg -q 'component CategorySection|personalizePages|shellPages|systemPages' "$h
   fail 'Settings Home duplicates the left navigation hierarchy'
 fi
 rg -q 'ValoraTheme\.presets' "$catalog" || fail 'Theme Library lost shared preset catalog'
-rg -q 'ValoraConfig\.themePreset[[:space:]]*=' "$catalog" || fail 'Theme Library cannot apply theme through native config'
+rg -Fq 'ValoraThemeLibrary.applyPreset(theme)' "$catalog" || fail 'Theme catalog lost the shared live application path'
+rg -Fq 'ValoraConfig.editGroup(values)' modules/valora/ValoraThemeLibrary.qml || fail 'Theme application must use the native atomic config group'
+rg -Fq 'ThemeDesign.valuesFor(preset, ValoraConfig.style)' modules/valora/ValoraThemeLibrary.qml || fail 'Theme application lost portable design validation'
+rg -Fq 'themePreset: String(preset.id)' modules/valora/config/ThemeDesign.js || fail 'Theme application lost selected preset identity'
 for contract in 'ValoraBarAppearanceSettings' 'ValoraBarLayoutEditor'; do
   rg -q "$contract" "$bar_studio" || fail "Bar Studio lost composed editor contract: $contract"
 done

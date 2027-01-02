@@ -147,7 +147,7 @@ QtObject {
 
     // Full Material You roles are opt-in and layered over the selected
     // Valora preset. Missing roles always fall back to the preset token.
-    readonly property var wallpaperPaletteTarget: ValoraConfig.wallpaperAdaptivePalette && ValoraConfig.wallpaperAdaptivePalette[dark ? "dark" : "light"] ? ValoraConfig.wallpaperAdaptivePalette[dark ? "dark" : "light"] : ({})
+    readonly property var wallpaperPaletteTarget: ValoraWallpapers.effectivePalette?.[dark ? "dark" : "light"] ?? ({})
     // A single short presentation clock for the entire palette. Only same-tone
     // valid palette replacements interpolate; toggling off or changing preset
     // tone snaps immediately to avoid illegible intermediate light/dark roles.

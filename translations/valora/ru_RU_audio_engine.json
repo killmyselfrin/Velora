@@ -26,5 +26,10 @@
   "Stereo compression requires the optional SWH SC4 LADSPA plugin.": "Для стереокомпрессии требуется дополнительный плагин SWH SC4 LADSPA.",
   "Bypass audio engine": "Отключить аудиодвижок",
   "Enable audio engine": "Включить аудиодвижок",
-  "Choose an output": "Выберите выход"
+  "Choose an output": "Выберите выход",
+  "EQ frequency response · 48 kHz reference": "АЧХ эквалайзера · расчёт при 48 кГц",
+  "EQ only, before headroom, balance and compression. Not live audio.": "Только эквалайзер, до предусиления, баланса и компрессии. Не визуализация звука.",
+  "Replace saved EQ": "Заменить пресет EQ",
+  "Save custom EQ": "Сохранить свой EQ",
+  "Load saved EQ": "Загрузить сохранённый EQ"
 }

@@ -57,6 +57,7 @@ jobs:
           python tests/test-settings-navigation.py
           python tests/test-settings-layout.py
           python tests/test-settings-previews.py
+          python tests/test-theme-design.py
           python tests/test-time-source.py
           python tests/test-settings-policies.py
           python tests/test-scene-studio.py
@@ -72,6 +73,7 @@ jobs:
           python tests/test-video-posters.py
           python tests/test-vela.py
           python tests/test-system-panel.py
+          python tests/test-launcher-attachment.py
           python tests/test-day-board.py
           python tests/test-lock-stage.py
           python tests/test-core-lock-metrics-qml.py

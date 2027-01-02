@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Io
 import "AppTransparency.js" as AppTransparency
 import "LockComposition.js" as LockComposition
+import "AudioProfile.js" as AudioProfile
 
 Singleton {
     id: root
@@ -211,6 +212,7 @@ Singleton {
     property string taskManagerCommand: ""
     property string changePasswordCommand: "passwd"
     property var appTransparency: []
+    property var audioCustomProfile: null
 
     property string profileDisplayName: ""
     property string profileAvatarPath: ""
@@ -981,6 +983,7 @@ Singleton {
                 nightEnabled: root.nightLightEnabled,
                 nightAutomatic: root.nightLightAutomatic
             },
+            audio: { customProfile: AudioProfile.sanitize(root.audioCustomProfile) },
             apps: {
                 transparency: AppTransparency.sanitize(root.appTransparency),
                 network: root.networkCommand,
@@ -1228,6 +1231,7 @@ Singleton {
         root.assignIfPresent(display, "nightEnabled", value => root.nightLightEnabled = value === true)
         root.assignIfPresent(display, "nightAutomatic", value => root.nightLightAutomatic = Boolean(value))
 
+        root.audioCustomProfile = AudioProfile.sanitize(document?.audio?.customProfile)
         root.appTransparency = AppTransparency.sanitize(apps.transparency)
         root.assignIfPresent(apps, "network", value => root.networkCommand = String(value ?? ""))
         root.assignIfPresent(apps, "networkEthernet", value => root.networkEthernetCommand = String(value ?? ""))
@@ -1497,6 +1501,7 @@ Singleton {
     // App backgrounds are native app preferences. Never reload the
     // compositor or reconcile monitor profiles for a background edit.
     onAppTransparencyChanged: scheduleSave()
+    onAudioCustomProfileChanged: scheduleSave()
     onProfileDisplayNameChanged: scheduleSave()
     onProfileAvatarPathChanged: scheduleSave()
     onQuickSliderBrightnessChanged: scheduleSave()

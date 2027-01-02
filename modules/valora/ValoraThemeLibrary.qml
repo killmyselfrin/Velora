@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 
 import qs.modules.valora.config
+import "config/ThemeDesign.js" as ThemeDesign
 
 Singleton {
     id: root
@@ -45,6 +46,12 @@ Singleton {
         }
         for (const token of root.requiredTokens)
             preset[token] = String(raw[token])
+        if (Object.prototype.hasOwnProperty.call(raw, "appearance")) {
+            const appearance = ThemeDesign.validated(raw.appearance)
+            if (!appearance || !id.startsWith("user-")) return null
+            preset.appearance = appearance
+            preset.source = "user"
+        }
         return preset
     }
 
@@ -66,6 +73,12 @@ Singleton {
             console.warn("[ValoraThemeLibrary] Could not load", label + ":", error)
             return []
         }
+    }
+
+    function applyPreset(preset): void {
+        const values = ThemeDesign.valuesFor(preset, ValoraConfig.style)
+        if (values.style) values.style = ValoraConfig.sanitizeStyle(values.style)
+        ValoraConfig.editGroup(values)
     }
 
     function refresh(): void {

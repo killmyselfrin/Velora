@@ -292,10 +292,19 @@ Item {
                 || timeRules.length !== 3 || timeRules[0].start !== 1260) return "replace schedule"
         if (!setPolicyValue("work", "themePreset", "paper") || !setPolicyValue("work", "widgetPolicy", "hide")
             || setPolicyValue("work", "themePreset", "../bad")) return "presentation validation"
+        if (setPolicyValue("work", "wallpaperPath", "https://example.com/image.jpg")
+                || setPolicyValue("work", "wallpaperPath", "/tmp/video.mp4")
+                || setPolicyValue("work", "wallpaperPath", "/tmp/../other.jpg")
+                || !setPolicyValue("work", "wallpaperPath", "/tmp/scene.jpg")
+                || !setPolicyValue("work", "soundPolicy", "quiet")
+                || !setPolicyValue("work", "osdPolicy", "quiet")) return "scene wallpaper and quiet policies"
         const saved4 = JSON.stringify(snapshot())
         loadState(saved4)
         if (timeRules.length !== 3 || policyFor("work").themePreset !== "paper"
-                || policyFor("work").widgetPolicy !== "hide") return "v4 round trip"
+                || policyFor("work").widgetPolicy !== "hide"
+                || policyFor("work").wallpaperPath !== "/tmp/scene.jpg"
+                || policyFor("work").soundPolicy !== "quiet" || policyFor("work").osdPolicy !== "quiet")
+            return "v4 round trip"
         if (!removeTimeRule(timeRules[0]) || timeRules.length !== 2) return "remove schedule"
         if (!resetScenePolicy("work") || policyFor("work").themePreset || policyFor("work").widgetPolicy !== "inherit")
             return "reset overlays"

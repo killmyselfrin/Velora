@@ -15,6 +15,7 @@ for path in \
   modules/valora/ValoraThemeCatalog.qml \
   modules/valora/ValoraThemePresetManager.qml \
   modules/valora/ValoraThemeStudio.qml \
+  modules/valora/config/ThemeDesign.js \
   modules/valora/services/ValoraThemePresets.qml \
   docs/THEMES.md \
   scripts/theme-catalog.py; do
@@ -101,6 +102,36 @@ with tempfile.TemporaryDirectory(prefix="valora-theme-audit-") as temporary:
     localized = json.loads(user_catalog.read_text(encoding="utf-8"))["presets"]
     assert len({item["id"] for item in localized}) == len(localized) == 3
     assert {item["name"] for item in localized} == {preset["name"], "Свет", "Рассвет"}
+    # The optional combined appearance carries only whitelisted visual keys.
+    appearance = {"glassOpacity": 0.8, "borderStrength": 1, "radiusScale": 1.2,
+        "densityScale": 0.95, "glassBlur": 0.56, "glassTint": 0.44, "glassDepth": 0.64,
+        "glassGloss": 0.7, "glassGrain": 0.28, "accentStrength": 1,
+        "frostedWallpaper": True, "liquidGlass": True, "sheenEnabled": False,
+        "glassFinish": "grain", "interfaceFont": "Noto Sans"}
+    design = dict(preset, id="user-fixed", name="Fixed", appearance=appearance)
+    payload = json.dumps(design)
+    subprocess.run([sys.executable, str(tool_path), "--catalog", str(user_catalog),
+        "upsert-json", payload], check=True, stdout=subprocess.PIPE)
+    subprocess.run([sys.executable, str(tool_path), "--catalog", str(user_catalog),
+        "export", "user-fixed", str(exported)], check=True, stdout=subprocess.PIPE)
+    assert json.loads(exported.read_text())["appearance"] == appearance
+    source.write_text(exported.read_text())
+    second_catalog = directory / "reimport.json"
+    subprocess.run([sys.executable, str(tool_path), "--catalog", str(second_catalog),
+        "import", str(source)], check=True, stdout=subprocess.PIPE)
+    assert json.loads(second_catalog.read_text())["presets"][0]["appearance"] == appearance
+    before = user_catalog.read_bytes()
+    for key, invalid in (("interfaceFont", "file:///tmp/font.otf"), ("radiusScale", 2),
+                         ("glassOpacity", True), ("glassGloss", float("nan")),
+                         ("motionScale", 0), ("glassFinish", "unknown")):
+        bad = dict(design, appearance=dict(appearance, **{key: invalid}))
+        result = subprocess.run([sys.executable, str(tool_path), "--catalog", str(user_catalog),
+            "upsert-json", json.dumps(bad)], capture_output=True)
+        assert result.returncode != 0 and user_catalog.read_bytes() == before, key
+    bad = dict(design, id="valora-dark")
+    result = subprocess.run([sys.executable, str(tool_path), "--catalog", str(user_catalog),
+        "upsert-json", json.dumps(bad)], capture_output=True)
+    assert result.returncode != 0 and user_catalog.read_bytes() == before
 PY
 
 rg -q '^singleton ValoraThemeLibrary .*ValoraThemeLibrary.qml$' modules/valora/qmldir \
@@ -140,7 +171,7 @@ for contract in \
   rg -q "$contract" modules/valora/ValoraThemePresetManager.qml \
     || fail "Theme Studio user-preset UI lost contract: $contract"
 done
-rg -q 'Theme presets intentionally contain colors only' docs/THEMES.md \
+rg -q 'Legacy theme presets intentionally contain colors only' docs/THEMES.md \
   || fail 'native theme format documentation lost palette/style separation'
 rg -q 'theme \[list|import FILE|remove ID|export ID FILE' scripts/valora \
   || fail 'CLI usage does not expose native theme management'

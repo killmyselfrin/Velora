@@ -403,9 +403,52 @@ Singleton {
         root.wallpapers = next
     }
 
+    // Decode one small local still to establish eligibility before the
+    // desktop consumes it. Invalid, removed or unsupported scenes inherit.
+    readonly property string sceneWallpaperRequest: String(ValoraScenes.activePolicy?.wallpaperPath ?? "")
+    property string rejectedSceneWallpaper: ""
+    onSceneWallpaperRequestChanged: rejectedSceneWallpaper = ""
+    readonly property string sceneWallpaperPath: sceneStill.status === Image.Ready
+        && root.rejectedSceneWallpaper !== root.sceneWallpaperRequest
+        && ValoraPaths.cleanPath(sceneStill.source.toString()) === root.sceneWallpaperRequest
+        ? root.sceneWallpaperRequest : ""
+    function rejectSceneWallpaper(path: string): void {
+        if (path === root.sceneWallpaperPath && path)
+            root.rejectedSceneWallpaper = path
+    }
+    Image {
+        id: sceneStill
+        source: ValoraScenes.validWallpaperPath(root.sceneWallpaperRequest)
+            ? ValoraPaths.fileUrl(root.sceneWallpaperRequest) : ""
+        sourceSize: Qt.size(64, 64)
+        asynchronous: true
+        cache: false
+        visible: false
+    }
+    function desktopPathForOutput(outputName: string): string {
+        return root.sceneWallpaperPath || ValoraConfig.wallpaperPathForScreen(outputName) || ValoraPaths.defaultWallpaperPath
+    }
+
+    property var scenePalette: ({})
+    property bool basePaletteDirty: false
+    readonly property var effectivePalette: root.sceneWallpaperPath ? (root.scenePalette.palettes ?? ({}))
+        : root.basePaletteDirty ? ({}) : ValoraConfig.wallpaperAdaptivePalette
+    readonly property color effectiveFlowA: root.sceneWallpaperPath ? (root.scenePalette.primary ?? "#9067b3")
+        : ValoraConfig.wallpaperFlowColorA
+    readonly property color effectiveFlowB: root.sceneWallpaperPath ? (root.scenePalette.secondary ?? "#ca7e67")
+        : ValoraConfig.wallpaperFlowColorB
+
+    onSceneWallpaperPathChanged: {
+        root.scenePalette = ({})
+        if (root.sceneWallpaperPath || root.basePaletteDirty)
+            root.queueWallpaperPalette()
+        else
+            paletteDebounce.stop()
+    }
+
     // Extract one wallpaper palette after a confirmed wallpaper change, never
     // when hovering a carousel item or during video playback.
-    readonly property string paletteSource: ValoraPaths.cleanPath(ValoraConfig.wallpaperPath || ValoraPaths.defaultWallpaperPath)
+    readonly property string paletteSource: ValoraPaths.cleanPath(root.sceneWallpaperPath || ValoraConfig.wallpaperPath || ValoraPaths.defaultWallpaperPath)
     readonly property bool palettePending: paletteDebounce.running || paletteProcess.running
     property bool paletteFailed: false
 
@@ -434,7 +477,8 @@ Singleton {
             if (paletteProcess.running || !root.paletteProbePath.length)
                 return
             paletteProcess.received = false
-            paletteProcess.sourcePath = root.paletteProbePath
+            paletteProcess.sourcePath = root.paletteSource
+            paletteProcess.sceneSource = !!root.sceneWallpaperPath
             paletteProcess.paletteProvider = "matugen"
             paletteProcess.command = ["python3", "-E", root.matugenPaletteScriptPath, paletteProcess.paletteProvider, paletteProcess.sourcePath]
             paletteProcess.running = true
@@ -445,6 +489,7 @@ Singleton {
         id: paletteProcess
         property string sourcePath: ""
         property string paletteProvider: "matugen"
+        property bool sceneSource: false
         property bool received: false
         stdout: SplitParser {
             onRead: data => {
@@ -461,25 +506,35 @@ Singleton {
                         || !ValoraConfig.ready
                         || (!ValoraConfig.barChromaticFlow && !ValoraConfig.wallpaperAdaptiveTheme)
                         || paletteProcess.sourcePath !== root.paletteSource
+                        || paletteProcess.sceneSource !== !!root.sceneWallpaperPath
                         || paletteProcess.paletteProvider !== ValoraConfig.wallpaperPaletteProvider)
                     return
                 // Persist the two-color Bar Chromatic Flow pair and the complete
                 // Material You role maps consumed by the shared theme resolver.
                 paletteProcess.received = true
                 root.paletteFailed = false
-                ValoraConfig.wallpaperFlowColorA = primary.toLowerCase()
-                ValoraConfig.wallpaperFlowColorB = secondary.toLowerCase()
-                ValoraConfig.wallpaperAdaptivePalette = ValoraConfig.sanitizeWallpaperPalette(result?.palettes ?? {})
+                const palettes = ValoraConfig.sanitizeWallpaperPalette(result?.palettes ?? {})
+                if (paletteProcess.sceneSource) {
+                    root.scenePalette = { primary: primary.toLowerCase(), secondary: secondary.toLowerCase(), palettes: palettes }
+                } else {
+                    ValoraConfig.wallpaperFlowColorA = primary.toLowerCase()
+                    ValoraConfig.wallpaperFlowColorB = secondary.toLowerCase()
+                    ValoraConfig.wallpaperAdaptivePalette = palettes
+                    root.basePaletteDirty = false
+                }
             }
         }
         onExited: (code, status) => {
             if (!paletteProcess.received && paletteProcess.sourcePath === root.paletteSource
+                    && paletteProcess.sceneSource === !!root.sceneWallpaperPath
                     && paletteProcess.paletteProvider === ValoraConfig.wallpaperPaletteProvider)
                 root.paletteFailed = true
             // An old sampling process may finish after the user applies a
             // new wallpaper. Ignore stale stdout and sample the new source.
             if ((ValoraConfig.barChromaticFlow || ValoraConfig.wallpaperAdaptiveTheme)
+                    && (root.sceneWallpaperPath || root.basePaletteDirty || !paletteProcess.sceneSource)
                     && (paletteProcess.sourcePath !== root.paletteSource
+                        || paletteProcess.sceneSource !== !!root.sceneWallpaperPath
                         || paletteProcess.paletteProvider !== ValoraConfig.wallpaperPaletteProvider))
                 root.queueWallpaperPalette()
         }
@@ -619,7 +674,10 @@ Singleton {
         target: ValoraConfig
         function onWallpaperPaletteProviderChanged(): void { root.queueWallpaperPalette() }
         function onWallpaperAdaptiveThemeChanged(): void { root.queueWallpaperPalette() }
-        function onWallpaperPathChanged(): void { root.queueWallpaperPalette() }
+        function onWallpaperPathChanged(): void {
+            if (root.sceneWallpaperPath) root.basePaletteDirty = true
+            else root.queueWallpaperPalette()
+        }
         function onBarChromaticFlowChanged(): void { root.queueWallpaperPalette() }
         function onReadyChanged(): void {
             root.refreshAppliedVideos()

@@ -175,6 +175,9 @@
     "nightEnabled": false,
     "nightAutomatic": true
   },
+  "audio": {
+    "customProfile": null
+  },
   "apps": {
     "transparency": [],
     "network": "nm-connection-editor",

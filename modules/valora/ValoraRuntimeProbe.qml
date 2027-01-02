@@ -86,7 +86,7 @@ Scope {
                 autoSourceAppId: ValoraScenes.autoSourceAppId,
                 activeRule: ValoraScenes.activeRule,
                 manualOverride: ValoraScenes.manualOverride,
-                policy: ValoraScenes.activePolicy
+                policy: ValoraScenes.reportPolicy
             },
             bar: root.panelSnapshot(),
             controlCenter: {

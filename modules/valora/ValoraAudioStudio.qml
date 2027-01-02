@@ -3,6 +3,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import qs.modules.valora.services
+import qs.modules.valora.config
+import "config/AudioProfile.js" as Profile
 
 ValoraSurface {
     id: root
@@ -19,7 +21,11 @@ ValoraSurface {
         {label: qsTr("Voice"), values: [-3, -1, 1, 3, 0]},
         {label: qsTr("Headphones"), values: [2, 0, -1, 1, 2]}
     ]
-    readonly property bool editable: backend.available && !backend.running && !backend.busy
+    readonly property bool profileEditable: !backend.running && !backend.busy
+    readonly property bool editable: backend.available && profileEditable
+    readonly property var savedProfile: Profile.sanitize(ValoraConfig.audioCustomProfile)
+    readonly property var responsePoints: Profile.responseCurve(gains)
+    readonly property real responseLimit: Math.max(6, Math.ceil(Math.max(...responsePoints.map(Math.abs)) / 3) * 3)
     readonly property var selectedDevice: backend.targets.find(device => device.serial === selectedSerial)
     implicitHeight: body.implicitHeight + 24
     raised: false
@@ -38,6 +44,19 @@ ValoraSurface {
         const updated = gains.slice()
         updated[index] = gain
         gains = updated
+        profileIndex = -1
+    }
+
+    function saveProfile(): void {
+        if (!profileEditable || !ValoraConfig.ready) return
+        ValoraConfig.audioCustomProfile = Profile.sanitize({gains: gains, balance: balance, compressor: compression})
+    }
+
+    function loadProfile(): void {
+        if (!profileEditable || !savedProfile || !ValoraConfig.ready) return
+        gains = savedProfile.gains.slice()
+        balance = savedProfile.balance
+        compression = savedProfile.compressor
         profileIndex = -1
     }
 
@@ -129,7 +148,7 @@ ValoraSurface {
             objectName: "audio-engine-preset"
             visible: !root.backend.running
             Layout.fillWidth: true
-            enabled: root.editable
+            enabled: root.profileEditable
             Accessible.name: qsTr("Equalizer preset")
             model: root.presets
             displayText: currentIndex < 0 ? qsTr("Custom") : root.presets[currentIndex]?.label ?? ""
@@ -137,6 +156,87 @@ ValoraSurface {
             onActivated: index => root.selectProfile(index)
         }
 
+        Text {
+            visible: !root.backend.running
+            Layout.fillWidth: true
+            text: qsTr("EQ frequency response · 48 kHz reference")
+            color: ValoraTheme.text
+            font.family: ValoraTheme.interfaceFont
+            font.pixelSize: ValoraTheme.typeClock
+            wrapMode: Text.Wrap
+        }
+        Rectangle {
+            id: chart
+            objectName: "audio-engine-response"
+            visible: !root.backend.running
+            Layout.fillWidth: true
+            Layout.preferredHeight: 92
+            radius: ValoraTheme.radiusSmall
+            color: ValoraTheme.surface
+            border.color: ValoraTheme.borderFaint
+            border.width: 1
+
+            Canvas {
+                id: curve
+                anchors.fill: parent
+                anchors.margins: 6
+                property color stroke: ValoraTheme.accent
+                property color grid: ValoraTheme.borderStrong
+                onStrokeChanged: requestPaint()
+                onGridChanged: requestPaint()
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                Connections {
+                    target: root
+                    function onResponsePointsChanged(): void { curve.requestPaint() }
+                }
+                onPaint: {
+                    if (width <= 0 || height <= 0) return
+                    const ctx = getContext("2d")
+                    ctx.reset()
+                    ctx.clearRect(0, 0, width, height)
+                    ctx.lineWidth = 1
+                    ctx.strokeStyle = grid
+                    ctx.beginPath()
+                    ctx.moveTo(0, height / 2)
+                    ctx.lineTo(width, height / 2)
+                    ctx.stroke()
+                    ctx.strokeStyle = stroke
+                    ctx.lineWidth = 2
+                    ctx.beginPath()
+                    const points = root.responsePoints
+                    for (let i = 0; i < points.length; ++i) {
+                        const x = width * i / (points.length - 1)
+                        const y = height / 2 - points[i] / root.responseLimit * (height / 2 - 2)
+                        if (i === 0) ctx.moveTo(x, y)
+                        else ctx.lineTo(x, y)
+                    }
+                    ctx.stroke()
+                }
+            }
+        }
+        RowLayout {
+            visible: !root.backend.running
+            Layout.fillWidth: true
+            Text { text: "20 Hz"; color: ValoraTheme.textMuted; font.pixelSize: ValoraTheme.typeClock }
+            Text {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: "±" + root.responseLimit + " dB"
+                color: ValoraTheme.textMuted
+                font.pixelSize: ValoraTheme.typeClock
+            }
+            Text { text: "20 kHz"; color: ValoraTheme.textMuted; font.pixelSize: ValoraTheme.typeClock }
+        }
+        Text {
+            visible: !root.backend.running
+            Layout.fillWidth: true
+            text: qsTr("EQ only, before headroom, balance and compression. Not live audio.")
+            color: ValoraTheme.textMuted
+            font.family: ValoraTheme.interfaceFont
+            font.pixelSize: ValoraTheme.typeClock
+            wrapMode: Text.Wrap
+        }
         GridLayout {
             visible: !root.backend.running
             Layout.fillWidth: true
@@ -161,7 +261,7 @@ ValoraSurface {
                     ValoraSlider {
                         objectName: "audio-engine-band-" + index
                         Layout.fillWidth: true
-                        enabled: root.editable
+                        enabled: root.profileEditable
                         Accessible.name: modelData + " Hz"
                         from: -6; to: 6; stepSize: 1
                         wheelEnabled: false
@@ -191,7 +291,7 @@ ValoraSurface {
             ValoraSlider {
                 objectName: "audio-engine-balance"
                 Layout.fillWidth: true
-                enabled: root.editable
+                enabled: root.profileEditable
                 Accessible.name: qsTr("Balance")
                 from: -1; to: 1; stepSize: 0.1
                 value: root.balance
@@ -206,7 +306,7 @@ ValoraSurface {
             icon: root.compression ? "check_circle" : "tune"
             label: qsTr("Stereo compressor")
             selected: root.compression && root.backend.compressor
-            enabled: root.editable && root.backend.compressor
+            enabled: root.profileEditable && (root.backend.compressor || root.compression)
             onTriggered: root.compression = !root.compression
         }
         Text {
@@ -218,12 +318,37 @@ ValoraSurface {
             font.pixelSize: ValoraTheme.typeClock
             wrapMode: Text.Wrap
         }
+        GridLayout {
+            visible: !root.backend.running
+            Layout.fillWidth: true
+            columns: width < 360 ? 1 : 2
+            columnSpacing: 6
+            rowSpacing: 6
+            ValoraActionButton {
+                objectName: "audio-engine-save"
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                icon: "save"
+                label: root.savedProfile ? qsTr("Replace saved EQ") : qsTr("Save custom EQ")
+                enabled: root.profileEditable && ValoraConfig.ready
+                onTriggered: root.saveProfile()
+            }
+            ValoraActionButton {
+                objectName: "audio-engine-load"
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                icon: "headphones"
+                label: qsTr("Load saved EQ")
+                enabled: root.profileEditable && !!root.savedProfile && ValoraConfig.ready
+                onTriggered: root.loadProfile()
+            }
+        }
         ValoraActionButton {
             objectName: "audio-engine-toggle"
             Layout.fillWidth: true
             icon: root.backend.running ? "stop" : "play_arrow"
             label: root.backend.running ? qsTr("Bypass audio engine") : qsTr("Enable audio engine")
-            enabled: !root.backend.busy && (root.backend.running || (!!root.selectedDevice && root.backend.available))
+            enabled: !root.backend.busy && (root.backend.running || (!!root.selectedDevice && root.backend.available && (!root.compression || root.backend.compressor)))
             onTriggered: {
                 if (root.backend.running)
                     root.backend.bypass()

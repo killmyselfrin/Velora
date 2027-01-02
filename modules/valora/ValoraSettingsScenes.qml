@@ -2,8 +2,10 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import qs.modules.valora.services
+import qs.modules.valora.config
 
 Item {
     id: root
@@ -14,6 +16,31 @@ Item {
     property string rulePattern: ""
     property string ruleScene: "gaming"
     property string ruleMatch: "exact"
+    property string wallpaperDraft: ""
+    property string wallpaperDraftScene: ""
+    function stageWallpaper(path): void {
+        const clean = ValoraPaths.cleanPath(path)
+        root.wallpaperDraft = ValoraScenes.validWallpaperPath(clean) ? clean : ""
+        root.wallpaperDraftScene = root.wallpaperDraft ? root.behaviorScene : ""
+    }
+    function clearWallpaperDraft(): void {
+        root.wallpaperDraft = ""
+        root.wallpaperDraftScene = ""
+    }
+    onBehaviorSceneChanged: clearWallpaperDraft()
+    onTabChanged: clearWallpaperDraft()
+
+    FileDialog {
+        id: sceneFileDialog
+        property string targetScene: ""
+        title: qsTr("Choose scene wallpaper")
+        fileMode: FileDialog.OpenFile
+        currentFolder: ValoraPaths.fileUrl(ValoraPaths.pictures || ValoraPaths.home)
+        nameFilters: ["PNG · JPEG · WebP · AVIF · BMP (*.png *.jpg *.jpeg *.webp *.avif *.bmp *.PNG *.JPG *.JPEG *.WEBP *.AVIF *.BMP)"]
+        onAccepted: if (targetScene === root.behaviorScene && root.tab === 0)
+            root.stageWallpaper(selectedFile)
+    }
+
     property string scheduleStart: "09:00"
     property string scheduleEnd: "18:00"
     property string scheduleDays: "weekdays"
@@ -50,7 +77,11 @@ Item {
         { key: "dockPolicy", label: qsTr("Hide Dock"), icon: "dock_to_bottom",
             detail: qsTr("Keep the Dock hidden unless you reveal it"), onValue: "hide" },
         { key: "widgetPolicy", label: qsTr("Hide desktop widgets"), icon: "widgets",
-            detail: qsTr("Keep your widget layout but hide the desktop faces"), onValue: "hide" }
+            detail: qsTr("Keep your widget layout but hide the desktop faces"), onValue: "hide" },
+        { key: "soundPolicy", label: qsTr("Quiet interface sounds"), icon: "volume_off",
+            detail: qsTr("Pause only Valora interface sounds; system audio stays unchanged"), onValue: "quiet" },
+        { key: "osdPolicy", label: qsTr("Quiet automatic OSD"), icon: "notifications_paused",
+            detail: qsTr("Hide automatic volume and brightness popups; manual OSD remains available"), onValue: "quiet" }
     ]
     readonly property var activeMatchRule: ValoraScenes.matchingRuleFor(ValoraScenes.activeAppId)
     readonly property string normalized: rulePattern.trim().toLowerCase()
@@ -241,6 +272,102 @@ Item {
                     value: root.themeChoices.some(item => item.value === root.policy.themePreset) ? root.policy.themePreset : "",
                     write: value => ValoraScenes.setPolicyValue(root.behaviorScene, "themePreset", value)
                 })
+            }
+
+            ValoraSurface {
+                Layout.fillWidth: true
+                implicitHeight: wallpaperBody.implicitHeight + 20
+                surfaceRadius: ValoraTheme.radius
+                idleColor: ValoraTheme.surfaceDeep
+                idleBorderColor: ValoraTheme.borderFaint
+                showSheen: false
+                showInnerRim: false
+
+                ColumnLayout {
+                    id: wallpaperBody
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: 10
+                    spacing: ValoraTheme.spacingSmall
+                    Caption {
+                        Layout.fillWidth: true
+                        text: qsTr("Scene wallpaper")
+                    }
+                    Image {
+                        id: scenePreview
+                        objectName: "sceneWallpaperPreview"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: source.toString() ? Math.min(140, width * 0.56) : 0
+                        visible: !!source.toString()
+                        source: ValoraPaths.fileUrl(root.wallpaperDraft || root.policy.wallpaperPath || "")
+                        sourceSize: Qt.size(512, 288)
+                        asynchronous: true
+                        cache: false
+                        fillMode: Image.PreserveAspectCrop
+                    }
+                    ValoraLabel {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: scenePreview.status === Image.Error
+                            ? qsTr("Image unavailable. Your regular wallpaper will be used.")
+                            : root.wallpaperDraft
+                            ? root.wallpaperDraft.split("/").pop()
+                            : root.policy.wallpaperPath ? root.policy.wallpaperPath.split("/").pop()
+                            : qsTr("Use your regular wallpapers")
+                    }
+                    ValoraLabel {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        color: ValoraTheme.textMuted
+                        text: qsTr("A still image temporarily covers all displays. Saved backgrounds and lock screen stay unchanged.")
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        ValoraActionButton {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            label: qsTr("Choose image")
+                            icon: "image"
+                            onTriggered: {
+                                sceneFileDialog.targetScene = root.behaviorScene
+                                ValoraDialogs.show(sceneFileDialog, "settings")
+                            }
+                        }
+                        ValoraActionButton {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            label: qsTr("Use regular wallpaper")
+                            visible: !!root.policy.wallpaperPath || !!root.wallpaperDraft
+                            onTriggered: {
+                                root.clearWallpaperDraft()
+                                ValoraScenes.setPolicyValue(root.behaviorScene, "wallpaperPath", "")
+                            }
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: !!root.wallpaperDraft
+                        ValoraActionButton {
+                            objectName: "sceneWallpaperApply"
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            label: qsTr("Apply")
+                            emphasized: true
+                            enabled: scenePreview.status === Image.Ready && root.wallpaperDraftScene === root.behaviorScene
+                            onTriggered: {
+                                if (ValoraScenes.setPolicyValue(root.behaviorScene, "wallpaperPath", root.wallpaperDraft))
+                                    root.clearWallpaperDraft()
+                            }
+                        }
+                        ValoraActionButton {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            label: qsTr("Cancel")
+                            onTriggered: root.clearWallpaperDraft()
+                        }
+                    }
+                }
             }
 
             ValoraSettingsControlRow {

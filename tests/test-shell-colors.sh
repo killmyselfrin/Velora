@@ -125,6 +125,11 @@ QtObject {
     function cleanPath(p) {return ""}
     property bool palettePending: false
     property bool paletteFailed: false
+    property string sceneWallpaperPath: ""
+    property var scenePalette: ({})
+    readonly property var effectivePalette: sceneWallpaperPath ? (scenePalette.palettes ?? ({})) : ValoraConfig.wallpaperAdaptivePalette
+    readonly property color effectiveFlowA: sceneWallpaperPath ? (scenePalette.primary ?? "#9067b3") : ValoraConfig.wallpaperFlowColorA
+    readonly property color effectiveFlowB: sceneWallpaperPath ? (scenePalette.secondary ?? "#ca7e67") : ValoraConfig.wallpaperFlowColorB
     function queueWallpaperPalette() {}
 }
 QML
@@ -270,6 +275,13 @@ Item {
         check(narrow.fallback, "missing")
         ValoraConfig.wallpaperAdaptivePalette = {dark: {primary:"#a1b2c3",secondary:"#ccddbb",surface:"#151515"},light:{primary:"#254360",surface:"#eeeeee"}}
         check(!narrow.fallback && String(ValoraTheme.accent) === "#a1b2c3","dark palette")
+        ValoraWallpapers.sceneWallpaperPath = "/scene.jpg"
+        ValoraWallpapers.scenePalette = {primary:"#aabbcc",secondary:"#ddeeff",
+            palettes:{dark:{primary:"#aabbcc",surface:"#151515"}}}
+        check(String(ValoraTheme.accent) === "#aabbcc" && editor.colorFor("primary") == ValoraTheme.accent
+            && ValoraConfig.wallpaperAdaptivePalette.dark.primary === "#a1b2c3", "scene palette overwrote base")
+        ValoraWallpapers.sceneWallpaperPath = ""
+        check(String(ValoraTheme.accent) === "#a1b2c3", "base palette not restored")
         ValoraConfig.themePreset = ValoraTheme.presets.find(t => !t.dark).id
         check(String(ValoraTheme.accent) === "#254360" && editor.colorFor("primary") == ValoraTheme.accent,"light palette")
         checkForegrounds()

@@ -11,6 +11,7 @@ layout(std140, binding = 0) uniform buf {
     vec2 light;
     vec4 corners;
     vec4 joins;
+    vec4 coatingEdges;
     float depth;
     float gloss;
     float dispersion;
@@ -55,7 +56,7 @@ void main() {
     // A convex lip bends more sharply near the rim and goes flat in the centre.
     float slope = edge * (0.32 + 0.68 * edge);
     float bend = depth * (4. * edge + 18. * slope);
-    vec2 uv = (origin + local - n * bend - p * depth * .026) / screenSize;
+    vec2 uv = (origin + local - n * bend - p * depth * .026 * seam) / screenSize;
     uv = clamp(uv, vec2(0.), vec2(1.));
     vec3 rgb = texture(source, uv).rgb;
     if (dispersion > 0. && edge > 0.) {
@@ -75,8 +76,9 @@ void main() {
     float hollow = smoothstep(1., 3., d) * (1. - smoothstep(3., 12., d)) * seam;
     float reflection = gloss * ((.12 + glint) * (rim * .54 + slope * .16)
                               - hollow * (.035 + .04 * incidence) * depth);
-    // A broad, oblique highlight for satin. Grain is tied to the panel, so
-    // sliding the window never makes it sparkle or require a frame timer.
+    // A broad, oblique highlight for satin. The grain field uses logical
+    // output coordinates rather than a different origin per glass sheet.
+    // It remains deterministic during a move and needs no frame timer.
     if (silk > 0.) {
         float band = dot(qt_TexCoord0, vec2(.63, .37));
         reflection += gloss * (.062 * (1. - smoothstep(.0, .26, abs(band - .36)))
@@ -86,14 +88,21 @@ void main() {
         // Satin uses an elongated weave; Sand gets a second, larger mineral
         // grain. Both are anchored to logical coordinates and filtered at
         // the perimeter so there is no glitter or noisy silhouette.
-        vec2 pair = textureNoise(floor(local * vec2(1., 1. + silk)));
+        vec2 mineralPosition = origin + local;
+        vec2 pair = textureNoise(floor(mineralPosition * vec2(1., 1. + silk)));
         float fine = pair.x + pair.y - 1.;
-        float coarse = textureNoise(floor(local * vec2(.38, .52))).x - .5;
+        float coarse = textureNoise(floor(mineralPosition * vec2(.38, .52))).x - .5;
         float interior = smoothstep(0., 3., d);
         reflection += (fine * (.18 - silk * .085) + coarse * .11 * (1. - silk))
                       * grain * interior;
     }
-    float alpha = smoothstep(0., max(fwidth(d), .5), d) * qt_Opacity;
+    // The matte neighbour is painted by the actual shell surface. Let
+    // that pigment show through at the shared boundary; only the outer
+    // portion of this sheet samples the bounded wallpaper/poster texture.
+    vec4 coating = clamp(coatingEdges, 0., 1.)
+                 * (1. - smoothstep(vec4(0.), vec4(42.), edgeDistance));
+    float coatingWeight = 1. - max(max(coating.x, coating.y), max(coating.z, coating.w));
+    float alpha = smoothstep(0., max(fwidth(d), .5), d) * coatingWeight * qt_Opacity;
     vec3 surface = mix(tone.rgb, rgb, density);
     // Keep detail in bright wallpaper samples instead of clipping the rim.
     vec3 lift = mix(vec3(1.), 1. - surface, .72 * step(0., reflection));

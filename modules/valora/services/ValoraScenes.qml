@@ -46,10 +46,17 @@ Singleton {
     readonly property int timeRuleLimit: 24
     readonly property var dayModes: ["daily", "weekdays", "weekends"]
     readonly property var matchModes: ["exact", "prefix", "contains"]
-    readonly property var policyKeys: ["notificationPolicy", "keepAwake", "gameMode", "dockPolicy", "motionHint", "widgetPolicy", "themePreset"]
+    readonly property var policyKeys: ["notificationPolicy", "keepAwake", "gameMode", "dockPolicy", "motionHint", "widgetPolicy", "themePreset", "wallpaperPath", "soundPolicy", "osdPolicy"]
     readonly property date scheduleDate: scheduleClock.date
     readonly property string activeAppId: String(ToplevelManager.activeToplevel?.appId ?? "").trim().toLowerCase()
     readonly property var activePolicy: root.policyFor(root.activeSceneId)
+    // Runtime reports can be shared; do not expose local wallpaper paths.
+    readonly property var reportPolicy: {
+        const copy = Object.assign({}, root.activePolicy)
+        copy.wallpaperConfigured = !!copy.wallpaperPath
+        delete copy.wallpaperPath
+        return copy
+    }
     readonly property bool gaming: root.activeSceneId === "gaming"
     readonly property var activeRule: root.autoSceneActive && root.autoSourceAppId.length > 0
         ? root.matchingRuleFor(root.autoSourceAppId)
@@ -83,6 +90,9 @@ Singleton {
         if (policy.dockPolicy === "hide") effects.push(qsTr("Hide Dock"))
         if (policy.widgetPolicy === "hide") effects.push(qsTr("Hide desktop widgets"))
         if (policy.themePreset) effects.push(qsTr("Scene theme"))
+        if (policy.wallpaperPath) effects.push(qsTr("Scene wallpaper"))
+        if (policy.soundPolicy === "quiet") effects.push(qsTr("Quiet interface sounds"))
+        if (policy.osdPolicy === "quiet") effects.push(qsTr("Quiet automatic OSD"))
         if (policy.motionHint === "fast") effects.push(qsTr("Fast motion"))
         if (policy.motionHint === "quiet") effects.push(qsTr("Quiet motion"))
         return effects.length ? effects.join("  ·  ") : qsTr("Uses your regular desktop settings")
@@ -99,6 +109,9 @@ Singleton {
                 gameMode: true,
                 widgetPolicy: "inherit",
                 themePreset: "",
+                wallpaperPath: "",
+                soundPolicy: "inherit",
+                osdPolicy: "inherit",
                 motionHint: "fast"
             }
         case "focus":
@@ -110,6 +123,9 @@ Singleton {
                 gameMode: false,
                 widgetPolicy: "inherit",
                 themePreset: "",
+                wallpaperPath: "",
+                soundPolicy: "inherit",
+                osdPolicy: "inherit",
                 motionHint: "quiet"
             }
         case "work":
@@ -121,6 +137,9 @@ Singleton {
                 gameMode: false,
                 widgetPolicy: "inherit",
                 themePreset: "",
+                wallpaperPath: "",
+                soundPolicy: "inherit",
+                osdPolicy: "inherit",
                 motionHint: "balanced"
             }
         default:
@@ -132,9 +151,20 @@ Singleton {
                 gameMode: false,
                 widgetPolicy: "inherit",
                 themePreset: "",
+                wallpaperPath: "",
+                soundPolicy: "inherit",
+                osdPolicy: "inherit",
                 motionHint: "balanced"
             }
         }
+    }
+
+    function validWallpaperPath(value): bool {
+        // Only local still files. Reject URLs, controls, video, SVG and
+        // directory escapes. Decoder validation also happens before display.
+        return typeof value === "string" && value.startsWith("/") && value.length <= 4096
+            && !/[\x00-\x1f\x7f]/.test(value) && !value.split("/").includes("..")
+            && /\.(png|jpe?g|webp|avif|bmp)$/i.test(value)
     }
 
     function validThemeId(value): bool {
@@ -163,6 +193,9 @@ Singleton {
             gameMode: value.gameMode === undefined ? defaults.gameMode : Boolean(value.gameMode),
             widgetPolicy: ["inherit", "hide"].includes(widgets) ? widgets : defaults.widgetPolicy,
             themePreset: root.validThemeId(theme) ? theme : "",
+            wallpaperPath: root.validWallpaperPath(value.wallpaperPath) ? value.wallpaperPath : "",
+            soundPolicy: value.soundPolicy === "quiet" ? "quiet" : "inherit",
+            osdPolicy: value.osdPolicy === "quiet" ? "quiet" : "inherit",
             motionHint: ["balanced", "fast", "quiet"].includes(motion) ? motion : defaults.motionHint
         }
     }
@@ -211,6 +244,12 @@ Singleton {
             if (!["inherit", "hide"].includes(next))
                 return false
             current[policyKey] = next
+        } else if (policyKey === "wallpaperPath") {
+            if (value !== "" && !root.validWallpaperPath(value)) return false
+            current.wallpaperPath = value
+        } else if (policyKey === "soundPolicy" || policyKey === "osdPolicy") {
+            if (!["inherit", "quiet"].includes(value)) return false
+            current[policyKey] = value
         } else if (policyKey === "themePreset") {
             const next = String(value ?? "").trim()
             if (next && !root.validThemeId(next)) return false

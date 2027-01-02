@@ -8,16 +8,24 @@ window and not a microphone processor.
 2. Choose Flat, Bass, Voice or Headphones, or adjust the five EQ bands
    (80 Hz to 8 kHz, -6 to +6 dB) and stereo balance. Settings are staged
    until Enable is pressed; there is no background config write.
+   The frequency-response chart displays the real five biquads at a 48 kHz
+   reference rate, before the independent preamp, balance and compression
+   stages. It is not a live audio visualizer.
 3. Enable **Stereo compressor** if the system has the optional SC4
    LADSPA stereo plugin from SWH, normally supplied by Arch's
    `swh-plugins` package. It uses linked stereo dynamics and no makeup gain.
    The plugin is not installed automatically; EQ and balance work without it.
-4. Press **Enable audio engine**. Valora creates a virtual output named
+4. **Save custom EQ** stores one custom headphone/EQ profile in the native
+   Valora preferences; pressing **Replace saved EQ** explicitly replaces it.
+   **Load saved EQ** stages only the five gains, balance and compressor choice.
+   This action never selects an output or starts audio processing. If the
+   saved compressor is now unavailable, switch it off before enabling.
+5. Press **Enable audio engine**. Valora creates a virtual output named
    **Valora Audio** with a pinned playback path to the device.
    Valora does **not** make this output the default. Select it explicitly
    in your app or choose it through the ordinary Valora output selector.
    A session-manager auto-selection during startup aborts the new engine.
-5. Press **Bypass audio engine** to remove only the dedicated client.
+6. Press **Bypass audio engine** to remove only the dedicated client.
    Select your physical output first if you changed the default manually.
    To change bands while running, bypass first and then enable the new graph.
    There may be a short interruption for streams routed through Valora Audio.
@@ -27,8 +35,9 @@ restart or EasyEffects replacement is involved. The process is scoped to the
 user's transient `valora-audio-engine.service`, tied to managed Valora and
 graphical-session shutdown; it is not enabled at login. For a manually run
 shell, use Bypass before exiting. Nothing is automatically restored after
-logout/restart. These preview presets are intentionally not saved into the
-profile yet. The EQ preamp conservatively attenuates the processing input by
+logout/restart. The saved custom profile survives restarts; it stores no
+physical target serial/name, enabled state, plugin path or command.
+The EQ preamp conservatively attenuates the processing input by
 the sum of positive band gains; balance attenuates one channel only.
 
 The systemd user unit and both graph nodes must exist with both left and right
@@ -66,10 +75,23 @@ output are missing, the Settings card explains the unavailable state.
   targets, command arguments, ownership guard and auto-default rollback.
 - `tests/test-settings-previews.py` loads the actual Settings device panel
   in Qt, selects a physical output and EQ preset with keyboard input,
-  enables/bypasses through fixture services and checks compact layout.
+  saves/loads the custom profile without starting the service, verifies
+  the computed 0/+6/-6 dB reference responses, enables/bypasses through
+  fixture services and checks compact layout. The persisted native
+  `audio.customProfile` field defaults to null for old profiles; the config
+  watcher test covers an old profile migration and strips target/enable
+  fields from the saved custom preset (requires Quickshell).
+- `tests/test-audio-dsp.py` is an optional C compiler/pkg-config + PipeWire
+  development-header test. It loads the real SPA engine in-process with no
+  server, passes the generated graph and processes synthetic 1 kHz tones.
+  Tested against PipeWire 1.4.2: flat ratio 1.0/1.0, +6 dB with conservative
+  trim and 0.5 balance 0.5/1.0, -6 dB 0.501187/0.501187. Real SWH SC4 processed
+  a signal below threshold at 1.000011 and an asymmetric loud signal at
+  0.337667/0.337667, confirming linked stereo dynamics. Run this manually
+  with native development headers installed; it does not install dependencies.
 - A private PipeWire 1.4.2 server invocation on the isolated development
   computer was blocked by the sandbox's socket restrictions. Consequently
-  the native audio stream, compressor DSP, WirePlumber link behavior, real
-  Bluetooth/USB/ALSA hardware, playback quality and latency remain unverified.
+  server stream creation, WirePlumber link behavior, real Bluetooth/USB/ALSA
+  hardware, audible playback quality and latency remain unverified.
   Do not advertise this preview as a complete audio-engine replacement or
   certify the Stable release from the fixture results.

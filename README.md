@@ -16,6 +16,12 @@ The tour uses a Sway test session with sample weather and lyrics. Valora targets
 
 ### Try Éther
 
+- **Motion Studio** (Keyboard & Motion) adjusts shared spring response, inertia, and independent Hyprland easing. [Guide](docs/MOTION-STUDIO.md).
+- **Scene Studio** combines app/time rules with temporary themes, local still wallpapers, widget visibility and quiet feedback. [Guide](docs/SCENE-STUDIO.md).
+- **Theme Studio** (Appearance → Themes) edits and exports portable fixed appearance designs with a staged preview. [Format](docs/THEMES.md).
+- **Valora Audio** is an opt-in preview of a native stereo EQ/balance engine, with a saved custom profile and optional SC4 compressor. [Audio guide](docs/AUDIO-ENGINE.md).
+- Optional [Valora Core](core/README.md) shares dashboard CPU/RAM samples; `valora doctor compositor` probes read-only compositor capability, not alternate runtime support. [Adapters](docs/COMPOSITOR-ADAPTERS.md).
+
 - Open **Bar & Dock** to compare Éther, Silk, Nova and Minimal. Nova expands on track changes. Existing layouts stay untouched until you select a preset.
 - Preview **Dashboard**, **Cinematic** or **Minimal** under Lock screen. Use the magnifier to inspect the layout on this display. Private mode omits the profile, weather, app names and media. Keep-awake rules are on the same page.
 - Start a 25-minute focus session from the notification header. The timer temporarily pauses popups and preserves your manual Do Not Disturb preference.

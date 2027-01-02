@@ -24,6 +24,12 @@ rg -Fq '(!sceneWidgetsHidden || editingHere)' modules/valora/ValoraDesktopCanvas
   || fail 'Scene widget overlay obstructs explicitly requested editing'
 rg -Fq 'key: "sceneSchedule"' "$SETTINGS_REGISTRY" \
   || fail 'Scene schedules missing Settings search route'
+rg -Fq 'delete copy.wallpaperPath' "$SCENES" \
+  || fail 'shareable scene diagnostics expose local wallpaper paths'
+rg -Fq 'ValoraScenes.activePolicy?.soundPolicy !== "quiet"' modules/valora/services/ValoraUiFeedback.qml \
+  || fail 'quiet scene bypasses existing interface sound gate'
+rg -Fq 'if (!root.quietAutomatic) root.trigger(indicator)' modules/valora/ValoraOsd.qml \
+  || fail 'quiet scene no longer gates automatic feedback'
 printf 'scenes-boundary-audit: %s\n' "$*" >&2
   exit 1
 }
@@ -275,7 +281,7 @@ done
 for contract in \
   'active: ValoraScenes\.activeSceneId' \
   'activeRule: ValoraScenes\.activeRule' \
-  'policy: ValoraScenes\.activePolicy' \
+  'policy: ValoraScenes\.reportPolicy' \
   'sceneRulePattern: ValoraContext\.sceneRulePattern' \
   'sceneRuleMatch: ValoraContext\.sceneRuleMatch'; do
   rg -q "$contract" "$RUNTIME" || fail "Runtime scene diagnostics lost contract: $contract"
