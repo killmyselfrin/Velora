@@ -21,13 +21,27 @@ view.show()
 root = view.rootObject()
 halo = root.findChild(QObject, "velaRevealHalo")
 emitter = root.findChild(QObject, "velaRevealEmitter")
+particles = root.findChild(QObject, "velaRevealParticles")
 assert emitter.property("emitRate") == 0
 assert emitter.property("maximumEmitted") == 20
 assert emitter.property("lifeSpan") + emitter.property("lifeSpanVariation") <= 950
+# Real logical particles must be produced, expire, and never respawn.
+for attempt in range(12):
+    if not particles.property("empty"):
+        break
+    QTest.qWait(25)
+assert not particles.property("empty"), "No particles emitted"
 for progress, opacity in [(0, 0), (0.26, 0.48), (0.55, 0.28), (1, 0)]:
     root.setProperty("progress", progress)
     QTest.qWait(25)
     assert abs(halo.property("opacity") - opacity) < 0.01
 assert halo.property("scale") > 1
+for attempt in range(40):
+    if particles.property("empty"):
+        break
+    QTest.qWait(25)
+assert particles.property("empty"), "Particle burst did not expire"
+QTest.qWait(200)
+assert particles.property("empty"), "Particle burst repeated"
 assert not warnings, warnings
 print("PASS: native Timeline keyframes follow the parent clock; optional particle burst is bounded")
