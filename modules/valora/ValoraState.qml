@@ -13,6 +13,19 @@ QtObject {
     // Drives only the island's extension. The launcher retains ownership
     // of keyboard focus and the panel animation, including reversals.
     property real launcherReveal: 0
+    // Output-local island widths, never native window objects. The actual
+    // bar publishes geometry; Search does not guess it from the configured
+    // size. Release the entry when its layer is destroyed.
+    property var launcherIslandWidths: ({})
+    function setLauncherIslandWidth(output: string, width: real): void {
+        if (!output.length) return
+        const value = Number.isFinite(width) ? Math.max(0, width) : 0
+        if ((launcherIslandWidths[output] ?? 0) === value) return
+        const next = Object.assign({}, launcherIslandWidths)
+        if (value > 0) next[output] = value
+        else delete next[output]
+        launcherIslandWidths = next
+    }
     // The launcher loads asynchronously. Pass just the requested mode
     // across that boundary, never clipboard entries or the previous query.
     property bool launcherClipboardRequested: false

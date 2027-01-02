@@ -18,9 +18,11 @@ Singleton {
 
     property bool autoSwitchEnabled: true
     property var appRules: []
+    property var timeRules: []
     property var policyOverrides: ({})
     property bool autoSceneActive: false
     property string autoSourceAppId: ""
+    property var autoTimeRule: null
     property bool manualOverride: false
     property string manualOverrideAppId: ""
 
@@ -41,10 +43,20 @@ Singleton {
         { id: "work", keywords: "productivity office development", label: qsTr("Work"), icon: "work" }
     ]
     readonly property int ruleLimit: 64
+    readonly property int timeRuleLimit: 24
+    readonly property var dayModes: ["daily", "weekdays", "weekends"]
     readonly property var matchModes: ["exact", "prefix", "contains"]
-    readonly property var policyKeys: ["notificationPolicy", "keepAwake", "gameMode", "dockPolicy", "motionHint"]
+    readonly property var policyKeys: ["notificationPolicy", "keepAwake", "gameMode", "dockPolicy", "motionHint", "widgetPolicy", "themePreset", "wallpaperPath", "soundPolicy", "osdPolicy"]
+    readonly property date scheduleDate: scheduleClock.date
     readonly property string activeAppId: String(ToplevelManager.activeToplevel?.appId ?? "").trim().toLowerCase()
     readonly property var activePolicy: root.policyFor(root.activeSceneId)
+    // Runtime reports can be shared; do not expose local wallpaper paths.
+    readonly property var reportPolicy: {
+        const copy = Object.assign({}, root.activePolicy)
+        copy.wallpaperConfigured = !!copy.wallpaperPath
+        delete copy.wallpaperPath
+        return copy
+    }
     readonly property bool gaming: root.activeSceneId === "gaming"
     readonly property var activeRule: root.autoSceneActive && root.autoSourceAppId.length > 0
         ? root.matchingRuleFor(root.autoSourceAppId)
@@ -76,6 +88,11 @@ Singleton {
         if (policy.keepAwake) effects.push(qsTr("Keep Awake"))
         if (policy.gameMode) effects.push(qsTr("Game Mode"))
         if (policy.dockPolicy === "hide") effects.push(qsTr("Hide Dock"))
+        if (policy.widgetPolicy === "hide") effects.push(qsTr("Hide desktop widgets"))
+        if (policy.themePreset) effects.push(qsTr("Scene theme"))
+        if (policy.wallpaperPath) effects.push(qsTr("Scene wallpaper"))
+        if (policy.soundPolicy === "quiet") effects.push(qsTr("Quiet interface sounds"))
+        if (policy.osdPolicy === "quiet") effects.push(qsTr("Quiet automatic OSD"))
         if (policy.motionHint === "fast") effects.push(qsTr("Fast motion"))
         if (policy.motionHint === "quiet") effects.push(qsTr("Quiet motion"))
         return effects.length ? effects.join("  ·  ") : qsTr("Uses your regular desktop settings")
@@ -90,6 +107,11 @@ Singleton {
                 dockPolicy: "hide",
                 contextMode: "gaming",
                 gameMode: true,
+                widgetPolicy: "inherit",
+                themePreset: "",
+                wallpaperPath: "",
+                soundPolicy: "inherit",
+                osdPolicy: "inherit",
                 motionHint: "fast"
             }
         case "focus":
@@ -99,6 +121,11 @@ Singleton {
                 dockPolicy: "hide",
                 contextMode: "focus",
                 gameMode: false,
+                widgetPolicy: "inherit",
+                themePreset: "",
+                wallpaperPath: "",
+                soundPolicy: "inherit",
+                osdPolicy: "inherit",
                 motionHint: "quiet"
             }
         case "work":
@@ -108,6 +135,11 @@ Singleton {
                 dockPolicy: "inherit",
                 contextMode: "work",
                 gameMode: false,
+                widgetPolicy: "inherit",
+                themePreset: "",
+                wallpaperPath: "",
+                soundPolicy: "inherit",
+                osdPolicy: "inherit",
                 motionHint: "balanced"
             }
         default:
@@ -117,9 +149,28 @@ Singleton {
                 dockPolicy: "inherit",
                 contextMode: "default",
                 gameMode: false,
+                widgetPolicy: "inherit",
+                themePreset: "",
+                wallpaperPath: "",
+                soundPolicy: "inherit",
+                osdPolicy: "inherit",
                 motionHint: "balanced"
             }
         }
+    }
+
+    function validWallpaperPath(value): bool {
+        // Only local still files. Reject URLs, controls, video, SVG and
+        // directory escapes. Decoder validation also happens before display.
+        return typeof value === "string" && value.startsWith("/") && value.length <= 4096
+            && !/[\x00-\x1f\x7f]/.test(value) && !value.split("/").includes("..")
+            && /\.(png|jpe?g|webp|avif|bmp)$/i.test(value)
+    }
+
+    function validThemeId(value): bool {
+        // IDs are data, never paths or QML. Missing catalog entries inherit
+        // the base theme at render time (e.g. after user deletes a preset).
+        return typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value)
     }
 
     function sanitizePolicy(sceneId, value): var {
@@ -131,6 +182,8 @@ Singleton {
         const notification = String(value.notificationPolicy ?? defaults.notificationPolicy).trim().toLowerCase()
         const dock = String(value.dockPolicy ?? defaults.dockPolicy).trim().toLowerCase()
         const motion = String(value.motionHint ?? defaults.motionHint).trim().toLowerCase()
+        const widgets = String(value.widgetPolicy ?? defaults.widgetPolicy)
+        const theme = String(value.themePreset ?? "").trim()
 
         return {
             notificationPolicy: ["inherit", "dnd"].includes(notification) ? notification : defaults.notificationPolicy,
@@ -138,6 +191,11 @@ Singleton {
             dockPolicy: ["inherit", "hide"].includes(dock) ? dock : defaults.dockPolicy,
             contextMode: defaults.contextMode,
             gameMode: value.gameMode === undefined ? defaults.gameMode : Boolean(value.gameMode),
+            widgetPolicy: ["inherit", "hide"].includes(widgets) ? widgets : defaults.widgetPolicy,
+            themePreset: root.validThemeId(theme) ? theme : "",
+            wallpaperPath: root.validWallpaperPath(value.wallpaperPath) ? value.wallpaperPath : "",
+            soundPolicy: value.soundPolicy === "quiet" ? "quiet" : "inherit",
+            osdPolicy: value.osdPolicy === "quiet" ? "quiet" : "inherit",
             motionHint: ["balanced", "fast", "quiet"].includes(motion) ? motion : defaults.motionHint
         }
     }
@@ -181,11 +239,21 @@ Singleton {
             if (!["inherit", "dnd"].includes(next))
                 return false
             current.notificationPolicy = next
-        } else if (policyKey === "dockPolicy") {
+        } else if (policyKey === "dockPolicy" || policyKey === "widgetPolicy") {
             const next = String(value ?? "").trim().toLowerCase()
             if (!["inherit", "hide"].includes(next))
                 return false
-            current.dockPolicy = next
+            current[policyKey] = next
+        } else if (policyKey === "wallpaperPath") {
+            if (value !== "" && !root.validWallpaperPath(value)) return false
+            current.wallpaperPath = value
+        } else if (policyKey === "soundPolicy" || policyKey === "osdPolicy") {
+            if (!["inherit", "quiet"].includes(value)) return false
+            current[policyKey] = value
+        } else if (policyKey === "themePreset") {
+            const next = String(value ?? "").trim()
+            if (next && !root.validThemeId(next)) return false
+            current.themePreset = next
         } else if (policyKey === "motionHint") {
             const next = String(value ?? "").trim().toLowerCase()
             if (!["balanced", "fast", "quiet"].includes(next))
@@ -299,6 +367,99 @@ Singleton {
         return rule ? root.sanitizeSceneId(rule.scene) : ""
     }
 
+    function minuteFromText(value): int {
+        const match = /^(\d{2}):(\d{2})$/.exec(String(value ?? "").trim())
+        if (!match || Number(match[1]) > 23 || Number(match[2]) > 59)
+            return -1
+        return Number(match[1]) * 60 + Number(match[2])
+    }
+
+    function timeText(minutes): string {
+        const hour = Math.floor(minutes / 60)
+        const minute = minutes % 60
+        return String(hour).padStart(2, "0") + ":" + String(minute).padStart(2, "0")
+    }
+
+    function sanitizeTimeRule(rule): var {
+        if (!rule || typeof rule !== "object"
+                || !Number.isInteger(rule.start) || !Number.isInteger(rule.end)
+                || rule.start < 0 || rule.start >= 1440 || rule.end < 0 || rule.end >= 1440
+                || rule.start === rule.end || !root.dayModes.includes(rule.days)
+                || !root.sceneIds.includes(rule.scene))
+            return null
+        return { start: rule.start, end: rule.end, days: rule.days, scene: rule.scene }
+    }
+
+    function timeRuleKey(rule): string {
+        return rule.days + ":" + rule.start + ":" + rule.end
+    }
+
+    function sanitizeTimeRules(value): var {
+        if (!Array.isArray(value)) return []
+        const rules = []
+        const seen = new Set()
+        for (const raw of value) {
+            const rule = root.sanitizeTimeRule(raw)
+            if (!rule || seen.has(root.timeRuleKey(rule))) continue
+            seen.add(root.timeRuleKey(rule))
+            rules.push(rule)
+            if (rules.length >= root.timeRuleLimit) break
+        }
+        return rules
+    }
+
+    function timeRuleMatches(rule, date): bool {
+        const minute = date.getHours() * 60 + date.getMinutes()
+        if (!Number.isFinite(minute)) return false
+        let day = date.getDay()
+        if (rule.start < rule.end) {
+            if (minute < rule.start || minute >= rule.end) return false
+        } else if (minute < rule.end) {
+            // The after-midnight part belongs to the preceding start day.
+            day = (day + 6) % 7
+        } else if (minute < rule.start) {
+            return false
+        }
+        const workday = day >= 1 && day <= 5
+        return rule.days === "daily" || (rule.days === "weekdays" && workday)
+            || (rule.days === "weekends" && !workday)
+    }
+
+    function matchingTimeRuleFor(date): var {
+        for (const rule of root.timeRules)
+            if (root.timeRuleMatches(rule, date)) return rule
+        return null
+    }
+
+    function setTimeRule(startText, endText, days, scene, replaceRule): bool {
+        const rule = root.sanitizeTimeRule({start: root.minuteFromText(startText),
+            end: root.minuteFromText(endText), days: days, scene: scene})
+        if (!rule) return false
+        const existing = root.sanitizeTimeRules(root.timeRules)
+        const replacement = root.sanitizeTimeRule(replaceRule)
+        const key = root.timeRuleKey(rule)
+        const oldKey = replacement ? root.timeRuleKey(replacement) : key
+        if (replacement && (!existing.some(old => root.timeRuleKey(old) === oldKey)
+                || (key !== oldKey && existing.some(old => root.timeRuleKey(old) === key))))
+            return false
+        const remaining = existing.filter(old => root.timeRuleKey(old) !== oldKey)
+        if (remaining.length >= root.timeRuleLimit) return false
+        remaining.unshift(rule)
+        root.timeRules = remaining
+        autoEvaluate.restart()
+        return true
+    }
+
+    function removeTimeRule(rule): bool {
+        const clean = root.sanitizeTimeRule(rule)
+        if (!clean) return false
+        const remaining = root.timeRules.filter(old => root.timeRuleKey(old) !== root.timeRuleKey(clean))
+        if (remaining.length === root.timeRules.length) return false
+        root.timeRules = remaining
+        autoEvaluate.restart()
+        return true
+    }
+
     function captureBaseline(): void {
         if (root.baselineCaptured)
             return
@@ -382,6 +543,7 @@ Singleton {
             root.manualOverrideAppId = root.activeAppId
             root.autoSceneActive = false
             root.autoSourceAppId = ""
+            root.autoTimeRule = null
         }
 
         return root.applyScene(requested, normalizedSource)
@@ -399,6 +561,7 @@ Singleton {
             if (root.autoSceneActive) {
                 root.autoSceneActive = false
                 root.autoSourceAppId = ""
+                root.autoTimeRule = null
                 root.applyScene(root.selectedSceneId, "auto-disabled")
             }
             return
@@ -415,14 +578,28 @@ Singleton {
                 return
             root.autoSceneActive = true
             root.autoSourceAppId = appId
+            root.autoTimeRule = null
             root.autoRuleMatched(appId, matchedScene)
             root.applyScene(matchedScene, "auto:" + appId)
+            return
+        }
+
+        const scheduled = root.matchingTimeRuleFor(root.scheduleDate)
+        if (scheduled) {
+            if (root.autoSceneActive && root.autoTimeRule
+                    && root.timeRuleKey(root.autoTimeRule) === root.timeRuleKey(scheduled)
+                    && root.activeSceneId === scheduled.scene) return
+            root.autoSceneActive = true
+            root.autoSourceAppId = ""
+            root.autoTimeRule = scheduled
+            root.applyScene(scheduled.scene, "auto:time")
             return
         }
 
         if (root.autoSceneActive) {
             root.autoSceneActive = false
             root.autoSourceAppId = ""
+            root.autoTimeRule = null
             root.applyScene(root.selectedSceneId, "auto-return")
         }
     }
@@ -477,6 +654,13 @@ Singleton {
         return root.removeRule(appId, "exact")
     }
 
+    function scheduleSummary(rule): string {
+        if (!rule) return ""
+        const days = rule.days === "weekdays" ? qsTr("Weekdays")
+            : rule.days === "weekends" ? qsTr("Weekends") : qsTr("Every day")
+        return days + " · " + root.timeText(rule.start) + "–" + root.timeText(rule.end)
+    }
+
     function clearManualOverride(): void {
         root.manualOverride = false
         root.manualOverrideAppId = ""
@@ -485,10 +669,11 @@ Singleton {
 
     function snapshot(): var {
         return {
-            version: 3,
+            version: 4,
             selectedScene: root.selectedSceneId,
             autoSwitch: root.autoSwitchEnabled,
             rules: root.sanitizeRules(root.appRules),
+            timeRules: root.sanitizeTimeRules(root.timeRules),
             policies: root.sanitizePolicyOverrides(root.policyOverrides)
         }
     }
@@ -501,6 +686,7 @@ Singleton {
             root.activeSceneId = root.selectedSceneId
             root.autoSwitchEnabled = parsed?.autoSwitch === undefined ? true : Boolean(parsed.autoSwitch)
             root.appRules = root.sanitizeRules(parsed?.rules)
+            root.timeRules = root.sanitizeTimeRules(parsed?.timeRules)
             root.policyOverrides = root.sanitizePolicyOverrides(parsed?.policies)
         } catch (error) {
             console.warn("[ValoraScenes] Invalid scene state, using defaults:", error)
@@ -508,8 +694,14 @@ Singleton {
             root.activeSceneId = "balanced"
             root.autoSwitchEnabled = true
             root.appRules = []
+            root.timeRules = []
             root.policyOverrides = ({})
         }
+        root.autoSceneActive = false
+        root.autoSourceAppId = ""
+        root.autoTimeRule = null
+        root.manualOverride = false
+        root.manualOverrideAppId = ""
         root.activationSource = "startup"
         root.ready = true
         startupApply.restart()
@@ -528,6 +720,9 @@ Singleton {
     onAppRulesChanged: {
         if (root.ready)
             saveTimer.restart()
+    }
+    onTimeRulesChanged: {
+        if (root.ready) saveTimer.restart()
     }
     onPolicyOverridesChanged: {
         if (root.ready)
@@ -556,6 +751,16 @@ Singleton {
             if (enabled === root.desiredGameMode)
                 root.finishBaselineRestoreIfReady()
         }
+    }
+
+    // A native wall-clock subscription has no subprocess/I/O, and is
+    // disabled when schedule rules are absent or automatic switching is off.
+    // App rules still use active-toplevel events, not a window polling loop.
+    SystemClock {
+        id: scheduleClock
+        enabled: root.ready && root.autoSwitchEnabled && root.timeRules.length > 0
+        precision: SystemClock.Minutes
+        onDateChanged: if (enabled) autoEvaluate.restart()
     }
 
     Timer {
@@ -633,7 +838,9 @@ Singleton {
                 activePolicy: root.activePolicy,
                 policies: root.sanitizePolicyOverrides(root.policyOverrides),
                 manualOverride: root.manualOverride,
-                rules: root.sanitizeRules(root.appRules)
+                rules: root.sanitizeRules(root.appRules),
+                timeRules: root.sanitizeTimeRules(root.timeRules),
+                autoTimeRule: root.autoTimeRule
             })
         }
 
@@ -668,6 +875,16 @@ Singleton {
 
         function removePatternRule(pattern: string, matchType: string): string {
             return root.removeRule(pattern, matchType) ? "ok" : "not-found"
+        }
+
+        function setTimeRule(start: string, end: string, days: string, sceneId: string): string {
+            return root.setTimeRule(start, end, days, sceneId) ? "ok" : "invalid-rule"
+        }
+
+        function removeTimeRule(start: string, end: string, days: string): string {
+            // Scene is not part of the schedule identity.
+            return root.removeTimeRule({start: root.minuteFromText(start),
+                end: root.minuteFromText(end), days: days, scene: "balanced"}) ? "ok" : "not-found"
         }
 
         function setPolicy(sceneId: string, key: string, value: string): string {

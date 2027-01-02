@@ -162,7 +162,12 @@ window = source.split("PanelWindow {", 1)[1].split("function present()", 1)[0]
 assert "anchors.top: true" in window
 assert not any(edge in window for edge in ("left: true", "right: true",
                                             "anchors.left:", "anchors.right:"))
-assert 'root.focusedScreen?.width' in window
+assert 'implicitWidth: root.launcherPanelWidth' in window
+assert 'Placement.launcherPanelWidth(ValoraConfig.launcherWidth,' in source
+assert 'focusedScreen?.width' in source.split('PanelWindow {', 1)[0]
+assert 'launcherIslandWidths[focusedScreen?.name' in source
+assert 'connectionSpan: root.islandWidth + 2 * root.launcherFlare' in source
+assert 'coatingJoins: Qt.vector4d(root.dockedToIsland ? 1 : 0' in source
 assert "Math.min(usableHeight, launcherSurface.implicitHeight)" in window
 surface = source.split("id: launcherSurface", 1)[1].split("ColumnLayout {", 1)[0]
 assert "anchors.fill: parent" in surface

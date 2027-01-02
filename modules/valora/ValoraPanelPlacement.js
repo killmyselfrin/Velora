@@ -82,6 +82,35 @@ function launcherCanDock(vertical, bottom, surface, preset, showBackground, cent
         && preset !== "orbit" && showBackground && centeredModules.includes("context")
 }
 
+// Use the very same width and flare on both independent layer windows.
+// Do not force a wider island into a narrower search card: the top corners
+// need an actual shoulder and must remain visible outside the connection.
+function launcherPanelWidth(requestedWidth, screenWidth, padding) {
+    return Math.max(1, Math.min(requestedWidth, screenWidth - 2 * padding))
+}
+
+function centeredStart(screenWidth, width) {
+    return Math.floor((screenWidth - width) / 2)
+}
+
+function launcherConnectionCenter(screenWidth, islandWidth, panelWidth) {
+    return centeredStart(screenWidth, islandWidth) + islandWidth / 2
+        - centeredStart(screenWidth, panelWidth)
+}
+
+function launcherCanJoin(islandWidth, panelWidth, panelRadius) {
+    return islandWidth > 0 && panelWidth >= islandWidth + 2 * Math.max(2, panelRadius)
+}
+
+function launcherFlare(geometry, progress, islandWidth, panelWidth, panelRadius) {
+    if (!launcherCanJoin(islandWidth, panelWidth, panelRadius)) return 0
+    const extension = launcherExtension(geometry, progress)
+    const amount = extension / geometry.launcherStretch
+    // The curved bridge cannot enter the rounded outer corners.
+    return Math.max(0, Math.min(20, extension * 1.4,
+        (panelWidth - islandWidth) / 2 - panelRadius) * amount)
+}
+
 // A shared aspect-preserving canvas for wallpaper and actual desktop faces.
 // The editor is a separate, unscaled surface; normalized saved placements
 // remain in the full-size desktop coordinates. Small outputs use a bottom tray.

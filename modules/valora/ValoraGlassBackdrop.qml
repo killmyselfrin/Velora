@@ -15,6 +15,10 @@ Item {
     // useful for isolated cards and backwards-compatible consumers.
     property vector4d paneCorners: Qt.vector4d(paneRadius, paneRadius, paneRadius, paneRadius)
     property vector4d paneJoins: Qt.vector4d(0, 0, 0, 0)
+    // Independent from corner radii: a seam can keep its outer corners
+    // while the actual wallpaper coating blends into a neighbouring matte
+    // pod. This avoids allocating a second blur texture on the bar.
+    property vector4d coatingJoins: Qt.vector4d(0, 0, 0, 0)
     required property point offset
     required property size viewport
     // Transient panels share one low-resolution sample. They never start
@@ -24,11 +28,17 @@ Item {
     // without enabling refraction or changing the user's global glass style.
     property bool transientSand: false
     readonly property int sampleLimit: transientPanel ? 640 : 960
-    readonly property var style: ValoraConfig.style
+    // Theme Studio may audition a staged material and palette without
+    // changing the singleton configuration or another visible surface.
+    property var styleOverride: null
+    property color backdropTone: ValoraTheme.backgroundElevated
+    property color backdropAccent: ValoraTheme.accent
+    property color backdropDeep: ValoraTheme.surfaceDeep
+    readonly property var style: styleOverride ?? ValoraConfig.style
     readonly property bool liquid: style.liquidGlass === true
     readonly property bool accelerated: root.visible && GraphicsInfo.api !== GraphicsInfo.Software
         && !ValoraMotion.conserving && !ValoraPerformance.gameModeActive
-    readonly property string path: ValoraConfig.wallpaperPathForScreen(outputName) || ValoraPaths.defaultWallpaperPath
+    readonly property string path: ValoraWallpapers.desktopPathForOutput(outputName)
     readonly property bool video: ValoraWallpapers.isVideo(path)
     readonly property string picture: video ? ValoraWallpapers.generatedVideoPosterUrl(path) : ValoraPaths.fileUrl(path)
     readonly property bool ready: fallback || (picture.length ? image.status === Image.Ready : still.item?.ready ?? false)
@@ -53,18 +63,18 @@ Item {
         topRightRadius: root.paneCorners.y
         bottomRightRadius: root.paneCorners.z
         bottomLeftRadius: root.paneCorners.w
-        color: ValoraTheme.backgroundElevated
+        color: root.backdropTone
         gradient: Gradient {
             GradientStop {
                 position: 0
-                color: Qt.tint(ValoraTheme.backgroundElevated,
-                    Qt.alpha(ValoraTheme.accent, root.satin ? 0.07 : root.sand ? 0.04 : 0.10))
+                color: Qt.tint(root.backdropTone,
+                    Qt.alpha(root.backdropAccent, root.satin ? 0.07 : root.sand ? 0.04 : 0.10))
             }
-            GradientStop { position: 0.65; color: ValoraTheme.backgroundElevated }
+            GradientStop { position: 0.65; color: root.backdropTone }
             GradientStop {
                 position: 1
-                color: Qt.tint(ValoraTheme.backgroundElevated,
-                    Qt.alpha(ValoraTheme.surfaceDeep, root.satin ? 0.14 : 0.22))
+                color: Qt.tint(root.backdropTone,
+                    Qt.alpha(root.backdropDeep, root.satin ? 0.14 : 0.22))
             }
         }
     }
@@ -140,7 +150,10 @@ Item {
         readonly property vector2d light: pointer.hovered
             ? Qt.vector2d(pointer.point.position.x, pointer.point.position.y) : Qt.vector2d(width * 0.15, -height * 0.3)
         readonly property vector4d corners: root.paneCorners
-        readonly property vector4d joins: root.paneJoins
+        readonly property vector4d joins: Qt.vector4d(Math.max(root.paneJoins.x, root.coatingJoins.x),
+            Math.max(root.paneJoins.y, root.coatingJoins.y), Math.max(root.paneJoins.z, root.coatingJoins.z),
+            Math.max(root.paneJoins.w, root.coatingJoins.w))
+        readonly property vector4d coatingEdges: root.coatingJoins
         readonly property real depth: root.depth * (root.satin ? 0.45 : root.sand ? 0.3 : 1)
         readonly property real gloss: root.gloss * (root.sand ? 0.48 : root.satin ? 0.6 : 1)
         readonly property real grain: (root.sand ? 1 : root.satin ? 0.32 : 0) * Number(root.style.glassGrain ?? 0.28)
@@ -148,7 +161,7 @@ Item {
         readonly property real dispersion: root.prism ? 1 : 0
         readonly property real saturation: root.satin ? 0.65 : root.liquid ? 1.25 : 1
         readonly property real density: (1 - root.tint) * (root.transientPanel ? 0.26 : 1)
-        readonly property color tone: ValoraTheme.backgroundElevated
+        readonly property color tone: root.backdropTone
         fragmentShader: Qt.resolvedUrl("shaders/liquid.frag.qsb")
     }
 }

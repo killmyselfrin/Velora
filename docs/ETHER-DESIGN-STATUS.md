@@ -48,3 +48,29 @@ evidence of compositor visuals or frame pacing.
 - Lock placement moves three presentation groups, not the credential input or arbitrary individual service controls. The wallpaper studio preview is a schematic of configured shell surfaces, not a second live Quickshell session.
 - Real hardware captures, quantitative performance comparison and release
   certification. Keep the candidate status until these are verified.
+
+## Next Éther increment — studio integration
+
+The seven development directions extend the existing RC.1 runtime rather
+than replacing it or declaring Stable. Each has a separate owner and a
+focused acceptance test:
+
+| Direction | Implemented | Boundary |
+| --- | --- | --- |
+| [Surface Engine](ETHER-SURFACE-ENGINE.md) | Localized contour, attachment width and optical coating; compact Control Center contact geometry | Independent compositor layers; wallpaper refraction is not a capture of other applications |
+| [Motion Studio](MOTION-STUDIO.md) | Real shared spring/inertia controls and preview; safe managed Hyprland easing choices | Not a measurement of physical FPS, input latency or window animation quality |
+| [Audio](AUDIO-ENGINE.md) | Opt-in stereo filter graph, EQ, balance, one saved custom profile, computed response plot and optional compressor | No automatic default routing, no mic fallback, no production hardware/DSP latency claim |
+| [Scene Studio](SCENE-STUDIO.md) | Time and app rules, manual override, local still wallpaper and temporary palette/theme/widgets/quiet feedback | No automatic physical volume, DSP activation or night-light ownership change |
+| [Theme Studio](THEMES.md) | Staged fixed design editor with portable appearance and color data, explicit apply/import/export | Not an arbitrary GTK/Qt app recoloring or untrusted code loader |
+| [Core](../core/README.md) | Optional native lease-backed CPU/RAM dashboard sampler; one local fallback | Manual opt-in; additional system providers and service packaging remain experimental |
+| [Compositor diagnostics](COMPOSITOR-ADAPTERS.md) | Read-only normalized Hyprland/Sway/Niri IPC adapters | Only Hyprland is a supported product target; portable focus/action/lock adapters follow stable hardware acceptance |
+
+The studio polish reuses the established native Settings picker, grouped surfaces,
+button states and typography. Motion and theme previews are explicitly miniature
+schematics of Valora chrome, not compositor captures. EQ technical guidance and
+scene timeline strips are computed from the existing draft/rule data.
+
+Use native Settings controls and the documented tests to verify each feature.
+The real Hyprland, GPU pacing, PAM, audio routing, suspend/resume and physical
+hotplug gates above still apply. Do not equate the preview or fixtures with
+hardware validation.

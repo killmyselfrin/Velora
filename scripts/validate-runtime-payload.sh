@@ -46,7 +46,9 @@ required=(
   modules/valora/config/ValoraLocale.qml
   modules/valora/config/ValoraUserFile.qml
   modules/valora/config/ValoraStorage.qml
+  modules/valora/config/ThemeDesign.js
   modules/valora/config/LockComposition.js
+  modules/valora/config/AudioProfile.js
   modules/valora/services/ValoraBackup.qml
   modules/valora/ValoraBackupSettings.qml
   modules/valora/ValoraShortcuts.js
@@ -109,6 +111,9 @@ required=(
   panelFamilies/ValoraFamily.qml
   scripts/autostart.sh
   scripts/uninstall.py
+  modules/valora/ValoraAudioStudio.qml
+  modules/valora/services/ValoraAudioEffects.qml
+  scripts/audio-engine.py
   scripts/app_backgrounds.py
   scripts/fish-theme.sh
   scripts/valora-nocturne.fish
@@ -116,6 +121,7 @@ required=(
   scripts/lock-metrics.py
   scripts/install-deps.sh
   scripts/runtime-tools.py
+  scripts/compositor_probe.py
   scripts/display-color.py
   scripts/toolkit_theme.py
   scripts/prune-runtime.sh

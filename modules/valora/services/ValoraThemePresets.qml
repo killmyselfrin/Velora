@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Io
 
 import qs.modules.valora.config
+import qs.modules.valora
 
 Singleton {
     id: root
@@ -18,6 +19,7 @@ Singleton {
     property string statusMessage: ""
     property string detailMessage: ""
     property string processOutput: ""
+    property var pendingSave: null
 
     signal completed(string operation, bool success, string themeId, string path)
 
@@ -57,6 +59,7 @@ Singleton {
         const themeId = String(preset.id ?? "")
         if (!root.begin("save", themeId, "", qsTr("Saving theme preset…")))
             return
+        root.pendingSave = preset
         worker.exec(root.command(["upsert-json", JSON.stringify(preset)]))
     }
 
@@ -97,8 +100,8 @@ Singleton {
                     root.detailMessage = root.lastPath
                     break
                 case "save":
-                    if (root.lastThemeId.length > 0)
-                        ValoraConfig.themePreset = root.lastThemeId
+                    if (root.lastThemeId.length > 0 && root.pendingSave)
+                        ValoraThemeLibrary.applyPreset(root.pendingSave)
                     root.statusMessage = qsTr("Theme preset saved")
                     root.detailMessage = root.lastThemeId
                     break
@@ -120,6 +123,7 @@ Singleton {
                     : qsTr("The theme tool exited with an error.")
             }
 
+            root.pendingSave = null
             root.completed(root.operation, root.lastSucceeded, root.lastThemeId, root.lastPath)
         }
     }

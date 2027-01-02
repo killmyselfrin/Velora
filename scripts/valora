@@ -25,7 +25,8 @@ Shell:
   theme [list|import FILE|remove ID|export ID FILE]
 
 Diagnostics:
-  doctor [all|graphics|deps|capture|services|runtime|performance|phase4]
+  doctor [all|graphics|deps|capture|services|runtime|performance|phase4|compositor]
+  doctor compositor [--json]
   doctor performance [--seconds N] [--interval N]
   validate smoke [--since WHEN] [--log-file FILE] [--strict-logs]
   validate phase4 [--exercise] [--lock] [--capture] [--translate] [--full]
@@ -553,6 +554,11 @@ case "${1:-help}" in
     ;;
   doctor)
     case "${2:-all}" in
+      compositor)
+        shift 2
+        helper="$(find_script compositor_probe.py)" || exit 1
+        python3 "$helper" "$@"
+        ;;
       capture)
         tool_report
         ;;
@@ -625,6 +631,11 @@ case "${1:-help}" in
             echo '  Recent service log:'
             journalctl --user -u "$SERVICE" -n 12 --no-pager | sed 's/^/    /' || true
           fi
+        fi
+        echo
+        echo 'Compositor capability probe'
+        if helper="$(find_script compositor_probe.py)"; then
+          python3 "$helper" || true
         fi
         echo
         echo 'Runtime context'

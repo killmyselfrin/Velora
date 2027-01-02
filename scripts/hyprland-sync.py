@@ -61,6 +61,15 @@ DEFAULT_KEYBINDS = {name: _DEFAULTS["keybinds"][name] for name in ACTIONS}
 DEFAULT_APPLICATIONS = {key: value for key, value in _DEFAULTS["keybinds"].items() if key.startswith("app")}
 DEFAULT_ANIMATIONS = _DEFAULTS["animations"]
 
+# Explicit allowlist of monotonic compositor Bezier curves. The default is
+# byte-for-byte identical to earlier profiles. Format both renderers from
+# the same values; user strings can never enter generated Hyprland syntax.
+MOTION_CURVES = {
+    "balanced": (("0.22", "1.0"), ("0.36", "1.0")),
+    "snappy": (("0.12", "0.85"), ("0.26", "1.0")),
+    "soft": (("0.30", "0.65"), ("0.45", "1.0")),
+}
+
 
 MODIFIER_ALIASES = {
     "SUPER": "SUPER",
@@ -126,6 +135,7 @@ def keybinds_from(document: dict[str, Any]) -> dict[str, str]:
 def animations_from(document: dict[str, Any]) -> dict[str, Any]:
     source = document.get("animations")
     source = source if isinstance(source, dict) else {}
+    curve = source.get("curve")
     return {
         "enabled": bool(source.get("enabled", DEFAULT_ANIMATIONS["enabled"])),
         "windowMs": round(clamp_number(source.get("windowMs"), 80, 1200, 240)),
@@ -133,6 +143,7 @@ def animations_from(document: dict[str, Any]) -> dict[str, Any]:
         "layerMs": round(clamp_number(source.get("layerMs"), 80, 1200, 220)),
         "fadeMs": round(clamp_number(source.get("fadeMs"), 60, 1000, 170)),
         "workspaceDistance": round(clamp_number(source.get("workspaceDistance"), 4, 40, 14)),
+        "curve": curve if isinstance(curve, str) and curve in MOTION_CURVES else "balanced",
     }
 
 
@@ -238,10 +249,11 @@ def lua_animation_lines(config: dict[str, Any]) -> list[str]:
 
     t = motion_phase_speeds(config)
     distance = int(config["workspaceDistance"])
+    (x1, y1), (x2, y2) = MOTION_CURVES[config.get("curve", "balanced")]
 
     lines.extend(
         [
-            'hl.curve("valoraEase", { type = "bezier", points = { {0.22, 1.0}, {0.36, 1.0} } })',
+            f'hl.curve("valoraEase", {{ type = "bezier", points = {{ {{{x1}, {y1}}}, {{{x2}, {y2}}} }} }})',
             'hl.curve("valoraFade", { type = "bezier", points = { {0.20, 0.0}, {0.0, 1.0} } })',
             'hl.curve("valoraExit", { type = "bezier", points = { {0.40, 0.0}, {1.0, 1.0} } })',
             f'hl.animation({{ leaf = "windows", enabled = true, speed = {t["window"]}, bezier = "valoraEase" }})',
@@ -283,11 +295,12 @@ def legacy_animation_lines(config: dict[str, Any]) -> list[str]:
 
     t = motion_phase_speeds(config)
     distance = int(config["workspaceDistance"])
+    (x1, y1), (x2, y2) = MOTION_CURVES[config.get("curve", "balanced")]
 
     return [
         "animations {",
         "    enabled = true",
-        "    bezier = valoraEase, 0.22, 1.0, 0.36, 1.0",
+        f"    bezier = valoraEase, {x1}, {y1}, {x2}, {y2}",
         "    bezier = valoraFade, 0.20, 0.0, 0.0, 1.0",
         "    bezier = valoraExit, 0.40, 0.0, 1.0, 1.0",
         f'    animation = windows, 1, {t["window"]}, valoraEase',

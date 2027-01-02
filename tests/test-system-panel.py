@@ -24,6 +24,36 @@ Window {
         anchors.fill: parent
     }
 
+    // Two actual surface instances form a centered, wider attached
+    // sheet. Capture real Qt pixels as well as testing path geometry.
+    ValoraSurface {
+        id: upper
+        visible: false
+        x: 240; y: 50; width: 240; height: 60
+        surfaceRadius: 16
+        idleColor: "#253247"
+        idleBorderColor: "#ffffff"
+        showInnerRim: false
+        showSheen: false
+        joinBottom: 1
+        connectionEdge: "bottom"
+        connectionSpan: width
+        connectionAmount: 1
+    }
+    ValoraSurface {
+        id: lower
+        visible: upper.visible
+        x: 160; y: 110; width: 400; height: 200
+        surfaceRadius: 24
+        idleColor: upper.idleColor
+        idleBorderColor: upper.idleBorderColor
+        showInnerRim: false
+        showSheen: false
+        connectionEdge: "top"
+        connectionSpan: upper.width
+        connectionAmount: 1
+    }
+
     function check(ok, label) {
         if (!ok) {
             probe.stop()
@@ -54,6 +84,26 @@ Window {
                                 win.check(Placement.launcherAttachmentTop(bar, progress) === Math.floor(bottom) + extension,
                                     "launcher and island diverged during travel")
                             }
+                        }
+                    }
+                }
+                for (const display of [160, 320, 800, 1280, 1920]) {
+                    const panelWidth = Placement.launcherPanelWidth(680, display, 14)
+                    win.check(panelWidth > 0 && panelWidth <= display, "launcher panel width exceeded output")
+                    const bar = Placement.horizontalBar(43, 1.25, "hug")
+                    for (const islandWidth of [32, 91, 200, 401, 680]) {
+                        const center = Placement.launcherConnectionCenter(display, islandWidth, panelWidth)
+                        win.check(center + Placement.centeredStart(display, panelWidth)
+                            === Placement.centeredStart(display, islandWidth) + islandWidth / 2,
+                            "odd-width layer seam is not aligned")
+                        for (const p of [0, .13, .57, 1]) {
+                            const flare = Placement.launcherFlare(bar, p, islandWidth, panelWidth, 24)
+                            win.check(flare >= 0 && flare <= 20, "flare out of range")
+                            if (Placement.launcherCanJoin(islandWidth, panelWidth, 24))
+                                win.check(islandWidth + 2 * flare <= panelWidth - 48 + .001,
+                                    "joined shoulders enter rounded search corners")
+                            else
+                                win.check(flare === 0, "oversize island must not dock")
                         }
                     }
                 }
@@ -138,6 +188,29 @@ Window {
                     && frame.cornerRadii.w === frame.contourRadius, "per-edge contour contract")
                 frame.joinTop = 0
                 frame.joinRight = 0
+                for (const edge of ["top", "bottom", "left", "right"]) {
+                    frame.connectionEdge = edge
+                    frame.connectionSpan = 80
+                    frame.connectionCenter = -1
+                    frame.connectionAmount = .5
+                    win.check(frame.connectionActive && frame.border.width === 0
+                        && frame.connectionEnd - frame.connectionStart === 40,
+                        "connected perimeter missing partial span on " + edge)
+                    const path = frame.connectionOutline()
+                    win.check((path.match(/M /g) ?? []).length === 2 && !path.includes("NaN"),
+                        "outline lost its local seam on " + edge)
+                    win.check(frame.opticalRadii(1).x === Math.max(0, frame.topLeftRadius - 1),
+                        "shader corner contract diverged")
+                    frame.connectionMarker = true
+                    frame.connectionCenter = 0
+                    win.check(frame.connectionStart >= frame.connectionLeadingRadius,
+                        "attachment marker entered rounded corner")
+                    frame.connectionAmount = 0
+                    win.check(!frame.connectionActive && frame.border.width === 1,
+                        "detached rim not restored on " + edge)
+                    frame.connectionMarker = false
+                }
+                frame.connectionEdge = ""
                 ValoraPerformance.gameModeActive = true
             } else if (step === 2) {
                 win.check(frame.opaqueFallback && frame.color.a === 1,
@@ -166,9 +239,19 @@ Window {
                 frame.lockSurfaceGeometry = true
                 frame.progress = .5
                 win.check(frame.scale === 1 && frame.retreat === 0, "joined panel moved outside layer")
+                frame.visible = false
+                upper.visible = true
+                win.check(upper.connectionStart === 0 && upper.connectionEnd === upper.width,
+                    "island full-width seam not open")
+                win.check(lower.connectionStart === 80 && lower.connectionEnd === 320
+                    && lower.topLeftRadius === 24 && lower.topRightRadius === 24,
+                    "search shoulder corners and precise seam")
                 probe.stop()
-                console.log("system panel checks passed")
-                Qt.quit()
+                Qt.callLater(() => win.contentItem.grabToImage(result => {
+                    win.check(result.saveToFile("joined-surfaces.png"), "capture connected surfaces")
+                    console.log("system panel checks passed")
+                    Qt.quit()
+                }))
             }
         }
     }
@@ -209,3 +292,13 @@ if __name__ == "__main__":
         print(result.stdout, end="")
         if result.returncode or "system panel checks passed" not in result.stdout or "file:///" in result.stdout:
             raise SystemExit(1)
+        from PySide6.QtGui import QImage
+        joined = QImage(str(folder / "joined-surfaces.png"))
+        assert not joined.isNull(), "Qt did not render the connected panels"
+        def rgb(x, y):
+            return joined.pixelColor(x, y).getRgb()[:3]
+        # Centered fill must remain uninterrupted at the common edge. Both
+        # detached shoulders, and the left/right pod sides, retain their rim.
+        assert rgb(360, 109) == rgb(360, 110) == (37, 50, 71), "painted seam crosses the connection"
+        for x, y in ((205, 110), (515, 110), (240, 85), (479, 85)):
+            assert max(rgb(x, y)) > 130, f"unrelated rim missing at {x},{y}: {rgb(x,y)}"

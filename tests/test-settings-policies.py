@@ -208,6 +208,7 @@ import QtQuick
 Item {
     id: root
     property string mockApp: ""
+    QtObject { id: scheduleClock; property date date: new Date(2027, 0, 4, 10, 0) }
     Timer { id: saveTimer }
     Timer { id: sceneApplyTimer }
     Timer { id: startupApply }
@@ -245,6 +246,68 @@ Item {
         loadState(saved)
         if (appRules.length !== ruleLimit || matchingSceneFor("trial1.app") !== "work") return "round trip"
         if (!removeRule("Trial1", "prefix") || matchingSceneFor("trial1.app")) return "removal"
+        loadState(JSON.stringify({version: 3, policies: {work: {keepAwake: false}}}))
+        clearManualOverride()
+        mockApp = "unknown"
+        if (timeRules.length || policyFor("work").widgetPolicy !== "inherit" || policyFor("work").themePreset !== "")
+            return "migration"
+        if (!setTimeRule("09:00", "18:00", "weekdays", "work")
+                || setTimeRule("23:60", "07:00", "daily", "focus")
+                || setTimeRule("08:00", "08:00", "daily", "focus")) return "schedule validation"
+        evaluateAutoScene()
+        if (activeSceneId !== "work" || !autoTimeRule || !autoSceneActive || autoSourceAppId) return "scheduled work"
+        if (!setTimeRule("09:30", "11:00", "daily", "focus")) return "overlap"
+        evaluateAutoScene()
+        if (activeSceneId !== "focus") return "newest schedule precedence"
+        mockApp = "steam_app_demo"
+        evaluateAutoScene()
+        if (activeSceneId !== "gaming" || autoTimeRule || !activeRuleBuiltin) return "app precedence over schedule"
+        activate("balanced", "settings")
+        evaluateAutoScene()
+        if (activeSceneId !== "balanced" || !manualOverride || autoTimeRule) return "manual override"
+        mockApp = "other"
+        evaluateAutoScene()
+        if (activeSceneId !== "focus") return "app change releases manual"
+        activate("balanced", "settings")
+        clearManualOverride()
+        evaluateAutoScene()
+        if (activeSceneId !== "focus") return "resume scheduled scene"
+        setAutoSwitch(false)
+        evaluateAutoScene()
+        if (activeSceneId !== "balanced" || autoTimeRule) return "disable return"
+        setAutoSwitch(true)
+        setTimeRule("22:00", "06:00", "weekdays", "gaming")
+        for (const [date, expected] of [
+            [new Date(2027, 0, 8, 22, 0), "gaming"], // Friday start
+            [new Date(2027, 0, 9, 5, 59), "gaming"], // Saturday belongs to Friday
+            [new Date(2027, 0, 9, 6, 0), "balanced"], // end exclusive
+            [new Date(2027, 0, 9, 22, 0), "balanced"]]) {
+            scheduleClock.date = date
+            evaluateAutoScene()
+            if (activeSceneId !== expected) return "overnight weekday boundary " + date
+        }
+        const original = timeRules[0]
+        if (setTimeRule("09:00", "18:00", "weekdays", "focus", original)) return "editing duplicate"
+        if (!setTimeRule("21:00", "07:00", "weekdays", "gaming", original)
+                || timeRules.length !== 3 || timeRules[0].start !== 1260) return "replace schedule"
+        if (!setPolicyValue("work", "themePreset", "paper") || !setPolicyValue("work", "widgetPolicy", "hide")
+            || setPolicyValue("work", "themePreset", "../bad")) return "presentation validation"
+        if (setPolicyValue("work", "wallpaperPath", "https://example.com/image.jpg")
+                || setPolicyValue("work", "wallpaperPath", "/tmp/video.mp4")
+                || setPolicyValue("work", "wallpaperPath", "/tmp/../other.jpg")
+                || !setPolicyValue("work", "wallpaperPath", "/tmp/scene.jpg")
+                || !setPolicyValue("work", "soundPolicy", "quiet")
+                || !setPolicyValue("work", "osdPolicy", "quiet")) return "scene wallpaper and quiet policies"
+        const saved4 = JSON.stringify(snapshot())
+        loadState(saved4)
+        if (timeRules.length !== 3 || policyFor("work").themePreset !== "paper"
+                || policyFor("work").widgetPolicy !== "hide"
+                || policyFor("work").wallpaperPath !== "/tmp/scene.jpg"
+                || policyFor("work").soundPolicy !== "quiet" || policyFor("work").osdPolicy !== "quiet")
+            return "v4 round trip"
+        if (!removeTimeRule(timeRules[0]) || timeRules.length !== 2) return "remove schedule"
+        if (!resetScenePolicy("work") || policyFor("work").themePreset || policyFor("work").widgetPolicy !== "inherit")
+            return "reset overlays"
         return ""
     }
 }"""

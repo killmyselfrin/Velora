@@ -86,7 +86,7 @@ scenes = path.with_name("ValoraScenes.qml").read_text()
 fields = scenes[scenes.index("    property bool baselineCaptured"):scenes.index("    readonly property var sceneIds")]
 policy = scenes[scenes.index("    function captureBaseline"):scenes.index("    function activate(")]
 responses = scenes[scenes.index("    Connections {\n        target: ValoraPerformance"):
-                   scenes.index("    Timer {\n        id: saveTimer")]
+                   scenes.index("    // A native wall-clock subscription")]
 timer = scenes[scenes.index("    Timer {\n        id: sceneApplyTimer"):scenes.index("    Timer {\n        id: startupApply")]
 check = """
 import QtQuick

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import tempfile
@@ -43,6 +44,33 @@ def relative_luminance(value: str) -> float:
     return 0.2126 * converted[0] + 0.7152 * converted[1] + 0.0722 * converted[2]
 
 
+APPEARANCE_RANGES = {
+    "glassOpacity": (0.55, 1), "borderStrength": (0.45, 1.5), "radiusScale": (0.7, 1.4),
+    "densityScale": (0.82, 1.18), "glassBlur": (0, 1), "glassTint": (0.2, 0.88),
+    "glassDepth": (0, 1), "glassGloss": (0, 1), "glassGrain": (0, 1), "accentStrength": (0.45, 1.5),
+}
+APPEARANCE_SWITCHES = ("frostedWallpaper", "liquidGlass", "sheenEnabled")
+APPEARANCE_FIELDS = set(APPEARANCE_RANGES) | set(APPEARANCE_SWITCHES) | {"glassFinish", "interfaceFont"}
+
+
+def validate_appearance(raw: Any, source_name: str) -> dict[str, Any]:
+    if not isinstance(raw, dict) or set(raw) != APPEARANCE_FIELDS:
+        raise ValueError(f"{source_name}: invalid appearance fields")
+    for key, (minimum, maximum) in APPEARANCE_RANGES.items():
+        value = raw[key]
+        if type(value) not in (int, float) or not minimum <= value <= maximum or not math.isfinite(value):
+            raise ValueError(f"{source_name}: invalid appearance {key}")
+    for key in APPEARANCE_SWITCHES:
+        if type(raw[key]) is not bool:
+            raise ValueError(f"{source_name}: invalid appearance {key}")
+    if raw["glassFinish"] not in ("clear", "satin", "grain", "prism"):
+        raise ValueError(f"{source_name}: invalid appearance glassFinish")
+    font = raw["interfaceFont"]
+    if not isinstance(font, str) or len(font.encode("utf-16-le", errors="surrogatepass")) > 256 or re.search(r"[\\/:\x00-\x1f\x7f]", font):
+        raise ValueError(f"{source_name}: expected a portable font family")
+    return dict(raw)
+
+
 def validate_native(document: dict[str, Any], source_name: str) -> dict[str, Any]:
     result = dict(document)
     result["id"] = slug(str(result.get("id") or result.get("name") or Path(source_name).stem))
@@ -56,6 +84,11 @@ def validate_native(document: dict[str, Any], source_name: str) -> dict[str, Any
             raise ValueError(f"{source_name}: invalid or missing native token {field}")
         result[field] = value.lower()
 
+    if "appearance" in document:
+        if not result["id"].startswith("user-"):
+            raise ValueError(f"{source_name}: fixed design IDs must start with user-")
+        result["appearance"] = validate_appearance(document["appearance"], source_name)
+        result["source"] = "user"
     result["dark"] = bool(result.get("dark", relative_luminance(result["background"]) < 0.34))
     result["source"] = str(result.get("source") or "user")
     return result

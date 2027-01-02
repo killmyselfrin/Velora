@@ -15,8 +15,14 @@ Scope {
     readonly property var focusedScreen: Quickshell.screens.find(screen => screen.name === Hyprland.focusedMonitor?.name)
         ?? Quickshell.screens[0]
     readonly property var monitor: focusedScreen ? Hyprland.monitorFor(focusedScreen) : null
+    readonly property real islandWidth: ValoraState.launcherIslandWidths[focusedScreen?.name ?? ""] ?? 0
+    readonly property real launcherPanelWidth: Placement.launcherPanelWidth(ValoraConfig.launcherWidth,
+        focusedScreen?.width ?? 1024, ValoraTheme.panelPadding)
+    readonly property real launcherPanelRadius: Math.max(0, Math.min(ValoraTheme.radiusHero + ValoraTheme.radiusSmall,
+        launcherPanelWidth / 2))
     readonly property bool dockedToIsland: {
-        if (!focusedScreen || !ValoraState.barOpen || ValoraState.screenLocked)
+        if (!focusedScreen || !ValoraState.barOpen || ValoraState.screenLocked
+                || !Placement.launcherCanJoin(islandWidth, launcherPanelWidth, launcherPanelRadius))
             return false
         if (monitor?.activeWorkspace?.hasFullscreen && !monitor?.lastIpcObject?.specialWorkspace?.name)
             return false
@@ -32,6 +38,8 @@ Scope {
     readonly property real barScale: Number(ValoraConfig.style?.barScale ?? 1)
     readonly property var dockGeometry: Placement.horizontalBar(ValoraConfig.barHeight,
         barScale, ValoraConfig.barSurfaceStyle)
+    readonly property real launcherFlare: Placement.launcherFlare(dockGeometry,
+        ValoraState.launcherReveal, islandWidth, launcherPanelWidth, launcherPanelRadius)
     readonly property bool browsing: !ValoraSearch.query.trim()
     readonly property var results: root.browsing
         ? ValoraSearch.browseResults(ValoraConfig.launcherResults)
@@ -90,12 +98,13 @@ Scope {
 
         visible: heldVisible && !!root.focusedScreen
         screen: root.focusedScreen
-        exclusionMode: root.dockedToIsland ? ExclusionMode.Ignore : ExclusionMode.Normal
+        // Setting exclusiveZone selects Normal; apply the dynamic mode
+        // afterwards so a joined layer really ignores the bar's reservation.
         exclusiveZone: 0
+        exclusionMode: root.dockedToIsland ? ExclusionMode.Ignore : ExclusionMode.Normal
         // Compositor blur follows the layer window, not the card's QML
         // bounds. Keep those bounds identical so no blur spills onto the desktop.
-        implicitWidth: Math.max(1, Math.min(ValoraConfig.launcherWidth,
-            (root.focusedScreen?.width ?? 1024) - 2 * ValoraTheme.panelPadding))
+        implicitWidth: root.launcherPanelWidth
         readonly property int usableHeight: Math.min(690,
             Math.max(0, (root.focusedScreen?.height ?? 768) - (root.dockedToIsland ? root.dockGeometry.launcherTop : margins.top) - ValoraTheme.panelPadding))
         implicitHeight: Math.max(1, Math.min(usableHeight, launcherSurface.implicitHeight))
@@ -233,9 +242,46 @@ Scope {
             // While attached the layer itself follows the shared seam. Do not
             // translate or shrink the QML card out of its compositor bounds.
             lockSurfaceGeometry: root.dockedToIsland
-            // The Island and this pane share a fill at the seam.
-            idleBorderColor: root.dockedToIsland ? "transparent" : ValoraTheme.border
+            // Both owners retain their unrelated perimeter. The actual
+            // island width and the very same flare open only the shared seam.
+            connectedMaterial: root.dockedToIsland
+            connectionEdge: root.dockedToIsland ? "top" : ""
+            connectionCenter: Placement.launcherConnectionCenter(root.focusedScreen?.width ?? 1024,
+                root.islandWidth, panelWindow.width)
+            connectionSpan: root.islandWidth + 2 * root.launcherFlare
+            connectionAmount: root.dockedToIsland ? Placement.launcherExtension(root.dockGeometry, ValoraState.launcherReveal)
+                / root.dockGeometry.launcherStretch : 0
             showSheen: !root.dockedToIsland && !opaqueFallback && ValoraTheme.sheenEnabled
+
+            // The connected pod does not need another texture or a second
+            // video decoder. Fade this real wallpaper coating into the
+            // shared palette at the join; the rest of the search sheet
+            // uses the same optical material as Control Center.
+            Loader {
+                anchors.fill: parent
+                anchors.margins: root.dockedToIsland ? 0 : 1
+                active: root.dockedToIsland && panelWindow.visible && !ValoraState.screenLocked && ValoraTheme.material !== "off"
+                    && !launcherSurface.opaqueFallback && !ValoraMotion.conserving
+                    && GraphicsInfo.api !== GraphicsInfo.Software
+                asynchronous: true
+                sourceComponent: ValoraGlassBackdrop {
+                    transientPanel: true
+                    outputName: panelWindow.screen?.name ?? ""
+                    viewport: Qt.size(root.focusedScreen?.width ?? 1024, root.focusedScreen?.height ?? 768)
+                    offset: Qt.point(Placement.centeredStart(viewport.width, panelWindow.width)
+                        + (root.dockedToIsland ? 0 : 1),
+                        panelWindow.margins.top + (root.dockedToIsland ? 0 : 1))
+                    paneRadius: launcherSurface.surfaceRadius
+                    paneCorners: launcherSurface.opticalRadii(root.dockedToIsland ? 0 : 1)
+                    paneJoins: launcherSurface.joinedEdges
+                    coatingJoins: Qt.vector4d(root.dockedToIsland ? 1 : 0, 0, 0, 0)
+                    opacity: ready && !fallback ? 1 : 0
+                    Behavior on opacity {
+                        enabled: ValoraMotion.panelMotionEnabled
+                        NumberAnimation { duration: ValoraMotion.micro; easing.type: ValoraMotion.easeEnter }
+                    }
+                }
+            }
 
             ColumnLayout {
                 id: content

@@ -1,8 +1,8 @@
 # Valora theme format
 
-Valora themes are data-only JSON palettes. They do not load QML, shell code, commands, services, or runtime files from another desktop shell.
+Valora themes are data-only JSON palettes with an optional portable appearance group. They do not load QML, shell code, commands, services, or runtime files from another desktop shell.
 
-The Settings **Material You** page is the single interactive palette workspace. It uses Matugen for wallpaper-derived dark/light semantic roles and allows per-role manual overrides. The older native JSON theme catalog remains available to the CLI for compatibility and migration; it is no longer presented as a second visual theme or accent picker. User presets, when managed through the CLI, are stored in:
+The Settings **Material You** page is the single interactive palette workspace. It uses Matugen for wallpaper-derived dark/light semantic roles and allows per-role manual overrides. Appearance → Themes is the preset gallery and Theme Studio for creating a fixed, portable design. It does not duplicate the adaptive role editor. User presets are stored in:
 
 ```text
 ~/.config/valora/themes.json
@@ -76,7 +76,37 @@ critical
 info
 ```
 
-Theme presets intentionally contain colors only. Geometry, density, motion, Dock sizing, notification density, and other Style Studio values remain in `~/.config/valora/native.json` and are not silently bundled into a color theme.
+Legacy theme presets intentionally contain colors only. Their selection continues to preserve the existing appearance settings, including wallpaper-adaptive colors. A fixed design explicitly opts into a portable appearance group; motion, Dock sizing, notification density, display and application settings still remain independent in `~/.config/valora/native.json`.
+
+## Fixed design (Theme Studio)
+
+Open Settings → Appearance → Themes → Theme Studio → Create a fixed design. The editor starts from the selected base palette and the current portable appearance. It lets you edit each native color token, light/dark mode, a font family, finish, opacity, rounding, density, border and material strengths. The sample updates only inside the editor: it shows actual draft colors, type, geometry, one bounded sample of the wallpaper with the shared glass shader (or matte fallback), and a solid-token contrast estimate. The sample unloads below the viewport, never starts a second video player and is not a compositor screenshot. Discarding the draft or leaving the tab performs no writes. Name the design and choose Save and apply design. A failed save keeps the draft intact. Selecting a fixed design from the gallery requires separate confirmation. Saving or applying a fixed design turns off wallpaper-derived colors and clears prior manual color overrides so the selected palette is actually used. This is one Settings edit and supports the existing undo control; changing the palette source again is available in Material You. An active automatic scene can temporarily override the base preset without applying the design's appearance.
+
+To export a fixed design use Export selected in the same manager. The ordinary Save current action continues to save a palette-only preset. Toolkit styling is deliberately separate: in Appearance → Applications, export colors to qt6ct or launch individual GTK 3 apps with the supported theme. Nothing in a design modifies arbitrary application files or installs fonts.
+
+A fixed design adds an `appearance` property to the native object above. It must use a `user-` ID and contain all the fields below (unknown fields, nonfinite/out-of-range values and file/URL-valued font selections are rejected):
+
+```json
+{
+  "glassOpacity": 1,
+  "borderStrength": 1,
+  "radiusScale": 1,
+  "densityScale": 1,
+  "glassBlur": 0.56,
+  "glassTint": 0.44,
+  "glassDepth": 0.64,
+  "glassGloss": 0.7,
+  "glassGrain": 0.28,
+  "accentStrength": 1,
+  "frostedWallpaper": true,
+  "liquidGlass": true,
+  "sheenEnabled": true,
+  "glassFinish": "satin",
+  "interfaceFont": "Sans Serif"
+}
+```
+
+Numeric values use the same bounds as Valora's native style sanitizer. Valid finishes are `clear`, `satin`, `grain`, `prism`; the two material switches distinguish solid/frosted from liquid glass. Font families can be empty (system default) or a name without path separators. Imported files are catalog data only; they never apply on import. The existing schema v1 catalog accepts both palette-only and fixed designs, allowing earlier files to round-trip unchanged.
 
 ## Catalog file
 
@@ -96,7 +126,7 @@ Each entry is validated with the same native token rules as a single-theme file.
 
 ## CLI
 
-The CLI uses `scripts/theme-catalog.py` for backward-compatible import/export and atomic catalog writes. New visual customization is managed through Material You Studio and the shared semantic role resolver.
+The CLI uses `scripts/theme-catalog.py` for backward-compatible import/export and atomic catalog writes. Adaptive visual customization is managed through Material You Studio and the shared semantic role resolver; fixed designs use the appearance manager.
 
 ```bash
 valora theme list
@@ -114,7 +144,7 @@ The stable theme importer accepts Valora's native single-theme format or a Valor
 
 ## Material You Studio
 
-The Settings > Material You page is the only editing surface for the shared semantic palette.
+The Settings > Material You page is the only editing surface for the shared **adaptive semantic palette**.
 Wallpaper-derived Matugen/built-in roles remain the generated baseline; validated manual
 role overrides are stored inside the existing Style Studio object in native.json and take
 priority in ValoraTheme.materialColor(). The editor exposes primary, secondary, tertiary,
