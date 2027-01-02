@@ -4,15 +4,24 @@ Valora's standalone source/runtime boundary is automated. A stable release still
 
 ## 1. Install the release candidate
 
-Download the source package and its SHA-256 file from the same candidate. Verify the checksum against the release notes before running anything. In a disposable account on a physical Hyprland machine, start from the directory containing both files.
+Obtain the source archive, its SHA-256 file, and the expected full commit SHA from the same reviewed candidate. Do not use a moving `main` bootstrap URL to test a specific revision.
+
+For an unreleased candidate, use GitHub Actions → **Valora release boundary** → **Run workflow** and select its branch or tag. Once the manually started workflow succeeds, download the `Valora-source-<full SHA>-run-<attempt>` artifact and extract its outer ZIP. The artifact contains the verified source tarball and checksum and expires after seven days. The regular PR workflow still tests the temporary merge commit and does not upload an installable artifact. A manually dispatched workflow artifact is not a Stable release. Compare the SHA in the run and artifact name against the intended reviewed candidate before trusting it.
+
+Alternatively, in a clean source checkout, `git checkout --detach <reviewed-full-SHA>` and run `bash scripts/package-release.sh /absolute/path/outside/the/checkout`. This produces the same kind of source archive and checksum without depending on an Actions artifact.
+
+In a disposable account on a physical Hyprland machine, start from a new empty directory containing only those two downloaded files. Verify the checksum and the embedded revision before extracting or running the installer. Replace `REVIEWED_FULL_SHA` with the independently verified candidate commit.
 
 ```bash
-sha256sum -c Valora-2.0.0-rc.1.tar.gz.sha256
-tar -xzf Valora-2.0.0-rc.1.tar.gz
-cd Valora-2.0.0-rc.1
-bash install.sh --no-login-theme
-valora version
-valora doctor all
+expected_revision=REVIEWED_FULL_SHA
+sha256sum -c Valora-2.0.0-rc.1.tar.gz.sha256 &&
+  test "$(tar -xOf Valora-2.0.0-rc.1.tar.gz Valora-2.0.0-rc.1/REVISION)" = "$expected_revision" &&
+  test ! -e Valora-2.0.0-rc.1 &&
+  tar -xzf Valora-2.0.0-rc.1.tar.gz &&
+  cd Valora-2.0.0-rc.1 &&
+  bash install.sh --no-login-theme &&
+  valora version &&
+  valora doctor all
 ```
 
 Record the revision, Quickshell/Qt versions, GPU, compositor and monitor layout. Test SDDM separately on hardware with a recovery path. For upgrades, back up the profile first and confirm that `valora rollback` restores the previous CLI and runtime.
