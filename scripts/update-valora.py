@@ -46,7 +46,7 @@ def _read_state() -> dict:
     try:
         value = json.loads(_state_file().read_text(encoding="utf-8"))
         return value if isinstance(value, dict) else {}
-    except (OSError, json.JSONDecodeError):
+    except (OSError, UnicodeError, json.JSONDecodeError):
         return {}
 
 
@@ -145,7 +145,7 @@ def _installed_revision() -> str:
         value = (deploy.runtime_path() / "REVISION").read_text(encoding="utf-8").strip().lower()
         if SHA_RE.fullmatch(value):
             return value
-    except OSError:
+    except (OSError, UnicodeError):
         pass
 
     # Only legacy installations used updater.json as their source of truth.
@@ -179,6 +179,13 @@ def check() -> int:
         return 1
 
     state = _read_state()
+    # The installed REVISION is authoritative. A previous build's cached
+    # failure is stale after a rollback or a successful activation whose
+    # auxiliary state could not be written. Keep legacy unscoped errors.
+    recorded = str(state.get("current_revision", "")).lower()
+    last_error = str(state.get("last_error", ""))
+    if current and SHA_RE.fullmatch(recorded) and current != recorded:
+        last_error = ""
     _emit(
         {
             "ok": True,
@@ -189,7 +196,7 @@ def check() -> int:
             "latest_version": version,
             "available": available,
             "older": current != latest and not available,
-            "last_error": str(state.get("last_error", "")),
+            "last_error": last_error,
         }
     )
     return 0
@@ -320,8 +327,30 @@ def _install_dependencies(packages: list[str]) -> None:
     _run([pkexec, pacman, "-S", "--needed", "--noconfirm", "--", *packages])
 
 
+def _record_result(revision: str, error: str, warnings: list[str]) -> None:
+    """Best-effort metadata; never change the outcome of runtime activation."""
+    try:
+        state = _read_state()
+        state.update({"current_revision": revision, "last_error": error})
+        _write_state(state)
+    except (OSError, UnicodeError) as exc:
+        warnings.append(f"Could not save updater status: {exc}")
+    try:
+        _log("ERROR: " + error if error else "Update installed successfully.")
+    except (OSError, UnicodeError) as exc:
+        warnings.append(f"Could not write update log: {exc}")
+
+
+def _with_warnings(payload: dict, warnings: list[str]) -> dict:
+    if warnings:
+        payload["metadata_warnings"] = warnings
+    return payload
+
+
 def _apply_locked(revision: str, work: pathlib.Path) -> tuple[int, dict]:
     """Keep the shared log and state inside the deployment lock as well."""
+    activated = False
+    warnings = []
     try:
         latest = _latest_revision()
         if revision != latest:
@@ -357,19 +386,18 @@ def _apply_locked(revision: str, work: pathlib.Path) -> tuple[int, dict]:
             stage = deploy.build(source_root, work, revision, profile)
             _log("Activating the new runtime and waiting for Quickshell IPC.")
             deploy.activate(work, stage, source_root / "scripts/valora")
-
-        state = _read_state()
-        state.update({"current_revision": revision, "last_error": ""})
-        _write_state(state)
-        _log("Update installed successfully.")
-        return 0, {"ok": True, "revision": revision, "restart": True}
+            activated = True
     except Exception as exc:
-        message = str(exc)
-        _log("ERROR: " + message)
-        state = _read_state()
-        state["last_error"] = message
-        _write_state(state)
-        return 1, {"ok": False, "error": message, "log": str(_log_file())}
+        if not activated:
+            message = str(exc) or type(exc).__name__
+            _record_result(_installed_revision(), message, warnings)
+            return 1, _with_warnings({"ok": False, "error": message, "log": str(_log_file())}, warnings)
+        # Activation already verified runtime IPC and promoted recovery. A
+        # subsequent temporary-source cleanup error cannot undo that commit.
+        warnings.append(f"Could not clean up update source: {exc}")
+
+    _record_result(revision, "", warnings)
+    return 0, _with_warnings({"ok": True, "revision": revision, "restart": True}, warnings)
 
 
 def apply(revision: str) -> int:

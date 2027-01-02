@@ -105,6 +105,88 @@ def exercise_updater_serialization(home):
         pass
 
 
+def exercise_updater_metadata_failures(home):
+    """A writable runtime can be healthy even if auxiliary state/log writes fail."""
+    os.environ.update(HOME=str(home), XDG_CONFIG_HOME=str(home / "config"),
+                      XDG_STATE_HOME=str(home / "state"))
+    old, new = "a" * 40, "b" * 40
+    runtime = deploy.runtime_path()
+    for path in ("shell.qml", "modules/valora/qmldir", "panelFamilies/ValoraFamily.qml"):
+        write(runtime / path, "")
+    write(runtime / "REVISION", old + "\n")
+    write(runtime / "VERSION", (ROOT / "VERSION").read_text())
+    write(runtime / "DEPENDENCY_PROFILE", "minimal\n")
+    updater._write_state({"current_revision": old, "last_error": "prior update failed", "extra": 42})
+    real_log = updater._log
+
+    def activate(*args):
+        write(runtime / "REVISION", new + "\n")
+
+    def no_final_log(message):
+        if message == "Update installed successfully.":
+            raise OSError("log write failed")
+        real_log(message)
+
+    def no_error_log(message):
+        if message.startswith("ERROR:"):
+            raise OSError("log write failed")
+        real_log(message)
+
+    with patch.object(updater, "_latest_revision", return_value=new), \
+            patch.object(updater, "_emit") as output, \
+            patch.object(deploy, "check_session"), \
+            patch.object(updater, "_download_archive"), \
+            patch.object(updater, "_safe_extract", return_value=ROOT), \
+            patch.object(updater, "_validate_source"), \
+            patch.object(updater, "_missing_dependencies", return_value=[]), \
+            patch.object(updater, "_run"), \
+            patch.object(deploy, "build", return_value=home / "stage"), \
+            patch.object(deploy, "activate", side_effect=activate) as activation:
+        with patch.object(updater, "_write_state", side_effect=OSError("state write failed")), \
+                patch.object(updater, "_log", side_effect=no_final_log):
+            assert updater.apply(new) == 0
+        assert updater._installed_revision() == new and activation.call_count == 1
+        result = output.call_args.args[0]
+        assert result["ok"] and result["revision"] == new and result["restart"]
+        assert any("state write failed" in item for item in result["metadata_warnings"])
+        assert any("log write failed" in item for item in result["metadata_warnings"])
+        assert updater.check() == 0 and output.call_args.args[0]["last_error"] == ""
+        # Failure before commit remains a failure, even if the state/log cannot
+        # record it. Do not mask an activation error with a bookkeeping error.
+        write(runtime / "REVISION", old + "\n")
+        activation.side_effect = RuntimeError("activation failed")
+        with patch.object(updater, "_write_state", side_effect=OSError("state write failed")), \
+                patch.object(updater, "_log", side_effect=no_error_log):
+            assert updater.apply(new) == 1
+        assert updater._installed_revision() == old
+        result = output.call_args.args[0]
+        assert not result["ok"] and result["error"] == "activation failed"
+        assert len(result["metadata_warnings"]) == 2
+        # With metadata writable again, a new failure is tied to the real
+        # current revision, so check() displays it rather than an old result.
+        assert updater.apply(new) == 1
+        assert updater._read_state()["current_revision"] == old
+        with patch.object(updater, "_channel_version", return_value=(ROOT / "VERSION").read_text().strip()):
+            assert updater.check() == 0 and output.call_args.args[0]["last_error"] == "activation failed"
+        # A failed source-directory cleanup happens after the commit boundary.
+        from contextlib import contextmanager
+        real_temp = tempfile.TemporaryDirectory
+        @contextmanager
+        def cleanup_failure(*args, **kwargs):
+            with real_temp(*args, **kwargs) as folder:
+                yield folder
+            raise OSError("temporary cleanup failed")
+        activation.side_effect = activate
+        with patch.object(updater.tempfile, "TemporaryDirectory", side_effect=cleanup_failure):
+            assert updater.apply(new) == 0
+        assert updater._installed_revision() == new
+        assert any("temporary cleanup failed" in item for item in output.call_args.args[0]["metadata_warnings"])
+    updater._state_file().write_bytes(b"\xff")
+    assert updater._read_state() == {}
+    (runtime / "REVISION").write_bytes(b"\xff")
+    assert updater._installed_revision() == ""
+
+
 def exercise(home):
     assert deploy.version_key("2.0.0-dev") < deploy.version_key("2.0.0-rc.1")
     assert deploy.version_key("2.0.0-rc.2") < deploy.version_key("2.0.0-rc.10") < deploy.version_key("2.0.0")
@@ -413,6 +495,27 @@ echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
         assert restored[group][key] == old_session.get(group, {}).get(key, upgraded[group][key])
     assert restored["keybinds"]["regionRecord"] == "" and restored["wallpaper"]["monitors"] == {}
     assert not fields.exists()
+    # Real staging and activation with a failing post-commit state write. The
+    # installed revision and recovery pair, not the auxiliary JSON, determine
+    # success. Exercise rollback through the resulting real recovery slot.
+    before_update = json.loads(native.read_bytes())
+    with patch.object(updater, "_latest_revision", return_value="c" * 40), \
+            patch.object(updater, "_emit") as output, \
+            patch.object(updater, "_download_archive"), \
+            patch.object(updater, "_safe_extract", return_value=ROOT), \
+            patch.object(updater, "_missing_dependencies", return_value=[]), \
+            patch.object(updater, "_run"), \
+            patch.object(updater, "_write_state", side_effect=OSError("state is read-only")):
+        assert updater.apply("c" * 40) == 0
+        result = output.call_args.args[0]
+        assert result["ok"] and result["revision"] == "c" * 40 and result["metadata_warnings"]
+    assert updater._installed_revision() == "c" * 40 and (home / "running").exists()
+    assert (deploy.recovery_path() / "runtime/REVISION").read_text().strip() == "b" * 40
+    assert json.loads(native.read_bytes()) == before_update
+    assert all((profile / path).read_text() == value for path, value in personal.items())
+    deploy.rollback()
+    assert updater._installed_revision() == "b" * 40 and (home / "running").exists()
+    assert json.loads(native.read_bytes()) == before_update
     data = native.read_bytes()
     # The journal must never erase a later external edit or follow a launcher
     # symlink. Neither case requires starting a real user service.
@@ -455,5 +558,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ):
         exercise_updater_serialization(Path(temp))
     with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ):
+        exercise_updater_metadata_failures(Path(temp))
+    with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ):
         exercise(Path(temp))
-    print("Updater serialization, fresh install, migrations, dependency repair, failed start, rollback and user files passed.")
+    print("Updater serialization, metadata failures, fresh install, migrations, dependency repair, failed start, rollback and user files passed.")
