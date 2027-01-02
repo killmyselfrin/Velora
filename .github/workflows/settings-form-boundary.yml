@@ -86,6 +86,7 @@ jobs:
           python tests/test-drawer.py
           python tests/test-control-center-dock.py
           python tests/test-launcher-results.py
+          python tests/test-overview-pages.py
           python tests/test-connection-orbit.py
           python tests/test-inline-power.py
           python tests/test-performance-probe.py

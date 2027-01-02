@@ -40,6 +40,14 @@ ValoraSurface {
     hoverScale: 1
     pressedScale: 1
     activeFocusOnTab: !!root.toplevel?.wayland
+    Accessible.role: root.toplevel?.wayland ? Accessible.Button : Accessible.StaticText
+    Accessible.name: String(root.toplevel?.title || root.toplevel?.wayland?.appId || qsTr("Window"))
+    Accessible.description: root.urgentWindow ? qsTr("Urgent") : root.activeWindow ? qsTr("Active") : ""
+    Accessible.focusable: !!root.toplevel?.wayland
+    Accessible.onPressAction: if (root.toplevel?.wayland && !root.dragStarted) root.activated(root.toplevel)
+    // A native model update can remove a delegate during its pointer grab.
+    // Never leave the parent proxy dragging when its source row disappears.
+    Component.onDestruction: if (root.dragStarted) root.windowDragCanceled()
     opacity: root.toplevel?.wayland ? 1 : 0.62
     idleBorderColor: root.urgentWindow ? ValoraTheme.critical : ValoraTheme.borderFaint
     hoverBorderColor: root.urgentWindow ? ValoraTheme.critical : ValoraTheme.borderStrong
@@ -82,7 +90,7 @@ ValoraSurface {
         Text {
             Layout.fillWidth: true
             textFormat: Text.PlainText
-            text: root.toplevel?.title ?? qsTr("Window")
+            text: root.toplevel?.title || root.toplevel?.wayland?.appId || qsTr("Window")
             color: root.activeWindow ? ValoraTheme.text : ValoraTheme.textMuted
             font.pixelSize: ValoraTheme.typeLabel
             font.weight: root.activeWindow ? Font.DemiBold : Font.Medium
@@ -148,10 +156,10 @@ ValoraSurface {
     }
 
     Keys.onPressed: event => {
-        if (!root.toplevel?.wayland)
+        if (!root.toplevel?.wayland || root.dragStarted)
             return
         if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            root.activated(root.toplevel)
+            if (!event.isAutoRepeat) root.activated(root.toplevel)
             event.accepted = true
         }
     }
