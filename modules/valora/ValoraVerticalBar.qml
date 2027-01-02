@@ -40,6 +40,18 @@ Scope {
             readonly property bool superShow: ValoraState.superDown
             readonly property bool autoHide: ValoraConfig.barAutoHide
             readonly property bool mustShow: !autoHide || hoverRegion.containsMouse || superShow || ValoraRecorder.ownedRecording
+                || controlCenterAttached
+            readonly property bool controlCenterAttached: ValoraState.controlCenterOpen && !!ValoraState.controlCenterRequest?.output
+                && ValoraState.controlCenterRequest?.output === barWindow.screen?.name
+            function syncControlCenterGrab(): void {
+                if (controlCenterAttached)
+                    ValoraFocusGrab.addPersistent(barWindow)
+                else
+                    ValoraFocusGrab.removePersistent(barWindow)
+            }
+            onControlCenterAttachedChanged: syncControlCenterGrab()
+            Component.onCompleted: syncControlCenterGrab()
+            Component.onDestruction: ValoraFocusGrab.removePersistent(barWindow)
             readonly property var hyprMonitor: Hyprland.monitorFor(barWindow.screen)
             readonly property bool monitorHasFullscreen: hyprMonitor?.activeWorkspace?.hasFullscreen ?? false
             readonly property bool monitorHasSpecialOpen: (hyprMonitor?.lastIpcObject?.specialWorkspace?.name ?? "") !== ""

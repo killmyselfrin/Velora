@@ -44,6 +44,25 @@ QtObject {
     property bool barOpen: true
     signal focusPowerActions()
     property bool controlCenterOpen: false
+    // A bar invocation owns its destination and logical position, independent
+    // of keyboard focus. The visible panel retains a snapshot during exit.
+    property var controlCenterRequest: null
+    onControlCenterOpenChanged: if (!controlCenterOpen) controlCenterRequest = null
+
+    function showControlCenter(output: string, anchor, section: string, keepOpen = false): void {
+        if (root.screenLocked)
+            return
+        const destination = ["controls", "media", "activity"].includes(section) ? section : "controls"
+        const previous = root.controlCenterRequest
+        if (!keepOpen && root.controlCenterOpen && previous?.output === output
+                && previous?.anchor?.module === anchor?.module && previous?.section === destination) {
+            root.setPrimaryOpen("controlCenter", false)
+            return
+        }
+        root.controlCenterRequest = { output: output, anchor: anchor, section: destination }
+        root.setPrimaryOpen("controlCenter", true)
+    }
+
     property bool radioPanelOpen: false
     property string radioPanelMode: "wifi"
     property string radioPanelOutput: ""

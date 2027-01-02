@@ -31,6 +31,15 @@ Window {
             dateText: "Mon, 14 Dec"
         }
         property string picked: ""
+        ValoraControlCenterSections {
+            id: sections
+            width: header.width
+            y: 120
+            height: implicitHeight
+            section: "controls"
+            unread: 2
+            onChosen: next => section = next
+        }
 
         // Let Qt Quick Layouts polish each width before inspecting hit targets.
         Timer {
@@ -59,6 +68,21 @@ Window {
                 tile.check(right.x <= header.width && right.y <= header.height, "header clipping at " + header.width)
                 const top = actions.mapToItem(header, 0, 0)
                 tile.check(header.width < 660 && !(header.drawer && header.width >= 340) ? top.y >= 38 : top.y < 38, "action row reflow at " + header.width)
+                const tabs = sections.children.find(child => child.children.some(
+                    item => item.objectName === "controlCenterSection-activity")).children.filter(
+                    child => child.objectName.startsWith("controlCenterSection-"))
+                tile.check(tabs.length === 3 && tabs.every(tab => tab.width > 0),
+                    "compact module sections not available at " + header.width)
+                sections.choose(2)
+                tile.check(sections.section === "activity" && tabs[2].Accessible.selected
+                    && tabs[2].Accessible.description === "2 unread",
+                    "activity route lost selected/unread accessible state")
+                sections.choose(1)
+                tile.check(sections.section === "media" && tabs[1].Accessible.selected,
+                    "media route must use real section navigation")
+                sections.choose(0)
+                tile.check(sections.section === "controls" && tabs[0].Accessible.selected,
+                    "controls section restored")
                 step += 1
                 header.drawer = step >= widths.length - 4
                 if (step < widths.length)
@@ -174,7 +198,7 @@ def singleton(folder, name, body):
 
 def prepare(folder):
     for name in ("QuickControlTile", "ConnectionMap", "Surface", "SelectionHighlight", "IconButton", "Icon",
-                 "QuickControlRegistry", "ActionButton", "ControlCenterHeader", "DesktopVelaWidget", "ProfileAvatar", "Hint"):
+                 "QuickControlRegistry", "ActionButton", "ControlCenterHeader", "ControlCenterSections", "DesktopVelaWidget", "ProfileAvatar", "Hint"):
         shutil.copy(SOURCE / f"Valora{name}.qml", folder)
     shutil.copy(SOURCE / "ValoraRoseVine.js", folder)
     shutil.copy(SOURCE / "services/NetworkSnapshot.js", folder)

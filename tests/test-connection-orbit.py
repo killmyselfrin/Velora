@@ -99,7 +99,29 @@ Window {
     }
 
     Component.onCompleted: {
+        const anchor = { edge: "bottom", module: "control", center: 794, clearance: 44 }
+        ValoraState.showControlCenter("DP-2", anchor, "controls")
+        win.check(ValoraState.controlCenterOpen && ValoraState.controlCenterRequest.output === "DP-2"
+                  && ValoraState.controlCenterRequest.anchor.center === 794
+                  && ValoraState.controlCenterRequest.section === "controls",
+                  "drawer lost its invoking monitor or geometry")
+        ValoraState.showControlCenter("HDMI-A-1", Object.assign({}, anchor, {module: "notifications"}), "activity")
+        win.check(ValoraState.controlCenterOpen && ValoraState.controlCenterRequest.output === "HDMI-A-1"
+                  && ValoraState.controlCenterRequest.section === "activity",
+                  "other module must retarget the open drawer")
+        ValoraState.showControlCenter("HDMI-A-1", Object.assign({}, anchor, {module: "notifications"}), "activity")
+        win.check(!ValoraState.controlCenterOpen && !ValoraState.controlCenterRequest,
+                  "same bar module must close and clear its request")
+        ValoraState.showControlCenter("DP-2", anchor, "controls", true)
+        ValoraState.showControlCenter("DP-2", anchor, "controls", true)
+        win.check(ValoraState.controlCenterOpen, "power action must keep drawer open for focus")
+        ValoraState.screenLocked = true
+        ValoraState.setPrimaryOpen("controlCenter", false)
+        ValoraState.showControlCenter("DP-2", anchor, "media")
+        win.check(!ValoraState.controlCenterOpen && !ValoraState.controlCenterRequest, "locked drawer opened")
+        ValoraState.screenLocked = false
         ValoraState.setPrimaryOpen("controlCenter", true)
+        win.check(!ValoraState.controlCenterRequest, "generic IPC open inherited previous bar geometry")
         ValoraState.showRadioPicker("wifi", "DP-2", 48)
         win.check(ValoraState.radioPanelOpen && !ValoraState.controlCenterOpen
                   && ValoraState.radioPanelOutput === "DP-2" && ValoraState.radioPanelBarInset === 48,

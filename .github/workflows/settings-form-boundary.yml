@@ -84,6 +84,7 @@ jobs:
           python tests/test-capture-overlay.py
           python tests/test-capture-backends.py
           python tests/test-drawer.py
+          python tests/test-control-center-dock.py
           python tests/test-launcher-results.py
           python tests/test-connection-orbit.py
           python tests/test-inline-power.py

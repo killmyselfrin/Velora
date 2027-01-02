@@ -111,3 +111,49 @@ function desktopEditor(width, height, vertical, barRight, barBottom, barHeight, 
         panelHeight: panelHeight
     }
 }
+
+// The source is expressed in output-local logical pixels, so the same
+// calculation also works for fractional scaling and non-primary monitors.
+// Ignore the compositor's exclusive-zone inset only for this known anchor.
+function controlDockLimits(screenWidth, screenHeight, anchor) {
+    const gap = Math.min(12, Math.max(0, Math.floor((Math.min(screenWidth, screenHeight) - 1) / 2)))
+    const vertical = anchor.edge === "left" || anchor.edge === "right"
+    const cross = vertical ? screenWidth : screenHeight
+    const clearance = Math.max(0, Number(anchor.clearance) || 0)
+    const inset = Math.min(Math.max(0, cross - gap - 1), Math.round(clearance) + 2)
+    return {
+        gap: gap,
+        inset: inset,
+        width: Math.max(1, screenWidth - (vertical ? inset + gap : 2 * gap)),
+        height: Math.max(1, screenHeight - (vertical ? 2 * gap : inset + gap))
+    }
+}
+
+function controlDockPanel(screenWidth, screenHeight, anchor, panelWidth, panelHeight) {
+    const limits = controlDockLimits(screenWidth, screenHeight, anchor)
+    const vertical = anchor.edge === "left" || anchor.edge === "right"
+    const right = anchor.edge === "right"
+    const bottom = anchor.edge === "bottom"
+    const extent = Math.max(1, Math.min(vertical ? limits.height : limits.width,
+        vertical ? panelHeight : panelWidth))
+    const axis = vertical ? screenHeight : screenWidth
+    const coordinate = Number(anchor.center)
+    const mid = Number.isFinite(coordinate) ? coordinate : axis / 2
+    const minimum = Math.min(limits.gap, Math.max(0, axis - extent))
+    const maximum = Math.max(minimum, axis - extent - limits.gap)
+    const start = Math.round(Math.max(minimum, Math.min(maximum, mid - extent / 2)))
+    return {
+        attached: true,
+        width: limits.width,
+        height: limits.height,
+        right: right,
+        bottom: bottom,
+        leftMargin: vertical ? limits.inset : start,
+        rightMargin: right ? limits.inset : limits.gap,
+        topMargin: vertical ? start : limits.inset,
+        bottomMargin: bottom ? limits.inset : limits.gap,
+        anchorPosition: Math.max(0, Math.min(extent, mid - start)),
+        enterX: vertical ? (right ? 8 : -8) : 0,
+        enterY: vertical ? 0 : (bottom ? 8 : -8)
+    }
+}

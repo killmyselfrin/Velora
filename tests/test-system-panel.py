@@ -99,6 +99,37 @@ Window {
                           && right.leftMargin === 12, "right bar inset and entry vector")
                 win.check(tiny.height > 0 && tiny.height < 96 && tiny.width > 0 && tiny.bottomMargin === 12,
                           "extreme small screen must remain bounded")
+                // Panel positions use the actual opening module and do not
+                // depend on the focused monitor or the compositor scale.
+                for (const [w, h] of [[1920,1080], [853,480], [600,800], [240,180], [16,8]]) {
+                    for (const edge of ["top", "bottom", "left", "right"]) {
+                        const vertical = edge === "left" || edge === "right"
+                        const axis = vertical ? h : w
+                        for (const center of [3, axis / 2, axis - 3]) {
+                            const anchor = { edge, center, clearance: 46 }
+                            const limits = Placement.controlDockLimits(w, h, anchor)
+                            const pw = Math.min(428, limits.width)
+                            const ph = Math.min(462, limits.height)
+                            const dock = Placement.controlDockPanel(w, h, anchor, pw, ph)
+                            const x = dock.right ? w - pw - dock.rightMargin : dock.leftMargin
+                            const y = dock.bottom ? h - ph - dock.bottomMargin : dock.topMargin
+                            win.check(x >= 0 && y >= 0 && x + pw <= w && y + ph <= h,
+                                "anchored drawer exceeds " + w + "x" + h + " on " + edge)
+                            win.check(dock.attached && dock.right === (edge === "right")
+                                && dock.bottom === (edge === "bottom"), "drawer attached to incorrect edge")
+                            const leading = vertical ? y : x
+                            const extent = vertical ? ph : pw
+                            win.check(Math.abs(leading + extent / 2 - center) <= .51
+                                || leading === limits.gap || leading + extent === axis - limits.gap,
+                                "drawer failed to follow button coordinates")
+                            if (w >= 100 && h >= 100) {
+                                const clear = edge === "top" ? y : edge === "bottom" ? h - y - ph
+                                    : edge === "left" ? x : w - x - pw
+                                win.check(clear === 48, "drawer overlapped bar or applied inset twice")
+                            }
+                        }
+                    }
+                }
                 win.check(frame.color.a < 1 && !frame.opaqueFallback, "normal translucent material")
                 frame.joinTop = 1
                 frame.joinRight = .5

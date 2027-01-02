@@ -20,6 +20,9 @@ Item {
     // Transient panels share one low-resolution sample. They never start
     // a second player if a video wallpaper has no cached poster.
     property bool transientPanel: false
+    // A restrained mineral texture can give a compact panel its own finish
+    // without enabling refraction or changing the user's global glass style.
+    property bool transientSand: false
     readonly property int sampleLimit: transientPanel ? 640 : 960
     readonly property var style: ValoraConfig.style
     readonly property bool liquid: style.liquidGlass === true
@@ -36,7 +39,8 @@ Item {
     readonly property bool prism: liquid && style.glassFinish === "prism"
     readonly property bool satin: liquid && style.glassFinish === "satin"
 
-    readonly property bool sand: liquid && style.glassFinish === "grain"
+    readonly property bool sand: (liquid && style.glassFinish === "grain")
+        || (transientSand && (!liquid || style.glassFinish === "clear"))
     readonly property bool filtered: accelerated && strength > 0 && !fallback
     readonly property bool fallback: !accelerated || lens.status === ShaderEffect.Error
     // Software and failed shader paths must never paint a rectangular

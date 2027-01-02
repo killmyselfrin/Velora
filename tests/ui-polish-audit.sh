@@ -168,6 +168,13 @@ rg -Fq 'Math.min(root.placement.width,' "$control" \
   || fail 'Control Center width can exceed the output again'
 rg -Fq 'Math.min(root.placement.height,' "$control" \
   || fail 'Control Center height can exceed the output again'
+for contract in 'Placement.controlDockLimits(screenWidth, screenHeight, presentationRequest.anchor)' \
+  'Placement.controlDockPanel(screenWidth, screenHeight,' 'exclusionMode: root.attached ? ExclusionMode.Ignore : ExclusionMode.Normal' \
+  'visible: root.controlsVisible' 'visible: root.mediaVisible && !quickControls.pickerOpen' \
+  'visible: root.activityVisible && !quickControls.pickerOpen' 'transientSand: true' \
+  'ValoraControlCenterSections {'; do
+  rg -Fq "$contract" "$control" || fail "Control Center lost anchored section/material path: $contract"
+done
 rg -Fq 'screenWidth - 2 * gap - (vertical ? reserve : 0)' "$placement" \
   || fail 'shared panel width must account for margins and a vertical bar'
 rg -Fq 'screenHeight - 2 * gap - (vertical ? 0 : reserve)' "$placement" \
@@ -186,7 +193,7 @@ for contract in \
   'Layout.preferredWidth: root.compactPanel ? -1 : (visible ? 320 : 0)' \
   'Layout.columnSpan: root.dashboardColumns === 2 ? 2 : 1' \
   'Layout.preferredWidth: root.compactPanel ? -1 : 280' \
-  'Layout.preferredHeight: !root.expanded ? (root.panelHeight < 610 ? 86 : 156)' \
+  'Layout.preferredHeight: !root.expanded ? Math.max(160, Math.min(350, root.panelHeight - 170))' \
   ': root.dashboardColumns === 3 ? 250 : 208' \
   'Layout.preferredHeight: quickStack.implicitHeight + 2 * padding' \
   'idleColor: ValoraTheme.surfaceRaised' \

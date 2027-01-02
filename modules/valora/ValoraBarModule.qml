@@ -134,6 +134,36 @@ Item {
         }
     }
 
+    function controlAnchor(trigger): var {
+        const host = root.parentWindow
+        if (!host || !root.screen)
+            return null
+        // mapToItem(null, ...) gives the scene coordinates within this layer,
+        // not global compositor coordinates (which would break on a second output).
+        const origin = trigger ?? root
+        const middle = origin.mapToItem(null, origin.width / 2, origin.height / 2)
+        const edge = root.vertical ? (ValoraConfig.barRight ? "right" : "left")
+            : (ValoraConfig.barBottom ? "bottom" : "top")
+        const clearance = root.vertical ? Math.max(0, host.barThickness + host.outerGap)
+            : Math.max(0, host.outerGap + Math.floor((host.dockGeometry?.baseHeight + host.dockGeometry?.podHeight) / 2))
+        if (!Number.isFinite(clearance))
+            return null
+        return { edge: edge, center: root.vertical ? middle.y : middle.x,
+            clearance: clearance, module: root.moduleId }
+    }
+
+    function requestControlCenter(section: string, trigger = null, keepOpen = false): void {
+        const anchor = root.controlAnchor(trigger)
+        if (!anchor) {
+            if (keepOpen)
+                ValoraState.setPrimaryOpen("controlCenter", true)
+            else
+                ValoraState.togglePrimary("controlCenter")
+            return
+        }
+        ValoraState.showControlCenter(root.screen.name, anchor, section, keepOpen)
+    }
+
     function componentFor(id: string): Component {
         if (root.vertical) {
             switch (id) {
@@ -317,7 +347,7 @@ Item {
             openRadio: ValoraState.radioPanelOpen && ValoraState.radioPanelOutput === root.screen?.name
                 ? ValoraState.radioPanelMode : ""
             onRadioRequested: mode => root.requestRadioPanel(mode)
-            onActivated: ValoraState.togglePrimary("controlCenter")
+            onActivated: (section, origin) => root.requestControlCenter(section, origin)
         }
     }
 
@@ -371,7 +401,7 @@ Item {
             idleColor: Qt.tint(ValoraTheme.surfaceRaised, Qt.alpha(ValoraTheme.accent, 0.19))
             idleBorderColor: ValoraTheme.accentBorder
             emphasized: ValoraState.controlCenterOpen
-            onClicked: ValoraState.togglePrimary("controlCenter")
+            onClicked: root.requestControlCenter("controls")
         }
     }
 
@@ -472,7 +502,7 @@ Item {
             icon: ValoraNotifications.silent ? "notifications_off" : "notifications"
             emphasized: ValoraNotifications.unread > 0
             badgeCount: ValoraNotifications.unread
-            onTriggered: ValoraState.togglePrimary("controlCenter")
+            onTriggered: root.requestControlCenter("activity")
         }
     }
 
@@ -540,7 +570,7 @@ Item {
             emphasized: !ValoraAudio.muted && ValoraAudio.volume > 0
             onTriggered: {
                 if (ValoraAudio.ready) ValoraAudio.toggleMute()
-                else ValoraState.togglePrimary("controlCenter")
+                else root.requestControlCenter("controls")
             }
         }
     }
@@ -551,7 +581,7 @@ Item {
         VerticalButton {
             icon: "tune"
             emphasized: ValoraState.controlCenterOpen
-            onTriggered: ValoraState.togglePrimary("controlCenter")
+            onTriggered: root.requestControlCenter("controls")
         }
     }
 
@@ -564,7 +594,7 @@ Item {
                 if (root.vertical) {
                     ValoraState.setPrimaryOpen("session", true)
                 } else {
-                    ValoraState.setPrimaryOpen("controlCenter", true)
+                    root.requestControlCenter("controls", null, true)
                     ValoraState.focusPowerActions()
                 }
             }

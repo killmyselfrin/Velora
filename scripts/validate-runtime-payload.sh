@@ -83,6 +83,7 @@ required=(
   modules/valora/ValoraBarChromaticWash.qml
   modules/valora/shaders/reveal.frag.qsb
   modules/valora/ValoraGlassBackdrop.qml
+  modules/valora/ValoraControlCenterSections.qml
   modules/valora/ValoraFishTheme.qml
   modules/valora/ValoraCursorPicker.qml
   modules/valora/ValoraDesktopStyle.qml
@@ -178,7 +179,7 @@ grep -Fxq 'ValoraBarChromaticWash 1.0 ValoraBarChromaticWash.qml' \
 grep -Fq 'Qt.resolvedUrl("ValoraWallpaperCinema.qml")' \
   "$TARGET/modules/valora/ValoraWallpaperSelector.qml" \
   || fail 'wallpaper selector lost lazy cinematic view fallback'
-for type_name in ValoraDesktopClockStyles ValoraDesktopMediaStyles ValoraDesktopSystemStyles ValoraDesktopWidgetStyleStudio ValoraWallpaperShellPreview ValoraIntroScene; do
+for type_name in ValoraDesktopClockStyles ValoraDesktopMediaStyles ValoraDesktopSystemStyles ValoraDesktopWidgetStyleStudio ValoraWallpaperShellPreview ValoraIntroScene ValoraControlCenterSections; do
   grep -Fxq "$type_name 1.0 $type_name.qml" "$TARGET/modules/valora/qmldir" \
     || fail "required component $type_name is not registered in qmldir"
 done
