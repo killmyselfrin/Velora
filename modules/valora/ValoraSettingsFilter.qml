@@ -6,6 +6,7 @@ import QtQuick.Controls as Controls
 Controls.TextField {
     id: root
     ValoraInputPulse { field: root }
+    property string leadingIcon: "search"
 
     implicitHeight: 36
     leftPadding: 35
@@ -28,7 +29,7 @@ Controls.TextField {
     ValoraIcon {
         anchors.verticalCenter: parent.verticalCenter
         x: 10
-        text: "search"
+        text: root.leadingIcon
         iconSize: 17
         color: root.activeFocus ? ValoraTheme.accent : ValoraTheme.textMuted
     }

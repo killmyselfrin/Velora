@@ -188,7 +188,7 @@ ValoraSurface {
             objectName: "theme-design-toggle"
             label: root.composing ? qsTr("Discard draft") : qsTr("Create a fixed design")
             icon: root.composing ? "close" : "design_services"
-            emphasized: root.composing
+            selected: root.composing
             enabled: !ValoraThemePresets.busy
             onTriggered: root.composing ? root.cancelDesign() : root.startDesign()
         }
@@ -322,9 +322,9 @@ ValoraSurface {
                 id: preview
                 objectName: "theme-design-preview"
                 Layout.fillWidth: true
-                Layout.preferredHeight: 128
+                Layout.preferredHeight: editor.width < 340 ? 196 : 226
                 color: editor.samplePalette.background
-                radius: 16 * editor.style.radiusScale
+                radius: ValoraTheme.radiusHero * editor.style.radiusScale
                 border.color: editor.samplePalette.borderStrong
                 clip: true
                 readonly property real previewTop: root.viewportOffset + managerColumn.y + designLoader.y + preview.y
@@ -333,9 +333,10 @@ ValoraSurface {
                 Rectangle {
                     id: pane
                     anchors.centerIn: parent
-                    width: parent.width - 22
-                    height: parent.height - 24
-                    radius: 12 * editor.style.radiusScale
+                    anchors.verticalCenterOffset: 9
+                    width: Math.min(parent.width - 22, 510)
+                    height: parent.height - 56
+                    radius: Math.max(4, ValoraTheme.radiusLarge * editor.style.radiusScale)
                     color: lens.item?.ready ? "transparent" : editor.panelColor
                     opacity: editor.style.glassOpacity
                     border.width: Math.max(1, Math.round(editor.style.borderStrength))
@@ -365,44 +366,112 @@ ValoraSurface {
                         border.color: pane.border.color
                     }
                 }
-                ColumnLayout {
-                    anchors.centerIn: parent
-                    width: parent.width - 44
-                    spacing: 5 * editor.style.densityScale
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Éther · Aa Аа 0123"
-                        elide: Text.ElideRight
-                        color: editor.ink
-                        font.family: editor.family
-                        font.pixelSize: 15 * editor.style.densityScale
-                        font.weight: Font.DemiBold
+                // A small miniature of Valora's signature pods and settings panel.
+                // Preview colors are draft-only and the bounded wallpaper lens remains
+                // the same real material path; no second desktop capture.
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: parent.top
+                    anchors.topMargin: 8
+                    spacing: 6
+                    Repeater {
+                        model: ["apps", "search", "tune"]
+                        delegate: Rectangle {
+                            required property int index
+                            required property string modelData
+                            width: index === 1 ? 64 : 36
+                            height: 22
+                            radius: Math.min(11, ValoraTheme.radiusHero * editor.style.radiusScale)
+                            color: editor.panelColor
+                            border.color: editor.samplePalette.borderStrong
+                            ValoraIcon {
+                                anchors.centerIn: parent
+                                text: parent.modelData
+                                iconSize: 13
+                                color: index === 1 ? editor.samplePalette.accent : editor.samplePalette.textMuted
+                            }
+                        }
                     }
-                    Text {
+                }
+                ColumnLayout {
+                    anchors.fill: pane
+                    anchors.margins: Math.max(8, 12 * editor.style.densityScale)
+                    spacing: 6 * editor.style.densityScale
+                    RowLayout {
                         Layout.fillWidth: true
-                        text: qsTr("Text and accent sample")
-                        color: editor.samplePalette.textMuted
-                        font.family: editor.family
-                        font.pixelSize: 12 * editor.style.densityScale
-                        elide: Text.ElideRight
+                        Rectangle {
+                            Layout.preferredWidth: 30
+                            Layout.preferredHeight: 30
+                            radius: Math.max(4, ValoraTheme.radius * editor.style.radiusScale)
+                            color: Qt.alpha(editor.samplePalette.accent, 0.18)
+                            ValoraIcon { anchors.centerIn: parent; text: "palette"; iconSize: 18; color: editor.samplePalette.accent }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Text {
+                                Layout.fillWidth: true
+                                text: "Éther · Aa Аа 0123"
+                                elide: Text.ElideRight
+                                color: editor.ink
+                                font.family: editor.family
+                                font.pixelSize: 15 * editor.style.densityScale
+                                font.weight: Font.DemiBold
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: qsTr("Text and accent sample")
+                                elide: Text.ElideRight
+                                color: editor.samplePalette.textMuted
+                                font.family: editor.family
+                                font.pixelSize: 11 * editor.style.densityScale
+                            }
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 6
+                        Repeater {
+                            model: ["dashboard", "wallpaper", "notifications"]
+                            delegate: Rectangle {
+                                required property int index
+                                required property string modelData
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                Layout.preferredWidth: 1
+                                radius: Math.max(4, ValoraTheme.radius * editor.style.radiusScale)
+                                color: index === 0 ? Qt.alpha(editor.samplePalette.accent, Math.min(0.46, 0.16 * editor.style.accentStrength)) : editor.samplePalette.surfaceDeep
+                                border.color: index === 0 ? Qt.alpha(editor.samplePalette.accent, 0.5) : editor.samplePalette.border
+                                ValoraIcon {
+                                    anchors.centerIn: parent
+                                    text: parent.modelData
+                                    iconSize: 18
+                                    color: index === 0 ? editor.samplePalette.accent : editor.samplePalette.textMuted
+                                }
+                            }
+                        }
                     }
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 6
                         Rectangle {
-                            Layout.preferredWidth: Math.min(68, preview.width * 0.3)
-                            Layout.preferredHeight: 12 * editor.style.densityScale
-                            radius: 6 * editor.style.radiusScale
+                            Layout.preferredWidth: Math.min(68, preview.width * 0.24)
+                            Layout.preferredHeight: 14 * editor.style.densityScale
+                            radius: Math.max(4, 7 * editor.style.radiusScale)
                             color: editor.samplePalette.accent
                         }
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 12 * editor.style.densityScale
-                            radius: 6 * editor.style.radiusScale
-                            color: Qt.alpha(editor.samplePalette.accent, Math.min(0.46,
-                                (editor.samplePalette.dark ? 0.15 : 0.10) * editor.style.accentStrength))
-                            border.color: Qt.alpha(editor.samplePalette.accent, Math.min(0.86,
-                                (editor.samplePalette.dark ? 0.58 : 0.44) * editor.style.accentStrength))
+                            Layout.preferredHeight: 4 * editor.style.densityScale
+                            radius: height / 2
+                            color: Qt.alpha(editor.samplePalette.accent, 0.25)
+                            Rectangle {
+                                width: parent.width * 0.58
+                                height: parent.height
+                                radius: parent.radius
+                                color: editor.samplePalette.accent
+                            }
                         }
                     }
                     Text {
@@ -432,15 +501,17 @@ ValoraSurface {
                     color: ValoraTheme.text
                     font.family: ValoraTheme.interfaceFont
                 }
-                ComboBox {
+                ValoraSettingsChoice {
                     id: tokenChoice
                     objectName: "theme-design-token"
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    model: ValoraThemeLibrary.requiredTokens
-                    currentIndex: model.indexOf(root.draftToken)
+                    model: ValoraThemeLibrary.requiredTokens.map(token => ({
+                        label: token, value: token, color: String(editor.samplePalette[token])
+                    }))
+                    currentIndex: model.findIndex(option => option.value === root.draftToken)
                     Accessible.name: qsTr("Palette token")
-                    onActivated: root.draftToken = currentText
+                    onActivated: index => root.draftToken = model[index].value
                 }
                 TextField {
                     id: hexInput
@@ -536,7 +607,8 @@ ValoraSurface {
                         Layout.minimumWidth: 0
                         objectName: "theme-design-material-" + editor.modes[index]
                         label: modelData
-                        emphasized: root.designMaterial() === editor.modes[index]
+                        icon: ["layers", "blur_on", "water_drop", "texture", "grain", "change_history"][index]
+                        selected: root.designMaterial() === editor.modes[index]
                         onTriggered: root.setMaterial(editor.modes[index])
                     }
                 }
@@ -578,12 +650,21 @@ ValoraSurface {
                         value: editor.style[styleRow.modelData.key]
                         onMoved: next => root.editAppearance(styleRow.modelData.key, next)
                     }
+                    Text {
+                        Layout.preferredWidth: 39
+                        horizontalAlignment: Text.AlignRight
+                        text: Number(editor.style[styleRow.modelData.key]).toFixed(2)
+                        color: ValoraTheme.accent
+                        font.family: ValoraTheme.interfaceFont
+                        font.pixelSize: ValoraTheme.typeClock
+                    }
                 }
             }
             ValoraActionButton {
                 Layout.fillWidth: true
                 label: editor.style.sheenEnabled ? qsTr("Surface sheen on") : qsTr("Surface sheen off")
-                emphasized: editor.style.sheenEnabled
+                selected: editor.style.sheenEnabled
+                icon: "auto_awesome"
                 onTriggered: root.editAppearance("sheenEnabled", !editor.style.sheenEnabled)
             }
             Text {

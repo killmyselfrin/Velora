@@ -2,6 +2,8 @@
 
 ## Unreleased · Éther
 
+- Bring the new studios into Valora Nocturne: native themed color picker, recognizable shell material and motion previews, grouped EQ with log-frequency guides, scene policy groups and 24-hour schedule strips. No new rendering backend or settings migration.
+
 - Improve attached launcher and bar surface geometry, preserve shoulder outlines, and use local seam-aware material refraction; independent compositor layers remain.
 - Introduce Motion Studio with live shared spring and inertia tuning plus independent Hyprland easing.
 - Extend Scenes with daily/weekday schedules, explicit manual override, temporary still wallpapers and palette, theme/widget visibility and quiet interface feedback.
@@ -37,6 +39,8 @@
 - Limit the artwork color cache, stop scheduling extractions in the background and report QML assignment errors without echoing private log messages.
 
 **Изменения в разработке**
+
+- Новые студии оформлены в едином стиле Valora Nocturne: нативный выбор цветов, миниатюры привычных поверхностей, общий блок эквалайзера с частотной сеткой, сгруппированные режимы и шкала расписания на 24 часа.
 
 - Уточнена геометрия соединения поиска с островком, сохранены обводки внешних плеч; отдельные слои композитора остаются.
 - Студия анимаций с жёсткостью, инерцией и кривыми Hyprland; студия режимов с расписанием, временной темой, обоями, палитрой и тихой обратной связью.

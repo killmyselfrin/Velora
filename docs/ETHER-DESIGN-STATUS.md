@@ -65,6 +65,11 @@ focused acceptance test:
 | [Core](../core/README.md) | Optional native lease-backed CPU/RAM dashboard sampler; one local fallback | Manual opt-in; additional system providers and service packaging remain experimental |
 | [Compositor diagnostics](COMPOSITOR-ADAPTERS.md) | Read-only normalized Hyprland/Sway/Niri IPC adapters | Only Hyprland is a supported product target; portable focus/action/lock adapters follow stable hardware acceptance |
 
+The studio polish reuses the established native Settings picker, grouped surfaces,
+button states and typography. Motion and theme previews are explicitly miniature
+schematics of Valora chrome, not compositor captures. EQ technical guidance and
+scene timeline strips are computed from the existing draft/rule data.
+
 Use native Settings controls and the documented tests to verify each feature.
 The real Hyprland, GPU pacing, PAM, audio routing, suspend/resume and physical
 hotplug gates above still apply. Do not equate the preview or fixtures with

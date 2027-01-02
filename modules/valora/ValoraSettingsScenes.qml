@@ -238,25 +238,36 @@ Item {
                 }
             }
 
-            GridLayout {
+            ValoraSurface {
                 Layout.fillWidth: true
-                columns: width < 602 ? 1 : 2
-                columnSpacing: ValoraTheme.spacingSmall
-                rowSpacing: ValoraTheme.spacingSmall
-                Repeater {
-                    model: root.switches
-                    delegate: ValoraSettingsControlRow {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        Layout.minimumWidth: 0
-                        standalone: true
-                        entry: Object.assign({ type: "toggle" }, modelData)
-                        serviceBinding: ({
-                            value: root.policy[modelData.key] === (modelData.onValue ?? true),
-                            write: checked => ValoraScenes.setPolicyValue(root.behaviorScene, modelData.key,
-                                modelData.onValue ? (checked ? modelData.onValue : "inherit") : checked)
-                        })
+                implicitHeight: policyGrid.implicitHeight + 10
+                surfaceRadius: ValoraTheme.radiusLarge
+                idleColor: ValoraTheme.surfaceDeep
+                showSheen: false
+                showInnerRim: false
+                GridLayout {
+                    id: policyGrid
+                    anchors.centerIn: parent
+                    width: parent.width - 12
+                    columns: width < 602 ? 1 : 2
+                    columnSpacing: ValoraTheme.spacingSmall
+                    rowSpacing: 0
+                    Repeater {
+                        model: root.switches
+                        delegate: ValoraSettingsControlRow {
+                            required property var modelData
+                            required property int index
+                            lastRow: index >= root.switches.length - policyGrid.columns
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            Layout.minimumWidth: 0
+                            entry: Object.assign({ type: "toggle" }, modelData)
+                            serviceBinding: ({
+                                value: root.policy[modelData.key] === (modelData.onValue ?? true),
+                                write: checked => ValoraScenes.setPolicyValue(root.behaviorScene, modelData.key,
+                                    modelData.onValue ? (checked ? modelData.onValue : "inherit") : checked)
+                            })
+                        }
                     }
                 }
             }
@@ -298,7 +309,7 @@ Item {
                         id: scenePreview
                         objectName: "sceneWallpaperPreview"
                         Layout.fillWidth: true
-                        Layout.preferredHeight: source.toString() ? Math.min(140, width * 0.56) : 0
+                        Layout.preferredHeight: source.toString() ? Math.min(200, width * 0.42) : 0
                         visible: !!source.toString()
                         source: ValoraPaths.fileUrl(root.wallpaperDraft || root.policy.wallpaperPath || "")
                         sourceSize: Qt.size(512, 288)
@@ -540,86 +551,102 @@ Item {
                     write: checked => ValoraScenes.setAutoSwitch(checked)})
             }
 
-            GridLayout {
+            ValoraSurface {
                 Layout.fillWidth: true
-                columns: 2
-                columnSpacing: ValoraTheme.spacingSmall
-                rowSpacing: ValoraTheme.spacingSmall
+                implicitHeight: scheduleForm.implicitHeight + 2 * ValoraTheme.spacing
+                surfaceRadius: ValoraTheme.radiusLarge
+                idleColor: ValoraTheme.surfaceDeep
+                showSheen: false
+                showInnerRim: false
+                ColumnLayout {
+                    id: scheduleForm
+                    anchors.centerIn: parent
+                    width: Math.max(0, parent.width - 2 * ValoraTheme.spacing)
+                    spacing: ValoraTheme.spacingSmall
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: 2
+                        columnSpacing: ValoraTheme.spacingSmall
+                        rowSpacing: ValoraTheme.spacingSmall
 
-                Caption { Layout.fillWidth: true; text: qsTr("Start time") }
-                Caption { Layout.fillWidth: true; text: qsTr("End time") }
-                ValoraSettingsFilter {
-                    objectName: "sceneScheduleStart"
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    maximumLength: 5
-                    placeholderText: "09:00"
-                    Accessible.name: qsTr("Start time")
-                    text: root.scheduleStart
-                    onTextChanged: {
-                        if (text !== root.scheduleStart) root.scheduleStart = text
+                        Caption { Layout.fillWidth: true; text: qsTr("Start time") }
+                        Caption { Layout.fillWidth: true; text: qsTr("End time") }
+                        ValoraSettingsFilter {
+                            objectName: "sceneScheduleStart"
+                            leadingIcon: "schedule"
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            maximumLength: 5
+                            placeholderText: "09:00"
+                            Accessible.name: qsTr("Start time")
+                            text: root.scheduleStart
+                            onTextChanged: {
+                                if (text !== root.scheduleStart) root.scheduleStart = text
+                            }
+                            onAccepted: root.saveSchedule()
+                        }
+                        ValoraSettingsFilter {
+                            objectName: "sceneScheduleEnd"
+                            leadingIcon: "schedule"
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            maximumLength: 5
+                            placeholderText: "18:00"
+                            Accessible.name: qsTr("End time")
+                            text: root.scheduleEnd
+                            onTextChanged: {
+                                if (text !== root.scheduleEnd) root.scheduleEnd = text
+                            }
+                            onAccepted: root.saveSchedule()
+                        }
+                        ValoraSettingsChoice {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            model: root.dayChoices
+                            currentIndex: model.findIndex(option => option.id === root.scheduleDays)
+                            Accessible.name: qsTr("Schedule days")
+                            onActivated: index => root.scheduleDays = model[index].id
+                        }
+                        ValoraSettingsChoice {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            model: ValoraScenes.catalog
+                            currentIndex: model.findIndex(option => option.id === root.scheduleScene)
+                            Accessible.name: qsTr("Scene")
+                            onActivated: index => root.scheduleScene = model[index].id
+                        }
+                        ValoraActionButton {
+                            objectName: "sceneScheduleSave"
+                            Layout.columnSpan: 2
+                            Layout.fillWidth: true
+                            enabled: root.validSchedule && !root.scheduleFull
+                            label: root.editingTimeRule ? qsTr("Update rule") : qsTr("Add rule")
+                            icon: root.editingTimeRule ? "check" : "add"
+                            emphasized: enabled
+                            onTriggered: root.saveSchedule()
+                        }
+                        ValoraActionButton {
+                            Layout.columnSpan: 2
+                            Layout.fillWidth: true
+                            visible: !!root.editingTimeRule
+                            label: qsTr("Cancel")
+                            icon: "close"
+                            onTriggered: {
+                                root.editingTimeRule = null
+                                root.scheduleFeedback = ""
+                            }
+                        }
                     }
-                    onAccepted: root.saveSchedule()
-                }
-                ValoraSettingsFilter {
-                    objectName: "sceneScheduleEnd"
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    maximumLength: 5
-                    placeholderText: "18:00"
-                    Accessible.name: qsTr("End time")
-                    text: root.scheduleEnd
-                    onTextChanged: {
-                        if (text !== root.scheduleEnd) root.scheduleEnd = text
-                    }
-                    onAccepted: root.saveSchedule()
-                }
-                ValoraSettingsChoice {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    model: root.dayChoices
-                    currentIndex: model.findIndex(option => option.id === root.scheduleDays)
-                    Accessible.name: qsTr("Schedule days")
-                    onActivated: index => root.scheduleDays = model[index].id
-                }
-                ValoraSettingsChoice {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    model: ValoraScenes.catalog
-                    currentIndex: model.findIndex(option => option.id === root.scheduleScene)
-                    Accessible.name: qsTr("Scene")
-                    onActivated: index => root.scheduleScene = model[index].id
-                }
-                ValoraActionButton {
-                    objectName: "sceneScheduleSave"
-                    Layout.columnSpan: 2
-                    Layout.fillWidth: true
-                    enabled: root.validSchedule && !root.scheduleFull
-                    label: root.editingTimeRule ? qsTr("Update rule") : qsTr("Add rule")
-                    icon: root.editingTimeRule ? "check" : "add"
-                    emphasized: enabled
-                    onTriggered: root.saveSchedule()
-                }
-                ValoraActionButton {
-                    Layout.columnSpan: 2
-                    Layout.fillWidth: true
-                    visible: !!root.editingTimeRule
-                    label: qsTr("Cancel")
-                    icon: "close"
-                    onTriggered: {
-                        root.editingTimeRule = null
-                        root.scheduleFeedback = ""
-                    }
-                }
-            }
 
-            ValoraLabel {
-                Layout.fillWidth: true
-                color: !root.validSchedule || root.scheduleFull ? ValoraTheme.error : ValoraTheme.textMuted
-                wrapMode: Text.Wrap
-                text: !root.validSchedule ? qsTr("Use HH:mm (24-hour time); start and end must differ.")
-                    : root.scheduleFull ? qsTr("Limit reached. Remove a rule before adding another.")
-                    : root.scheduleFeedback || qsTr("Overnight ranges end on the following day. The newest matching schedule wins.")
+                    ValoraLabel {
+                        Layout.fillWidth: true
+                        color: !root.validSchedule || root.scheduleFull ? ValoraTheme.error : ValoraTheme.textMuted
+                        wrapMode: Text.Wrap
+                        text: !root.validSchedule ? qsTr("Use HH:mm (24-hour time); start and end must differ.")
+                            : root.scheduleFull ? qsTr("Limit reached. Remove a rule before adding another.")
+                            : root.scheduleFeedback || qsTr("Overnight ranges end on the following day. The newest matching schedule wins.")
+                    }
+                }
             }
 
             Caption {
@@ -633,7 +660,7 @@ Item {
                     id: scheduleCard
                     required property var modelData
                     Layout.fillWidth: true
-                    implicitHeight: 68
+                    implicitHeight: Math.max(74, scheduleInner.implicitHeight + 20)
                     surfaceRadius: ValoraTheme.radius
                     raised: false
                     showSheen: false
@@ -642,48 +669,81 @@ Item {
                     active: !!ValoraScenes.autoTimeRule
                         && ValoraScenes.timeRuleKey(ValoraScenes.autoTimeRule) === ValoraScenes.timeRuleKey(modelData)
                     activeBorderColor: ValoraTheme.accentBorder
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.margins: 10
-                        spacing: ValoraTheme.spacingSmall
-                        ValoraIcon {
-                            text: ValoraScenes.describe(scheduleCard.modelData.scene).icon
-                            color: ValoraTheme.accent
-                            iconSize: 18
-                        }
-                        ColumnLayout {
+                    ColumnLayout {
+                        id: scheduleInner
+                        anchors.centerIn: parent
+                        width: parent.width - 20
+                        spacing: 5
+                        RowLayout {
                             Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            Caption {
+                            spacing: ValoraTheme.spacingSmall
+                            ValoraIcon {
+                                text: ValoraScenes.describe(scheduleCard.modelData.scene).icon
+                                color: ValoraTheme.accent
+                                iconSize: 18
+                            }
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                text: ValoraScenes.describe(scheduleCard.modelData.scene).label
+                                Layout.minimumWidth: 0
+                                Caption {
+                                    Layout.fillWidth: true
+                                    text: ValoraScenes.describe(scheduleCard.modelData.scene).label
+                                }
+                                ValoraLabel {
+                                    Layout.fillWidth: true
+                                    text: ValoraScenes.scheduleSummary(scheduleCard.modelData)
+                                    wrapMode: Text.Wrap
+                                    font.pixelSize: ValoraTheme.typeLabel
+                                }
                             }
-                            ValoraLabel {
-                                Layout.fillWidth: true
-                                text: ValoraScenes.scheduleSummary(scheduleCard.modelData)
-                                wrapMode: Text.Wrap
-                                font.pixelSize: ValoraTheme.typeLabel
+                            ValoraIconButton {
+                                icon: "edit"
+                                buttonSize: 32
+                                Accessible.name: qsTr("Edit rule") + " · " + ValoraScenes.scheduleSummary(scheduleCard.modelData)
+                                onClicked: root.editSchedule(scheduleCard.modelData)
+                            }
+                            ValoraIconButton {
+                                icon: "delete"
+                                buttonSize: 32
+                                emphasisColor: ValoraTheme.error
+                                Accessible.name: qsTr("Remove") + " · " + ValoraScenes.scheduleSummary(scheduleCard.modelData)
+                                onClicked: {
+                                    if (root.editingTimeRule && ValoraScenes.timeRuleKey(root.editingTimeRule)
+                                            === ValoraScenes.timeRuleKey(scheduleCard.modelData))
+                                        root.editingTimeRule = null
+                                    ValoraScenes.removeTimeRule(scheduleCard.modelData)
+                                    root.scheduleFeedback = ""
+                                }
                             }
                         }
-                        ValoraIconButton {
-                            icon: "edit"
-                            buttonSize: 32
-                            Accessible.name: qsTr("Edit rule") + " · " + ValoraScenes.scheduleSummary(scheduleCard.modelData)
-                            onClicked: root.editSchedule(scheduleCard.modelData)
-                        }
-                        ValoraIconButton {
-                            icon: "delete"
-                            buttonSize: 32
-                            emphasisColor: ValoraTheme.error
-                            Accessible.name: qsTr("Remove") + " · " + ValoraScenes.scheduleSummary(scheduleCard.modelData)
-                            onClicked: {
-                                if (root.editingTimeRule && ValoraScenes.timeRuleKey(root.editingTimeRule)
-                                        === ValoraScenes.timeRuleKey(scheduleCard.modelData))
-                                    root.editingTimeRule = null
-                                ValoraScenes.removeTimeRule(scheduleCard.modelData)
-                                root.scheduleFeedback = ""
+                        Rectangle {
+                            objectName: "sceneScheduleTimeline"
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 5
+                            radius: 2.5
+                            color: ValoraTheme.surfaceRaised
+                            readonly property real start: scheduleCard.modelData.start / 1440
+                            readonly property real end: scheduleCard.modelData.end / 1440
+                            Rectangle {
+                                objectName: "sceneScheduleDaySpan"
+                                x: parent.width * parent.start
+                                width: parent.width * (parent.end > parent.start ? parent.end - parent.start : 1 - parent.start)
+                                height: parent.height
+                                radius: parent.radius
+                                color: ValoraTheme.accent
+                                opacity: scheduleCard.active ? 1 : 0.65
+                            }
+                            Rectangle {
+                                objectName: "sceneScheduleNextDaySpan"
+                                visible: parent.end < parent.start
+                                width: parent.width * parent.end
+                                height: parent.height
+                                radius: parent.radius
+                                color: ValoraTheme.accent
+                                opacity: scheduleCard.active ? 1 : 0.65
                             }
                         }
+
                     }
                 }
             }

@@ -146,6 +146,13 @@ ValoraSettingsScenes {
     click(view, save)
     page.evaluate()
     assert page.property("count") == 1 and page.property("activeId") == "work"
+    timeline = find(page, "sceneScheduleTimeline")
+    day = find(page, "sceneScheduleDaySpan")
+    next_day = find(page, "sceneScheduleNextDaySpan")
+    assert timeline and day and next_day and timeline.width() > 0
+    assert abs(day.x() / timeline.width() - 8 / 24) < 0.001
+    assert abs(day.width() / timeline.width() - 4 / 24) < 0.001
+    assert not next_day.isVisible()
     page.editFirst()
     end = find(page, "sceneScheduleEnd")
     click(view, end)

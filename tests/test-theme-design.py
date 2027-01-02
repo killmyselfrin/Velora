@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory() as tmp:
     fixture["prepare"](folder)
     config = folder / "qs/modules/valora/config"
     services = config.parent / "services"
-    for name in ("Theme", "ThemePresetManager", "Slider", "ThemeCatalog", "SettingsSummary", "SettingsFilter", "SettingsTabs"):
+    for name in ("Theme", "ThemePresetManager", "Slider", "ThemeCatalog", "SettingsSummary", "SettingsFilter", "SettingsTabs", "SettingsChoice"):
         shutil.copy(source / f"Valora{name}.qml", folder)
     shutil.copy(source / "ValoraColor.js", folder)
     (folder / "ValoraGlassBackdrop.qml").write_text('''import QtQuick
@@ -180,6 +180,16 @@ ValoraThemeCatalog {
     before = page.property("activeStyle")
     click(find(manager, "theme-design-toggle")); QTest.qWait(150)
     assert manager.property("composing") and page.property("activeStyle") == before
+    picker = find(manager, "theme-design-token")
+    assert picker and picker.property("background").property("radius") > 0
+    assert picker.property("currentText") == "accent"
+    picker.forceActiveFocus()
+    QTest.keyClick(view, Qt.Key_Down)
+    QTest.qWait(40)
+    assert manager.property("draftToken") != "accent"
+    QTest.keyClick(view, Qt.Key_Up)
+    QTest.qWait(40)
+    assert manager.property("draftToken") == "accent"
     field = find(manager, "theme-design-color")
     click(field)
     QTest.keyClick(view, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
@@ -234,7 +244,7 @@ ValoraThemeCatalog {
     # Reopen at a narrow width, verifying the palette field and preview stay in bounds.
     page.setProperty("contentY", 0); view.resize(240, 520); QTest.qWait(50)
     click(find(manager, "theme-design-toggle")); QTest.qWait(50)
-    for name in ("theme-design-preview", "theme-design-color", "theme-design-font", "theme-design-material-grain"):
+    for name in ("theme-design-preview", "theme-design-token", "theme-design-color", "theme-design-font", "theme-design-material-grain"):
         item = find(manager, name)
         pos = item.mapToItem(manager, QPoint(0, 0))
         assert 0 <= pos.x() and pos.x() + item.width() <= manager.width() + 1, (name, pos.x(), item.width(), manager.width())

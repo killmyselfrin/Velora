@@ -27,7 +27,8 @@ ValoraSurface {
     readonly property var responsePoints: Profile.responseCurve(gains)
     readonly property real responseLimit: Math.max(6, Math.ceil(Math.max(...responsePoints.map(Math.abs)) / 3) * 3)
     readonly property var selectedDevice: backend.targets.find(device => device.serial === selectedSerial)
-    implicitHeight: body.implicitHeight + 24
+    readonly property int inset: Math.max(9, ValoraTheme.spacing + 4)
+    implicitHeight: body.implicitHeight + 2 * inset
     raised: false
     showSheen: false
     idleColor: ValoraTheme.surfaceDeep
@@ -92,13 +93,19 @@ ValoraSurface {
 
     ColumnLayout {
         id: body
-        width: Math.max(0, parent.width - 24)
+        width: Math.max(0, parent.width - 2 * root.inset)
         anchors.centerIn: parent
-        spacing: 9
+        spacing: ValoraTheme.spacing
 
         RowLayout {
             Layout.fillWidth: true
-            ValoraIcon { text: "equalizer"; iconSize: 24; color: ValoraTheme.accent }
+            Rectangle {
+                Layout.preferredWidth: 40
+                Layout.preferredHeight: 40
+                radius: ValoraTheme.radius
+                color: ValoraTheme.accentSoft
+                ValoraIcon { anchors.centerIn: parent; text: "equalizer"; iconSize: 23; color: ValoraTheme.accent }
+            }
             Text {
                 Layout.fillWidth: true
                 text: qsTr("Valora Audio · Preview")
@@ -133,27 +140,36 @@ ValoraSurface {
             wrapMode: Text.Wrap
         }
 
-        ValoraSettingsChoice {
-            objectName: "audio-engine-target"
+        GridLayout {
             visible: !root.backend.running
             Layout.fillWidth: true
-            enabled: root.editable
-            Accessible.name: qsTr("Physical audio output")
-            model: root.backend.targets
-            displayText: currentIndex < 0 ? qsTr("Choose an output") : root.backend.targets[currentIndex]?.label ?? ""
-            currentIndex: root.backend.targets.findIndex(device => device.serial === root.selectedSerial)
-            onActivated: index => root.selectedSerial = root.backend.targets[index].serial
-        }
-        ValoraSettingsChoice {
-            objectName: "audio-engine-preset"
-            visible: !root.backend.running
-            Layout.fillWidth: true
-            enabled: root.profileEditable
-            Accessible.name: qsTr("Equalizer preset")
-            model: root.presets
-            displayText: currentIndex < 0 ? qsTr("Custom") : root.presets[currentIndex]?.label ?? ""
-            currentIndex: root.profileIndex
-            onActivated: index => root.selectProfile(index)
+            columns: width < 410 ? 1 : 2
+            columnSpacing: ValoraTheme.spacingSmall
+            rowSpacing: ValoraTheme.spacingSmall
+            ValoraSettingsChoice {
+                objectName: "audio-engine-target"
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: 1
+                enabled: root.editable
+                Accessible.name: qsTr("Physical audio output")
+                model: root.backend.targets
+                displayText: currentIndex < 0 ? qsTr("Choose an output") : root.backend.targets[currentIndex]?.label ?? ""
+                currentIndex: root.backend.targets.findIndex(device => device.serial === root.selectedSerial)
+                onActivated: index => root.selectedSerial = root.backend.targets[index].serial
+            }
+            ValoraSettingsChoice {
+                objectName: "audio-engine-preset"
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: 1
+                enabled: root.profileEditable
+                Accessible.name: qsTr("Equalizer preset")
+                model: root.presets
+                displayText: currentIndex < 0 ? qsTr("Custom") : root.presets[currentIndex]?.label ?? ""
+                currentIndex: root.profileIndex
+                onActivated: index => root.selectProfile(index)
+            }
         }
 
         Text {
@@ -170,8 +186,8 @@ ValoraSurface {
             objectName: "audio-engine-response"
             visible: !root.backend.running
             Layout.fillWidth: true
-            Layout.preferredHeight: 92
-            radius: ValoraTheme.radiusSmall
+            Layout.preferredHeight: Math.max(106, Math.min(154, width * 0.25))
+            radius: ValoraTheme.radius
             color: ValoraTheme.surface
             border.color: ValoraTheme.borderFaint
             border.width: 1
@@ -181,7 +197,9 @@ ValoraSurface {
                 anchors.fill: parent
                 anchors.margins: 6
                 property color stroke: ValoraTheme.accent
-                property color grid: ValoraTheme.borderStrong
+                property color grid: ValoraTheme.border
+                property color fill: Qt.alpha(ValoraTheme.accent, 0.15)
+                onFillChanged: requestPaint()
                 onStrokeChanged: requestPaint()
                 onGridChanged: requestPaint()
                 onWidthChanged: requestPaint()
@@ -197,20 +215,38 @@ ValoraSurface {
                     ctx.clearRect(0, 0, width, height)
                     ctx.lineWidth = 1
                     ctx.strokeStyle = grid
+                    // Logarithmic frequency scale: guides at the actual EQ bands.
                     ctx.beginPath()
-                    ctx.moveTo(0, height / 2)
-                    ctx.lineTo(width, height / 2)
+                    for (const frequency of [80, 250, 1000, 3000, 8000]) {
+                        const x = width * Math.log(frequency / 20) / Math.log(1000)
+                        ctx.moveTo(x, 0)
+                        ctx.lineTo(x, height)
+                    }
+                    for (const fraction of [0.25, 0.5, 0.75]) {
+                        ctx.moveTo(0, height * fraction)
+                        ctx.lineTo(width, height * fraction)
+                    }
                     ctx.stroke()
+                    const points = root.responsePoints
+                    const trace = () => {
+                        for (let i = 0; i < points.length; ++i) {
+                            const x = width * i / (points.length - 1)
+                            const y = height / 2 - points[i] / root.responseLimit * (height / 2 - 2)
+                            if (i === 0) ctx.moveTo(x, y)
+                            else ctx.lineTo(x, y)
+                        }
+                    }
+                    ctx.beginPath()
+                    trace()
+                    ctx.lineTo(width, height / 2)
+                    ctx.lineTo(0, height / 2)
+                    ctx.closePath()
+                    ctx.fillStyle = fill
+                    ctx.fill()
                     ctx.strokeStyle = stroke
                     ctx.lineWidth = 2
                     ctx.beginPath()
-                    const points = root.responsePoints
-                    for (let i = 0; i < points.length; ++i) {
-                        const x = width * i / (points.length - 1)
-                        const y = height / 2 - points[i] / root.responseLimit * (height / 2 - 2)
-                        if (i === 0) ctx.moveTo(x, y)
-                        else ctx.lineTo(x, y)
-                    }
+                    trace()
                     ctx.stroke()
                 }
             }
@@ -218,15 +254,16 @@ ValoraSurface {
         RowLayout {
             visible: !root.backend.running
             Layout.fillWidth: true
-            Text { text: "20 Hz"; color: ValoraTheme.textMuted; font.pixelSize: ValoraTheme.typeClock }
+            Text { text: "20 Hz"; color: ValoraTheme.textMuted; font.family: ValoraTheme.interfaceFont; font.pixelSize: ValoraTheme.typeClock }
             Text {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 text: "±" + root.responseLimit + " dB"
+                font.family: ValoraTheme.interfaceFont
                 color: ValoraTheme.textMuted
                 font.pixelSize: ValoraTheme.typeClock
             }
-            Text { text: "20 kHz"; color: ValoraTheme.textMuted; font.pixelSize: ValoraTheme.typeClock }
+            Text { text: "20 kHz"; color: ValoraTheme.textMuted; font.family: ValoraTheme.interfaceFont; font.pixelSize: ValoraTheme.typeClock }
         }
         Text {
             visible: !root.backend.running
@@ -237,66 +274,80 @@ ValoraSurface {
             font.pixelSize: ValoraTheme.typeClock
             wrapMode: Text.Wrap
         }
-        GridLayout {
+        ValoraSurface {
             visible: !root.backend.running
             Layout.fillWidth: true
-            columns: 2
-            rowSpacing: 4
-            columnSpacing: 8
+            implicitHeight: bands.implicitHeight + 2 * ValoraTheme.spacing
+            surfaceRadius: ValoraTheme.radius
+            idleColor: ValoraTheme.surface
+            idleBorderColor: ValoraTheme.borderFaint
+            showSheen: false
+            showInnerRim: false
+            ColumnLayout {
+                id: bands
+                anchors.centerIn: parent
+                width: Math.max(0, parent.width - 2 * ValoraTheme.spacing)
+                spacing: ValoraTheme.spacingSmall
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 2
+                    rowSpacing: 4
+                    columnSpacing: 8
 
-            Repeater {
-                model: [80, 250, 1000, 3000, 8000]
-                delegate: RowLayout {
-                    required property int index
-                    required property int modelData
-                    Layout.columnSpan: 2
+                    Repeater {
+                        model: [80, 250, 1000, 3000, 8000]
+                        delegate: RowLayout {
+                            required property int index
+                            required property int modelData
+                            Layout.columnSpan: 2
+                            Layout.fillWidth: true
+                            Text {
+                                Layout.preferredWidth: 48
+                                text: (modelData >= 1000 ? modelData / 1000 + " kHz" : modelData + " Hz")
+                                color: ValoraTheme.textMuted
+                                font.family: ValoraTheme.interfaceFont
+                                font.pixelSize: ValoraTheme.typeClock
+                            }
+                            ValoraSlider {
+                                objectName: "audio-engine-band-" + index
+                                Layout.fillWidth: true
+                                enabled: root.profileEditable
+                                Accessible.name: modelData + " Hz"
+                                from: -6; to: 6; stepSize: 1
+                                wheelEnabled: false
+                                value: root.gains[index]
+                                onMoved: next => root.setBand(index, next)
+                            }
+                            Text {
+                                Layout.preferredWidth: 46
+                                horizontalAlignment: Text.AlignRight
+                                text: (root.gains[index] > 0 ? "+" : "") + root.gains[index] + " dB"
+                                color: ValoraTheme.text
+                                font.family: ValoraTheme.interfaceFont
+                                font.pixelSize: ValoraTheme.typeClock
+                            }
+                        }
+                    }
+                }
+                RowLayout {
                     Layout.fillWidth: true
                     Text {
-                        Layout.preferredWidth: 48
-                        text: (modelData >= 1000 ? modelData / 1000 + " kHz" : modelData + " Hz")
-                        color: ValoraTheme.textMuted
-                        font.family: ValoraTheme.interfaceFont
-                        font.pixelSize: ValoraTheme.typeClock
-                    }
-                    ValoraSlider {
-                        objectName: "audio-engine-band-" + index
-                        Layout.fillWidth: true
-                        enabled: root.profileEditable
-                        Accessible.name: modelData + " Hz"
-                        from: -6; to: 6; stepSize: 1
-                        wheelEnabled: false
-                        value: root.gains[index]
-                        onMoved: next => root.setBand(index, next)
-                    }
-                    Text {
-                        Layout.preferredWidth: 46
-                        horizontalAlignment: Text.AlignRight
-                        text: (root.gains[index] > 0 ? "+" : "") + root.gains[index] + " dB"
+                        text: qsTr("Balance")
                         color: ValoraTheme.text
                         font.family: ValoraTheme.interfaceFont
                         font.pixelSize: ValoraTheme.typeClock
                     }
+                    ValoraSlider {
+                        objectName: "audio-engine-balance"
+                        Layout.fillWidth: true
+                        enabled: root.profileEditable
+                        Accessible.name: qsTr("Balance")
+                        from: -1; to: 1; stepSize: 0.1
+                        value: root.balance
+                        wheelEnabled: false
+                        onMoved: v => root.balance = v
+                    }
                 }
-            }
-        }
-        RowLayout {
-            visible: !root.backend.running
-            Layout.fillWidth: true
-            Text {
-                text: qsTr("Balance")
-                color: ValoraTheme.text
-                font.family: ValoraTheme.interfaceFont
-                font.pixelSize: ValoraTheme.typeClock
-            }
-            ValoraSlider {
-                objectName: "audio-engine-balance"
-                Layout.fillWidth: true
-                enabled: root.profileEditable
-                Accessible.name: qsTr("Balance")
-                from: -1; to: 1; stepSize: 0.1
-                value: root.balance
-                wheelEnabled: false
-                onMoved: v => root.balance = v
             }
         }
         ValoraActionButton {
@@ -344,6 +395,7 @@ ValoraSurface {
             }
         }
         ValoraActionButton {
+            emphasized: !root.backend.running && enabled
             objectName: "audio-engine-toggle"
             Layout.fillWidth: true
             icon: root.backend.running ? "stop" : "play_arrow"
