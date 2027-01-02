@@ -24,10 +24,9 @@ Variants {
         id: desktopWindow
         required property var modelData
         readonly property HyprlandMonitor monitor: Hyprland.monitorFor(modelData)
-        readonly property list<HyprlandWorkspace> monitorWorkspaces: Hyprland.workspaces.values.filter(workspace =>
-            workspace.monitor && desktopWindow.monitor && workspace.monitor.name === desktopWindow.monitor.name)
-        readonly property bool fullscreenActive: monitorWorkspaces.some(workspace =>
-            workspace.active && workspace.toplevels.values.some(window => window.wayland?.fullscreen))
+        // Use the advertised per-workspace fullscreen property (the bar,
+        // dock and wallpaper use the same state) rather than scanning windows.
+        readonly property bool fullscreenActive: desktopWindow.monitor?.activeWorkspace?.hasFullscreen ?? false
         readonly property bool canvasVisible: ValoraConfig.desktopWidgetsEnabled
             && !ValoraState.screenLocked
             && !ValoraState.wallpaperSelectorOpen
