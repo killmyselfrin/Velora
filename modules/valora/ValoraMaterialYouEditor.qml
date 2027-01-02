@@ -11,7 +11,7 @@ Item {
     id: root
     property string preview: ""
     readonly property string selectedMode: preview && hasBothSchemes ? preview : ValoraTheme.dark ? "dark" : "light"
-    readonly property var schemes: ValoraConfig.wallpaperAdaptivePalette ?? ({})
+    readonly property var schemes: ValoraWallpapers.effectivePalette ?? ({})
     readonly property bool hasBothSchemes: ValoraConfig.wallpaperAdaptiveTheme
         && !!schemes.dark?.primary && !!schemes.dark?.surface && !!schemes.light?.primary && !!schemes.light?.surface
     property string selectedRole: "primary"
@@ -120,7 +120,7 @@ Item {
     function colorFor(role: string): color {
         const manual = root.overrides[role]
         if (manual) return manual
-        const palette = ValoraConfig.wallpaperAdaptivePalette
+        const palette = ValoraWallpapers.effectivePalette
         const modePalette = palette && palette[root.selectedMode] ? palette[root.selectedMode] : ({})
         if (ValoraConfig.wallpaperAdaptiveTheme && modePalette.primary && modePalette.surface && modePalette[role])
             return modePalette[role]

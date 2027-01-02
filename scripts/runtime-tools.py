@@ -40,8 +40,8 @@ FEATURES = {
 }
 
 INTEGRATIONS = {
-    "appearance": {"qt6ct": "qt6ct", "adw-gtk3": "adw-gtk-theme", "adw-gtk3-dark": "adw-gtk-theme"},
-    "effects": {"Qt/labs/lottieqt": "qt6-lottie", "QtCanvas2D": "qt6-canvaspainter"},
+    "appearance": {"qt6ct": "qt6ct", "adw-gtk3": "adw-gtk-theme", "adw-gtk3-dark": "adw-gtk-theme", "kvantumpreview": "kvantum", "Papirus": "papirus-icon-theme"},
+    "effects": {"Qt/labs/lottieqt": "qt6-lottie", "QtCanvas2D": "qt6-canvaspainter", "QtQuick/Timeline": "qt6-quicktimeline"},
     "development": {"qsb": "qt6-shadertools", "qqem": "qt6-quickeffectmaker"},
 }
 
@@ -54,11 +54,12 @@ def qml_module(name):
 
 
 def optional_missing():
-    from toolkit_theme import gtk_available, qt_available
+    from toolkit_theme import gtk_available, qt_available, kvantum_available, papirus_samples
 
     missing = {}
+    checks = {"qt6ct": qt_available, "kvantumpreview": kvantum_available, "Papirus": papirus_samples}
     for tool, package in INTEGRATIONS["appearance"].items():
-        if not (qt_available() if tool == "qt6ct" else gtk_available(tool)):
+        if not (checks[tool]() if tool in checks else gtk_available(tool)):
             missing[tool] = package
     for module, package in INTEGRATIONS["effects"].items():
         if not qml_module(module):
@@ -69,6 +70,10 @@ def optional_missing():
 def desktop():
     commands = REQUIRED | FEATURES
     missing = {tool: package for tool, package in commands.items() if not shutil.which(tool)}
+    # Particles ships with the required declarative runtime, rather than a
+    # separate optional package. Check it nonetheless for non-Arch systems.
+    if not qml_module("QtQuick/Particles"):
+        missing["QtQuick/Particles"] = "qt6-declarative"
     return missing | optional_missing()
 
 

@@ -74,4 +74,8 @@ assert.match(backdrop, /active: root\.visible && !root\.fallback && root\.video/
 assert.match(shader, /vec4 corners;/);
 assert.match(shader, /vec4 joins;/);
 assert.match(shader, /joinedWeight/);
+assert.match(shader, /vec4 coatingEdges;/);
+assert.match(shader, /coatingWeight \* qt_Opacity/);
+assert.match(shader, /mineralPosition = origin \+ local/);
+assert.match(backdrop, /readonly property vector4d coatingEdges: root\.coatingJoins/);
 assert.doesNotMatch(shader, /float time;/);

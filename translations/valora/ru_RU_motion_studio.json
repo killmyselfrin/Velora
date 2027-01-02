@@ -1,0 +1,16 @@
+{
+  "Motion Studio": "Студия анимаций",
+  "Tune Valora feedback and compositor transitions independently.": "Настраивайте отклик Valora и переходы композитора независимо друг от друга.",
+  "Spring response": "Жёсткость пружины",
+  "Spring inertia": "Инерция пружины",
+  "Soft": "Мягко",
+  "Compositor easing": "Плавность композитора",
+  "Shape window, layer and workspace transitions; fades and exits keep their own curves": "Форма переходов окон, слоёв и рабочих столов; исчезновение и закрытие сохраняют собственные кривые",
+  "Choose a workspace or toggle the switch to try spring feedback.": "Выберите рабочий стол или нажмите переключатель, чтобы испытать пружинную анимацию.",
+  "Workspace preview %1": "Предпросмотр рабочего стола %1",
+  "Toggle sample": "Пример переключателя",
+  "Transform motion is paused by your settings, battery policy or Gaming Mode.": "Движение отключено настройками, режимом экономии батареи или игровым режимом.",
+  "Scale shell transition durations; smaller values are faster.": "Длительность переходов оболочки: меньшие значения ускоряют анимации.",
+  "Adjust the stiffness of switches, sliders and workspace markers.": "Жёсткость анимаций переключателей, ползунков и маркеров рабочих столов.",
+  "Higher inertia lets spring feedback settle more gradually.": "Чем выше инерция, тем плавнее затухает движение пружины."
+}

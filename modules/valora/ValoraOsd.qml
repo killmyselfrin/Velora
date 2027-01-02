@@ -64,8 +64,17 @@ Scope {
         ? Math.round(ValoraDisplay.gamma)
         : Math.round(value * 100)
 
+    readonly property bool quietAutomatic: ValoraScenes.activePolicy?.osdPolicy === "quiet"
+    function automaticTrigger(indicator: string): void {
+        if (!root.quietAutomatic) root.trigger(indicator)
+    }
+    onQuietAutomaticChanged: if (quietAutomatic) {
+        hideTimer.stop()
+        ValoraState.osdOpen = false
+    }
+
     function trigger(indicator: string): void {
-        if (indicator === "volume" && root.contextFeedbackAvailable) {
+        if (indicator === "volume" && root.contextFeedbackAvailable && !root.quietAutomatic) {
             ValoraState.osdOpen = false
             hideTimer.stop()
             return
@@ -84,19 +93,19 @@ Scope {
 
     Connections {
         target: ValoraDisplay
-        function onBrightnessChanged(): void { root.trigger("brightness") }
-        function onGammaChanged(): void { root.trigger("gamma") }
+        function onBrightnessChanged(): void { root.automaticTrigger("brightness") }
+        function onGammaChanged(): void { root.automaticTrigger("gamma") }
     }
 
     Connections {
         target: ValoraAudio
         function onVolumeChanged(): void {
             if (ValoraAudio.ready)
-                root.trigger("volume")
+                root.automaticTrigger("volume")
         }
         function onMutedChanged(): void {
             if (ValoraAudio.ready)
-                root.trigger("volume")
+                root.automaticTrigger("volume")
         }
     }
 

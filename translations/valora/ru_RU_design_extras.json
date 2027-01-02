@@ -1,0 +1,19 @@
+{
+  "Preview the selected SVG widget style. Only programs launched with the command use this override.": "Предпросмотр выбранного SVG-стиля виджетов. Стиль применяется только к программам, запущенным этой командой.",
+  "Install Kvantum for an optional native Qt widget style.": "Установите Kvantum для дополнительного нативного стиля виджетов Qt.",
+  "Preview style": "Предпросмотр стиля",
+  "Installed folder icons. Choose Papirus in your application theme settings; this preview changes nothing.": "Установленные значки папок. Выберите Papirus в настройках оформления приложений; предпросмотр ничего не меняет.",
+  "Install Papirus to preview its folder colors.": "Установите Papirus для предпросмотра цветов папок.",
+  "Folder icon theme": "Тема значков папок",
+  "Could not complete the icon theme operation. Check again.": "Не удалось завершить операцию с темой значков. Проверьте снова.",
+  "This theme has changes or is not owned by Valora. It will be kept as is.": "Тема изменена или не принадлежит Valora. Она будет сохранена без изменений.",
+  "The user icon directory is unavailable. Symbolic links to it are not supported.": "Каталог значков пользователя недоступен. Символические ссылки на него не поддерживаются.",
+  "Choose this theme in your application's icon settings. Switch away before removing it.": "Выберите эту тему в настройках значков приложения. Перед удалением переключитесь на другую тему.",
+  "Export a separate theme that inherits Papirus and changes only familiar folder icons. The active theme stays unchanged.": "Экспорт отдельной темы на основе Papirus меняет только знакомые значки папок. Активная тема остаётся прежней.",
+  "Matching Papirus folder colors are not installed.": "Подходящие цветовые варианты папок Papirus не установлены.",
+  "Export icon theme": "Экспорт темы значков",
+  "Remove icon theme": "Удалить тему значков",
+  "Violet": "Фиолетовый",
+  "Blue": "Синий",
+  "Grey": "Серый"
+}

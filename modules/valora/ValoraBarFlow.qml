@@ -12,9 +12,9 @@ QtObject {
     readonly property bool animating: enabled && onScreen && ValoraMotion.transformMotionEnabled
         && !ValoraPerformance.gameModeActive
     readonly property color primary: (ValoraTheme.wallpaperAdaptiveThemeActive || ValoraTheme.hasMaterialOverride("primary"))
-        ? ValoraTheme.accent : ValoraConfig.wallpaperFlowColorA
+        ? ValoraTheme.accent : ValoraWallpapers.effectiveFlowA
     readonly property color secondary: (ValoraTheme.wallpaperAdaptiveThemeActive || ValoraTheme.hasMaterialOverride("secondary"))
-        ? ValoraTheme.accentSecondary : ValoraConfig.wallpaperFlowColorB
+        ? ValoraTheme.accentSecondary : ValoraWallpapers.effectiveFlowB
 
     property real phase: 0
     NumberAnimation on phase {

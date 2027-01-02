@@ -126,6 +126,10 @@ Item {
     scene = root.findChild(QObject, "entryScene")
     action = root.findChild(QObject, "entryContinue")
     assert root.property("policyPassed"), warnings
+    # Optional module is intentionally not copied. Software rendering never loads it.
+    entry.setProperty("enhancedMotion", True)
+    QTest.qWait(20)
+    assert not entry.findChild(QObject, "entryVelaReveal").property("active")
     entry.setProperty("picture", QUrl.fromLocalFile(str(source.parents[1] / "assets/wallpapers/nature/08-path.jpg")))
     backdrop = root.findChild(QObject, "entryBackdrop")
     QTest.qWait(250)

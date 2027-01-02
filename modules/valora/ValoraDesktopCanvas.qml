@@ -6,6 +6,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 
 import qs.modules.valora.config
+import qs.modules.valora.services
 import "ValoraPanelPlacement.js" as Placement
 
 Variants {
@@ -27,7 +28,13 @@ Variants {
         // Use the advertised per-workspace fullscreen property (the bar,
         // dock and wallpaper use the same state) rather than scanning windows.
         readonly property bool fullscreenActive: desktopWindow.monitor?.activeWorkspace?.hasFullscreen ?? false
+        // Scene policy is temporary, never changes saved widget visibility
+        // or layout. An explicit edit action still reveals the canvas.
+        readonly property bool sceneWidgetsHidden: ValoraScenes.activePolicy?.widgetPolicy === "hide"
+        readonly property bool editingHere: ValoraState.desktopWidgetEditMode
+            && ValoraState.desktopWidgetEditScreenName === String(modelData?.name)
         readonly property bool canvasVisible: ValoraConfig.desktopWidgetsEnabled
+            && (!sceneWidgetsHidden || editingHere)
             && !ValoraState.screenLocked
             && !ValoraState.wallpaperSelectorOpen
             && !ValoraState.calendarOpen

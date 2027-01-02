@@ -11,7 +11,7 @@ import qs.modules.valora.config
 Singleton {
     id: root
 
-    readonly property bool enabled: ValoraConfig.uiSounds
+    readonly property bool enabled: ValoraConfig.uiSounds && ValoraScenes.activePolicy?.soundPolicy !== "quiet"
     readonly property real volume: ValoraConfig.uiSoundVolume
     property bool ready: false
     property double lastPlayedAt: 0

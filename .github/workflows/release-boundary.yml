@@ -90,6 +90,7 @@ jobs:
         run: bash tests/source-lineage-audit.sh
 
       - name: Build and verify source release archive
+        id: source-package
         shell: bash
         run: |
           set -euo pipefail
@@ -106,6 +107,7 @@ jobs:
           test "$(cat unpacked/REVISION)" = "$revision"
           test -f unpacked/tests/valora-audit.sh
           test -f unpacked/docs/licenses/NOTICE-UPSTREAM.md
+          printf "revision=%s\n" "$revision" >> "$GITHUB_OUTPUT"
 
       - name: Assert checkout remains clean
         shell: bash
@@ -116,3 +118,19 @@ jobs:
             git status --short >&2
             exit 1
           fi
+
+      # An explicitly dispatched run selects a real branch/tag commit, unlike
+      # pull_request runs which validate GitHub's temporary merge revision.
+      # Keep the automatic push/PR checks but avoid storing large archives on
+      # each edit; this is a test artifact, not a GitHub Release.
+      - name: Upload exact candidate for hardware testing
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Valora-source-${{ steps.source-package.outputs.revision }}-run-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/valora-release/*.tar.gz
+            ${{ runner.temp }}/valora-release/*.tar.gz.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

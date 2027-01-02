@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell.Services.UPower
 import qs.modules.valora.services
+import qs.modules.valora.config
 
 QtObject {
     id: root
@@ -69,8 +70,15 @@ QtObject {
         ? ValoraTheme.motionAmount * (sceneMotionHint === "quiet" ? 0.55 : 1) : 0
     // Qt integrates SpringAnimation in fixed steps. Keep the system damped
     // on short durations as well as when the target reverses mid-flight.
-    readonly property real response: Math.max(0.13, Math.min(0.47, 0.24 * Math.pow(150 / Math.max(1, standard), 2)))
-    readonly property real resistance: Math.min(0.98, 1.58 * Math.sqrt(response) + (1 - strength) * 0.12)
+    // Neutral tuning (100% spring, 50% inertia) exactly preserves the previous
+    // response and damping. Higher inertia decreases damping, but the
+    // bounded values keep even fast repeated selections convergent.
+    readonly property real springTuning: Math.max(0.65, Math.min(1.35, Number(ValoraConfig.style.motionSpring ?? 1.0)))
+    readonly property real inertiaTuning: Math.max(0, Math.min(1, Number(ValoraConfig.style.motionInertia ?? 0.5)))
+    readonly property real baseResponse: Math.max(0.13, Math.min(0.47, 0.24 * Math.pow(150 / Math.max(1, standard), 2)))
+    readonly property real response: Math.max(0.10, Math.min(0.60, baseResponse * springTuning))
+    readonly property real resistance: Math.max(0.45, Math.min(0.98,
+        (1.58 * Math.sqrt(response) + (1 - strength) * 0.12) * (1.2 - 0.4 * inertiaTuning)))
     readonly property real pressScale: 1 - 0.032 * strength
     readonly property real softPressScale: 1 - 0.016 * strength
     readonly property real hoverScale: 1 + 0.01 * strength

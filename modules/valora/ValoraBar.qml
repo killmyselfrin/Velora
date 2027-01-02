@@ -78,6 +78,13 @@ Scope {
             readonly property bool canDockLauncher: Placement.launcherCanDock(ValoraConfig.barVertical,
                 ValoraConfig.barBottom, surfaceStyle, ValoraConfig.barStylePreset,
                 ValoraConfig.barShowBackground, barWindow.activeLayout.center)
+                // Use the independent width budget, not the content whose
+                // mode changes to Search after docking.
+                && Placement.launcherCanJoin(centerWidthLimit, launcherPanelWidth, launcherPanelRadius)
+            readonly property real launcherPanelWidth: Placement.launcherPanelWidth(ValoraConfig.launcherWidth,
+                screen?.width ?? width, ValoraTheme.panelPadding)
+            readonly property real launcherPanelRadius: Math.max(0, Math.min(ValoraTheme.radiusHero + ValoraTheme.radiusSmall,
+                launcherPanelWidth / 2))
             readonly property bool launcherDockActive: canDockLauncher
                 && (ValoraState.launcherOpen || ValoraState.launcherReveal > 0)
                 && barWindow.screen?.name === root.focusedScreen?.name && !effectiveFullscreen
@@ -199,7 +206,10 @@ Scope {
                 }
 
                 Behavior on y {
-                    enabled: barWindow.surfaceMotionAllowed
+                    // A hidden bar must reach the shared logical edge before
+                    // the attached search is mapped; don't leave an airborne
+                    // pane while an independent auto-hide slide is running.
+                    enabled: barWindow.surfaceMotionAllowed && !barWindow.launcherDockActive
                     NumberAnimation {
                         duration: ValoraMotion.standard
                         easing.type: ValoraMotion.easeEmphasized
@@ -387,31 +397,42 @@ Scope {
                 // Concave shoulders grow into the launcher without enlarging
                 // the input mask or moving any module in the bar.
                 Loader {
-                    active: centerIsland.attachment > 0 && barWindow.liveContent
-                    x: centerIsland.x - 1
-                    width: centerIsland.width + 2
+                    active: centerIsland.attachment > 0 && centerIsland.launcherFlare > 0.5 && barWindow.liveContent
+                    x: centerIsland.x
+                    width: centerIsland.width
                     height: centerIsland.launcherExtension
                     y: centerIsland.y + centerIsland.height - height
                     sourceComponent: Item {
                         id: joint
-                        readonly property real flare: Math.min(20, height * 1.4) * centerIsland.attachment
+                        readonly property real flare: centerIsland.launcherFlare
                         Repeater {
                             model: 2
                             delegate: Shape {
                                 required property int index
-                                x: index ? joint.width - 2 : 2
+                                x: index ? joint.width : 0
                                 width: joint.flare
                                 height: joint.height
                                 transform: Scale { xScale: index ? 1 : -1 }
                                 preferredRendererType: Shape.CurveRenderer
                                 ShapePath {
                                     strokeWidth: -1
-                                    fillColor: ValoraTheme.surface
+                                    fillColor: centerIsland.color
                                     startX: 0
                                     startY: 0
                                     PathQuad { x: joint.flare; y: joint.height; controlX: 0; controlY: joint.height }
                                     PathLine { x: 0; y: joint.height }
                                     PathLine { x: 0; y: 0 }
+                                }
+                                // Only the exterior curve carries a rim:
+                                // no vertical line through the joined fill.
+                                ShapePath {
+                                    strokeWidth: 1
+                                    strokeColor: centerIsland.border.color
+                                    fillColor: "transparent"
+                                    capStyle: ShapePath.FlatCap
+                                    startX: 0
+                                    startY: 0
+                                    PathQuad { x: joint.flare; y: joint.height; controlX: 0; controlY: joint.height }
                                 }
                             }
                         }
@@ -421,17 +442,48 @@ Scope {
                 ValoraSurface {
                     id: centerIsland
                     visible: barWindow.activeLayout.center.length > 0
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.verticalCenterOffset: launcherExtension / 2
+                    // Use the physical layer's integer center, including
+                    // odd width budgets in custom horizontal presets.
+                    x: Placement.centeredStart(barWindow.width, width) - parent.x
+                    // The compositor centers layer windows at logical integer
+                    // coordinates. Match the shared attachment line exactly,
+                    // including odd pod heights and partial extensions.
+                    y: barWindow.launcherDockActive
+                        ? Math.floor((parent.height - barWindow.podHeight) / 2)
+                        : (parent.height - barWindow.podHeight) / 2
                     readonly property real launcherExtension: barWindow.launcherDockActive
                         ? Placement.launcherExtension(barWindow.dockGeometry, ValoraState.launcherReveal) : 0
                     readonly property real attachment: launcherExtension / barWindow.dockGeometry.launcherStretch
+                    readonly property real launcherFlare: Placement.launcherFlare(barWindow.dockGeometry,
+                        ValoraState.launcherReveal, width, barWindow.launcherPanelWidth, barWindow.launcherPanelRadius)
                     joinBottom: attachment
+                    connectionEdge: "bottom"
+                    connectionSpan: width
+                    connectionAmount: attachment
                     readonly property bool ownsBackdrop: barWindow.zoneBackgroundVisible || launcherExtension > 0
 
+                    // The size refers to the actual pod, not a configured
+                    // guess or another output's current title.
+                    property string publishedOutput: ""
+                    function publishIslandWidth(): void {
+                        const output = barWindow.screen?.name ?? ""
+                        if (publishedOutput !== output) {
+                            ValoraState.setLauncherIslandWidth(publishedOutput, 0)
+                            publishedOutput = output
+                        }
+                        ValoraState.setLauncherIslandWidth(output, barWindow.canDockLauncher && visible ? width : 0)
+                    }
+                    onWidthChanged: publishIslandWidth()
+                    onVisibleChanged: publishIslandWidth()
+                    Component.onCompleted: publishIslandWidth()
+                    Component.onDestruction: ValoraState.setLauncherIslandWidth(publishedOutput, 0)
+                    Connections {
+                        target: barWindow
+                        function onCanDockLauncherChanged(): void { centerIsland.publishIslandWidth() }
+                    }
+
                     width: visible
-                        ? Math.min(barWindow.centerWidthLimit, Math.max(0, centerRow.implicitWidth + barWindow.effectivePadding * 2))
+                        ? Math.floor(Math.min(barWindow.centerWidthLimit, Math.max(0, centerRow.implicitWidth + barWindow.effectivePadding * 2)))
                         : 0
                     height: visible ? barWindow.podHeight + launcherExtension : 0
                     clip: true
@@ -439,7 +491,9 @@ Scope {
                     materialOpacity: ValoraConfig.barOpacity + (1 - ValoraConfig.barOpacity) * attachment
                     // The connector and the launcher use the same material
                     // rather than joining a raised pod to a darker panel.
-                    idleColor: attachment > 0 ? ValoraTheme.surface : raised ? ValoraTheme.surfaceRaised : transparentIdle ? "transparent" : ValoraTheme.surface
+                    idleColor: attachment > 0
+                        ? (ValoraPerformance.gameModeActive ? Qt.alpha(ValoraTheme.background, 1) : ValoraTheme.surface)
+                        : raised ? ValoraTheme.surfaceRaised : transparentIdle ? "transparent" : ValoraTheme.surface
                     raised: !barWindow.chromaticFlowEnabled
                         && !barWindow.haloPreset && ValoraConfig.barShadow
                     transparentIdle: (barWindow.chromaticFlowEnabled && attachment === 0)
@@ -447,8 +501,9 @@ Scope {
                     showSheen: !barWindow.chromaticFlowEnabled
                         && barWindow.cinematicPreset && ValoraConfig.barShowBackground
                     showInnerRim: attachment === 0 && !barWindow.chromaticFlowEnabled && !barWindow.nocturnePreset
-                    border.color: ownsBackdrop && attachment === 0
-                        ? (barWindow.cinematicPreset || barWindow.nocturnePreset ? ValoraTheme.accentBorder : ValoraTheme.border)
+                    border.color: ownsBackdrop
+                        ? (attachment > 0 ? ValoraTheme.border
+                            : barWindow.cinematicPreset || barWindow.nocturnePreset ? ValoraTheme.accentBorder : ValoraTheme.border)
                         : "transparent"
 
                     ValoraBarChromaticWash {

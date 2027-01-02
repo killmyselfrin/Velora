@@ -64,8 +64,10 @@ for contract in \
   'ValoraWallpapers.apply'; do
   rg -Fq "$contract" "$selector" || fail "wallpaper Studio UI lost action: $contract"
 done
-rg -Fq 'ValoraConfig.wallpaperPathForScreen' "$background" \
-  || fail 'monitor-specific backgrounds do not use saved override'
+rg -Fq 'ValoraWallpapers.desktopPathForOutput' "$background" \
+  || fail 'monitor-specific backgrounds bypass scene-aware resolver'
+rg -Fq 'root.sceneWallpaperPath || ValoraConfig.wallpaperPathForScreen(outputName)' "$wallpapers" \
+  || fail 'scene wallpaper must inherit saved monitor overrides'
 rg -Fq 'ValoraWallpapers.previewScreenName ===' "$background" \
   || fail 'preview leaks onto other monitors'
 rg -Fq 'ValoraWallpapers.autoAdvance' "$background" \

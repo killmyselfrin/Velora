@@ -115,4 +115,23 @@ fi
 rg -Uq '"overview":[[:space:]]*\{[^}]*deferredUnload:[[:space:]]*true' modules/valora/ValoraSurfaceRegistry.qml \
   || fail 'Overview is destroyed before its dismissal animation can finish'
 
-printf 'overview-pointer-boundary-audit: extracted window rows retain pointer activation and Overview exposes direct numeric workspace shortcuts\n'
+# Window paging must expose every window without growing the four-row grid
+# or dropping the selected workspace's one-shot capture contract.
+for contract in \
+  'readonly property var pageWindows: windows.slice(firstWindowIndex, firstWindowIndex + pageSize)' \
+  'model: root.pageWindows' \
+  'function stepWindowPage(delta: int): void' \
+  'root.forceActiveFocus(Qt.ShortcutFocusReason)' \
+  'root.overviewDragging' \
+  'overviewPreviousPage' \
+  'overviewNextPage'; do
+  rg -Fq "$contract" "$card" || fail "Overview lost window paging contract: $contract"
+done
+rg -Fq 'cards.itemAt(root.selectedIndex)?.stepWindowPage(' "$overview" || fail 'PageUp/PageDown no longer navigates the selected card'
+rg -Fq 'Accessible.onPressAction: if (root.toplevel?.wayland && !root.dragStarted)' "$window_row" || fail 'Window row lost drag-guarded accessibility action'
+rg -Fq 'Component.onDestruction: if (root.dragStarted) root.windowDragCanceled()' "$window_row" || fail 'Removing a window row can orphan the drag proxy'
+if rg -Fq 'windows.slice(0, 4)' "$card"; then
+  fail 'Overview only exposes the first four windows again'
+fi
+
+printf 'overview-pointer-boundary-audit: accessible page navigation exposes all workspace windows, retains drag/activation and direct workspace shortcuts\n'

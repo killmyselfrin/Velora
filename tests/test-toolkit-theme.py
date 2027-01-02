@@ -73,3 +73,29 @@ with tempfile.TemporaryDirectory() as home:
     invoke("--palette", "write", *colors, expected=1)
     invoke("--palette", "remove", expected=1)
     assert palette.is_symlink()
+
+    # Kvantum applies only a per-process style. A missing provider reports
+    # failure without starting the requested program.
+    style_command = [sys.executable, "-c", "import os,json; print(json.dumps([os.getenv('QT_STYLE_OVERRIDE'), os.getenv('QT_QPA_PLATFORMTHEME'), os.getenv('GTK_THEME')]))"]
+    env["QT_STYLE_OVERRIDE"] = "UserStyle"
+    invoke("--kvantum", *style_command, expected=1)
+    preview = tools / "kvantumpreview"
+    preview.write_text("#!/bin/sh\nexit 0\n")
+    preview.chmod(0o755)
+    style = fixture / "lib/qt6/plugins/styles/libkvantum.so"
+    style.parent.mkdir(parents=True)
+    style.touch()
+    assert json.loads(invoke("--kvantum", "--", *style_command)) == ["kvantum", "original", "original"]
+    assert env["QT_STYLE_OVERRIDE"] == "UserStyle"
+    assert invoke("--icons") == "[]"
+    papirus = data / "icons/Papirus"
+    (papirus / "48x48/places").mkdir(parents=True)
+    (papirus / "index.theme").write_text("[Icon Theme]\nName=Papirus\n")
+    originals = {}
+    for name in ("folder", "folder-violet", "folder-blue", "folder-grey"):
+        icon = papirus / "48x48/places" / (name + ".svg")
+        icon.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"/>')
+        originals[icon] = icon.read_bytes()
+    assert json.loads(invoke("--icons")) == [item.as_uri() for item in originals]
+    assert all(item.read_bytes() == contents for item, contents in originals.items())
+    assert not (config / "Kvantum").exists()

@@ -16,7 +16,7 @@ Variants {
 
     Timer {
         interval: Math.max(1000, ValoraConfig.wallpaperChangeInterval)
-        running: ValoraConfig.wallpaperChangeInterval > 0
+        running: ValoraConfig.wallpaperChangeInterval > 0 && !ValoraWallpapers.sceneWallpaperPath
             && !ValoraState.wallpaperSelectorOpen && !ValoraState.screenLocked
         repeat: true
         onTriggered: ValoraWallpapers.autoAdvance()
@@ -44,8 +44,7 @@ Variants {
             // Monitor overrides are optional and fall back to the existing
             // global wallpaper. A configured monitor keeps its own background
             // even when other outputs change or the global slideshow runs.
-            const configured = ValoraConfig.wallpaperPathForScreen(String(modelData?.name))
-            return configured.length > 0 ? configured : ValoraPaths.defaultWallpaperPath
+            return ValoraWallpapers.desktopPathForOutput(String(modelData?.name))
         }
 
         // Decode into the inactive layer. Swapping the layers preserves
@@ -186,6 +185,10 @@ Variants {
                 effectType: foreground ? backgroundWindow.activeTransitionType : "fade"
                 strength: ValoraConfig.wallpaperTransitionStrength
                 progress: foreground ? backgroundWindow.transitionProgress : 1
+                onFailedChanged: {
+                    if (failed && !foreground && path === backgroundWindow.requestedPath)
+                        ValoraWallpapers.rejectSceneWallpaper(path)
+                }
                 onReadyChanged: {
                     if (ready && !foreground)
                         Qt.callLater(backgroundWindow.switchToRequestedPath)

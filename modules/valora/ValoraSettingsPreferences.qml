@@ -14,17 +14,19 @@ Item {
     property string feedback: ""
     readonly property var actions: ValoraSettingsPageRegistry.shellBindings
     readonly property var presets: [
-        { id: "zen", label: qsTr("Zen"), icon: "spa", scale: 0.92, timing: [240, 300, 220, 170, 14] },
-        { id: "snappy", label: qsTr("Snappy"), icon: "bolt", scale: 0.78, timing: [170, 220, 160, 120, 10] },
-        { id: "fluid", label: qsTr("Fluid"), icon: "waves", scale: 1.05, timing: [330, 420, 300, 240, 18] },
+        { id: "zen", label: qsTr("Zen"), icon: "spa", scale: 0.92, spring: 1.0, inertia: 0.5, curve: "balanced", timing: [240, 300, 220, 170, 14] },
+        { id: "snappy", label: qsTr("Snappy"), icon: "bolt", scale: 0.78, spring: 1.2, inertia: 0.25, curve: "snappy", timing: [170, 220, 160, 120, 10] },
+        { id: "fluid", label: qsTr("Fluid"), icon: "waves", scale: 1.05, spring: 0.8, inertia: 0.75, curve: "soft", timing: [330, 420, 300, 240, 18] },
         { id: "off", label: qsTr("Off"), icon: "motion_photos_off", scale: 0 }
     ]
 
     function goTo(control: string): void {
         const name = control.toLowerCase()
-        section = name === "motion" || name === "motionamount" || name === "settingstransition" || name.startsWith("timing-")
+        const styleTarget = ["motionScale", "motionAmount", "motionSpring", "motionInertia", "settingsTransition"]
+            .find(key => key.toLowerCase() === name)
+        section = name === "motion" || styleTarget !== undefined || name.startsWith("timing-")
             ? "motion" : name === "applications" ? "applications" : "keybinds"
-        target = name === "settingstransition" ? "settingsTransition" : control
+        target = styleTarget ?? control
         feedback = ""
         viewport.contentY = 0
         Qt.callLater(root.reveal)
@@ -79,18 +81,24 @@ Item {
         if (preset.id === "off")
             return Object.assign({}, ValoraConfig.animations, { enabled: false })
         const [windowMs, workspaceMs, layerMs, fadeMs, workspaceDistance] = preset.timing
-        return ValoraConfig.sanitizeAnimations({ enabled: true, windowMs, workspaceMs, layerMs, fadeMs, workspaceDistance })
+        return ValoraConfig.sanitizeAnimations({ enabled: true, windowMs, workspaceMs, layerMs, fadeMs, workspaceDistance, curve: preset.curve })
     }
 
     function matches(preset): bool {
         const settings = root.animationsFor(preset)
         return Math.abs(Number(ValoraConfig.style.motionScale) - preset.scale) < 0.001
+            && (preset.id === "off" || (Math.abs(Number(ValoraConfig.style.motionSpring ?? 1) - preset.spring) < 0.001
+                && Math.abs(Number(ValoraConfig.style.motionInertia ?? 0.5) - preset.inertia) < 0.001))
             && Object.keys(settings).every(key => ValoraConfig.animations[key] === settings[key])
     }
 
     function applyMotionPreset(preset): void {
         const next = Object.assign({}, ValoraConfig.style)
         next.motionScale = preset.scale
+        if (preset.id !== "off") {
+            next.motionSpring = preset.spring
+            next.motionInertia = preset.inertia
+        }
         ValoraConfig.editGroup({ animations: root.animationsFor(preset), style: ValoraConfig.sanitizeStyle(next) })
     }
 
@@ -428,10 +436,20 @@ Item {
 
             function select(key: string): Item {
                 if (key === "settingsTransition") return opening
+                if (key === "motionScale") return durationScale
                 if (key === "motionAmount") return amplitude
+                if (key === "motionSpring") return springResponse
+                if (key === "motionInertia") return springInertia
                 const rows = ValoraSettingsPageRegistry.animationRows
                 const index = rows.findIndex(row => "timing-" + row.key === key)
                 return index < 0 ? null : timings.itemAt(index)
+            }
+
+            ValoraSettingsSummary {
+                Layout.fillWidth: true
+                icon: "animation"
+                title: qsTr("Motion Studio")
+                detail: qsTr("Tune Valora feedback and compositor transitions independently.")
             }
 
             GridLayout {
@@ -443,6 +461,7 @@ Item {
                     model: root.presets
                     delegate: ValoraActionButton {
                         required property var modelData
+                        objectName: "motion-preset-" + modelData.id
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
                         label: modelData.label
@@ -463,14 +482,15 @@ Item {
                 showSheen: false
                 showInnerRim: false
                 property real phase: 1
-                readonly property bool canMove: ValoraMotion.transformMotionEnabled
+                readonly property bool canMove: ValoraMotion.panelTransformEnabled
                 readonly property bool canFade: ValoraMotion.panelMotionEnabled
 
                 function play(): void {
+                    if (!visible || !canFade) return
+                    // A second click retargets the current frame. The
+                    // miniature stays readable while the preview rewinds.
                     pulse.stop()
-                    phase = 0
-                    if (canFade) pulse.restart()
-                    else phase = 1
+                    pulse.start()
                 }
                 onCanFadeChanged: if (!canFade) {
                     pulse.stop()
@@ -506,31 +526,156 @@ Item {
                             onTriggered: motionGallery.play()
                         }
                     }
-                    Rectangle {
+                    // Show a miniature of the same three floating pod surfaces,
+                    // center sheet and workspace marker as the shell rather than
+                    // a generic row of rectangles. Replay remains the real
+                    // motion policy and interruptible spring preview below.
+                    ValoraSurface {
                         Layout.fillWidth: true
-                        implicitHeight: 76
-                        radius: ValoraTheme.radius
-                        color: ValoraTheme.surfaceRaised
+                        implicitHeight: 138
+                        surfaceRadius: ValoraTheme.radiusLarge
+                        idleColor: ValoraTheme.background
+                        showInnerRim: false
+                        showSheen: false
+                        idleBorderColor: ValoraTheme.borderFaint
                         clip: true
                         Row {
-                            anchors.centerIn: parent
-                            spacing: 8
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: 9
+                            spacing: 5
                             Repeater {
-                                model: 3
-                                Rectangle {
+                                model: ["apps", "search", "tune"]
+                                delegate: ValoraSurface {
                                     required property int index
-                                    width: Math.max(12, Math.min(80, (motionContent.width - 48) / 3))
-                                    height: 36
-                                    radius: ValoraTheme.radiusSmall
-                                    color: index === 1 ? ValoraTheme.accent : ValoraTheme.accentSoft
+                                    required property string modelData
+                                    width: index === 1 ? 64 : 34
+                                    height: 23
+                                    surfaceRadius: ValoraTheme.radiusLarge
+                                    idleColor: ValoraTheme.surfaceRaised
+                                    idleBorderColor: ValoraTheme.borderStrong
                                     opacity: motionGallery.phase
+                                    showSheen: false
                                     transform: Translate {
                                         x: motionGallery.canMove ? (index - 1) * 12 * (1 - motionGallery.phase) * ValoraMotion.strength : 0
-                                        y: motionGallery.canMove ? 16 * (1 - motionGallery.phase) * ValoraMotion.strength : 0
+                                        y: motionGallery.canMove ? -8 * (1 - motionGallery.phase) * ValoraMotion.strength : 0
+                                    }
+                                    ValoraIcon {
+                                        anchors.centerIn: parent
+                                        text: parent.modelData
+                                        iconSize: 13
+                                        color: index === 1 ? ValoraTheme.accent : ValoraTheme.textMuted
                                     }
                                 }
                             }
                         }
+                        ValoraSurface {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: 36
+                            width: Math.min(parent.width - 18, 244)
+                            height: 91
+                            surfaceRadius: ValoraTheme.radiusLarge
+                            idleColor: ValoraTheme.surfaceRaised
+                            idleBorderColor: ValoraTheme.borderStrong
+                            showSheen: false
+                            showInnerRim: false
+                            opacity: motionGallery.phase
+                            scale: motionGallery.canMove ? 1 - 0.045 * (1 - motionGallery.phase) * ValoraMotion.strength : 1
+                            transform: Translate {
+                                y: motionGallery.canMove ? 12 * (1 - motionGallery.phase) * ValoraMotion.strength : 0
+                            }
+                            Column {
+                                anchors.centerIn: parent
+                                width: parent.width - 16
+                                spacing: 5
+                                Rectangle {
+                                    width: parent.width
+                                    height: 22
+                                    radius: ValoraTheme.radiusSmall
+                                    color: ValoraTheme.surfaceDeep
+                                    border.color: ValoraTheme.borderFaint
+                                    ValoraIcon { anchors.left: parent.left; anchors.leftMargin: 7; anchors.verticalCenter: parent.verticalCenter; text: "search"; iconSize: 12; color: ValoraTheme.textMuted }
+                                }
+                                Repeater {
+                                    model: 2
+                                    delegate: Rectangle {
+                                        required property int index
+                                        width: parent.width
+                                        height: 16
+                                        radius: ValoraTheme.radiusSmall
+                                        color: index === 0 ? ValoraTheme.accentSoft : ValoraTheme.surfaceDeep
+                                        Row {
+                                            anchors.left: parent.left
+                                            anchors.leftMargin: 6
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            spacing: 6
+                                            ValoraIcon { text: index === 0 ? "apps" : "tune"; iconSize: 12; color: ValoraTheme.accent }
+                                            Rectangle { width: Math.max(12, Math.min(80, parent.parent.width - 42)); height: 3; anchors.verticalCenter: parent.verticalCenter; radius: 2; color: ValoraTheme.textMuted }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Hint {
+                        text: qsTr("Choose a workspace or toggle the switch to try spring feedback.")
+                    }
+                    Rectangle {
+                        id: workspaceTrack
+                        objectName: "motion-workspace-track"
+                        Layout.fillWidth: true
+                        implicitHeight: 46
+                        radius: ValoraTheme.radius
+                        color: ValoraTheme.surfaceRaised
+                        clip: true
+                        property int currentIndex: 0
+
+                        ValoraSelectionHighlight {
+                            objectName: "motion-workspace-marker"
+                            delegates: workspaceDots
+                            currentIndex: workspaceTrack.currentIndex
+                            stretchAxis: Qt.Horizontal
+                            ink: ValoraTheme.accentSoft
+                        }
+                        Row {
+                            id: workspaceRow
+                            anchors.fill: parent
+                            anchors.margins: 6
+                            spacing: 6
+                            Repeater {
+                                id: workspaceDots
+                                model: 3
+                                ValoraActionButton {
+                                    required property int index
+                                    objectName: "motion-workspace-" + index
+                                    Accessible.name: qsTr("Workspace preview %1").arg(index + 1)
+                                    width: Math.max(0, (workspaceRow.width - 12) / 3)
+                                    height: workspaceRow.height
+                                    label: String(index + 1)
+                                    dense: true
+                                    selected: index === workspaceTrack.currentIndex
+                                    idleColor: "transparent"
+                                    activeColor: "transparent"
+                                    border.width: activeFocus ? 2 : 0
+                                    onTriggered: workspaceTrack.currentIndex = index
+                                }
+                            }
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Hint {
+                            text: qsTr("Toggle sample")
+                        }
+                        ValoraSwitch {
+                            id: sampleSwitch
+                            objectName: "motion-switch-sample"
+                            Accessible.name: qsTr("Toggle sample")
+                            onToggled: value => checked = value
+                        }
+                    }
+                    Hint {
+                        visible: !motionGallery.canMove
+                        text: qsTr("Transform motion is paused by your settings, battery policy or Gaming Mode.")
                     }
                     Hint {
                         text: motionGallery.canFade
@@ -539,14 +684,22 @@ Item {
                     }
                 }
 
-                NumberAnimation {
+                SequentialAnimation {
                     id: pulse
-                    target: motionGallery
-                    property: "phase"
-                    from: 0
-                    to: 1
-                    duration: ValoraMotion.panelEnterDuration
-                    easing.type: ValoraMotion.easeEnter
+                    NumberAnimation {
+                        target: motionGallery
+                        property: "phase"
+                        to: 0.32
+                        duration: Math.round(ValoraMotion.panelEnterDuration * 0.32)
+                        easing.type: ValoraMotion.easeStandard
+                    }
+                    NumberAnimation {
+                        target: motionGallery
+                        property: "phase"
+                        to: 1
+                        duration: Math.round(ValoraMotion.panelEnterDuration * 0.68)
+                        easing.type: ValoraMotion.easeEnter
+                    }
                 }
             }
 
@@ -571,27 +724,67 @@ Item {
                 })
             }
 
-            ValoraSettingsControlRow {
+            ValoraSurface {
                 Layout.fillWidth: true
-                standalone: true
-                entry: ({
-                    key: "motionScale", style: true, type: "number", icon: "speed",
-                    label: qsTr("Valora shell motion"),
-                    detail: qsTr("Scale QML surface transitions independently from Hyprland"),
-                    min: 0, max: 1.4, step: 0.05, unit: "percent"
-                })
-            }
+                implicitHeight: physicsControls.implicitHeight + 10
+                idleColor: ValoraTheme.surfaceDeep
+                surfaceRadius: ValoraTheme.radiusLarge
+                showSheen: false
+                showInnerRim: false
+                ColumnLayout {
+                    id: physicsControls
+                    anchors.centerIn: parent
+                    width: parent.width - 12
+                    spacing: 0
+                    ValoraSettingsControlRow {
+                        id: durationScale
+                        Layout.fillWidth: true
+                        highlighted: root.target === "motionScale"
+                        entry: ({
+                            key: "motionScale", style: true, type: "number", icon: "speed",
+                            label: qsTr("Valora shell motion"),
+                            detail: qsTr("Scale shell transition durations; smaller values are faster."),
+                            min: 0, max: 1.4, step: 0.05, unit: "percent"
+                        })
+                    }
 
-            ValoraSettingsControlRow {
-                id: amplitude
-                Layout.fillWidth: true
-                standalone: true
-                entry: ({
-                    key: "motionAmount", style: true, type: "number", icon: "swap_horiz",
-                    label: qsTr("Movement intensity"),
-                    detail: qsTr("Adjust travel and spring feedback. Zero keeps fades without movement."),
-                    min: 0, max: 1, step: 0.05, unit: "percent"
-                })
+                    ValoraSettingsControlRow {
+                        id: amplitude
+                        Layout.fillWidth: true
+                        highlighted: root.target === "motionAmount"
+                        entry: ({
+                            key: "motionAmount", style: true, type: "number", icon: "swap_horiz",
+                            label: qsTr("Movement intensity"),
+                            detail: qsTr("Adjust travel and spring feedback. Zero keeps fades without movement."),
+                            min: 0, max: 1, step: 0.05, unit: "percent"
+                        })
+                    }
+
+                    ValoraSettingsControlRow {
+                        id: springResponse
+                        Layout.fillWidth: true
+                        highlighted: root.target === "motionSpring"
+                        entry: ({
+                            key: "motionSpring", style: true, type: "number", icon: "animation",
+                            label: qsTr("Spring response"),
+                            detail: qsTr("Adjust the stiffness of switches, sliders and workspace markers."),
+                            min: 0.65, max: 1.35, step: 0.05, unit: "percent"
+                        })
+                    }
+
+                    ValoraSettingsControlRow {
+                        id: springInertia
+                        lastRow: true
+                        Layout.fillWidth: true
+                        highlighted: root.target === "motionInertia"
+                        entry: ({
+                            key: "motionInertia", style: true, type: "number", icon: "motion_photos_on",
+                            label: qsTr("Spring inertia"),
+                            detail: qsTr("Higher inertia lets spring feedback settle more gradually."),
+                            min: 0, max: 1, step: 0.05, unit: "percent"
+                        })
+                    }
+                }
             }
 
             ValoraSurface {

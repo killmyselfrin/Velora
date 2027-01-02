@@ -250,6 +250,14 @@ Scope {
                 : root.dockPlacement.enterX > 0 ? Item.Right
                 : root.dockPlacement.enterY > 0 ? Item.Bottom : Item.Top
             entryOffset: Qt.point(root.dockPlacement.enterX, root.dockPlacement.enterY)
+            // Share the attachment contour and locator with the Search
+            // sheet. Only the local span facing the bar loses its rim.
+            // The two-pixel layer gap is still a real separation.
+            connectionEdge: root.attached ? root.currentBarEdge : ""
+            connectionCenter: root.dockPlacement.anchorPosition ?? 0
+            connectionSpan: 30
+            connectionAmount: root.attached ? reveal : 0
+            connectionMarker: root.attached
             anchors.fill: parent
             focus: ValoraState.controlCenterOpen
             enabled: ValoraState.controlCenterOpen
@@ -275,9 +283,7 @@ Scope {
                         ? root.screenHeight - panelWindow.height - root.dockPlacement.bottomMargin
                         : root.dockPlacement.topMargin) + 1)
                     paneRadius: Math.max(1, panelSurface.surfaceRadius - 1)
-                    paneCorners: Qt.vector4d(Math.max(0, panelSurface.topLeftRadius - 1),
-                        Math.max(0, panelSurface.topRightRadius - 1), Math.max(0, panelSurface.bottomRightRadius - 1),
-                        Math.max(0, panelSurface.bottomLeftRadius - 1))
+                    paneCorners: panelSurface.opticalRadii(1)
                     paneJoins: panelSurface.joinedEdges
                     opacity: ready && !fallback ? 1 : 0
                     Behavior on opacity {
@@ -285,23 +291,6 @@ Scope {
                         NumberAnimation { duration: ValoraMotion.micro; easing.type: ValoraMotion.easeEnter }
                     }
                 }
-            }
-
-            // A small accent marker, aligned to the invoking module, makes
-            // the relationship visible without a separate capsule/backdrop.
-            Rectangle {
-                visible: root.attached && panelSurface.reveal > 0
-                readonly property bool horizontal: !ValoraConfig.barVertical
-                width: horizontal ? 30 : 3
-                height: horizontal ? 3 : 30
-                radius: 1.5
-                color: Qt.alpha(ValoraTheme.accent, 0.8)
-                x: horizontal ? Math.max(0, Math.min(parent.width - width,
-                    root.dockPlacement.anchorPosition - width / 2))
-                    : (root.dockPlacement.right ? parent.width - width - 1 : 1)
-                y: horizontal ? (root.dockPlacement.bottom ? parent.height - height - 1 : 1)
-                    : Math.max(0, Math.min(parent.height - height,
-                        root.dockPlacement.anchorPosition - height / 2))
             }
 
             // The switcher moves between the dashboard, fixed footer and

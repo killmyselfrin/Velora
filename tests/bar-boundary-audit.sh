@@ -158,9 +158,16 @@ for contract in \
   'loops: Animation.Infinite' \
   'duration: ValoraConfig.barChromaticSeconds * 1000' \
   'easing.type: Easing.Linear' \
-  '? ValoraTheme.accent : ValoraConfig.wallpaperFlowColorA' \
-  '? ValoraTheme.accentSecondary : ValoraConfig.wallpaperFlowColorB'; do
+  '? ValoraTheme.accent : ValoraWallpapers.effectiveFlowA' \
+  '? ValoraTheme.accentSecondary : ValoraWallpapers.effectiveFlowB'; do
   rg -Fq -- "$contract" "$flow" || fail "Chromatic Flow contract missing: $contract"
+done
+wallpapers='modules/valora/services/ValoraWallpapers.qml'
+for contract in 'readonly property color effectiveFlowA: root.sceneWallpaperPath' \
+  'readonly property color effectiveFlowB: root.sceneWallpaperPath' \
+  ': ValoraConfig.wallpaperFlowColorA' ': ValoraConfig.wallpaperFlowColorB' \
+  'if (paletteProcess.sceneSource)' 'root.scenePalette = { primary:'; do
+  rg -Fq "$contract" "$wallpapers" || fail "Chromatic Flow lost transient scene/base separation: $contract"
 done
 # The previous design layered a 5–45% opacity gradient *over* a tinted
 # glass material, washing both colors into a muddy middle. The gradient now
