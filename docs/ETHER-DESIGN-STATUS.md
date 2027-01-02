@@ -9,12 +9,17 @@ evidence of compositor visuals or frame pacing.
 | Area | Actual implementation | How to exercise it |
 | --- | --- | --- |
 | Desktop editor | Shared, aspect-preserving desktop transform; unscaled scrollable catalog; live, read-only native widget faces; catalog drag activates and places in one undo step; compact bottom tray on narrow outputs. | Right-click the desktop → Widgets; add, drag, resize, grid, undo/redo, Done. |
-| Lock editor | Real shared lock stage with selected monitor wallpaper/aspect ratio and isolated layout, privacy and dimming draft. Apply is one grouped edit; Cancel writes nothing. Style is shared between displays. | Settings → Lock screen; select a display, change the layout and dimming, then Cancel or Apply. No authentication is started by preview. |
+| Lock editor | The shared native lock stage supports normalized, separately persisted clock/date and side-card positions per display. Style and dimming may inherit global settings or be overridden per display; privacy remains global. The protected authentication area remains fixed and unsuitable geometry falls back to default. | Settings → Lock screen; select a display, drag the clock or side cards or use arrow keys, enable an individual style if desired; Cancel, Apply and Reset positions. Preview never starts authentication. |
 | Attached surfaces | Context Island and Launcher share the same integer edge throughout opening and dismissal. The attached card stays within its own layer. Shared corner/edge values drive the glass shader. | Repeatedly open and close search on a centered top island, including reversing halfway through. |
 | Motion | Partial panel transitions use remaining travel; reduced motion still changes layout without transform animation. Existing selection springs remain. | Test fast reopen and close, motion amplitude zero, and Gaming Mode. |
 | Materials | Individual corner geometry, seam-aware refraction, distinct stationary Sand/Satin grain, bounded texture sample and rounded matte fallback. | Settings → Appearance → Materials; compare presets on light/dark wallpapers. |
 | Nocturne identity | Layered rose crowns, irregular leaves and buds, adaptive placement, focus-highlighted branches and finite Vela context-return motion. | Open radio picker, select a device with pointer and keyboard; close and test Reduced Motion. |
-| Settings | Shared headers and sidebar for all 24 registered pages, scrollable complete labels, consistent control sizing and focus scrolling. | Try Russian and English, narrow windows and deep links from search. |
+| Settings | Shared headers/sidebar and focus scrolling cover all 24 registered pages. Purpose-built improvements now include weather, search, screen time, integrations, capture, backup, language and keyboard/motion. | Try Russian and English at narrow and wide sizes, change the selected keyboard category and test the finite motion preview. |
+| Dynamic Island 2.0 | One resident horizontal context component morphs between actual media controls, focus timer, unread-notification count and the owning attached search. Recording/privacy pre-empt ordinary content. | Play media, use previous/play/next, start and pause the focus timer, receive a non-secret test notification, open and reverse search. |
+| Wallpaper Studio 3.0 | Staged local palette audition and an interactive schematic of the configured shell with poster, bar, dock, search and Control Center; no extra video decoder. Same-tone Material You roles interpolate briefly; reduced-motion/low-battery/Game Mode snap. | Select a local image/video and a display; inspect the different shell preview surfaces, switch palettes quickly and cancel without saving. |
+| Control Center 2.0 | The bar invocation records output and anchor. Compact Controls, Media and Activity tabs reuse native services; the full dashboard remains accessible. Shared edge placement, sand material and keyboard navigation. | Open from each edge and monitor; switch tab with mouse/keyboard, expand, disconnect the target monitor and check lock dismissal. |
+| Welcome / SDDM | Consistent responsive branded entry, wallpaper-backed native intro, finite motion and a matching post-authentication card; no authentication logic changes. | Replay intro from Settings, then separately test real SDDM login/success and a narrow or portrait monitor. |
+| Performance | A shared flight frame clock replaces separate wing/flight drivers; hidden/fullscreen desktop effects stop, and low-motion lyric motion is disabled. Procfs diagnostics include interval CPU p95, memory/thread/FD changes and optional GPU coverage. | Cover the desktop with fullscreen content and Valora surfaces, toggle reduced motion, run `valora doctor performance --seconds 60 --interval 5`. |
 
 ## Physical acceptance (not covered by the fixture results)
 
@@ -38,10 +43,7 @@ evidence of compositor visuals or frame pacing.
 
 ## Still outside this iteration
 
-- Free-form lock-card positioning and separately persisted lock layouts per
-  monitor (the editor currently previews per monitor and applies globally).
-- A single compositor-aware surface for every overlay, full bespoke redesign
-  of every specialized page (including SDDM and Welcome), and additional
-  seasonal interactions beyond existing functionality.
+- A single continuous compositor-owned surface for every overlay (current attached layers retain independent input and geometry contracts), additional per-page bespoke settings work beyond the listed areas, and further seasonal interactions.
+- Lock placement moves three presentation groups, not the credential input or arbitrary individual service controls. The wallpaper studio preview is a schematic of configured shell surfaces, not a second live Quickshell session.
 - Real hardware captures, quantitative performance comparison and release
   certification. Keep the candidate status until these are verified.
