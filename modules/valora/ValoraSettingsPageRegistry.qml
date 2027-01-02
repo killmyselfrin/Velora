@@ -436,7 +436,7 @@ QtObject {
         { section: "interface", key: "interfaceFont", label: qsTr("Interface font"), detail: qsTr("Interface"), keywords: "fonts шрифт", icon: "font_download" },
         { section: "interface", key: "geometry", label: qsTr("Spacing & shape"), detail: qsTr("Interface"), keywords: "radius scale border density spacing углы плотность отступы радиус масштаб", icon: "rounded_corner" },
         { section: "interface", key: "materials", label: qsTr("Window material"), detail: qsTr("Appearance"), keywords: "жидкое стекло матовое песок сатин призма liquid glass frosted satin prism sand", icon: "layers" },
-        { section: "interface", key: "toolkits", label: qsTr("Qt and GTK apps"), detail: qsTr("Appearance"), keywords: "qt6ct adw-gtk-theme adw gtk3", icon: "apps" },
+        { section: "interface", key: "toolkits", label: qsTr("Qt and GTK apps"), detail: qsTr("Appearance"), keywords: "qt6ct adw-gtk-theme adw gtk3 kvantum papirus icons", icon: "apps" },
         { section: "interface", key: "userThemes", label: qsTr("User presets"), detail: qsTr("Themes"), keywords: "import export импорт экспорт", icon: "palette" },
         { section: "services", key: "connections", label: qsTr("Wi-Fi & Ethernet"), detail: qsTr("Integrations"), keywords: "network wifi сеть интернет вайфай подключение", icon: "wifi" },
         { section: "services", key: "bluetooth", label: qsTr("Bluetooth devices"), detail: qsTr("Integrations"), keywords: "bluetooth блютуз", icon: "bluetooth" },

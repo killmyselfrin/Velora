@@ -63,6 +63,8 @@ jobs:
           python tests/test-app-transparency.py
           python tests/test-app-backgrounds.py
           python tests/test-window-rules-ui.py
+          python tests/test-toolkit-ui.py
+          python tests/test-papirus-overlay.py
           python tests/test-polkit-ui.py
           python tests/test-wallpaper-target.py
           python tests/test-wallpaper-hero.py

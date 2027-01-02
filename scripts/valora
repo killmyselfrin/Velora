@@ -18,7 +18,9 @@ Shell:
   rollback
   deps [--full|--minimal|--capture|--appearance|--effects|--development] [--check]
   uninstall | deinstall [--dry-run | --yes]
-  themed [--light|--dark] PROGRAM [args...]
+  themed [--light|--dark|--kvantum] PROGRAM [args...]
+  themed --icons
+  themed --papirus status | themed --papirus [export|remove] [violet|blue|grey]
   fish [preview|enable|disable|status]
   launcher | control | settings | media | desktop | session | translate
   wallpaper [toggle|random]
