@@ -100,3 +100,36 @@ records and a fake compositor/terminal. The QML page is tested offscreen.
 Physical plugin builds, GPU rendering, compositor crashes/recovery and
 actual Hyprland ABI compatibility remain live-test gates. No third-party
 plugin is built or loaded in Valora CI.
+
+### Dynamic Cursors configuration draft
+
+Open **Settings draft** in the Dynamic Cursors card (or search for its name).
+Choose Tilt, Rotate, Stretch or No motion, toggle shake-to-find and use a
+bounded 4–8× magnification limit. Select the format of your own config
+explicitly when both are eligible. Press **Copy config draft** to place the
+exact snippet on the clipboard, then review and paste it manually. Changing
+controls or opening the page never changes the clipboard, files, plugin
+state or the compositor. The draft's values are examples, not current
+settings readback. The legacy snippet requires the plugin to stay loaded;
+the Lua snippet guards the plugin's presence.
+
+The draft deliberately recognizes only exact clean Hyprland releases in
+the [reviewed pin manifest](https://github.com/VirtCode/hypr-dynamic-cursors/blob/28228961a9919a18931b5707ab63f75652948cf0/hyprpm.toml):
+0.52–0.54 and 0.55.0 document Hyprlang, 0.55.1–0.56.2 document both,
+and 0.57.0–0.57.2 document Lua. In particular 0.55.0 explicitly does
+not support Lua configuration in the pinned plugin. A recognized release,
+catalogue URL, normal manager revision (no custom revision), enabled and
+loaded name are necessary but not sufficient: the helper also probes the
+three documented option types via bounded read-only `hyprctl getoption`.
+Unknown or missing schemas, dirty/custom releases, missing plugin state or
+unsupported format stay guide-only. The source link points to the reviewed
+pin's README. Loaded names and option probes are not proof of the binary's
+revision or physical ABI compatibility; hyprpm's cache hash may identify a
+repository head rather than the built pin. There is no live apply path.
+
+**Черновик настроек Dynamic Cursors:** наклон, поворот, растяжение или без
+движения; поиск встряхиванием и ограничение увеличения 4–8×. Для
+проверенной схемы можно выбрать формат своего файла и скопировать пример.
+Это не текущие значения и не автоматическое применение. Valora не
+изменяет файлы Hyprland и не перезагружает композитор. При неизвестной
+версии или схеме остаётся ссылка на руководство.

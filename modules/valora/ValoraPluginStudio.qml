@@ -15,6 +15,7 @@ Item {
     property string feedback: ""
     property bool failed: false
     property string highlightedControl: ""
+    property bool draftOpen: false
     readonly property bool busy: reader.running || launcher.running
     readonly property string scriptPath: Quickshell.shellPath("scripts/plugin_studio.py")
 
@@ -24,7 +25,7 @@ Item {
         root.failed = false
         // Disable stale actions while reading the new state.
         root.snapshot = Object.assign({}, root.snapshot, {state: "checking", actions: [],
-            entries: root.snapshot.entries.map(entry => Object.assign({}, entry, {state: "unknown", actions: []}))})
+            entries: root.snapshot.entries.map(entry => Object.assign({}, entry, {state: "unknown", actions: [], draftFormats: [], draftSource: ""}))})
         reader.exec(["python3", root.scriptPath, "status"])
     }
 
@@ -40,13 +41,15 @@ Item {
 
     function goTo(control: string): void {
         root.highlightedControl = control
+        if (control === "cursor-draft") root.draftOpen = true
         Qt.callLater(root.reveal)
     }
 
     function reveal(): void {
         if (!root.highlightedControl) return
         const index = root.snapshot.entries.findIndex(entry => entry.id === root.highlightedControl)
-        const item = index < 0 ? manager : cards.itemAt(index)
+        const item = root.highlightedControl === "cursor-draft" ? draftLoader.item
+            : index < 0 ? manager : cards.itemAt(index)
         if (!item) return
         const y = item.mapToItem(viewport.contentItem, 0, 0).y
         viewport.contentY = Math.max(0, Math.min(y - 8, viewport.contentHeight - viewport.height))
@@ -160,6 +163,10 @@ Item {
         clip: true
         contentWidth: width
         contentHeight: body.implicitHeight + 24
+        // The lazy draft's geometry is polished after its Loader becomes
+        // ready. Follow it through the first content-height change so the
+        // deep link actually exposes the new editor instead of its old row.
+        onContentHeightChanged: if (root.highlightedControl === "cursor-draft") Qt.callLater(root.reveal)
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
@@ -345,6 +352,17 @@ Item {
                                     wrapLabel: true
                                     onTriggered: Qt.openUrlExternally(card.modelData.url)
                                 }
+                                ValoraActionButton {
+                                    visible: card.modelData.id === "cursor"
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    objectName: card.modelData.id === "cursor" ? "plugin-cursor-draft" : ""
+                                    icon: "tune"
+                                    label: qsTr("Settings draft")
+                                    wrapLabel: true
+                                    dense: true
+                                    onTriggered: root.goTo("cursor-draft")
+                                }
                                 Repeater {
                                     model: card.modelData.actions
                                     delegate: ValoraActionButton {
@@ -365,6 +383,21 @@ Item {
                         }
                     }
                 }
+            }
+
+            Loader {
+                id: draftLoader
+                Layout.fillWidth: true
+                active: root.draftOpen
+                visible: active
+                readonly property var cursorEntry: root.snapshot.entries.find(entry => entry.id === "cursor")
+                sourceComponent: ValoraDynamicCursorDraft {
+                    objectName: "plugin-cursor-config"
+                    checking: root.snapshot.state === "checking"
+                    formats: draftLoader.cursorEntry?.draftFormats ?? []
+                    documentation: draftLoader.cursorEntry?.draftSource ?? ""
+                }
+                onLoaded: Qt.callLater(root.reveal)
             }
 
             Text {

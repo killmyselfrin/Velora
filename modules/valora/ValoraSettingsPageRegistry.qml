@@ -446,6 +446,7 @@ QtObject {
         { section: "plugins", key: "liquid", label: "Hyprliquid", detail: qsTr("Plugin Studio"), keywords: "acrylic mica aero стекло", icon: "layers" },
         { section: "plugins", key: "shade", label: "HyprWindowShade", detail: qsTr("Plugin Studio"), keywords: "shader animation шейдер анимация", icon: "animation" },
         { section: "plugins", key: "cursor", label: "Dynamic Cursors", detail: qsTr("Plugin Studio"), keywords: "cursor physics курсор", icon: "mouse" },
+        { section: "plugins", key: "cursor-draft", label: qsTr("Dynamic Cursors settings draft"), detail: qsTr("Plugin Studio"), keywords: "shake cursor config lua hyprlang курсор настройки", icon: "tune" },
         { section: "plugins", key: "overview", label: "Hyprspace", detail: qsTr("Plugin Studio"), keywords: "workspace overview рабочие столы", icon: "view_quilt" },
         { section: "plugins", key: "chroma", label: "Hyprchroma", detail: qsTr("Plugin Studio"), keywords: "chroma transparency прозрачность фон", icon: "opacity" },
         { section: "services", key: "connections", label: qsTr("Wi-Fi & Ethernet"), detail: qsTr("Integrations"), keywords: "network wifi сеть интернет вайфай подключение", icon: "wifi" },

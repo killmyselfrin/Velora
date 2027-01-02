@@ -40,5 +40,21 @@
   "This Hyprland manager layout is not recognized. Use upstream instructions.": "Структура этого менеджера Hyprland не распознана. Используйте руководство проекта.",
   "Unverified source or identity": "Источник или имя не подтверждены",
   "Update manager & plugins": "Обновить менеджер и плагины",
-  "hyprpm is not installed. Use the package provided with your Hyprland distribution.": "hyprpm не установлен. Используйте пакет из вашего дистрибутива Hyprland."
+  "hyprpm is not installed. Use the package provided with your Hyprland distribution.": "hyprpm не установлен. Используйте пакет из вашего дистрибутива Hyprland.",
+  "Dynamic Cursors settings draft": "Черновик настроек Dynamic Cursors",
+  "Settings draft": "Черновик настроек",
+  "Tilt": "Наклон",
+  "Rotate": "Поворот",
+  "Stretch": "Растяжение",
+  "No motion": "Без движения",
+  "Copy a configuration example. No live or persistent changes are made.": "Скопируйте пример конфигурации. Текущие и сохранённые настройки не меняются.",
+  "Checking documented plugin options…": "Проверка документированных параметров плагина…",
+  "The exact configuration schema is not verified. Enable the plugin, refresh, or consult the upstream guide.": "Точная схема не подтверждена. Включите плагин, обновите каталог или откройте руководство проекта.",
+  "The documented release and live options match. Choose the format of your own config; this is a draft, not a readback of current values.": "Документированный выпуск и доступные параметры совпадают. Выберите формат своего конфига; это черновик, а не текущие значения.",
+  "Cursor movement": "Движение курсора",
+  "Shake to find": "Поиск встряхиванием",
+  "Maximum magnification": "Максимальное увеличение",
+  "Copy config draft": "Скопировать конфигурацию",
+  "Only paste into the correct config after reviewing the upstream guide. Back up your config first. Legacy syntax requires the plugin to stay loaded.": "Вставляйте пример только в подходящий конфиг после изучения инструкции. Сохраните резервную копию. Старый синтаксис требует загруженного плагина.",
+  "Read upstream configuration guide": "Руководство по настройке"
 }

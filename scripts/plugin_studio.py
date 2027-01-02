@@ -43,11 +43,88 @@ MAX_STATE = 256 * 1024
 MAX_REPOS = 256
 
 
-def query_json(argv):
+# Official release mappings from VirtCode/hypr-dynamic-cursors' hyprpm.toml
+# at 28228961a9919a18931b5707ab63f75652948cf0. Each referenced plugin README
+# was checked for mode/shake.enabled/shake.limit and supported config syntax.
+# hyprpm's stored hash does NOT identify the built pin after an update; do
+# not infer a plugin binary revision from it. Check a clean exact compositor
+# commit, normal pin selection, and the actual live option schema instead.
+CURSOR_PINS = {
+    # Release: (compositor commit, plugin documentation revision, formats).
+    "0.52.0": ("f56ec180d3a03a5aa978391249ff8f40f949fb73", "8c1679b87c54e97145cae83e622956d720e88bef", ("hyprlang",)),
+    "0.52.1": ("967c3c7404d4fa00234e29c70df3e263386d2597", "8c1679b87c54e97145cae83e622956d720e88bef", ("hyprlang",)),
+    "0.52.2": ("386376400119dd46a767c9f8c8791fd22c7b6e61", "8c1679b87c54e97145cae83e622956d720e88bef", ("hyprlang",)),
+    "0.53.0": ("ea444c35bb23b6e34505ab6753e069de7801cc25", "7e9b7bc9fbcbb2f7f8985ec1f435b43021609639", ("hyprlang",)),
+    "0.53.1": ("ab1d80f3d6aebd57a0971b53a1993b1c1dfe0b09", "7e9b7bc9fbcbb2f7f8985ec1f435b43021609639", ("hyprlang",)),
+    "0.53.2": ("39f3feddbee4a66be9608ed1eb7e73878d596b50", "7e9b7bc9fbcbb2f7f8985ec1f435b43021609639", ("hyprlang",)),
+    "0.53.3": ("dd220efe7b1e292415bd0ea7161f63df9c95bfd3", "7e9b7bc9fbcbb2f7f8985ec1f435b43021609639", ("hyprlang",)),
+    "0.54.0": ("0002f148c9a4fe421a9d33c0faa5528cdc411e62", "57e14edd0ae265b01828e466e287e96eb1e84dd3", ("hyprlang",)),
+    "0.54.1": ("4b07770b9ef1cceb2e6f56d33538aaffb9186b9c", "57e14edd0ae265b01828e466e287e96eb1e84dd3", ("hyprlang",)),
+    "0.54.2": ("59f9f2688ac508a0584d1462151195a6c4992f99", "57e14edd0ae265b01828e466e287e96eb1e84dd3", ("hyprlang",)),
+    "0.54.3": ("521ece463c4a9d3d128670688a34756805a4328f", "57e14edd0ae265b01828e466e287e96eb1e84dd3", ("hyprlang",)),
+    # 0.55.0's upstream README explicitly says Lua is NOT supported.
+    "0.55.0": ("af923e30d1d24f1f4a4f5cb8308065173c1d9539", "d195ab3ce94b0c983e04569a613361bff72be3d7", ("hyprlang",)),
+    "0.55.1": ("a47147bc095e5b3be3eb8bd04f0ac242b968cd4d", "da447486c84e0be81f2cdd208af1ef92469f0a88", ("hyprlang", "lua")),
+    "0.55.2": ("39d7e209c79d451efab1b21151d5938289da838d", "da447486c84e0be81f2cdd208af1ef92469f0a88", ("hyprlang", "lua")),
+    "0.55.3": ("fe5fe79a29ac3adaf3e75560b2f4b7a6d58b31c9", "da447486c84e0be81f2cdd208af1ef92469f0a88", ("hyprlang", "lua")),
+    "0.55.4": ("a0136d8c04687bb36eb8a28eb9d1ff92aea99704", "da447486c84e0be81f2cdd208af1ef92469f0a88", ("hyprlang", "lua")),
+    "0.56.0": ("36b2e0cfe0c6094dbc47bd42a437431315bb3087", "f5ba36c7622098b53bf62ddb8ddf03b914abbdf8", ("hyprlang", "lua")),
+    "0.56.1": ("5c9377c15f85c50648f35ca5a213754f95b93ca0", "f5ba36c7622098b53bf62ddb8ddf03b914abbdf8", ("hyprlang", "lua")),
+    "0.56.2": ("efb50993780079460b0cbed1363e2166a2de1d9f", "5a224284872208b5324759d535d65061043725de", ("hyprlang", "lua")),
+    "0.57.0": ("0aa6745f705f2c4b0a5004eb019ef76e5bbdb426", "244cf683175f43c4144c8131972b810deaa7b977", ("lua",)),
+    "0.57.1": ("acc1aa0bfd4bd575dcb0f76c35ccf12b660a1ab9", "244cf683175f43c4144c8131972b810deaa7b977", ("lua",)),
+    "0.57.2": ("11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947", "244cf683175f43c4144c8131972b810deaa7b977", ("lua",)),
+}
+CURSOR_MODES = ("tilt", "rotate", "stretch", "none")
+
+
+def cursor_options(config_format):
+    """Observe types for all three documented options, not contents of files."""
+    prefix, sep = ("plugin.dynamic_cursors", ".") if config_format == "lua" else ("plugin:dynamic-cursors", ":")
+    expected = ((sep + "mode", "str"), (sep + "shake" + sep + "enabled", "bool"),
+                (sep + "shake" + sep + "limit", "float"))
+    for suffix, kind in expected:
+        name = prefix + suffix
+        probe = query_json(["hyprctl", "-j", "getoption", name], timeout=0.6)
+        if not isinstance(probe, dict) or probe.get("option") != name:
+            return False
+        if kind == "str" and probe.get("str") not in CURSOR_MODES:
+            return False
+        if kind == "bool" and not (type(probe.get("bool")) is bool
+                                   or type(probe.get("int")) is int and probe["int"] in (0, 1)):
+            return False
+        if kind == "float" and (type(probe.get("float")) not in (int, float)
+                                or not -1e9 <= probe["float"] <= 1e9):
+            return False
+    return True
+
+
+def cursor_draft(entry, repos, version, commit):
+    """Offer copy-only snippets only for the documented, observed schema.
+
+    The manager has no trustworthy loaded binary revision signal. A source
+    link describes the documented pin; the live option check provides
+    independent evidence for syntax eligibility, not ABI certification.
+    """
+    entry["draftFormats"] = []
+    entry["draftSource"] = ""
+    pin = CURSOR_PINS.get(version)
+    if entry["state"] != "enabled" or entry["loaded"] != "yes" or not pin or commit != pin[0]:
+        return
+    repo = next((r for r in repos if normalized_url(r["url"]) == normalized_url(entry["url"])), None)
+    if not repo or repo.get("rev") != "":
+        return  # custom revision, old/unverified schema, or mismatched repo
+    _, revision, formats = pin
+    entry["draftFormats"] = [language for language in formats if cursor_options(language)]
+    if entry["draftFormats"]:
+        entry["draftSource"] = entry["url"] + "/blob/" + revision + "/README.md#configuration"
+
+
+def query_json(argv, timeout=3):
     """Fixed read-only hyprctl probes, without prompts or persistent processes."""
     try:
         result = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True,
-                                text=True, timeout=3, check=True)
+                                text=True, timeout=timeout, check=True)
         return json.loads(result.stdout)
     except (OSError, ValueError, UnicodeError, subprocess.SubprocessError):
         return None
@@ -55,20 +132,24 @@ def query_json(argv):
 
 def current_session():
     if not os.environ.get("WAYLAND_DISPLAY") or not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        return "", None
+        return "", "", None
     if not shutil.which("hyprctl"):
-        return "", None
+        return "", "", None
     data = query_json(["hyprctl", "-j", "version"])
     version = data.get("version", "") if isinstance(data, dict) else ""
     if not isinstance(version, str) or not re.fullmatch(r"\d+\.\d+\.\d+(?:[-+][\w.-]{1,30})?", version):
-        return "", None
+        return "", "", None
+    commit = data.get("commit", "")
+    if (data.get("dirty") is not False or not isinstance(commit, str)
+            or not re.fullmatch(r"[a-f0-9]{40}", commit)):
+        commit = ""
     # Current Hyprland uses "plugins list"; older builds use "plugin list".
     for noun in ("plugins", "plugin"):
         loaded = query_json(["hyprctl", "-j", noun, "list"])
         if isinstance(loaded, list) and all(isinstance(item, dict)
                 and isinstance(item.get("name"), str) for item in loaded):
-            return version, {item["name"].casefold() for item in loaded}
-    return version, None
+            return version, commit, {item["name"].casefold() for item in loaded}
+    return version, commit, None
 
 
 def supported_cache(version):
@@ -134,7 +215,7 @@ def read_manager(path):
             if (not isinstance(plugin, dict) or type(plugin.get("enabled")) is not bool
                     or type(plugin.get("failed")) is not bool):
                 raise ValueError("plugin schema")
-        repos.append({"name": repo["name"], "url": repo["url"], "plugins": data})
+        repos.append({"name": repo["name"], "url": repo["url"], "rev": repo.get("rev"), "plugins": data})
         if len(repos) > MAX_REPOS:
             raise ValueError("too many plugin repositories")
     return "ready", repos
@@ -193,8 +274,8 @@ def item_status(entry, ready, repos, loaded):
     return result
 
 
-def snapshot():
-    version, loaded = current_session()
+def snapshot(with_draft=True):
+    version, commit, loaded = current_session()
     manager = shutil.which("hyprpm")
     terminal = bool(terminal_argv())
     repos = []
@@ -218,6 +299,9 @@ def snapshot():
                 entry["conflict"] = True
         if not terminal or loaded is None:
             entry["actions"] = []
+    if with_draft:
+        cursor = next(entry for entry in entries if entry["id"] == "cursor")
+        cursor_draft(cursor, repos, version, commit)
     global_actions = []
     if terminal and state in ("setup", "ready"):
         global_actions = ["update"] + (["reload"] if state == "ready" and loaded is not None else [])
@@ -265,7 +349,7 @@ def run_terminal(action, plugin_id):
         raise ValueError("use hyprpm as your normal desktop user")
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         raise ValueError("an interactive terminal is required")
-    command = command_for(action, plugin_id, snapshot())
+    command = command_for(action, plugin_id, snapshot(False))
     print("\nValora Plugin Studio / Студия плагинов\n")
     print("Command / Команда: " + " ".join(command))
     print("Plugins run inside Hyprland and can crash it or access your session.")
@@ -281,7 +365,7 @@ def run_terminal(action, plugin_id):
     try:
         # Recheck after the user's confirmation: changes in another terminal
         # must not turn a previously safe command into an ambiguous mutation.
-        command = command_for(action, plugin_id, snapshot())
+        command = command_for(action, plugin_id, snapshot(False))
         executable = shutil.which("hyprpm")
         if not executable:
             raise ValueError("hyprpm missing")
@@ -291,7 +375,7 @@ def run_terminal(action, plugin_id):
 
 
 def launch_terminal(action, plugin_id):
-    command_for(action, plugin_id, snapshot())
+    command_for(action, plugin_id, snapshot(False))
     terminal = terminal_argv()
     if not terminal:
         raise ValueError("terminal unavailable")

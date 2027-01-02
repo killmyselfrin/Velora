@@ -55,7 +55,8 @@ with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     fixture["prepare"](folder)
     fixture["singleton"](folder, "ValoraUiFeedback", "function play(effect) {}")
-    for name in ("ValoraPluginStudio.qml", "ValoraSettingsSummary.qml"):
+    for name in ("ValoraPluginStudio.qml", "ValoraSettingsSummary.qml", "ValoraDynamicCursorDraft.qml",
+                 "ValoraSettingsChoice.qml", "ValoraSlider.qml", "ValoraSwitch.qml"):
         shutil.copy(fixture["SOURCE"] / name, folder)
     # Stub only Quickshell's native process/launch boundary. Preserve the
     # product QML, shared controls/layout, request guard, and exact argv.
@@ -68,6 +69,7 @@ import QtQuick
 QtObject {
     property var commands: []
     property string stateOutput
+    property string clipboardText
     property int launchCode: 0
     function shellPath(name) { return name }
 }
@@ -104,6 +106,9 @@ Item {
                "entries": [studio.item_status(e, False, [], None) for e in studio.CATALOG]}
     ready = {"state": "ready", "version": "0.57.0", "terminal": True, "actions": ["update", "reload"],
              "entries": [studio.item_status(e, True, [], set()) for e in studio.CATALOG]}
+    cursor = next(row for row in ready["entries"] if row["id"] == "cursor")
+    cursor.update(state="enabled", loaded="yes", actions=["disable"],
+                  draftFormats=["hyprlang", "lua"], draftSource=cursor["url"] + "/blob/fixture/README.md")
     (folder / "Check.qml").write_text("""
 import QtQuick
 import Quickshell
@@ -112,6 +117,7 @@ Item {
     property string offline: OFFLINE
     property string ready: READY
     property int commands: Quickshell.commands.length
+    readonly property string clipboard: Quickshell.clipboardText
     property string last: Quickshell.commands.length ? Quickshell.commands[Quickshell.commands.length - 1].join("|") : ""
     property alias pageWidth: page.width
     function stageReady() { Quickshell.stateOutput = ready; page.refresh() }
@@ -173,12 +179,78 @@ Item {
             right = guide.mapToItem(card, guide.width(), 0)
             assert right.x() <= card.width() + 1
             assert guide.property("label") == "Исходники и настройки"
+    # Open the actual draft through its card and exercise real controls:
+    # selecting a format is explicit where both are eligible, and changing
+    # options never writes to the clipboard or invokes a process.
+    root.setProperty("pageWidth", 640)
+    root.route("cursor")
+    QTest.qWait(120)
+    draft_button = find_item(root, "plugin-cursor-draft")
+    assert draft_button is not None
+    draft_button.forceActiveFocus()
+    QTest.keyClick(view, Qt.Key.Key_Return)
+    wait_for(lambda: find_item(root, "cursor-draft-copy") is not None)
+    draft = find_item(root, "plugin-cursor-config")
+    wait_for(lambda: 0 <= draft.mapToScene(QPointF(0, 0)).y() < root.height() - 70)
+    copy = find_item(root, "cursor-draft-copy")
+    assert not copy.isEnabled() and root.property("clipboard") == ""
+    before = root.property("commands")
+    lua = find_item(root, "cursor-draft-format-lua")
+    lua.forceActiveFocus()
+    QTest.keyClick(view, Qt.Key.Key_Return)
+    assert copy.isEnabled() and draft.property("format") == "lua"
+    mode = find_item(root, "cursor-draft-mode")
+    mode.forceActiveFocus()
+    QTest.keyClick(view, Qt.Key.Key_Down)
+    assert draft.property("mode") == "rotate"
+    shake = find_item(root, "cursor-draft-shake")
+    shake.forceActiveFocus()
+    QTest.keyClick(view, Qt.Key.Key_Space)
+    assert not draft.property("shake")
+    limit = find_item(root, "cursor-draft-limit")
+    limit.forceActiveFocus()
+    QTest.keyClick(view, Qt.Key.Key_Right)
+    assert draft.property("limit") == 7
+    assert root.property("clipboard") == "" and root.property("commands") == before
+    copy.forceActiveFocus()
+    QTest.keyClick(view, Qt.Key.Key_Return)
+    lua_expected = ('if hl.plugin.dynamic_cursors then\n'
+                    '    hl.config { plugin = { dynamic_cursors = {\n'
+                    '        mode = "rotate",\n'
+                    '        shake = { enabled = false, limit = 7.0 },\n'
+                    '    }}}\nend\n')
+    assert root.property("clipboard") == lua_expected
+    legacy = find_item(root, "cursor-draft-format-hyprlang")
+    legacy.forceActiveFocus()
+    QTest.keyClick(view, Qt.Key.Key_Return)
+    assert root.property("clipboard") == lua_expected
+    copy.forceActiveFocus()
+    QTest.keyClick(view, Qt.Key.Key_Return)
+    legacy_expected = ('plugin:dynamic-cursors {\n'
+                       '    mode = rotate\n'
+                       '    shake {\n'
+                       '        enabled = false\n'
+                       '        limit = 7.0\n'
+                       '    }\n}\n')
+    assert root.property("clipboard") == legacy_expected
+    assert root.property("commands") == before
+    # Even direct property tampering cannot turn the draft into arbitrary
+    # executable text. The copy button follows the sanitized draft only.
+    draft.setProperty("mode", 'tilt"; injected')
+    assert draft.property("snippet") == "" and not copy.isEnabled()
+    draft.setProperty("mode", "rotate")
+    draft.setProperty("limit", 999)
+    assert draft.property("snippet") == "" and not copy.isEnabled()
+    draft.setProperty("limit", 7)
+    assert root.property("clipboard") == legacy_expected
     before = root.property("commands")
     root.stageOffline()
     wait_for(lambda: find_item(root, "plugin-add-glass") is None)
     root.attempt("add", "glass")
     assert root.property("commands") == before + 1
     assert not update.isEnabled()
+    assert not copy.isEnabled() and draft.property("snippet") == ""
+    assert root.property("clipboard") == legacy_expected
     assert not warnings, warnings
 
-print("Plugin Studio QML: real cards, explicit pointer action, deep-link and localized 240/380/640px layouts passed")
+print("Plugin Studio QML: real cards, explicit pointer action, copy-only draft, exact Lua/Hyprlang clipboard, deep-link and localized 240/380/640px layouts passed")

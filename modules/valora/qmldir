@@ -119,6 +119,7 @@ ValoraSettingsChoice 1.0 ValoraSettingsChoice.qml
 ValoraSettingsControlRow 1.0 ValoraSettingsControlRow.qml
 ValoraSettingsPreferences 1.0 ValoraSettingsPreferences.qml
 ValoraPluginStudio 1.0 ValoraPluginStudio.qml
+ValoraDynamicCursorDraft 1.0 ValoraDynamicCursorDraft.qml
 ValoraSettingsScenes 1.0 ValoraSettingsScenes.qml
 ValoraSettingsLanguage 1.0 ValoraSettingsLanguage.qml
 ValoraSettingsHome 1.0 ValoraSettingsHome.qml

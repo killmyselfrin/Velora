@@ -28,14 +28,14 @@ def refuses(action, plugin_id, status):
     raise AssertionError((action, plugin_id))
 
 
-def state(root, plugin_id, enabled=False, failed=False, url=None, extra=False, repo=None):
+def state(root, plugin_id, enabled=False, failed=False, url=None, extra=False, repo=None, rev=""):
     known = studio.CATALOG_BY_ID[plugin_id]
     name = known["repo"] if repo is None else repo
     path = root / name
     path.mkdir(exist_ok=True)
     file = path / "state.toml"
     file.write_text(
-        f'[repository]\nname = "{name}"\nurl = "{url or known["url"]}"\n'
+        f'[repository]\nname = "{name}"\nurl = "{url or known["url"]}"\nrev = "{rev}"\n'
         f'[{known["plugin"]}]\nenabled = {str(enabled).lower()}\nfailed = {str(failed).lower()}\n'
         + ('[CustardBars]\nenabled = true\nfailed = false\n' if extra else "")
     )
@@ -51,7 +51,14 @@ with tempfile.TemporaryDirectory() as temp:
     ctl = bin_dir / "hyprctl"
     ctl.write_text("#!/usr/bin/env python3\nimport json, os, sys\n"
                    "with open(os.environ['COMMAND_LOG'], 'a') as f: f.write(' '.join(sys.argv[1:])+'\\n')\n"
-                   "if 'version' in sys.argv: print(json.dumps({'version':os.environ.get('FIXTURE_VERSION','0.57.0')}))\n"
+                   "if 'version' in sys.argv: print(json.dumps({'version':os.environ.get('FIXTURE_VERSION','0.57.0'),"
+                   "'commit':os.environ.get('FIXTURE_COMMIT',''), 'dirty':os.environ.get('FIXTURE_DIRTY')=='1'}))\n"
+                   "elif 'getoption' in sys.argv:\n"
+                   " name=sys.argv[-1]; language='lua' if name.startswith('plugin.') else 'hyprlang'\n"
+                   " if language not in os.environ.get('FIXTURE_FORMATS','').split(','): print('no such option')\n"
+                   " elif name.endswith('mode'): print(json.dumps({'option':name,'str':'tilt'}))\n"
+                   " elif name.endswith('enabled'): print(json.dumps({'option':name,'bool':True}))\n"
+                   " else: print(json.dumps({'option':name,'float': 0.0 if os.environ.get('FIXTURE_BAD_LIMIT')!='1' else 'invalid'}))\n"
                    "elif 'plugins' in sys.argv: print(os.environ.get('FIXTURE_LOADED','[]'))\n"
                    "else: print(os.environ.get('FIXTURE_LOADED','[]'))\n")
     ctl.chmod(0o755)
@@ -166,6 +173,43 @@ with tempfile.TemporaryDirectory() as temp:
         status = probe()
         assert status["state"] == "unsupported" and not status["actions"]
         os.environ["FIXTURE_VERSION"] = "0.57.0"
+
+        # Exact upstream documented pins + live option types; the repo hash
+        # is deliberately not treated as the built plugin commit.
+        state(manager, "cursor", enabled=True)
+        os.environ["FIXTURE_LOADED"] = '[{"name":"dynamic-cursors"}]'
+        os.environ["FIXTURE_FORMATS"] = "lua,hyprlang"
+        for version, expected in (("0.54.3", ["hyprlang"]), ("0.55.0", ["hyprlang"]),
+                                  ("0.56.2", ["hyprlang", "lua"]), ("0.57.2", ["lua"])):
+            commit, revision, _ = studio.CURSOR_PINS[version]
+            os.environ["FIXTURE_VERSION"] = version
+            os.environ["FIXTURE_COMMIT"] = commit
+            draft = entry(probe(), "cursor")
+            assert draft["draftFormats"] == expected, draft
+            assert draft["draftSource"].endswith(revision + "/README.md#configuration")
+        count = len(log.read_text().splitlines())
+        studio.snapshot(False)
+        assert not any("getoption" in line for line in log.read_text().splitlines()[count:])
+        os.environ["FIXTURE_BAD_LIMIT"] = "1"
+        assert not entry(probe(), "cursor")["draftFormats"]
+        os.environ.pop("FIXTURE_BAD_LIMIT")
+        os.environ["FIXTURE_DIRTY"] = "1"
+        assert not entry(probe(), "cursor")["draftFormats"]
+        os.environ.pop("FIXTURE_DIRTY")
+        state(manager, "cursor", enabled=True, rev="custom")
+        assert not entry(probe(), "cursor")["draftFormats"]
+        state(manager, "cursor", enabled=True)
+        os.environ["FIXTURE_COMMIT"] = studio.CURSOR_PINS["0.55.0"][0]
+        assert not entry(probe(), "cursor")["draftFormats"]  # mismatched exact release
+        os.environ["FIXTURE_COMMIT"] = studio.CURSOR_PINS["0.57.2"][0]
+        os.environ["FIXTURE_FORMATS"] = "hyprlang"
+        assert not entry(probe(), "cursor")["draftFormats"]  # Lua schema absent
+        os.environ["FIXTURE_FORMATS"] = "lua"
+        os.environ["FIXTURE_LOADED"] = "[]"
+        assert not entry(probe(), "cursor")["draftFormats"]
+        os.environ["FIXTURE_LOADED"] = '[{"name":"dynamic-cursors"}]'
+        state(manager, "cursor", enabled=False)
+        assert not entry(probe(), "cursor")["draftFormats"]
 
         # No probe ever invoked hyprpm, and no symlink state is accepted.
         (manager / "BadLink").symlink_to(root, target_is_directory=True)
