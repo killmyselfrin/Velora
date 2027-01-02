@@ -21,6 +21,13 @@ Item {
     readonly property alias catalogPanel: panel
     readonly property alias catalogView: catalog
     readonly property bool compact: geometry.stacked
+    readonly property bool compactControls: compact || panel.height < 210
+    readonly property bool condensedHeader: panel.height < 145
+    // Keep every toolbar action inside the visible panel even with a sidebar
+    // on a short output. Narrow stacked panels combine Done with the toolbar.
+    readonly property int actionSize: compactControls
+        ? Math.max(24, Math.min(34, Math.floor((panel.width - 18 - (condensedHeader ? 24 : 20))
+            / (condensedHeader ? 7 : 6)))) : 34
 
     // Only this loader owns the history. Leave the persisted layout and
     // Settings' existing single-control undo format unchanged.
@@ -241,6 +248,7 @@ Item {
 
         RowLayout {
             id: header
+            visible: !root.condensedHeader
             anchors { top: parent.top; left: parent.left; right: parent.right; margins: 10 }
             height: 36
             spacing: 7
@@ -272,7 +280,8 @@ Item {
         ListView {
             id: catalog
             objectName: "desktopWidgetCatalogList"
-            anchors { top: header.bottom; bottom: footer.top; left: parent.left; right: parent.right; margins: 9 }
+            anchors { top: header.visible ? header.bottom : parent.top; left: parent.left; right: parent.right; margins: 9 }
+            height: Math.max(0, footer.y - y - 9)
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             orientation: root.compact ? ListView.Horizontal : ListView.Vertical
@@ -285,7 +294,7 @@ Item {
                 readonly property bool selected: root.currentId === modelData.id
                 readonly property bool present: Boolean(ValoraConfig[modelData.key])
                 width: root.compact ? 142 : catalog.width
-                height: root.compact ? catalog.height : 110
+                height: Math.max(1, root.compact ? catalog.height : Math.min(110, catalog.height))
                 radius: 12
                 color: selected ? ValoraTheme.accentSoft : hover.containsMouse ? ValoraTheme.surfaceHover : ValoraTheme.surfaceRaised
                 border.color: selected || activeFocus ? ValoraTheme.accent : ValoraTheme.borderFaint
@@ -398,13 +407,14 @@ Item {
 
         ColumnLayout {
             id: footer
+            objectName: "desktopWidgetCatalogFooter"
             anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 9 }
             spacing: 3
             enabled: !root.busy
             // Dock the inspector with the catalog, rather than over a widget.
             RowLayout {
                 Layout.fillWidth: true
-                visible: root.hasSelection && !root.compact
+                visible: root.hasSelection && !root.compactControls
                 spacing: 3
                 Action { icon: "remove"; label: qsTr("Smaller"); enabled: root.placement?.size > 0.65; onTriggered: root.resizeBy(-0.05) }
                 Text {
@@ -435,22 +445,27 @@ Item {
                 Action { icon: "grid_on"; label: qsTr("Grid"); emphasized: root.gridVisible; onTriggered: root.gridVisible = !root.gridVisible }
                 Item { Layout.fillWidth: true }
                 Action {
-                    visible: root.compact && root.hasSelection && root.canStyle
+                    visible: root.compactControls && root.hasSelection && root.canStyle
                     icon: "palette"; label: qsTr("Style")
                     onTriggered: root.cycleStyle()
                 }
                 Action {
-                    visible: root.compact && root.hasSelection
+                    visible: root.compactControls && root.hasSelection
                     icon: "restart_alt"; label: qsTr("Reset")
                     onTriggered: root.resetSelected()
                 }
                 Action {
-                    visible: root.compact && root.hasSelection
+                    visible: root.compactControls && root.hasSelection
                     icon: "visibility_off"; label: qsTr("Hide")
                     onTriggered: root.toggleWidget(root.definition, false)
                 }
+                Action {
+                    visible: root.condensedHeader
+                    icon: "check"; label: qsTr("Done"); emphasized: true
+                    onTriggered: root.doneRequested()
+                }
                 Text {
-                    visible: !root.compact
+                    visible: !root.compactControls
                     text: qsTr("Live preview")
                     font.family: ValoraTheme.interfaceFont
                     font.pixelSize: 11
@@ -482,13 +497,14 @@ Item {
 
     component Action: Rectangle {
         id: action
+        objectName: "desktopWidgetCatalogAction"
         required property string icon
         required property string label
         property bool showLabel: false
         property bool emphasized: false
         signal triggered()
-        implicitHeight: 34
-        implicitWidth: showLabel ? line.implicitWidth + 24 : 34
+        implicitHeight: root.actionSize
+        implicitWidth: showLabel ? line.implicitWidth + 24 : root.actionSize
         height: implicitHeight
         width: implicitWidth
         radius: 11
