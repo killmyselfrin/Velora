@@ -320,12 +320,8 @@ def _install_dependencies(packages: list[str]) -> None:
     _run([pkexec, pacman, "-S", "--needed", "--noconfirm", "--", *packages])
 
 
-def apply(revision: str) -> int:
-    revision = revision.strip().lower()
-    if not SHA_RE.fullmatch(revision):
-        _emit({"ok": False, "error": "invalid requested revision"})
-        return 2
-
+def _apply_locked(revision: str, work: pathlib.Path) -> tuple[int, dict]:
+    """Keep the shared log and state inside the deployment lock as well."""
     try:
         latest = _latest_revision()
         if revision != latest:
@@ -333,7 +329,7 @@ def apply(revision: str) -> int:
         _reset_log(revision)
         _log("Resolving official Valora archive.")
 
-        with deploy.transaction() as work, tempfile.TemporaryDirectory(prefix="valora-update-source-") as temp_raw:
+        with tempfile.TemporaryDirectory(prefix="valora-update-source-") as temp_raw:
             # Catch a foreground process before downloading or prompting
             # for packages. Activation checks again after staging.
             deploy.check_session()
@@ -366,17 +362,33 @@ def apply(revision: str) -> int:
         state.update({"current_revision": revision, "last_error": ""})
         _write_state(state)
         _log("Update installed successfully.")
-        _emit({"ok": True, "revision": revision, "restart": True})
-
-        return 0
+        return 0, {"ok": True, "revision": revision, "restart": True}
     except Exception as exc:
         message = str(exc)
         _log("ERROR: " + message)
         state = _read_state()
         state["last_error"] = message
         _write_state(state)
-        _emit({"ok": False, "error": message, "log": str(_log_file())})
-        return 1
+        return 1, {"ok": False, "error": message, "log": str(_log_file())}
+
+
+def apply(revision: str) -> int:
+    revision = revision.strip().lower()
+    if not SHA_RE.fullmatch(revision):
+        _emit({"ok": False, "error": "invalid requested revision"})
+        return 2
+
+    try:
+        # Acquire before resolving the channel or touching updater metadata.
+        # A concurrent setup, update or rollback owns the shared runtime;
+        # a rejected entrant must not truncate its log or change its status.
+        with deploy.transaction() as work:
+            status, payload = _apply_locked(revision, work)
+    except Exception as exc:
+        # We may not own the transaction, so do not write shared metadata here.
+        status, payload = 1, {"ok": False, "error": str(exc)}
+    _emit(payload)
+    return status
 
 
 def main() -> int:
