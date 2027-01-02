@@ -7,6 +7,7 @@
 - Audition a local wallpaper and Material You palette in the interactive shell preview; use bounded transitions and a poster fallback for live wallpaper.
 - Open compact Control Center sections from the originating bar, including vertical bars; expand to the full dashboard and use the restrained sand finish.
 - Match the first-run Welcome and responsive SDDM visual identity. Add distinct weather, search, screen-time, integration, capture, backup, language and motion previews.
+- Add background-only adapters for Rio and simple WezTerm configurations plus native transparency guidance for Zen and Konsole. Unsupported apps remain unchanged.
 - Reuse the Vela flight frame driver, pause covered ambient motion, and extend performance diagnostics with interval CPU p95 and memory/thread/FD changes.
 
 - Edit the real desktop in a reduced, aspect-preserving canvas beside a scrollable widget catalog. Preview actual widget faces, select or add them, and edit placement without scaling the controls. Narrow screens use a compact bottom catalog.
@@ -30,6 +31,7 @@
 - Предпросмотр обоев и палитры Material You показывает несколько поверхностей оболочки без сохранения до применения. Плавная смена палитры и постер для видео.
 - Центр управления открывается из соответствующего модуля панели на нужном дисплее. Компактные вкладки, полная панель и песочная текстура.
 - Единое оформление приветствия и SDDM, адаптивная раскладка; специализированные разделы погоды, поиска, экранного времени, интеграций, захвата, резервного копирования, языка и анимаций.
+- Добавлена нативная прозрачность фона Rio и простых конфигураций WezTerm, инструкции для Zen и Konsole. Неподдерживаемые приложения не изменяются.
 - Vela использует общий кадр полёта и не анимируется под закрывающими поверхностями. Диагностика нагрузки показывает p95 интервальных значений CPU и изменения памяти, потоков и дескрипторов.
 
 - Рабочий стол уменьшается с сохранением пропорций, рядом открывается прокручиваемый каталог с живыми предпросмотрами виджетов. На узких экранах каталог располагается снизу; элементы управления не масштабируются.

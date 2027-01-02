@@ -20,6 +20,7 @@ evidence of compositor visuals or frame pacing.
 | Control Center 2.0 | The bar invocation records output and anchor. Compact Controls, Media and Activity tabs reuse native services; the full dashboard remains accessible. Shared edge placement, sand material and keyboard navigation. | Open from each edge and monitor; switch tab with mouse/keyboard, expand, disconnect the target monitor and check lock dismissal. |
 | Welcome / SDDM | Consistent responsive branded entry, wallpaper-backed native intro, finite motion and a matching post-authentication card; no authentication logic changes. | Replay intro from Settings, then separately test real SDDM login/success and a narrow or portrait monitor. |
 | Performance | A shared flight frame clock replaces separate wing/flight drivers; hidden/fullscreen desktop effects stop, and low-motion lyric motion is disabled. Procfs diagnostics include interval CPU p95, memory/thread/FD changes and optional GPU coverage. | Cover the desktop with fullscreen content and Valora surfaces, toggle reduced motion, run `valora doctor performance --seconds 60 --interval 5`. |
+| App backgrounds | Rio and simple WezTerm configurations add reversible native background adapters. Zen and Konsole provide explicit app-native manual guides, not whole-window opacity. | Settings → Appearance → App transparency; find a supported application, inspect its capability, adjust or remove the rule. See [supported formats](APP-BACKGROUNDS.md). |
 
 ## Physical acceptance (not covered by the fixture results)
 
