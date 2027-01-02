@@ -28,6 +28,7 @@ ValoraSurface {
     readonly property bool urgentWindow: Boolean(root.toplevel?.urgent)
 
     Layout.fillWidth: true
+    Layout.minimumWidth: 0
     Layout.preferredHeight: 34
     surfaceRadius: ValoraTheme.radiusSmall
     transparentIdle: !root.activeWindow && !root.hovered
@@ -68,6 +69,7 @@ ValoraSurface {
         Item {
             Layout.preferredWidth: 16
             Layout.preferredHeight: 16
+            clip: true
 
             ValoraAdaptiveIcon {
                 anchors.centerIn: parent
@@ -89,6 +91,7 @@ ValoraSurface {
 
         Text {
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
             textFormat: Text.PlainText
             text: root.toplevel?.title || root.toplevel?.wayland?.appId || qsTr("Window")
             color: root.activeWindow ? ValoraTheme.text : ValoraTheme.textMuted

@@ -348,8 +348,14 @@ Rectangle {
         verify_geometry(narrow_card)
         pager = find(narrow_card, "overviewPager")
         assert pager and pager.isVisible() and pager.y() >= 0
+        for name in ("overviewPreviousPage", "overviewNextPage"):
+            button = find(narrow_card, name)
+            pos = button.mapToItem(narrow_card, QPointF(0, 0))
+            end = button.mapToItem(narrow_card, QPointF(button.width(), button.height()))
+            assert pos.x() >= 0 and end.x() <= narrow_card.width() and end.y() <= narrow_card.height(), (name, pos, end, narrow_card.width())
         if page + 1 < narrow_card.property("windowPageCount"):
             click(narrow_view, find(narrow_card, "overviewNextPage"))
+            assert narrow_card.property("windowPage") == page + 1, (indexes(narrow_card), page)
     assert seen == list(range(11)), seen
     assert not warnings, "\n".join(warnings)
 print("PASS: native Overview paging, pointer and keyboard last-window activation, drag/drop, source cancellation and narrow card bounds")

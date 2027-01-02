@@ -159,6 +159,7 @@ ValoraSurface {
 
         RowLayout {
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
             Layout.preferredHeight: 36
             spacing: ValoraTheme.spacingSmall + 2
 
@@ -182,10 +183,12 @@ ValoraSurface {
 
             ColumnLayout {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 spacing: Math.max(1, ValoraTheme.spacingTiny - 2)
 
                 Text {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     textFormat: Text.PlainText
                     text: root.workspaceName.length > 0
                         ? root.workspaceName
@@ -202,6 +205,7 @@ ValoraSurface {
 
                 Text {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     elide: Text.ElideRight
                     text: qsTr("%1 windows").arg(root.windows.length)
                     color: root.urgent ? ValoraTheme.critical : ValoraTheme.textFaint
@@ -212,6 +216,13 @@ ValoraSurface {
 
             ValoraIcon {
                 visible: root.urgent
+                // Keep a missing-symbol font's fallback word from inflating
+                // the card's minimum width and moving pager hit targets out.
+                Layout.preferredWidth: 15
+                Layout.minimumWidth: 15
+                Layout.maximumWidth: 15
+                Layout.preferredHeight: 15
+                clip: true
                 text: "priority_high"
                 iconSize: 15
                 fill: 1
@@ -253,6 +264,7 @@ ValoraSurface {
             id: windowViewport
             objectName: "overviewWindowViewport"
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
             Layout.fillHeight: true
             clip: true
 
@@ -324,6 +336,7 @@ ValoraSurface {
         Item {
             objectName: "overviewPager"
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
             Layout.preferredHeight: root.pagerHeight
             visible: root.pageOverflow
 
