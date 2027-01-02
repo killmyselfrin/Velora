@@ -10,6 +10,8 @@ on:
       - 'modules/valora/ValoraStartupState.qml'
       - 'modules/valora/ValoraDesktopVelaWidget.qml'
       - 'tests/test-intro.py'
+      - 'tests/test-vela-reveal.py'
+      - 'modules/valora/optional/ValoraVelaReveal.qml'
       - 'tests/welcome-boundary-audit.sh'
       - 'modules/valora/services/ValoraUiFeedback.qml'
       - 'scripts/play-ui-sound.sh'
@@ -31,6 +33,8 @@ on:
       - 'modules/valora/ValoraStartupState.qml'
       - 'modules/valora/ValoraDesktopVelaWidget.qml'
       - 'tests/test-intro.py'
+      - 'tests/test-vela-reveal.py'
+      - 'modules/valora/optional/ValoraVelaReveal.qml'
       - 'tests/welcome-boundary-audit.sh'
       - 'modules/valora/services/ValoraUiFeedback.qml'
       - 'scripts/play-ui-sound.sh'
@@ -67,6 +71,7 @@ jobs:
       - name: Exercise greeter with isolated SDDM models
         run: |
           python3 -m venv /tmp/sddm-test-env
-          /tmp/sddm-test-env/bin/pip install PySide6-Essentials==6.11.2
+          /tmp/sddm-test-env/bin/pip install PySide6==6.11.2
           /tmp/sddm-test-env/bin/python tests/test-sddm-theme.py
           /tmp/sddm-test-env/bin/python tests/test-intro.py
+          /tmp/sddm-test-env/bin/python tests/test-vela-reveal.py

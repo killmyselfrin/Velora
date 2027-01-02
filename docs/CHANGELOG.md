@@ -2,6 +2,20 @@
 
 ## Unreleased · Éther
 
+- Keep application background edits on the selected app. If its native configuration rejects a new rule, return keyboard focus to search and leave previously saved rules untouched.
+- Fit app and schedule rules on small screens with one automation switch. Open the start time directly from Settings search.
+- Translate palette roles and preview valid hex colors as you type. Saving a draft no longer requires pressing Enter on the color field first.
+- Resume interrupted motion previews from the current frame and show the direction and amount of stereo balance beside the compact EQ.
+
+- Bring the new studios into Valora Nocturne: native themed color picker, recognizable shell material and motion previews, grouped EQ with log-frequency guides, scene policy groups and 24-hour schedule strips. No new rendering backend or settings migration.
+
+- Improve attached launcher and bar surface geometry, preserve shoulder outlines, and use local seam-aware material refraction; independent compositor layers remain.
+- Introduce Motion Studio with live shared spring and inertia tuning plus independent Hyprland easing.
+- Extend Scenes with daily/weekday schedules, explicit manual override, temporary still wallpapers and palette, theme/widget visibility and quiet interface feedback.
+- Add portable fixed appearance designs to Theme Studio with staged material, color, typography and shape editing.
+- Preview opt-in native PipeWire stereo EQ/balance, an optional SC4 compressor and one explicit saved custom profile; no automatic routing.
+- Use optional Valora Core CPU/RAM lease-backed dashboard samples with local fallback, and add normalized read-only Hyprland/Sway/Niri diagnostics. Hyprland remains the sole product target.
+
 - Follow edits with a short caret trail in search, Settings, unlock and authentication fields. The trail reads cursor geometry only and respects reduced motion and gaming mode.
 - Group network controls above sliders, keep the current track within reach, and anchor session actions below scene presets. The compact player shares its live controls with the expanded view.
 - Set supported app backgrounds to 100% transparency with **Hide background**. Removing a rule restores the original native configuration. No compositor restart or whole-window opacity change is required.
@@ -30,6 +44,14 @@
 - Limit the artwork color cache, stop scheduling extractions in the background and report QML assignment errors without echoing private log messages.
 
 **Изменения в разработке**
+
+- Новые студии оформлены в едином стиле Valora Nocturne: нативный выбор цветов, миниатюры привычных поверхностей, общий блок эквалайзера с частотной сеткой, сгруппированные режимы и шкала расписания на 24 часа.
+
+- Уточнена геометрия соединения поиска с островком, сохранены обводки внешних плеч; отдельные слои композитора остаются.
+- Студия анимаций с жёсткостью, инерцией и кривыми Hyprland; студия режимов с расписанием, временной темой, обоями, палитрой и тихой обратной связью.
+- Студия тем сохраняет переносимый дизайн с цветами, формой, шрифтом и материалом после предпросмотра.
+- Экспериментальный Valora Audio: стереоэквалайзер, баланс, опциональный компрессор и сохранение собственного профиля; автоматической маршрутизации нет.
+- Опциональный Valora Core обслуживает метрики CPU/RAM сводки; добавлена диагностика Hyprland, Sway, Niri только для чтения. Рабочий продукт по-прежнему предназначен для Hyprland.
 
 - Единый Dynamic Island плавно меняется между плеером, таймером, числом уведомлений и поиском. Приоритет записи и приватности сохранён.
 - Позиции часов и боковых карточек блокировки сохраняются для каждого дисплея. Приватность общая; ввод пароля остаётся на месте.

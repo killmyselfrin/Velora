@@ -124,7 +124,11 @@ QtObject {
     readonly property real accentStrength: Number(styleValue("accentStrength", 1.0))
     readonly property bool sheenEnabled: Boolean(styleValue("sheenEnabled", true))
 
-    readonly property var activePreset: presetFor(ValoraConfig.themePreset)
+    // A scene may audition a different base preset without mutating native
+    // config. Deleted/unknown custom preset IDs immediately inherit.
+    readonly property string sceneThemePreset: String(ValoraScenes.activePolicy?.themePreset ?? "")
+    readonly property var activePreset: root.presets.find(item => item.id === root.sceneThemePreset)
+        ?? presetFor(ValoraConfig.themePreset)
     readonly property bool dark: Boolean(activePreset.dark)
     readonly property string presetName: String(activePreset.name)
 
@@ -143,7 +147,7 @@ QtObject {
 
     // Full Material You roles are opt-in and layered over the selected
     // Valora preset. Missing roles always fall back to the preset token.
-    readonly property var wallpaperPaletteTarget: ValoraConfig.wallpaperAdaptivePalette && ValoraConfig.wallpaperAdaptivePalette[dark ? "dark" : "light"] ? ValoraConfig.wallpaperAdaptivePalette[dark ? "dark" : "light"] : ({})
+    readonly property var wallpaperPaletteTarget: ValoraWallpapers.effectivePalette?.[dark ? "dark" : "light"] ?? ({})
     // A single short presentation clock for the entire palette. Only same-tone
     // valid palette replacements interpolate; toggling off or changing preset
     // tone snaps immediately to avoid illegible intermediate light/dark roles.

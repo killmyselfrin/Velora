@@ -242,6 +242,7 @@ Scope {
 
         ValoraSurface {
             id: overviewPanel
+            objectName: "overviewPanel"
             property bool entered: false
 
             readonly property bool compact: parent.height < 670 || parent.width < 850
@@ -281,6 +282,12 @@ Scope {
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Escape) {
                     root.close()
+                    event.accepted = true
+                } else if (root.dragging) {
+                    // The drag owns the interaction until release or Escape.
+                    event.accepted = true
+                } else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
+                    cards.itemAt(root.selectedIndex)?.stepWindowPage(event.key === Qt.Key_PageUp ? -1 : 1)
                     event.accepted = true
                 } else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
                     root.activatePosition(event.key - Qt.Key_0)
@@ -427,6 +434,7 @@ Scope {
 
                 Flickable {
                     id: viewport
+                    objectName: "overviewViewport"
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.minimumHeight: 0
@@ -495,6 +503,13 @@ Scope {
                                     && index === root.selectedIndex && !ValoraPerformance.gameModeActive
                                     && y + height > viewport.contentY && y < viewport.contentY + viewport.height
                                 dragCanvas: overviewPanel
+                                overviewDragging: root.dragging
+                                onFocusedIndex: focusedIndex => {
+                                    if (!root.dragging) {
+                                        root.selectedIndex = focusedIndex
+                                        viewport.revealSelected()
+                                    }
+                                }
                                 onActiveFocusChanged: if (activeFocus) {
                                     root.selectedIndex = index
                                     viewport.revealSelected()
@@ -535,7 +550,7 @@ Scope {
                     Text {
                         Layout.fillWidth: true
                         elide: Text.ElideRight
-                        text: qsTr("Arrows navigate · 1–9/0 opens · Enter opens · Esc closes")
+                        text: qsTr("PgUp/PgDn windows · Arrows navigate · 1–9/0 opens · Enter opens · Esc closes")
                         color: ValoraTheme.textFaint
                         font.pixelSize: ValoraTheme.typeLabel
                     }
@@ -559,6 +574,7 @@ Scope {
         // One drag proxy outside the grid: moving it does not relayout cards.
         ValoraSurface {
             id: dragProxy
+            objectName: "overviewDragProxy"
             property var toplevel: null
             property int originWorkspaceId: 0
             z: 500

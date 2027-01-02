@@ -18,20 +18,25 @@ Shell:
   rollback
   deps [--full|--minimal|--capture|--appearance|--effects|--development] [--check]
   uninstall | deinstall [--dry-run | --yes]
-  themed [--light|--dark] PROGRAM [args...]
+  themed [--light|--dark|--kvantum] PROGRAM [args...]
+  themed --icons
+  themed --papirus status | themed --papirus [export|remove] [violet|blue|grey]
   fish [preview|enable|disable|status]
   launcher | control | settings | media | desktop | session | translate
   wallpaper [toggle|random]
   theme [list|import FILE|remove ID|export ID FILE]
 
 Diagnostics:
-  doctor [all|graphics|deps|capture|services|runtime|performance|phase4]
+  doctor [all|graphics|deps|capture|services|runtime|performance|phase4|compositor]
+  doctor compositor [--json]
   doctor performance [--seconds N] [--interval N]
   validate smoke [--since WHEN] [--log-file FILE] [--strict-logs]
   validate phase4 [--exercise] [--lock] [--capture] [--translate] [--full]
   validate release [--phase4|--full] [--report PATH]
   wifi [status|menu]
   audio [status|recover [percent]]
+
+Use doctor performance --json for a machine-readable summary.
 EOF
 }
 
@@ -154,18 +159,20 @@ print_shell_runtime_status() {
 }
 
 print_performance_report() {
-  local pid helper restarts="" total
+  local pid helper restarts="" total="" revision="" json=0 option
   helper="$(find_script process-snapshot.py)" || return 1
-  if [[ "${1:-}" == -h || "${1:-}" == --help ]]; then
-    python3 "$helper" --performance 0 --help
-    return
-  fi
-  echo 'Valora performance snapshot'
+  for option in "$@"; do
+    case "$option" in
+      -h|--help) python3 "$helper" --performance 0 --help; return ;;
+      --json) json=1 ;;
+    esac
+  done
+  if (( ! json )); then echo 'Valora performance snapshot'; fi
   # Include the legacy all-config count for diagnostics. Measure only
   # the selected configuration, never the first qs process we find.
   if command -v pgrep >/dev/null 2>&1; then
     total="$(pgrep -cu "$(id -u)" -r R,S,D,T,t,I -x 'qs|quickshell' 2>/dev/null || true)"
-    printf 'Running qs processes (all configs): %s\n' "${total:-unknown}"
+    if (( ! json )); then printf 'Running qs processes (all configs): %s\n' "${total:-unknown}"; fi
   fi
   pid="$(shell_instances)" || return 1
   if [[ "$pid" == *$'\n'* ]]; then
@@ -179,13 +186,20 @@ print_performance_report() {
     fi
   fi
   if [[ ! "$pid" =~ ^[1-9][0-9]*$ ]]; then
-    echo '[--] No running Valora process found. No samples collected.'
-    return 0
+    if (( ! json )); then
+      echo '[--] No running Valora process found. No samples collected.'
+      return 0
+    fi
+    pid=0
   fi
-  if [[ "$restarts" =~ ^[0-9]+$ ]]; then
+  if (( ! json )) && [[ "$restarts" =~ ^[0-9]+$ ]]; then
     printf 'Service restarts (systemd counter) %s\n' "$restarts"
   fi
-  python3 "$helper" --performance "$pid" "$@"
+  if (( json )) && [[ -f "$RUNTIME/REVISION" && -r "$RUNTIME/REVISION" ]]; then
+    revision=$(head -c 41 -- "$RUNTIME/REVISION" 2>/dev/null || true)
+  fi
+  VALORA_PERFORMANCE_PROCESSES="$total" VALORA_PERFORMANCE_RESTARTS="$restarts" \
+    VALORA_PERFORMANCE_INSTALLED_REVISION="$revision" python3 "$helper" --performance "$pid" "$@"
 }
 
 # Installed scripts take precedence over a checkout. Only internal command
@@ -553,6 +567,11 @@ case "${1:-help}" in
     ;;
   doctor)
     case "${2:-all}" in
+      compositor)
+        shift 2
+        helper="$(find_script compositor_probe.py)" || exit 1
+        python3 "$helper" "$@"
+        ;;
       capture)
         tool_report
         ;;
@@ -625,6 +644,11 @@ case "${1:-help}" in
             echo '  Recent service log:'
             journalctl --user -u "$SERVICE" -n 12 --no-pager | sed 's/^/    /' || true
           fi
+        fi
+        echo
+        echo 'Compositor capability probe'
+        if helper="$(find_script compositor_probe.py)"; then
+          python3 "$helper" || true
         fi
         echo
         echo 'Runtime context'

@@ -29,7 +29,13 @@ Flickable {
     property int highlight: 0
     property int initialPercent: 18
     readonly property bool supported: !current || !!Apps.adapter(current.appId)
-    readonly property var current: rules[Apps.indexOf(rules, selected)] ?? rules[0] ?? null
+    // A native writer can reject an optimistic addition. Keep that missing
+    // target distinct from opening the page without an explicit selection.
+    readonly property var current: selected ? (rules[Apps.indexOf(rules, selected)] ?? null)
+                                            : (rules[0] ?? null)
+    onCurrentChanged: {
+        if (selected && !current && slider.activeFocus) root.focusSearch()
+    }
     readonly property var others: rules.filter(rule => rule.appId !== current?.appId)
     readonly property var app: current ? describe(current.appId) : null
     readonly property int preview: Math.round(slider.shownRatio * slider.to)
@@ -72,7 +78,9 @@ Flickable {
         query.clear()
         root.contentY = 0
         Qt.callLater(() => {
-            if (root.supported) slider.forceActiveFocus()
+            if (root.selected !== id || root.searching || root.selectedGuide) return
+            if (!root.current) root.focusSearch()
+            else if (root.supported) slider.forceActiveFocus()
             else clearRule.forceActiveFocus()
         })
     }

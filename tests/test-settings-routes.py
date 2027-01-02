@@ -160,6 +160,11 @@ Window {
             win.check(registry.rankedSearch(index, "matugen")[0].key === "wallpaperAdaptiveTheme", "Matugen missing")
             win.check(registry.rankedSearch(index, "barStylePreset")[0].section === "bar", "Bar presets missing")
             win.check(registry.rankedSearch(index, "settingsTransition")[0].key === "settingsTransition", "Settings opening missing")
+            for (const key of ["motionScale", "motionSpring", "motionInertia", "timing-curve"]) {
+                const route = registry.resolveRoute("preferences", key)
+                win.check(route?.control === key && seen.has("preferences:" + key), "missing Motion Studio control " + key)
+                win.check(registry.rankedSearch(index, key)[0].key === key, "Motion Studio search " + key)
+            }
             win.check(registry.rankedSearch(index, "shortcuts")[0].key === "keybinds", "Keyboard alias lost")
             win.check(registry.rankedSearch(index, "LOCAL_QUERY")[0].key === "hotCornersEnabled", "corner search")
             win.check(registry.rankedSearch(index, "j,jb")[0]?.section === "wallpapers", "layout fallback RU")

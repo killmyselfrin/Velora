@@ -21,6 +21,7 @@ singleton ValoraWeather 1.0 ValoraWeather.qml
 singleton ValoraFocusTime 1.0 ValoraFocusTime.qml
 singleton ValoraPerformance 1.0 ValoraPerformance.qml
 singleton ValoraEasyEffects 1.0 ValoraEasyEffects.qml
+singleton ValoraAudioEffects 1.0 ValoraAudioEffects.qml
 singleton ValoraYdotool 1.0 ValoraYdotool.qml
 singleton ValoraDropShelf 1.0 ValoraDropShelf.qml
 singleton ValoraAutostart 1.0 ValoraAutostart.qml

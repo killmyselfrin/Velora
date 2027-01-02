@@ -95,7 +95,10 @@ rg -Fq 'root.raised ? 0.095 : 0.055' "$surface" \
   || fail 'Valora soft raised glass rim regressed'
 
 rg -q 'ValoraTheme\.presets' "$catalog" || fail 'Theme Library does not consume the shared preset source'
-rg -q 'ValoraConfig\.themePreset[[:space:]]*=' "$catalog" || fail 'Theme Library cannot apply a preset live'
+rg -Fq 'ValoraThemeLibrary.applyPreset(theme)' "$catalog" || fail 'Theme catalog lost the shared live application path'
+rg -Fq 'ValoraConfig.editGroup(values)' modules/valora/ValoraThemeLibrary.qml || fail 'Theme application must use the native atomic config group'
+rg -Fq 'ThemeDesign.valuesFor(preset, ValoraConfig.style)' modules/valora/ValoraThemeLibrary.qml || fail 'Theme application lost portable design validation'
+rg -Fq 'themePreset: String(preset.id)' modules/valora/config/ThemeDesign.js || fail 'Theme application lost selected preset identity'
 
 if rg -n '^[[:space:]]*(topPadding|bottomPadding):' "$catalog"; then
   fail 'Theme Library uses padding properties unsupported by QtQuick.Layouts ColumnLayout'

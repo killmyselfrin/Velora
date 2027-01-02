@@ -17,6 +17,7 @@ Item {
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
     readonly property bool shaderActive: variant >= 0 && !software && progress < 1
     readonly property bool ready: fadeImage.status === Image.Ready
+    readonly property bool failed: fadeImage.status === Image.Error
     readonly property bool plainImage: progress >= 1 || effectType === "fade" || effectType === "zoom"
         || variant >= 0 || (effectType === "circle" && (software || progress >= 1))
     property int dissolveColumns: 8

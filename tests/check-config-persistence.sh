@@ -12,6 +12,15 @@ cp -r modules/valora/config "$work/modules/valora/"
 mkdir -p "$work/modules/valora/services" "$work/bin"
 cp modules/valora/services/{ValoraDropShelf,ValoraTools,ValoraWallpapers}.qml "$work/modules/valora/services/"
 grep -E '^singleton (ValoraDropShelf|ValoraTools|ValoraWallpapers) ' modules/valora/services/qmldir >"$work/modules/valora/services/qmldir"
+cat >"$work/modules/valora/services/ValoraScenes.qml" <<'QML'
+pragma Singleton
+import QtQuick
+QtObject {
+    readonly property var activePolicy: ({})
+    function validWallpaperPath(path) { return false }
+}
+QML
+echo 'singleton ValoraScenes 1.0 ValoraScenes.qml' >>"$work/modules/valora/services/qmldir"
 touch "$XDG_RUNTIME_DIR/Лето %20 #1?.jpg"
 cp scripts/{runtime-tools,toolkit_theme}.py "$work/scripts/"
 export PATH="$work/bin:$PATH"
@@ -31,6 +40,7 @@ doc["features"]["futureSwitch"] = False
 doc["wallpaper"]["monitors"] = {"missing": "/tmp/old.jpg"}
 # Model an older v19 profile before per-output compositions.
 doc["wallpaper"].pop("lockCompositions", None)
+doc.pop("audio", None)  # v19 profile before custom EQ
 doc["wallpaper"]["lockStyle"] = "cinematic"
 Path(sys.argv[1]).write_text(json.dumps(doc))
 PY
@@ -63,7 +73,8 @@ ShellRoot {
             ++check.step
             if (check.step === 1) {
                 if (ValoraConfig.lockStyle !== "cinematic"
-                        || Object.keys(ValoraConfig.lockOutputCompositions).length !== 0) {
+                        || Object.keys(ValoraConfig.lockOutputCompositions).length !== 0
+                        || ValoraConfig.audioCustomProfile !== null) {
                     Qt.exit(1)
                     return
                 }
@@ -74,6 +85,10 @@ ShellRoot {
                 } })
             }
             if (check.step === 2) {
+                ValoraConfig.audioCustomProfile = {
+                    gains: [4, 2, 0, -1, 0], balance: -0.3, compressor: true,
+                    targetSerial: "discard", enabled: true
+                }
                 ValoraConfig.wallpaperPath = check.lastPath
                 ValoraConfig.wallpaperMonitors = ({})
                 // Removing one override must not reintroduce it from the
@@ -120,6 +135,7 @@ saved = json.loads(Path(sys.argv[1]).read_text())
 assert saved["wallpaper"]["path"] == "/tmp/Лето %20 #1?.jpg"
 assert saved["wallpaper"]["monitors"] == {}
 assert saved["wallpaper"]["lockStyle"] == "cinematic"
+assert saved["audio"]["customProfile"] == {"gains": [4, 2, 0, -1, 0], "balance": -0.3, "compressor": True}
 assert saved["wallpaper"]["lockCompositions"] == {
     "DP-1": {"style": "dashboard", "dim": 0.45, "positions": {"clock": {"x": 0.2, "y": 0.15}}}
 }

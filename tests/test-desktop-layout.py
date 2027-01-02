@@ -14,6 +14,7 @@ import QtQuick
 import Quickshell.Hyprland
 import qs.modules.valora.config
 import qs.modules.valora.services
+import "ValoraPanelPlacement.js" as Placement
 
 Window {
     id: win
@@ -60,6 +61,37 @@ Window {
                   "widget opacity was not applied to the material")
         for (let item = face.label; item; item = item.parent)
             win.check(item.opacity === 1, "an ancestor made the widget label transparent")
+    }
+
+    function checkEditorGeometry(w, h, mode) {
+        const g = Placement.desktopEditor(w, h, mode === "left" || mode === "right",
+            mode === "right", mode === "bottom", 44, true, 68)
+        const label = [w, h, mode].join("/")
+        win.check(g.panelWidth > 0 && g.panelHeight > 0 && g.scale > 0
+            && g.panelX >= 0 && g.panelY >= 0 && g.panelX + g.panelWidth <= w + 0.01
+            && g.panelY + g.panelHeight <= h + 0.01, "editor panel outside " + label)
+        win.check(g.stacked ? g.panelY >= g.y + g.scale * h
+            : g.panelX >= g.x + g.scale * w, "editor overlaps canvas " + label)
+    }
+
+    function checkToolbar(editor, expected) {
+        const panel = editor.catalogPanel
+        function controls(node) {
+            let count = 0
+            for (const item of node.children) {
+                if (!item.visible) continue
+                if (item.objectName === "desktopWidgetCatalogAction") {
+                    const point = item.mapToItem(panel, 0, 0)
+                    win.check(point.x >= -0.5 && point.y >= -0.5
+                        && point.x + item.width <= panel.width + 0.5
+                        && point.y + item.height <= panel.height + 0.5, "toolbar action clipped")
+                    count++
+                }
+                count += controls(item)
+            }
+            return count
+        }
+        win.check(controls(panel) >= expected, "toolbar lost an action")
     }
 
     function checkPacking(w, h, mode, zoom, vela) {
@@ -129,6 +161,9 @@ Window {
                         for (const zoom of [0.8, 1, 1.25])
                             for (const vela of [false, true])
                                 win.checkPacking(w, h, mode, zoom, vela)
+                for (const [w,h] of [[853,320],[600,320],[400,320],[540,400],[800,540],[1280,720],[1920,1080]])
+                    for (const mode of ["top", "bottom", "left", "right"])
+                        win.checkEditorGeometry(w,h,mode)
                 win.check(hit.height === 74 && hit.width === 420, "empty player hit area")
                 win.check(!desktop.freeHitRect("missing").width && !desktop.freeHitRect("timer").height,
                           "hidden widget captured a click")
@@ -354,6 +389,55 @@ Window {
             case 16:
                 win.check(!desktop.editor && desktop.freeHitRect("context").width > 0
                     && !ValoraState.desktopWidgetEditMode, "catalog survived exit")
+                win.width = 853
+                win.height = 320
+                ValoraState.desktopWidgetEditWidgetId = "context"
+                ValoraState.desktopWidgetEditMode = true
+                break
+            case 17: {
+                const editor = desktop.editor
+                const g = desktop.editorGeometry
+                win.check(editor && !g.stacked && editor.catalogView.height >= 48
+                    && editor.catalogPanel.x >= g.x + desktop.width * g.scale
+                    && editor.catalogPanel.y + editor.catalogPanel.height <= desktop.height,
+                    "short wide catalog is unusable, list height=" + editor?.catalogView.height)
+                win.check(editor.compactControls && !editor.condensedHeader, "short wide controls did not adapt")
+                checkToolbar(editor, 7)
+                const card = editor.catalogView.itemAtIndex(0)
+                win.check(card && card.height >= 48 && card.height <= editor.catalogView.height + 1,
+                    "short wide card is clipped")
+                card.selectWidget()
+                win.check(config.desktopWidgetClock && editor.currentId === "clock", "short output catalog action failed")
+                editor.step(false)
+                win.check(!config.desktopWidgetClock, "short output catalog undo failed")
+                editor.doneRequested()
+                break
+            }
+            case 18:
+                win.check(!desktop.editor && !ValoraState.desktopWidgetEditMode, "short output editor survived exit")
+                win.width = 400
+                win.height = 320
+                ValoraState.desktopWidgetEditWidgetId = "context"
+                ValoraState.desktopWidgetEditMode = true
+                break
+            case 19: {
+                const editor = desktop.editor
+                const g = desktop.editorGeometry
+                win.check(editor && g.stacked && editor.condensedHeader && editor.catalogView.height >= 40
+                    && editor.catalogPanel.y >= g.y + desktop.height * g.scale,
+                    "short narrow catalog is unusable, list height=" + editor?.catalogView.height)
+                checkToolbar(editor, 7)
+                const card = editor.catalogView.itemAtIndex(0)
+                win.check(card && card.height === editor.catalogView.height, "condensed card is clipped")
+                card.selectWidget()
+                win.check(config.desktopWidgetClock && editor.currentId === "clock", "short narrow catalog action failed")
+                editor.step(false)
+                win.check(!config.desktopWidgetClock, "short narrow catalog undo failed")
+                editor.doneRequested()
+                break
+            }
+            case 20:
+                win.check(!desktop.editor && !ValoraState.desktopWidgetEditMode, "short narrow output editor survived exit")
                 console.log("desktop layout and input checks passed")
                 Qt.quit()
             }

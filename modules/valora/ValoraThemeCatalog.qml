@@ -11,6 +11,8 @@ Flickable {
     property string darkId: "valora-dark"
     property string lightId: "paper"
     property bool editingPresets: false
+    property var pendingDesign: null
+    property string outputName: ""
     readonly property string themeQuery: filter.text.trim().toLowerCase()
     readonly property var themes: !themeQuery ? ValoraTheme.presets
         : ValoraTheme.presets.filter(theme => [theme.name, theme.tone, theme.description, theme.source]
@@ -24,9 +26,30 @@ Flickable {
 
     function choose(theme): void {
         if (!theme) return
+        if (theme.appearance) {
+            root.pendingDesign = theme
+            Qt.callLater(() => root.contentY = Math.max(0, Math.min(root.contentHeight - root.height,
+                confirmation.mapToItem(content, 0, 0).y)))
+            return
+        }
+        root.pendingDesign = null
+        root.apply(theme)
+    }
+
+    function apply(theme): void {
+        if (theme.appearance) {
+            // File watchers may refresh a shared preset while confirmation is
+            // open. Never combine an obsolete appearance with the new palette.
+            const current = ValoraTheme.presets.find(item => item.id === theme.id)
+            if (!current || JSON.stringify(ValoraThemeLibrary.sanitizePreset(current)) !== JSON.stringify(ValoraThemeLibrary.sanitizePreset(theme))) {
+                root.pendingDesign = current?.appearance ? current : null
+                return
+            }
+        }
         if (theme.dark) root.darkId = theme.id
         else root.lightId = theme.id
-        ValoraConfig.themePreset = String(theme.id)
+        ValoraThemeLibrary.applyPreset(theme)
+        root.pendingDesign = null
     }
 
     function selectMode(dark: bool): void {
@@ -100,9 +123,11 @@ Flickable {
             }
 
             ValoraActionButton {
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: Math.min(140, content.width * 0.46)
                 objectName: "theme-management"
                 icon: "bookmarks"
-                label: qsTr("User presets")
+                label: qsTr("Theme Studio")
                 emphasized: root.editingPresets
                 onTriggered: root.editingPresets = !root.editingPresets
             }
@@ -113,7 +138,39 @@ Flickable {
             Layout.fillWidth: true
             active: root.editingPresets
             visible: active
-            sourceComponent: ValoraThemePresetManager {}
+            sourceComponent: ValoraThemePresetManager {
+                outputName: root.outputName
+                scrollY: root.contentY
+                viewportOffset: content.y + manager.y
+                viewportHeight: root.height
+            }
+        }
+
+        ValoraSettingsSummary {
+            id: confirmation
+            Layout.fillWidth: true
+            visible: !!root.pendingDesign
+            title: qsTr("Apply fixed design %1").arg(root.pendingDesign?.name ?? "")
+            detail: qsTr("This design stops wallpaper color updates and replaces manual color overrides. You can undo the selection from Settings.")
+            icon: "palette"
+            actions: GridLayout {
+                columns: content.width < 340 ? 1 : 2
+                rowSpacing: 6
+                columnSpacing: 6
+                ValoraActionButton {
+                    objectName: "theme-apply-fixed"
+                    Layout.fillWidth: true
+                    icon: "check"
+                    label: qsTr("Apply")
+                    emphasized: true
+                    onTriggered: if (root.pendingDesign) root.apply(root.pendingDesign)
+                }
+                ValoraActionButton {
+                    Layout.fillWidth: true
+                    label: qsTr("Cancel")
+                    onTriggered: root.pendingDesign = null
+                }
+            }
         }
 
         Text {
@@ -146,7 +203,7 @@ Flickable {
                     implicitHeight: 105
                     padding: 12
                     text: String(modelData.name)
-                    Accessible.name: text
+                    Accessible.name: themeCard.modelData.appearance ? qsTr("Apply fixed design %1").arg(text) : text
                     Accessible.role: Accessible.RadioButton
                     Accessible.checked: selected
                     focusPolicy: Qt.StrongFocus
@@ -191,7 +248,8 @@ Flickable {
                         Text {
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
-                            text: themeCard.modelData.tone
+                            text: themeCard.modelData.appearance
+                                ? qsTr("Fixed design · %1").arg(themeCard.modelData.tone) : themeCard.modelData.tone
                             textFormat: Text.PlainText
                             elide: Text.ElideRight
                             font.family: ValoraTheme.interfaceFont

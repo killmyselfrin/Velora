@@ -165,7 +165,7 @@ Item {
     }
 
     function showAudioEvent(): void {
-        if (!root.eventSignalsReady || !ValoraAudio.ready)
+        if (!root.eventSignalsReady || !ValoraAudio.ready || ValoraScenes.activePolicy?.osdPolicy === "quiet")
             return
         const percent = Math.round(ValoraAudio.volume * 100)
         root.showEvent(

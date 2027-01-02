@@ -5,10 +5,14 @@ on:
   push:
     paths:
       - "core/**"
+      - "scripts/lock-metrics.py"
+      - "tests/test-core-lock-metrics.py"
       - ".github/workflows/valora-core.yml"
   pull_request:
     paths:
       - "core/**"
+      - "scripts/lock-metrics.py"
+      - "tests/test-core-lock-metrics.py"
       - ".github/workflows/valora-core.yml"
 
 permissions:
@@ -36,5 +40,13 @@ jobs:
       - name: Run tests
         run: dbus-run-session -- cargo test --manifest-path core/Cargo.toml
 
+      - name: Build Core for dashboard client integration
+        run: cargo build --manifest-path core/Cargo.toml --locked
+      - name: Install optional client test dependency
+        run: |
+          python3 -m venv "$RUNNER_TEMP/valora-core-test"
+          "$RUNNER_TEMP/valora-core-test/bin/python" -m pip install dbus-next==0.2.3
+      - name: Run actual dashboard client against Core
+        run: dbus-run-session -- "$RUNNER_TEMP/valora-core-test/bin/python" tests/test-core-lock-metrics.py core/target/debug/valora-core
       - name: Run Clippy
         run: cargo clippy --manifest-path core/Cargo.toml --all-targets --locked -- -D warnings

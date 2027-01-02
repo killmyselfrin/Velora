@@ -92,6 +92,7 @@ Item {
             "",
             "Diagnostic commands:",
             "valora doctor all",
+            "valora doctor compositor",
             "valora validate smoke"
         ]
         return lines.join("\n")

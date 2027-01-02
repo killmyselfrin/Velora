@@ -82,6 +82,35 @@ function launcherCanDock(vertical, bottom, surface, preset, showBackground, cent
         && preset !== "orbit" && showBackground && centeredModules.includes("context")
 }
 
+// Use the very same width and flare on both independent layer windows.
+// Do not force a wider island into a narrower search card: the top corners
+// need an actual shoulder and must remain visible outside the connection.
+function launcherPanelWidth(requestedWidth, screenWidth, padding) {
+    return Math.max(1, Math.min(requestedWidth, screenWidth - 2 * padding))
+}
+
+function centeredStart(screenWidth, width) {
+    return Math.floor((screenWidth - width) / 2)
+}
+
+function launcherConnectionCenter(screenWidth, islandWidth, panelWidth) {
+    return centeredStart(screenWidth, islandWidth) + islandWidth / 2
+        - centeredStart(screenWidth, panelWidth)
+}
+
+function launcherCanJoin(islandWidth, panelWidth, panelRadius) {
+    return islandWidth > 0 && panelWidth >= islandWidth + 2 * Math.max(2, panelRadius)
+}
+
+function launcherFlare(geometry, progress, islandWidth, panelWidth, panelRadius) {
+    if (!launcherCanJoin(islandWidth, panelWidth, panelRadius)) return 0
+    const extension = launcherExtension(geometry, progress)
+    const amount = extension / geometry.launcherStretch
+    // The curved bridge cannot enter the rounded outer corners.
+    return Math.max(0, Math.min(20, extension * 1.4,
+        (panelWidth - islandWidth) / 2 - panelRadius) * amount)
+}
+
 // A shared aspect-preserving canvas for wallpaper and actual desktop faces.
 // The editor is a separate, unscaled surface; normalized saved placements
 // remain in the full-size desktop coordinates. Small outputs use a bottom tray.
@@ -94,9 +123,14 @@ function desktopEditor(width, height, vertical, barRight, barBottom, barHeight, 
         dockEnabled ? dockHeight + 8 : 0)
     const usableWidth = Math.max(1, width - left - right)
     const usableHeight = Math.max(1, height - top - bottom)
-    const stacked = usableWidth < 660 || usableHeight < 320
-    const panelWidth = stacked ? usableWidth : Math.min(320, Math.max(232, Math.round(usableWidth * 0.24)))
-    const panelHeight = stacked ? Math.min(200, Math.max(1, Math.round(usableHeight * 0.47))) : usableHeight
+    // A wide, short output has room for a sidebar, not for two stacked
+    // bands whose header and footer alone can consume the catalog.
+    const short = usableHeight < 320
+    const stacked = usableWidth < 660 && !(short && usableWidth >= 420)
+    const panelWidth = stacked ? usableWidth : Math.min(320, Math.max(short ? 248 : 232, Math.round(usableWidth * 0.24)))
+    const minimumCanvasHeight = Math.min(72, Math.max(1, Math.round(usableHeight * 0.24)))
+    const panelHeight = stacked ? Math.max(1, Math.min(200, usableHeight - gap - minimumCanvasHeight,
+        Math.max(110, Math.round(usableHeight * 0.47)))) : usableHeight
     const viewWidth = Math.max(1, usableWidth - (stacked ? 0 : panelWidth + gap))
     const viewHeight = Math.max(1, usableHeight - (stacked ? panelHeight + gap : 0))
     const scale = Math.min(1, viewWidth / Math.max(1, width), viewHeight / Math.max(1, height))

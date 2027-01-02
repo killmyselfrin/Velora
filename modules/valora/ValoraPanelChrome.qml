@@ -12,6 +12,8 @@ ValoraSurface {
     property bool entered: true
     property point entryOffset: Qt.point(0, -8)
     property bool lockSurfaceGeometry: false
+    // Smooth panel pigment is replaced by the shared material at a seam.
+    property bool connectedMaterial: false
     property real progress: entered ? 1 : 0
     readonly property real reveal: ValoraMotion.panelMotionEnabled ? progress : (entered ? 1 : 0)
     readonly property real retreat: ValoraMotion.panelTransformEnabled && !lockSurfaceGeometry ? (1 - reveal) * ValoraMotion.strength : 0
@@ -70,7 +72,7 @@ ValoraSurface {
         topRightRadius: root.topRightRadius
         bottomLeftRadius: root.bottomLeftRadius
         bottomRightRadius: root.bottomRightRadius
-        visible: root.lightStrength > 0 && !root.opaqueFallback && ValoraTheme.sheenEnabled
+        visible: !root.connectedMaterial && root.lightStrength > 0 && !root.opaqueFallback && ValoraTheme.sheenEnabled
         gradient: Gradient {
             GradientStop {
                 position: 0

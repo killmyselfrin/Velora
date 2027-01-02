@@ -9,6 +9,7 @@ ValoraSurface {
     id: root
 
     required property int workspaceId
+    objectName: "overviewWorkspace-" + workspaceId
     property var workspaceObject: null
     property int cardIndex: -1
     property bool activeWorkspace: false
@@ -17,15 +18,56 @@ ValoraSurface {
     property bool presented: false
     property bool revealed: false
     property bool previewEnabled: false
+    property bool overviewDragging: false
     property Item dragCanvas: null
+    property int windowPage: 0
+    readonly property int contentInset: width < 200 ? 9 : 12
+    readonly property int pagerHeight: width < 160 ? 22 : 26
+    readonly property int rowGap: Math.max(0, ValoraTheme.spacingSmall - 1)
+    // Keep the existing 4-row density. A short card reserves room for the
+    // pager before choosing its row capacity, rather than clipping a row or
+    // growing the entire grid when the workspace contains many windows.
+    function rowsFit(withPager: bool): int {
+        const available = height - 2 * contentInset - 36 - 1 - (withPager ? 18 + pagerHeight : 12)
+        return Math.max(1, Math.min(4, Math.floor((available + rowGap) / (34 + rowGap))))
+    }
+    readonly property int pageSize: windows.length <= rowsFit(false) ? rowsFit(false) : rowsFit(true)
+    readonly property int windowPageCount: Math.max(1, Math.ceil(windows.length / pageSize))
+    readonly property int firstWindowIndex: Math.min(windowPage, windowPageCount - 1) * pageSize
+    readonly property var pageWindows: windows.slice(firstWindowIndex, firstWindowIndex + pageSize)
+    readonly property bool pageOverflow: windowPageCount > 1
+    onWindowPageCountChanged: windowPage = Math.max(0, Math.min(windowPageCount - 1, windowPage))
+    onWorkspaceIdChanged: windowPage = 0
+
+    function stepWindowPage(delta: int): void {
+        if (!root.presented || root.overviewDragging || !root.pageOverflow)
+            return
+        const next = Math.max(0, Math.min(root.windowPageCount - 1, root.windowPage + delta))
+        if (next === root.windowPage)
+            return
+        // The focused row may be destroyed on the next page. Return focus to
+        // the same card first, so Tab enters the new rows and Enter still opens
+        // the selected workspace. Do not select or recapture another card.
+        root.forceActiveFocus(Qt.ShortcutFocusReason)
+        root.windowPage = next
+    }
+
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
+            root.stepWindowPage(event.key === Qt.Key_PageUp ? -1 : 1)
+            event.accepted = true
+        }
+    }
     readonly property var previewWindow: root.focusedWindow
         ?? root.windows.find(window => Boolean(window?.wayland)) ?? null
 
     onPresentedChanged: {
         if (presented)
             Qt.callLater(() => { if (root.presented) root.revealed = true })
-        else
+        else {
             revealed = false
+            windowPage = 0
+        }
     }
     Component.onCompleted: {
         if (presented)
@@ -43,6 +85,7 @@ ValoraSurface {
     }
 
     signal hoveredIndex(int index)
+    signal focusedIndex(int index)
     signal workspaceActivated(int workspaceId)
     signal windowActivated(var toplevel)
     signal windowDropped(var toplevel, int workspaceId)
@@ -111,11 +154,12 @@ ValoraSurface {
     ColumnLayout {
         z: 1
         anchors.fill: parent
-        anchors.margins: root.width < 200 ? 9 : 12
+        anchors.margins: root.contentInset
         spacing: 6
 
         RowLayout {
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
             Layout.preferredHeight: 36
             spacing: ValoraTheme.spacingSmall + 2
 
@@ -139,10 +183,12 @@ ValoraSurface {
 
             ColumnLayout {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 spacing: Math.max(1, ValoraTheme.spacingTiny - 2)
 
                 Text {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     textFormat: Text.PlainText
                     text: root.workspaceName.length > 0
                         ? root.workspaceName
@@ -159,6 +205,7 @@ ValoraSurface {
 
                 Text {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     elide: Text.ElideRight
                     text: qsTr("%1 windows").arg(root.windows.length)
                     color: root.urgent ? ValoraTheme.critical : ValoraTheme.textFaint
@@ -169,6 +216,13 @@ ValoraSurface {
 
             ValoraIcon {
                 visible: root.urgent
+                // Keep a missing-symbol font's fallback word from inflating
+                // the card's minimum width and moving pager hit targets out.
+                Layout.preferredWidth: 15
+                Layout.minimumWidth: 15
+                Layout.maximumWidth: 15
+                Layout.preferredHeight: 15
+                clip: true
                 text: "priority_high"
                 iconSize: 15
                 fill: 1
@@ -207,7 +261,10 @@ ValoraSurface {
         }
 
         Item {
+            id: windowViewport
+            objectName: "overviewWindowViewport"
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
             Layout.fillHeight: true
             clip: true
 
@@ -215,6 +272,7 @@ ValoraSurface {
             // CPU polling or GPU buffers remain in hidden/unselected cards.
             Loader {
                 id: previewLoader
+                objectName: "overviewPreviewLoader"
                 anchors.fill: parent
                 active: root.previewEnabled && !!root.previewWindow?.wayland
                 sourceComponent: ScreencopyView {
@@ -232,13 +290,15 @@ ValoraSurface {
 
             ColumnLayout {
                 anchors.fill: parent
-                spacing: ValoraTheme.spacingSmall - 1
+                spacing: root.rowGap
 
                 Repeater {
-                    model: root.windows.slice(0, 4)
+                    model: root.pageWindows
 
                     delegate: ValoraOverviewWindowRow {
                         required property var modelData
+                        required property int index
+                        objectName: "overviewWindowRow-" + (root.firstWindowIndex + index)
                         toplevel: modelData
                         dragCanvas: root.dragCanvas
                         onWindowDragStarted: (toplevel, x, y) => root.windowDragStarted(toplevel, x, y)
@@ -249,6 +309,7 @@ ValoraSurface {
                             if (hovered)
                                 root.hoveredIndex(root.cardIndex)
                         }
+                        onActiveFocusChanged: if (activeFocus) root.focusedIndex(root.cardIndex)
                         onActivated: toplevel => root.windowActivated(toplevel)
                     }
                 }
@@ -272,13 +333,63 @@ ValoraSurface {
             }
         }
 
-        Text {
-            visible: root.windows.length > 4
-            Layout.alignment: Qt.AlignRight
-            text: "+" + (root.windows.length - 4)
-            color: ValoraTheme.textMuted
-            font.pixelSize: ValoraTheme.typeLabel
-            font.weight: Font.DemiBold
+        Item {
+            objectName: "overviewPager"
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredHeight: root.pagerHeight
+            visible: root.pageOverflow
+
+            // Inactive arrows and the page counter must not click through to
+            // the workspace activation area behind the card.
+            MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton }
+
+            RowLayout {
+                anchors.fill: parent
+                z: 1
+                spacing: 4
+                ValoraIconButton {
+                    objectName: "overviewPreviousPage"
+                    buttonSize: root.pagerHeight
+                    iconSize: 14
+                    icon: "chevron_left"
+                    transparentIdle: true
+                    showInnerRim: false
+                    showSheen: false
+                    enabled: root.windowPage > 0 && !root.overviewDragging
+                    Accessible.name: qsTr("Previous windows")
+                    onActiveFocusChanged: if (activeFocus) root.focusedIndex(root.cardIndex)
+                    onClicked: root.stepWindowPage(-1)
+                }
+                Text {
+                    objectName: "overviewPageRange"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: (root.firstWindowIndex + 1) + "–" + Math.min(root.windows.length, root.firstWindowIndex + root.pageSize) + "/" + root.windows.length
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    color: ValoraTheme.textMuted
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeLabel
+                    font.weight: Font.DemiBold
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: qsTr("Windows %1–%2 of %3").arg(root.firstWindowIndex + 1)
+                        .arg(Math.min(root.windows.length, root.firstWindowIndex + root.pageSize)).arg(root.windows.length)
+                }
+                ValoraIconButton {
+                    objectName: "overviewNextPage"
+                    buttonSize: root.pagerHeight
+                    iconSize: 14
+                    icon: "chevron_right"
+                    transparentIdle: true
+                    showInnerRim: false
+                    showSheen: false
+                    enabled: root.windowPage + 1 < root.windowPageCount && !root.overviewDragging
+                    Accessible.name: qsTr("Next windows")
+                    onActiveFocusChanged: if (activeFocus) root.focusedIndex(root.cardIndex)
+                    onClicked: root.stepWindowPage(1)
+                }
+            }
         }
     }
 

@@ -106,6 +106,8 @@ ValoraAppearanceStudio {
         ValoraAppBackgrounds.hold = false
         ValoraAppBackgrounds.outcome = code
     }
+    function holdWriter(): void { ValoraAppBackgrounds.hold = true }
+    function failWrite(): void { ValoraAppBackgrounds.finish(2) }
     function exerciseQueue(): bool {
         const jobs = ValoraAppBackgrounds
         jobs.hold = true
@@ -210,6 +212,35 @@ ValoraAppearanceStudio {
         assert term in page.property("snapshot")
         assert page.property("writes") == previous + 1
         assert slider.hasActiveFocus()
+    # A rejected new rule must not silently retarget the slider to the
+    # first saved app, even with an edit queued while the helper was busy.
+    saved = page.property("snapshot")
+    for delayed in (True, False):
+        page.goTo("appTransparency")
+        QTest.qWait(40)
+        field.forceActiveFocus()
+        page.setOutcome(2)
+        if delayed:
+            page.holdWriter()
+        before = page.property("writes")
+        field.setProperty("text", "ghostty")
+        QTest.keyClick(view, Qt.Key_Return)
+        QTest.qWait(50)
+        if delayed:
+            assert slider.hasActiveFocus()
+            QTest.keyClick(view, Qt.Key_Right)
+            page.failWrite()
+            QTest.qWait(50)
+        assert page.property("snapshot") == saved
+        QTest.keyClick(view, Qt.Key_Right)
+        assert page.property("writes") == before + 1
+        assert field.hasActiveFocus() and page.property("snapshot") == saved
+    page.setOutcome(0)
+    field.setProperty("text", "ghostty")
+    QTest.keyClick(view, Qt.Key_Return)
+    QTest.qWait(50)
+    assert slider.hasActiveFocus() and "ghostty" in page.property("snapshot")
+    assert page.property("writes") == before + 2
     # The shared strip sizes localized tabs with the actual font metrics.
     # An absolute x offset inherited from equal-width tabs can hit Interface
     # rather than Themes on a machine with a different default font.

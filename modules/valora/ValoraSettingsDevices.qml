@@ -150,17 +150,21 @@ Loader {
     Component {
         id: audio
 
-        GridLayout {
-            id: channels
-            columns: width < 600 ? 1 : 2
-            columnSpacing: ValoraTheme.spacing
-            rowSpacing: ValoraTheme.spacing
-
+        Column {
+            spacing: ValoraTheme.spacing
             function target(key: string): Item {
-                return key === "microphone" ? input : output
+                return key === "audioEngine" ? engine : key === "microphone" ? input : output
             }
-            AudioChannel { id: output; microphone: false }
-            AudioChannel { id: input; microphone: true }
+            GridLayout {
+                id: channels
+                width: parent.width
+                columns: width < 600 ? 1 : 2
+                columnSpacing: ValoraTheme.spacing
+                rowSpacing: ValoraTheme.spacing
+                AudioChannel { id: output; microphone: false }
+                AudioChannel { id: input; microphone: true }
+            }
+            ValoraAudioStudio { id: engine; width: parent.width }
         }
     }
 

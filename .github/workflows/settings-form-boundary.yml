@@ -10,9 +10,11 @@ on:
       - 'scripts/screenshot.sh'
       - 'scripts/videos/record.sh'
       - 'scripts/prune-runtime.sh'
+      - 'scripts/plugin_studio.py'
       - 'scripts/display-color.py'
       - 'scripts/hyprland-sync.py'
       - 'scripts/app_backgrounds.py'
+      - 'scripts/audio-engine.py'
       - 'scripts/localize-runtime.py'
       - 'assets/icons/valora*.svg'
       - 'translations/ru_RU.json'
@@ -56,21 +58,30 @@ jobs:
           python tests/test-settings-navigation.py
           python tests/test-settings-layout.py
           python tests/test-settings-previews.py
+          python tests/test-theme-design.py
           python tests/test-time-source.py
           python tests/test-settings-policies.py
+          python tests/test-scene-studio.py
           python tests/test-display-settings.py
           python tests/test-display-color.py
           python tests/test-app-transparency.py
           python tests/test-app-backgrounds.py
+          python tests/test-audio-engine.py
           python tests/test-window-rules-ui.py
+          python tests/test-toolkit-ui.py
+          python tests/test-papirus-overlay.py
+          python tests/test-plugin-studio.py
+          python tests/test-plugin-studio-ui.py
           python tests/test-polkit-ui.py
           python tests/test-wallpaper-target.py
           python tests/test-wallpaper-hero.py
           python tests/test-video-posters.py
           python tests/test-vela.py
           python tests/test-system-panel.py
+          python tests/test-launcher-attachment.py
           python tests/test-day-board.py
           python tests/test-lock-stage.py
+          python tests/test-core-lock-metrics-qml.py
           python tests/test-bar-viewport.py
           python tests/test-context-island.py
           python tests/test-bar-styles.py
@@ -86,6 +97,7 @@ jobs:
           python tests/test-drawer.py
           python tests/test-control-center-dock.py
           python tests/test-launcher-results.py
+          python tests/test-overview-pages.py
           python tests/test-connection-orbit.py
           python tests/test-inline-power.py
           python tests/test-performance-probe.py

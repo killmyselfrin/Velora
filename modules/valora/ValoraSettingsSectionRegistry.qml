@@ -58,7 +58,7 @@ QtObject {
     readonly property var previewKeys: ({
         bar: ["dockPinned", "dockPinnedApps"],
         services: ["connections", "bluetooth"],
-        general: ["systemAudio", "microphone"],
+        general: ["systemAudio", "microphone", "audioEngine"],
         screenshot: ["recording", "captureTools"],
         lockscreen: ["lockStyle", "lockPrivate", "lockWallpaperDim"]
     })

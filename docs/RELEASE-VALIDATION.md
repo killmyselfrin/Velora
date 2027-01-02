@@ -4,15 +4,24 @@ Valora's standalone source/runtime boundary is automated. A stable release still
 
 ## 1. Install the release candidate
 
-Download the source package and its SHA-256 file from the same candidate. Verify the checksum against the release notes before running anything. In a disposable account on a physical Hyprland machine, start from the directory containing both files.
+Obtain the source archive, its SHA-256 file, and the expected full commit SHA from the same reviewed candidate. Do not use a moving `main` bootstrap URL to test a specific revision.
+
+For an unreleased candidate, use GitHub Actions → **Valora release boundary** → **Run workflow** and select its branch or tag. Once the manually started workflow succeeds, download the `Valora-source-<full SHA>-run-<attempt>` artifact and extract its outer ZIP. The artifact contains the verified source tarball and checksum and expires after seven days. The regular PR workflow still tests the temporary merge commit and does not upload an installable artifact. A manually dispatched workflow artifact is not a Stable release. Compare the SHA in the run and artifact name against the intended reviewed candidate before trusting it.
+
+Alternatively, in a clean source checkout, `git checkout --detach <reviewed-full-SHA>` and run `bash scripts/package-release.sh /absolute/path/outside/the/checkout`. This produces the same kind of source archive and checksum without depending on an Actions artifact.
+
+In a disposable account on a physical Hyprland machine, start from a new empty directory containing only those two downloaded files. Verify the checksum and the embedded revision before extracting or running the installer. Replace `REVIEWED_FULL_SHA` with the independently verified candidate commit.
 
 ```bash
-sha256sum -c Valora-2.0.0-rc.1.tar.gz.sha256
-tar -xzf Valora-2.0.0-rc.1.tar.gz
-cd Valora-2.0.0-rc.1
-bash install.sh --no-login-theme
-valora version
-valora doctor all
+expected_revision=REVIEWED_FULL_SHA
+sha256sum -c Valora-2.0.0-rc.1.tar.gz.sha256 &&
+  test "$(tar -xOf Valora-2.0.0-rc.1.tar.gz Valora-2.0.0-rc.1/REVISION)" = "$expected_revision" &&
+  test ! -e Valora-2.0.0-rc.1 &&
+  tar -xzf Valora-2.0.0-rc.1.tar.gz &&
+  cd Valora-2.0.0-rc.1 &&
+  bash install.sh --no-login-theme &&
+  valora version &&
+  valora doctor all
 ```
 
 Record the revision, Quickshell/Qt versions, GPU, compositor and monitor layout. Test SDDM separately on hardware with a recovery path. For upgrades, back up the profile first and confirm that `valora rollback` restores the previous CLI and runtime.
@@ -36,6 +45,14 @@ valora doctor performance --seconds 3600 --interval 30
 ```
 
 By default the command samples for one second. CPU is the change in user and system ticks during each interval, with 100% for one logical CPU. RSS, PSS and private dirty memory are in MiB. The peak is the maximum sampled RSS. Rising descriptor and thread counts that fail to settle after closing a panel deserve investigation. Optional GPU time sums engine milliseconds across unique DRM clients of this process. A dash means unavailable counters or a changing set of clients. The command excludes other applications, the compositor, wallpaper helpers and recorder processes. It stops on PID reuse. The final summary adds a time-weighted p95 of **interval-average** CPU, memory/descriptor/thread deltas and GPU coverage. Compare baseline and candidate using the same sample interval; this is not a frame-time p95 or a compositor FPS measurement.
+
+For a machine-readable comparison, run the same workload and interval on each revision and save a separate summary after each run:
+
+```bash
+valora doctor performance --seconds 60 --interval 5 --json > valora-performance.json
+```
+
+`--json` emits a single `valora.performance.v1` summary object after a completed measurement. It includes the requested and measured duration, interval-weighted CPU p95, sampled peak RSS, initial/final/delta memory and descriptor counts, and GPU coverage. Unknown counters are `null`; installed revision (when recorded) describes installed files, not proof of the running process revision. There are no process names, command lines or paths. With no running instance it emits `status: "no-runtime"`, zero samples and exits 3; if the process changes or a duplicate is detected, it fails rather than reporting a partial result as complete. Compare only `status: "ok"` reports from the same hardware, renderer, monitor layout, interval and workload; GPU engine time should only be compared with matching coverage. This is not a GPU FPS or latency benchmark.
 
 For each physical output separately, repeat the overlay-open, search reversal, wallpaper and widget sequences at 60/120/144 Hz if supported. Record compositor presentation timestamps or an external frame pacing trace, plus native screen captures and the output scale. Do not equate timer ticks or an offscreen Qt test with frames presented by Hyprland.
 
