@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 
 import qs.modules.valora.config
 import qs.modules.valora.services
@@ -16,6 +17,27 @@ Scope {
         if (!ValoraScreenTranslation.start())
             return
         ValoraState.setPrimaryOpen("screenTranslator", false)
+    }
+
+    // Quickshell 0.3.x does not update monitor.lastIpcObject on
+    // activespecial events. Bars, launcher and frame use that snapshot to
+    // distinguish fullscreen from an open special workspace. Refresh it once
+    // per event burst, independently of output count and bar orientation.
+    // The compositor sends both legacy and v2 names for the same transition.
+    Connections {
+        target: Hyprland
+        function onRawEvent(event): void {
+            if ((event.name === "activespecial" || event.name === "activespecialv2")
+                    && !specialWorkspaceRefresh.running)
+                specialWorkspaceRefresh.start()
+        }
+    }
+
+    Timer {
+        id: specialWorkspaceRefresh
+        interval: 25
+        repeat: false
+        onTriggered: Hyprland.refreshMonitors()
     }
 
     // The two bar loaders overlap during orientation changes. Keep one

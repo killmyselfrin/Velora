@@ -1,5 +1,6 @@
 """Offline checks for weather, focus statistics, monitor state and scene policies."""
 from pathlib import Path
+import re
 import runpy
 import sys
 import tempfile
@@ -120,6 +121,143 @@ for key, blocked in (("screenLocked", True), ("authenticating", True), ("barShow
     seat.setProperty("left", False)
     seat.setProperty(key, not blocked)
 print("Super hold, dual-key release, cancellation and lock gating passed")
+
+# Drive the actual resident special-workspace event listener and each bar's
+# fullscreen/visibility bindings. The fake monitor snapshots intentionally
+# stay stale until the native refresh call, matching Quickshell's raw IPC cache
+# contract. No compositor or layer-shell protocol is simulated.
+
+refresh = router[router.index("    // Quickshell 0.3.x"):router.index("    // The two bar loaders")]
+refresh = refresh.replace("Connections {", "property Connections specialEvents: Connections {")
+refresh = refresh.replace("Timer {", "property Timer specialTimer: Timer {").replace("Hyprland", "ipc")
+
+
+def bar_policy(filename, typename):
+    source = (tests.parent / "modules/valora" / filename).read_text()
+    policy = source[source.index("readonly property var hyprMonitor:"):source.index("readonly property bool liveContent:")]
+    policy = policy.replace("Hyprland.", "ipc.")
+    visible = re.search(r"^\s*visible: (ValoraState.barOpen[^\n]*)", source, re.M)[1]
+    mask = re.search(r"mask: Region \{\s*width: ([^\n]+)\s*height: ([^\n]+)", source)
+    exclusive = re.search(r"exclusiveZone: (fullscreenSuppressed.*?)(?:\n\s*\n)", source, re.S)[1]
+    layer = re.search(r"WlrLayershell.layer: (\(monitorHasFullscreen.*?WlrLayer.Top)", source, re.S)[1]
+    reveal = re.search(r"readonly property bool (normalReveal|mustShow):[^\n]+(?:\n\s*\|\|[^\n]+)?", source)[0]
+    extra = "" if "mustShow:" in reveal else re.search(r"readonly property bool mustShow:[^\n]+", source)[0]
+    return ("""component """ + typename + """: QtObject {
+        id: barWindow
+        property string screen: "A"
+        property bool superShow: root.superDown
+        property bool autoHide: root.autoHide
+        property bool contextAttention: false
+        property bool controlCenterAttached: false
+        property bool launcherDockActive: false
+        property QtObject hoverRegion: QtObject { property bool containsMouse: root.hovered }
+        property int width: 120
+        property int height: 900
+        property int implicitWidth: 48
+        property QtObject dockGeometry: QtObject { property int baseHeight: 40 }
+    """ + reveal + "\n" + extra + "\n" + policy
+        + "\nreadonly property bool visible: " + visible
+        + "\nreadonly property int maskWidth: " + mask[1]
+        + "\nreadonly property int maskHeight: " + mask[2]
+        + "\nreadonly property int exclusiveZone: " + exclusive
+        + "\nreadonly property bool overlay: " + layer + "\n}").replace(
+        "ValoraState.", "root.").replace("ValoraConfig.barAutoHidePushWindows", "root.pushWindows").replace(
+        "ValoraRecorder.ownedRecording", "false").replace("WlrLayer.Overlay", "true").replace("WlrLayer.Top", "false")
+
+
+component = QQmlComponent(engine)
+component.setData(("""
+import QtQml
+QtObject {
+    id: root
+    property bool superDown: false
+    property bool autoHide: false
+    property bool hovered: false
+    property bool pushWindows: true
+    property bool barOpen: true
+    property bool screenLocked: false
+    property QtObject ipc: QtObject {
+        property bool opened: false
+        property int refreshCount: 0
+        signal rawEvent(var event)
+        property QtObject a: QtObject {
+            property QtObject activeWorkspace: QtObject { property bool hasFullscreen: true }
+            property var lastIpcObject: ({specialWorkspace: {name: ""}})
+        }
+        property QtObject b: QtObject {
+            property QtObject activeWorkspace: QtObject { property bool hasFullscreen: false }
+            property var lastIpcObject: ({specialWorkspace: {name: ""}})
+        }
+        function monitorFor(screen) { return screen === "A" ? a : screen === "B" ? b : null }
+        function refreshMonitors() {
+            refreshCount++
+            a.lastIpcObject = {specialWorkspace: {name: opened ? "special:scratch" : ""}}
+        }
+    }
+    function raw(name) { ipc.rawEvent({name: name}) }
+    function special(opened, dual) {
+        ipc.opened = opened
+        raw(dual ? "activespecial" : "activespecialv2")
+        if (dual) raw("activespecialv2")
+    }
+    property int refreshCount: ipc.refreshCount
+    property bool fullscreenA: ipc.a.activeWorkspace.hasFullscreen
+    onFullscreenAChanged: if (ipc.a.activeWorkspace.hasFullscreen !== fullscreenA)
+        ipc.a.activeWorkspace.hasFullscreen = fullscreenA
+""" + refresh + bar_policy("ValoraBar.qml", "Horizontal")
+    + bar_policy("ValoraVerticalBar.qml", "Vertical") + """
+    property Horizontal barA: Horizontal {}
+    property Vertical verticalA: Vertical {}
+    property Horizontal barB: Horizontal { screen: "B" }
+    property Vertical verticalB: Vertical { screen: "B" }
+    property Horizontal missing: Horizontal { screen: "missing" }
+    property bool suppressed: [barA, verticalA].every(b => b.visible && b.fullscreenSuppressed &&
+        !b.contentShown && b.exclusiveZone === 0 && b.maskWidth === 0 && b.maskHeight === 0 && !b.overlay)
+    property bool revealed: [barA, verticalA].every(b => b.visible && !b.fullscreenSuppressed &&
+        b.contentShown && b.exclusiveZone > 0 && b.maskWidth > 0 && b.maskHeight > 0 && b.overlay)
+    property bool normal: [barA, verticalA].every(b => b.visible && b.contentShown && !b.overlay)
+    property bool otherOutputsNormal: [barB, verticalB, missing].every(b => b.visible && b.contentShown && !b.overlay)
+    property bool manuallyHidden: [barA, verticalA].every(b => !b.visible)
+    property bool autoHidden: [barA, verticalA].every(b => b.visible && !b.contentShown && b.exclusiveZone === 0)
+}""").encode(), QUrl())
+assert component.isReady(), component.errorString()
+panel = component.create()
+assert panel.property("suppressed") and panel.property("otherOutputsNormal")
+panel.raw("workspacev2")  # Native Quickshell handles ordinary workspace changes.
+QTest.qWait(70)
+assert panel.property("refreshCount") == 0
+panel.special(True, True)
+assert panel.property("suppressed")  # stale cache before event-driven refresh
+QTest.qWait(70)
+assert panel.property("refreshCount") == 1
+assert panel.property("revealed") and panel.property("otherOutputsNormal")
+panel.special(False, False)
+QTest.qWait(70)
+assert panel.property("refreshCount") == 2 and panel.property("suppressed")
+panel.setProperty("superDown", True)
+assert panel.property("revealed")
+panel.setProperty("superDown", False)
+assert panel.property("suppressed")
+panel.setProperty("barOpen", False)
+panel.special(True, True)
+QTest.qWait(70)
+assert panel.property("refreshCount") == 3 and panel.property("manuallyHidden")
+panel.setProperty("barOpen", True)
+panel.setProperty("screenLocked", True)
+assert panel.property("manuallyHidden")
+panel.setProperty("screenLocked", False)
+assert panel.property("revealed")
+panel.setProperty("autoHide", True)
+assert panel.property("autoHidden")
+panel.setProperty("hovered", True)
+assert panel.property("revealed")
+panel.setProperty("autoHide", False)
+panel.special(False, True)
+QTest.qWait(70)
+assert panel.property("suppressed")
+panel.setProperty("fullscreenA", False)
+assert panel.property("normal")
+print("Special-workspace refresh, both bar orientations, fullscreen exit, hide intent and other outputs passed")
 
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
