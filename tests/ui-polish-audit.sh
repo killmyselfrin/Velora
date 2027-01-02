@@ -525,9 +525,9 @@ rg -q 'ValoraMedia\.progress' "$context_island" \
 # when the music capsule is hidden or another context takes priority.
 for contract in \
   'readonly property bool albumArtAvailable: root.mediaMode' \
-  'readonly property int modeMinimumWidth: root.mediaMode ? 286' \
+  'readonly property int modeMinimumWidth: root.mediaMode ? 320' \
   'id: mediaCover' \
-  'source: root.albumArtAvailable && root.visible ? ValoraMedia.artUrl : ""' \
+  'source: root.albumArtAvailable && root.visible && root.hostActive ? ValoraMedia.artUrl : ""' \
   'sourceSize.width: 96' \
   'asynchronous: true' \
   'fillMode: Image.PreserveAspectCrop' \

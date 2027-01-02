@@ -86,8 +86,10 @@ ValoraSurface {
                 active: ValoraNotifications.focusActive
                 tooltip: active ? qsTr("End focus") : qsTr("Focus for 25 minutes")
                 onTriggered: {
-                    ValoraState.focusRemaining = 1500
-                    ValoraState.focusDeadline = active ? 0 : Date.now() + 1500000
+                    if (active)
+                        ValoraState.resetFocus()
+                    else
+                        ValoraState.toggleFocus()
                 }
             }
 

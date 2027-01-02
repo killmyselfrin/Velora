@@ -32,6 +32,8 @@ Item {
         && (root.screen?.width ?? 0) >= 1180
     readonly property bool vertical: orientation === "vertical"
     readonly property bool known: ValoraBarModuleRegistry.supports(moduleId, orientation)
+    readonly property bool searchAttached: !root.vertical && root.parentWindow?.launcherDockActive === true
+    readonly property bool searchMode: root.searchAttached && !ValoraContext.privacyActive
     readonly property bool chromaticBackground: !root.vertical
         && root.showBackground && ValoraConfig.barChromaticFlow
     readonly property bool individualSurface: root.showBackground
@@ -78,7 +80,8 @@ Item {
         }
     }
 
-    implicitWidth: Math.max(root.loadedWidth, root.fallbackWidth(root.moduleId)) + root.individualPadding * 2
+    implicitWidth: (moduleId === "context" && contentLoader.item
+        ? root.loadedWidth : Math.max(root.loadedWidth, root.fallbackWidth(root.moduleId))) + root.individualPadding * 2
     implicitHeight: Math.max(root.loadedHeight, root.fallbackHeight(root.moduleId)) + root.individualPadding * 2
     width: implicitWidth
     height: implicitHeight
@@ -102,21 +105,31 @@ Item {
     }
 
     function activateContextPrimary(): void {
+        if (root.searchMode) {
+            ValoraState.setPrimaryOpen("launcher", false)
+            return
+        }
         switch (ValoraContext.mode) {
         case "recording":
             if (ValoraRecorder.ownedRecording)
                 ValoraRecorder.stop()
             else
-                ValoraState.togglePrimary("controlCenter")
+                root.requestControlCenter("controls")
             break
         case "media":
             ValoraState.toggleSurface("mediaOverlay")
+            break
+        case "timer":
+            ValoraState.toggleFocus()
+            break
+        case "notification":
+            root.requestControlCenter("activity")
             break
         case "window":
             ValoraState.togglePrimary("overview")
             break
         default:
-            ValoraState.togglePrimary("controlCenter")
+            root.requestControlCenter("controls")
             break
         }
     }
@@ -148,8 +161,7 @@ Item {
         case "session": return verticalSessionComponent
         case "launcher": return launcherComponent
         case "workspaces": return workspacesComponent
-        case "context": return ["mosaic", "prism"].includes(ValoraConfig.barStylePreset) && root.densityMode !== "icon"
-            && ValoraContext.mode === "media" ? mosaicPlayer : contextComponent
+        case "context": return contextComponent
         case "tray": return trayComponent
         case "system": return systemComponent
         case "clock": return clockComponent
@@ -161,8 +173,7 @@ Item {
 
     ValoraSurface {
         anchors.fill: parent
-        visible: root.individualSurface || (root.moduleId === "context" && root.showBackground
-            && contentLoader.sourceComponent === mosaicPlayer)
+        visible: root.individualSurface
         surfaceRadius: root.groupStyle === "segmented"
             ? Math.min(7, height / 2)
             : Math.min(Math.max(10, ValoraConfig.barRadius), height / 2)
@@ -237,52 +248,12 @@ Item {
     }
 
     Component {
-        id: mosaicPlayer
-        RowLayout {
-            spacing: 3
-            ValoraIconButton {
-                buttonSize: 28
-                iconSize: 16
-                icon: "music_note"
-                onClicked: root.activateContextPrimary()
-            }
-            Text {
-                font.family: ValoraTheme.interfaceFont
-                Layout.preferredWidth: root.densityMode === "compact" ? 64 : 106
-                textFormat: Text.PlainText
-                text: ValoraMedia.title || ValoraMedia.playerName || qsTr("Media")
-                elide: Text.ElideRight
-                color: ValoraTheme.text
-                font.pixelSize: 11
-                font.weight: Font.DemiBold
-            }
-            ValoraIconButton {
-                visible: root.densityMode !== "compact"
-                buttonSize: 26
-                iconSize: 16
-                icon: "skip_previous"
-                onClicked: ValoraMedia.previous()
-            }
-            ValoraIconButton {
-                buttonSize: 28
-                iconSize: 17
-                icon: ValoraMedia.isPlaying ? "pause" : "play_arrow"
-                onClicked: ValoraMedia.togglePlaying()
-            }
-            ValoraIconButton {
-                visible: root.densityMode !== "compact"
-                buttonSize: 26
-                iconSize: 16
-                icon: "skip_next"
-                onClicked: ValoraMedia.next()
-            }
-        }
-    }
-
-    Component {
         id: contextComponent
 
         ValoraContextIsland {
+            id: island
+            searchAttached: root.searchAttached
+            hostActive: root.hostActive
             densityMode: root.densityMode
             chromaticBackground: root.chromaticBackground
             integratedBackground: !root.showBackground || root.zoneBackgroundVisible || root.mosaic
@@ -295,6 +266,8 @@ Item {
                 cursorShape: Qt.PointingHandCursor
                 Accessible.role: Accessible.Button
                 Accessible.name: ValoraRecorder.ownedRecording ? qsTr("Stop recording")
+                    : root.searchMode ? qsTr("Close search")
+                    : ValoraContext.mode === "timer" ? (ValoraState.focusCounting ? qsTr("Pause") : qsTr("Start"))
                     : ValoraContext.mode === "idle" ? qsTr("Control Center") : ValoraContext.title
                 Accessible.onPressAction: root.activateContextPrimary()
 
@@ -304,7 +277,11 @@ Item {
                         return
                     }
 
-                    if (ValoraContext.mode !== "media")
+                    if (ValoraContext.mode === "timer" && !root.searchMode && mouse.button === Qt.RightButton) {
+                        ValoraState.resetFocus()
+                        return
+                    }
+                    if (root.searchMode || ValoraContext.mode !== "media")
                         return
 
                     if (mouse.button === Qt.MiddleButton)
@@ -314,7 +291,7 @@ Item {
                 }
 
                 onWheel: wheel => {
-                    if (ValoraContext.mode !== "media" || !ValoraMedia.volumeSupported)
+                    if (root.searchMode || ValoraContext.mode !== "media" || !ValoraMedia.volumeSupported)
                         return
                     const step = wheel.angleDelta.y >= 0 ? 0.04 : -0.04
                     ValoraMedia.setVolume(ValoraMedia.volume + step)
@@ -449,6 +426,8 @@ Item {
             emphasized: ValoraContext.mode === "recording"
                 || ValoraContext.mode === "privacy"
                 || ValoraContext.mode === "media"
+                || ValoraContext.mode === "timer"
+                || ValoraContext.mode === "notification"
                 || ValoraContext.mode === "event"
                 || ValoraContext.mode === "scene"
             onTriggered: root.activateContextPrimary()
