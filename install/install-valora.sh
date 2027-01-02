@@ -111,6 +111,7 @@ required_runtime=(
   "scripts/valora"
   "scripts/uninstall.py"
   "scripts/app_backgrounds.py"
+  "scripts/compositor_probe.py"
   "scripts/lock-metrics.py"
   "tests/valora-audit.sh"
   "scripts/import-shell-profile.py"

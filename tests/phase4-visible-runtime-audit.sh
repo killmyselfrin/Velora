@@ -265,7 +265,7 @@ done
 bash -n "$live_check"
 
 for symbol in \
-  'doctor \[all\|graphics\|deps\|capture\|services\|runtime\|performance\|phase4\]' \
+  'doctor \[all\|graphics\|deps\|capture\|services\|runtime\|performance\|phase4\|compositor\]' \
   'validate phase4' \
   'find_script' \
   '^run_validator\(\)' \

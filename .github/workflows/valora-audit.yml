@@ -123,6 +123,7 @@ jobs:
           [[ "$snapshot" == *"Running qs processes (all configs):"* ]]
           [[ "$snapshot" == *"No samples collected"* ]]
           python3 tests/test-process-metrics.py
+          python3 tests/test-compositor-probe.py
           python3 -c 'import pathlib,sys; [compile(pathlib.Path(p).read_text(encoding="utf-8"), p, "exec") for p in sys.argv[1:]]' scripts/process-snapshot.py scripts/lyrics-resolve.py
 
       - name: Parse Valora QML
