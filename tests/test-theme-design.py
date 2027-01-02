@@ -182,7 +182,7 @@ ValoraThemeCatalog {
     assert manager.property("composing") and page.property("activeStyle") == before
     picker = find(manager, "theme-design-token")
     assert picker and picker.property("background").property("radius") > 0
-    assert picker.property("currentText") == "accent"
+    assert picker.property("currentText") == "Main accent"
     picker.forceActiveFocus()
     QTest.keyClick(view, Qt.Key_Down)
     QTest.qWait(40)
@@ -221,7 +221,13 @@ ValoraThemeCatalog {
     click(field)
     QTest.keyClick(view, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
     type_text("#14af77")
-    QTest.keyClick(view, Qt.Key.Key_Return)
+    assert manager.property("draftPalette").toVariant()["accent"] == "#14af77"
+    # Save without Enter. Switching colors first must preserve the draft.
+    picker = find(manager, "theme-design-token")
+    picker.forceActiveFocus()
+    QTest.keyClick(view, Qt.Key_Down)
+    QTest.keyClick(view, Qt.Key_Up)
+    assert field.property("text") == "#14af77"
     name = find(manager, "preset-name")
     page.setProperty("contentY", max(0, min(page.property("contentHeight") - page.height(), name.mapToItem(manager, QPoint(0, 0)).y() - 10)))
     assert find(manager, "theme-lens-probe") is None  # Release hidden texture.
@@ -229,6 +235,7 @@ ValoraThemeCatalog {
     type_text("Fixture Design")
     click(find(manager, "save-theme"))
     pending = json.loads(page.property("pendingJson"))
+    assert pending["accent"] == "#14af77"
     assert pending["id"] == "user-fixture-design" and pending["appearance"]["glassFinish"] == "grain"
     assert page.property("activeTheme") == "valora-dark" and page.property("adaptive")
     QMetaObject.invokeMethod(page, "fail")

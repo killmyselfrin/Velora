@@ -240,6 +240,7 @@ ValoraSurface {
                 label: root.confirmation === "replace" ? qsTr("Replace preset") : root.composing ? qsTr("Save and apply design") : qsTr("Save current")
                 emphasized: true
                 enabled: !ValoraThemePresets.busy && root.presetName.trim().length > 0
+                    && (!root.composing || designLoader.item?.colorValid === true)
                 onTriggered: {
                     if (root.existing && root.confirmation !== "replace") {
                         root.confirmation = "replace"
@@ -304,6 +305,32 @@ ValoraSurface {
             id: editor
             spacing: 9
             readonly property var samplePalette: root.draftPalette ?? root.activePreset
+            readonly property bool colorValid: hexInput.acceptableInput
+            // Keep stable serialization keys separate from translated role names.
+            readonly property var roles: ({
+                background: qsTr("Background"),
+                backgroundElevated: qsTr("Overlay background"),
+                surface: qsTr("Surface"),
+                surfaceRaised: qsTr("Raised surface"),
+                surfaceDeep: qsTr("Inset surface"),
+                surfaceSubtle: qsTr("Subtle surface"),
+                surfaceHover: qsTr("Hover fill"),
+                surfacePressed: qsTr("Pressed fill"),
+                border: qsTr("Outline"),
+                borderStrong: qsTr("Strong outline"),
+                borderFaint: qsTr("Soft outline"),
+                highlight: qsTr("Highlight"),
+                text: qsTr("Main text"),
+                textMuted: qsTr("Secondary text"),
+                textFaint: qsTr("Hint text"),
+                accent: qsTr("Main accent"),
+                accentSecondary: qsTr("Second accent"),
+                accentBlue: qsTr("Cool accent"),
+                success: qsTr("Success"),
+                warning: qsTr("Warning"),
+                critical: qsTr("Critical alert"),
+                info: qsTr("Information")
+            })
             readonly property var style: root.draftAppearance ?? ValoraConfig.defaultStyle()
             readonly property string family: style.interfaceFont || "Sans Serif"
             readonly property var modes: ["off", "blur", "clear", "satin", "grain", "prism"]
@@ -507,7 +534,7 @@ ValoraSurface {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     model: ValoraThemeLibrary.requiredTokens.map(token => ({
-                        label: token, value: token, color: String(editor.samplePalette[token])
+                        label: editor.roles[token] ?? token, value: token, color: String(editor.samplePalette[token])
                     }))
                     currentIndex: model.findIndex(option => option.value === root.draftToken)
                     Accessible.name: qsTr("Palette token")
@@ -523,7 +550,8 @@ ValoraSurface {
                     background: Rectangle {
                         color: ValoraTheme.surfaceDeep
                         radius: ValoraTheme.radiusSmall
-                        border.color: hexInput.activeFocus ? ValoraTheme.accent : ValoraTheme.borderStrong
+                        border.color: !hexInput.acceptableInput ? ValoraTheme.critical
+                            : hexInput.activeFocus ? ValoraTheme.accent : ValoraTheme.borderStrong
                     }
                     objectName: "theme-design-color"
                     Layout.fillWidth: true
@@ -532,20 +560,23 @@ ValoraSurface {
                     text: String(editor.samplePalette[root.draftToken])
                     Accessible.name: qsTr("Hex color")
                     validator: RegularExpressionValidator { regularExpression: /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/ }
-                    onAccepted: root.editColor(root.draftToken, text)
+                    // A valid edit already belongs to the draft, even when
+                    // the next action is Save or selecting a different role.
+                    onTextEdited: if (acceptableInput) root.editColor(root.draftToken, text)
+                    onAccepted: focus = false
                     // A role change must replace unsaved text, even after editing.
                     Connections {
                         target: root
                         function onDraftTokenChanged() { hexInput.text = String(editor.samplePalette[root.draftToken]) }
                     }
                 }
-                ValoraActionButton {
-                    objectName: "theme-design-set-color"
+                Text {
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    label: qsTr("Set color")
-                    enabled: hexInput.acceptableInput
-                    onTriggered: root.editColor(root.draftToken, hexInput.text)
+                    font.family: ValoraTheme.interfaceFont
+                    font.pixelSize: ValoraTheme.typeClock
+                    wrapMode: Text.Wrap
+                    color: editor.colorValid ? ValoraTheme.textMuted : ValoraTheme.critical
+                    text: editor.colorValid ? qsTr("Previewing draft color") : qsTr("Enter #RRGGBB or #AARRGGBB")
                 }
             }
             ValoraActionButton {
