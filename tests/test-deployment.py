@@ -37,6 +37,74 @@ def fail_on(*errors):
     return expect()
 
 
+def exercise_updater_serialization(home):
+    """The updater's metadata must have the same owner as its runtime transaction."""
+    tools = home / "tools"
+    os.environ.update(HOME=str(home), XDG_CONFIG_HOME=str(home / "config"),
+                      XDG_STATE_HOME=str(home / "state"), PATH=f"{tools}:{os.environ['PATH']}")
+    # No actual remote lookup, even when running the pre-fix CLI.
+    write(tools / "git", '#!/bin/sh\ntouch "$HOME/lookup"\nprintf "%s\\trefs/heads/main\\n" ' + "b" * 40 + '\n', True)
+    updater._write_state({"current_revision": "a" * 40, "last_error": "", "extra": 42})
+    updater._reset_log("a" * 40)
+    updater._log("First update is still running")
+    paths = (updater._state_file(), updater._log_file())
+    before = [(p.read_bytes(), p.stat().st_ino, p.stat().st_mtime_ns) for p in paths]
+    with deploy.transaction():
+        # Invoke the actual CLI in a second process. A denied entrant may
+        # report its own error, not change the first transaction's status/log.
+        for revision in ("b" * 40, "c" * 40):
+            child = subprocess.run([sys.executable, ROOT / "scripts/update-valora.py",
+                                    "apply", "--revision", revision],
+                                   capture_output=True, text=True, timeout=30)
+            result = json.loads(child.stdout)
+            assert child.returncode == 1 and not result["ok"]
+            assert "Another Valora setup or update" in result["error"], result
+            assert [(p.read_bytes(), p.stat().st_ino, p.stat().st_mtime_ns) for p in paths] == before
+            assert not (home / "lookup").exists()
+            assert not updater._state_file().with_suffix(".tmp").exists()
+
+    # An owner may write both success and failure metadata, but never after
+    # releasing its runtime lock. Keep source/activation mock-only for this
+    # particular test; the broader deployment fixture verifies real staging.
+    real_write, real_log, real_reset = updater._write_state, updater._log, updater._reset_log
+    def requires_lock(operation):
+        def checked(*args):
+            with fail_on(RuntimeError):
+                with deploy.transaction():
+                    pass
+            return operation(*args)
+        return checked
+
+    with patch.object(updater, "_write_state", side_effect=requires_lock(real_write)), \
+            patch.object(updater, "_log", side_effect=requires_lock(real_log)), \
+            patch.object(updater, "_reset_log", side_effect=requires_lock(real_reset)), \
+            patch.object(updater, "_latest_revision", return_value="b" * 40), \
+            patch.object(updater, "_emit") as output, \
+            patch.object(deploy, "check_session"), \
+            patch.object(updater, "_download_archive") as download, \
+            patch.object(updater, "_safe_extract", return_value=ROOT), \
+            patch.object(updater, "_validate_source"), \
+            patch.object(updater, "_missing_dependencies", return_value=[]), \
+            patch.object(updater, "_run"), \
+            patch.object(deploy, "build", return_value=home / "stage"), \
+            patch.object(deploy, "activate") as activate:
+        assert updater.apply("c" * 40) == 1 and not download.called
+        assert "channel changed" in updater._read_state()["last_error"]
+        assert updater._read_state()["current_revision"] == "a" * 40
+        activate.side_effect = RuntimeError("activation failed")
+        assert updater.apply("b" * 40) == 1
+        assert updater._read_state() == {"current_revision": "a" * 40, "last_error": "activation failed", "extra": 42}
+        assert "ERROR: activation failed" in updater._log_file().read_text()
+        activate.side_effect = None
+        assert updater.apply("b" * 40) == 0 and activate.called
+        assert output.call_args.args[0] == {"ok": True, "revision": "b" * 40, "restart": True}
+        assert updater._read_state() == {"current_revision": "b" * 40, "last_error": "", "extra": 42}
+        assert "Update installed successfully." in updater._log_file().read_text()
+    # The lock is released normally on return, including the stale revision path.
+    with deploy.transaction():
+        pass
+
+
 def exercise(home):
     assert deploy.version_key("2.0.0-dev") < deploy.version_key("2.0.0-rc.1")
     assert deploy.version_key("2.0.0-rc.2") < deploy.version_key("2.0.0-rc.10") < deploy.version_key("2.0.0")
@@ -385,5 +453,7 @@ echo '{"monitors":["DP-1"],"settings":{},"ready":true}'
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ):
+        exercise_updater_serialization(Path(temp))
+    with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ):
         exercise(Path(temp))
-    print("Fresh install, migrations, dependency repair, failed start, rollback and user files passed.")
+    print("Updater serialization, fresh install, migrations, dependency repair, failed start, rollback and user files passed.")
