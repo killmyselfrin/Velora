@@ -69,6 +69,7 @@ with tempfile.TemporaryDirectory() as tmp:
     needle = "            : ValoraTheme.barHeight + ValoraTheme.spacingSmall\n"
     raw = raw.replace(needle, needle + "        readonly property var margins: ({top: topMargin})\n", 1)
     raw = raw.replace("            id: launcherSurface\n", '            id: launcherSurface\n            objectName: "surface"\n', 1)
+    raw = raw.replace("                    id: resultsView\n", '                    id: resultsView\n                    objectName: "results"\n', 1)
     (folder / "ValoraLauncher.qml").write_text(raw)
 
     config = folder / "qs/modules/valora/config"
@@ -162,6 +163,27 @@ Window {
     readonly property real attachmentTop: Placement.launcherAttachmentTop(launcher.dockGeometry, reveal)
     readonly property int expectedSeam: Math.round(islandWidth + 2 * launcher.launcherFlare)
     ValoraLauncher { id: launcher; anchors.fill: parent }
+    function crowdedResults(prefix) {
+        return Array.from({length: 8}, (_, i) => ({name:prefix+i,iconType:"material",iconName:"apps",comment:"Test",verb:"Open"}))
+    }
+    function openCrowded() {
+        Quickshell.screens = [{name:"DP-1",width:1280,height:720},{name:"DP-2",width:853,height:320}]
+        Hyprland.focusedMonitor = ({name:"DP-2"})
+        ValoraState.setLauncherIslandWidth("DP-2", 151)
+        ValoraConfig.launcherResults = 8
+        ValoraSearch.results = crowdedResults("Initial ")
+        ValoraMotion.panelMotionEnabled = true
+        ValoraMotion.panelEnterDuration = 150
+        ValoraState.setPrimaryOpen("launcher", true)
+    }
+    function updateCrowded() { ValoraSearch.results = crowdedResults("Live ") }
+    function restoreFixture() {
+        Quickshell.screens = [{name:"DP-1",width:1280,height:720},{name:"DP-2",width:853,height:480}]
+        Hyprland.focusedMonitor = ({name:"DP-1"})
+        ValoraConfig.launcherResults = 5
+        ValoraSearch.results = [{name:"Fixture app",iconType:"material",iconName:"apps",comment:"Test",verb:"Open"}]
+        ValoraMotion.panelMotionEnabled = false
+    }
     function openFirst() {
         ValoraState.setLauncherIslandWidth("DP-1", 260)
         ValoraState.setLauncherIslandWidth("DP-2", 151)
@@ -192,7 +214,8 @@ Window {
     window = engine.rootObjects()[0]
     layer = window.findChild(QQuickItem, "layer")
     surface = window.findChild(QQuickItem, "surface")
-    assert layer and surface
+    results = window.findChild(QQuickItem, "results")
+    assert layer and surface and results
 
     def invoke(name):
         assert QMetaObject.invokeMethod(window, name)
@@ -207,6 +230,46 @@ Window {
         assert surface.property("connectionActive")
         span = surface.property("connectionEnd") - surface.property("connectionStart")
         assert abs(span - window.property("expectedSeam")) <= 1
+
+    # Exercise a first presentation with a small output and delayed row
+    # population. Qt's real key events arrive before the first frame callbacks.
+    window.requestActivate()
+    QTest.qWait(50)
+    assert QMetaObject.invokeMethod(window, "openCrowded")
+    assert not results.property("populate")
+    for _ in range(7):
+        QTest.keyClick(window, Qt.Key.Key_Down)
+    assert results.property("selectedIndex") == 7
+    for _ in range(20):
+        if results.property("populate") and results.property("contentHeight") > results.height():
+            break
+        QTest.qWait(30)
+    QTest.qWait(60)  # allow the selected delegate's layout polish
+    assert results.property("populate") and results.property("contentHeight") > results.height()
+    assert results.property("contentY") + results.height() >= results.property("contentHeight") - 1, "early keyboard selection is hidden after population"
+    invoke("updateCrowded")
+    QTest.qWait(60)
+    assert results.property("selectedIndex") == 7
+    assert results.property("contentY") + results.height() >= results.property("contentHeight") - 1, "same-count live results hid the selected row"
+    # The seam's exact full-open span is checked only after the finite reveal,
+    # not during an intermediate contour frame on a slow renderer.
+    for _ in range(20):
+        if window.property("reveal") >= 1:
+            break
+        QTest.qWait(30)
+    assert window.property("reveal") >= 1
+    verify(853, 151)
+    QTest.keyClick(window, Qt.Key.Key_A)
+    assert window.property("query") == "a" and results.property("selectedIndex") == 0
+    QTest.qWait(70)
+    assert results.property("contentY") <= 1
+    QTest.keyClick(window, Qt.Key.Key_Escape)
+    for _ in range(45):
+        if not layer.isVisible():
+            break
+        QTest.qWait(30)
+    assert not layer.isVisible()
+    invoke("restoreFixture")
 
     invoke("openFirst")
     verify(1280, 260)
@@ -245,5 +308,5 @@ Window {
         QTest.qWait(50)
     verify(853, 151)
     assert not warnings, "\n".join(warnings)
-    print("Launcher native input, shared edge, per-output width and interrupted reveal checks passed")
+    print("Launcher native input, early selection, live scroll, shared edge, per-output width and interrupted reveal checks passed")
     window.close()
