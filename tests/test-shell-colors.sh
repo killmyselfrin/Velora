@@ -335,6 +335,17 @@ Item {
         // the currently displayed frame, not the old destination.
         ValoraConfig.wallpaperAdaptivePalette = {dark:{primary:"#f0a050", surface:"#282522"},light:{primary:"#254360",surface:"#eeeeee"}}
         check(ValoraTheme.paletteClock.running && String(ValoraTheme.accent) === "#a1b2c3", "palette animation didn't start at displayed frame")
+        // Exercise the same interpolation as the 33 ms timer at a known
+        // point. On a busy renderer the first scheduled callback may run
+        // after the entire transition. The final stage still waits for
+        // the real clock to animate and stop without intervention.
+        ValoraTheme.paletteStartedAt = Date.now() - ValoraTheme.paletteDuration / 2
+        ValoraTheme.advancePalette()
+        screen.check(String(ValoraTheme.accent) !== "#a1b2c3" && String(ValoraTheme.accent) !== "#f0a050", "no interpolated frame")
+        screen.checkForegrounds()
+        const current = String(ValoraTheme.accent)
+        ValoraConfig.wallpaperAdaptivePalette = {dark:{primary:"#74b6d2",surface:"#202530"},light:{primary:"#254360",surface:"#eeeeee"}}
+        screen.check(String(ValoraTheme.accent) === current, "rapid wallpaper changes flashed")
         stages.start()
     }
     Timer {
@@ -348,11 +359,6 @@ Item {
             screen.check(canvas.width > 0 && canvas.height > 0 && canvas.width <= audition.width && wallpaper.status === Image.Ready,
                 "preview desktop size/source")
             if (step === 0) {
-                screen.check(String(ValoraTheme.accent) !== "#a1b2c3" && String(ValoraTheme.accent) !== "#f0a050", "no interpolated frame")
-                screen.checkForegrounds()
-                const current = String(ValoraTheme.accent)
-                ValoraConfig.wallpaperAdaptivePalette = {dark:{primary:"#74b6d2",surface:"#202530"},light:{primary:"#254360",surface:"#eeeeee"}}
-                screen.check(String(ValoraTheme.accent) === current, "rapid wallpaper changes flashed")
                 audition.width = 274
                 audition.outputAspect = 9 / 16
                 ValoraConfig.barVertical = true
