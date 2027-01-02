@@ -1,18 +1,142 @@
 <div align="center">
 
-<img src="assets/icons/valora.svg" alt="" width="80">
+<img src="assets/showcase/valora/readme-ether.svg" width="100%" alt="Valora Éther, desktop shell for Hyprland">
 
 # Valora
 
-A Quickshell desktop for **Hyprland**. Match the interface to your wallpaper, place widgets on the desktop and open the day panel from the clock.
+[Éther tour · 12s](docs/media/Valora-Ether.mp4) &nbsp;·&nbsp; [After Rain film](docs/media/Valora-After-Rain.mp4)
 
-[English](README.md) · [Русский](docs/README.ru.md) · [Installation](#installation) · [Music player](#music-player) · [Documentation](#documentation)
+A [Quickshell](https://quickshell.org/) desktop shell for **Hyprland**. Arrange your panel and widgets, then match the palette to your wallpaper.
 
-**Éther · 2.0.0-rc.1** · [Watch the 12-second desktop tour](https://raw.githubusercontent.com/killmyselfrin/Velora/main/docs/media/Valora-Ether.mp4)
+`Éther 2.0.0-rc.1` &nbsp;·&nbsp; `Wayland` &nbsp;·&nbsp; `Qt 6 / QML` &nbsp;·&nbsp; [GPL-3.0](LICENSE)
 
-The tour uses a Sway test session with sample weather and lyrics. Valora targets Hyprland. The wallpaper is Ian Hex’s [Evening Glow](assets/wallpapers/catalog.json), LGPLv3.
+[English](README.md) &nbsp;·&nbsp; [Русский](docs/README.ru.md) &nbsp;·&nbsp; [Install](#installation) &nbsp;·&nbsp; [Gallery](#gallery) &nbsp;·&nbsp; [Features](#features) &nbsp;·&nbsp; [Documentation](#documentation)
 
 </div>
+
+> [!IMPORTANT]
+> **Éther 2.0.0-rc.1 is a release candidate.** The installer follows `main`. Hardware checks for Hyprland, GPU performance, PAM and long sessions are still pending.
+
+## Installation
+
+### Arch Linux and derivatives
+
+With Git, curl and Python 3 installed, run this as your regular user. This downloads and runs the [bootstrap script](install/bootstrap.sh) from `main`.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/killmyselfrin/Velora/main/install/bootstrap.sh | bash
+```
+
+Use the arrow keys, Enter and Q to review packages, choose the SDDM theme and set whether to start Valora immediately. Run the command again to update while keeping your settings.
+
+<details>
+<summary>Installation options, package profiles, Arch builds, uninstall and NixOS</summary>
+
+In an existing **Hyprland** session, run the installer from the extracted Valora directory.
+
+```bash
+bash install.sh
+```
+
+The installer checks dependencies, explains required changes and requests permission before system-level actions. Review the package plan before proceeding.
+
+For an unattended installation:
+
+```bash
+bash install.sh --yes
+```
+
+The unattended mode accepts the installer's default choices. GPU drivers are not automatically replaced.
+
+The full profile installs the [core](install/arch/required.txt) and [desktop features](install/arch/features.txt). Choose `bash install.sh --minimal` for the shell and capture shortcuts without SDDM. You can add [application styles](install/arch/appearance.txt), [optional renderers](install/arch/effects.txt) or [shader development tools](install/arch/development.txt) separately. See the [package guide](docs/DEPENDENCIES.md) for individual commands and fallbacks.
+
+### Choose your package profile
+
+| Profile | Purpose |
+| :--- | :--- |
+| **Core** | Quickshell, Qt 6, Matugen, system services and screen capture. |
+| **Full** | Bluetooth, extra tools, fonts, OCR/translation and other desktop features. |
+| **Appearance & effects** | `qt6ct`, `adw-gtk-theme`, optional Qt Lottie and Canvas Painter. |
+| **Development** | Qt Shader Tools and Quick Effect Maker; not required for normal use. |
+
+Check missing capture tools without installing anything:
+
+```bash
+valora doctor capture
+valora deps --capture --missing
+```
+
+[Complete package list and optional groups](docs/DEPENDENCIES.md)
+
+<details><summary>Test the Arch package locally</summary>
+
+The [PKGBUILD](install/aur/PKGBUILD) is a draft for local builds. Review it in a clean Arch environment, run `makepkg -si` from its directory, then run `valora-setup` as your regular user. The package installs the setup files. Each profile is managed separately by the installer.
+
+</details>
+
+### Uninstall
+
+Preview the changes, then confirm removal.
+
+```bash
+valora deinstall --dry-run
+valora deinstall
+```
+
+You can also use `valora uninstall` or run `bash install.sh --uninstall` from the checkout. Removal covers the user service, installed shell and Hyprland includes. Your profile, personal wallpapers, packages and system-wide SDDM theme remain in place. Sign out and back in afterwards.
+
+### NixOS / Home Manager
+
+The flake exports a package, a NixOS module and a Home Manager module. See the [Nix installation guide](docs/NIX.md) and the [module definitions](nix/).
+
+</details>
+
+## Gallery
+
+<div align="center">
+
+**Explore the desktop**
+
+</div>
+
+| Control Center | Wallpaper Studio |
+| :---: | :---: |
+| [![Control Center with the desktop widgets](assets/showcase/valora/cc.jpg)](assets/showcase/valora/cc.jpg) | [![Cinematic wallpaper selection](assets/showcase/valora/classic.jpg)](assets/showcase/valora/classic.jpg) |
+| **Widget editor** | **Interface fonts** |
+| [![Desktop widget editor](assets/showcase/valora/edit.jpg)](assets/showcase/valora/edit.jpg) | [![Font browser in Settings](assets/showcase/valora/fonts.jpg)](assets/showcase/valora/fonts.jpg) |
+
+*Captured in Quickshell on a virtual Sway desktop. Control Center shows the build from PR #201. The other captures show earlier versions.*
+
+<details>
+<summary>Desktop films and artwork credits</summary>
+
+[Éther desktop tour · 12 seconds](https://raw.githubusercontent.com/killmyselfrin/Velora/main/docs/media/Valora-Ether.mp4) uses a Sway test session with sample weather and lyrics. Its wallpaper is Ian Hex’s [Evening Glow](assets/wallpapers/catalog.json), LGPLv3.
+
+After Rain features excerpts from **Staind — Raining Again**; the recording is excluded from the software license. [Previous visual preview (GIF)](assets/showcase/valora/preview.gif) · [Wallpaper credits](assets/wallpapers/catalog.json). [Separate November 2026 PNG captures and their environment](assets/screenshots/README.md).
+
+</details>
+
+## Features
+
+| Area | Capabilities |
+| --- | --- |
+| **Bar & Dock** | Mosaic by default on new installations, horizontal and vertical layouts, configurable module order, workspace indicators, auto-hide, clock styles, Context Island and multiple visual presets. |
+| **Wallpaper Studio** | Classic, Grid and Gallery pickers, favorites, saved folder collections, per-monitor overrides, video previews, slideshow scheduling and adaptive colors. |
+| **Themes & appearance** | Shared Valora theme system, built-in presets, user theme import/export, configurable visual density and motion preferences. |
+| **Dynamic color** | Built-in wallpaper palette extraction, Matugen provider, accent-only coloring and full Material You role mapping. |
+| **Wallpaper transitions** | Random or fixed effects for still images, with duration and strength controls. Choose Fade, Wipe, Circle, Dissolve, Zoom, Silk wave, Lens or Glass blinds. |
+| **Mosaic and search** | Open Wi-Fi or Bluetooth from the bar or the compact Control Center. The controls slide aside when space allows. Open the launcher to browse pinned apps first, then type to filter. |
+| **Day panel** | Press Super+S or click the clock for a calendar, daylight arc and five-day forecast. Choose a city in Weather settings to enable the forecast. |
+| **Widget Studio** | Right-click the desktop to edit widgets. Choose a category, add a widget, then drag or resize it. The Vela butterfly flies across the desktop when motion is enabled and returns to its placement during editing. The butterfly, seven-day calendar, city weather and 25-minute focus timer are opt-in. The timer resets when the shell restarts. |
+| **Launcher & Overview** | Keyboard-oriented app/action search, workspace navigation and running-window overview. |
+| **Control Center** | **System** puts connectivity above the sliders and shows playback controls when a player is available. Open **Player** for seeking and quick actions or **Alerts** for notifications. Switch tabs with the arrow keys. Power actions stay at the bottom. |
+| **Media** | MPRIS playback controls, album art, lyrics, media capsule and fullscreen overlay. |
+| **Utilities** | Screenshots, screen recording, OCR/translation, clipboard history, on-screen keyboard, Task Manager and session controls. |
+| **Scenes** | Balanced, Gaming, Focus and Work behavior profiles. |
+
+Feature availability depends on installed optional packages and the current desktop session. See the relevant documentation before relying on hardware-specific behavior.
+
+See [data flows and local history](docs/PRIVACY.md) before sharing diagnostics.
 
 ### Try Éther
 
@@ -21,19 +145,6 @@ The tour uses a Sway test session with sample weather and lyrics. Valora targets
 - Start a 25-minute focus session from the notification header. The timer temporarily pauses popups and preserves your manual Do Not Disturb preference.
 - Open lyrics and select fullscreen. Click the view to exit. Local enhanced LRC files can highlight individual words. Optional CAVA uses the PulseAudio monitor during fullscreen playback.
 - **About** offers the main and experimental update channels. Experimental updates require manual approval. Switching channels turns off automatic installation.
-
-<details><summary>Test the Arch package locally</summary>
-
-The [PKGBUILD](install/aur/PKGBUILD) is a draft for local builds. Review it in a clean Arch environment, run `makepkg -si` from its directory, then run `valora-setup` as your regular user. The package installs the setup files. Each profile is managed separately by the installer.
-
-</details>
-
-<div align="center">
-[![Valora desktop, lyrics and wallpaper transitions](assets/showcase/valora/preview.gif)](https://raw.githubusercontent.com/killmyselfrin/Velora/main/docs/media/Valora-After-Rain.mp4)
-
-**[▶ Watch Valora — After Rain with sound](https://raw.githubusercontent.com/killmyselfrin/Velora/main/docs/media/Valora-After-Rain.mp4)** · Staind — Raining Again · 0:57 · MP4 · 720p
-
-</div>
 
 ## Quick start
 
@@ -49,7 +160,7 @@ The launcher is `valora`, the user service is `valora.service`, and the default 
 | **Super + W** | Browse wallpapers and transitions |
 | **Super + Esc** | Open settings |
 
-In the launcher, **Ctrl + 1** through **Ctrl + 5** switch between apps, actions, commands, calculator and clipboard. The query stays in the field. Type `/`, `>`, `=` or `:` at the start of a query to enter one of the last four modes directly.
+**Super + R** opens search. Use **Ctrl + 1** through **Ctrl + 5** to switch between apps, actions, commands, calculator and clipboard history without retyping your query. You can also start with `/`, `>`, `=` or `:` for the last four modes. With focus on a tab, use **←** and **→** to change modes.
 
 In the calendar, **←** and **→** change the month. Tab to the forecast to move between days instead. **Home** returns to today. Set a city under **Settings → Weather** to see a forecast. The lock dashboard shows the current week when weather is unavailable.
 
@@ -79,6 +190,11 @@ The recording uses a test MPRIS player and original sample lyrics. The cover is 
 
 ## Settings and wallpapers
 
+Tune materials, layouts, display profiles and wallpaper transitions through the native Settings app.
+
+<details>
+<summary>Detailed Settings and wallpaper guide</summary>
+
 Replay the butterfly intro from **Settings → About → Introduction → Show again**. The first-run animation settles into a still image and waits for a key or click.
 
 Drag the title to the left of the search box to move Settings. Double-click the title to recenter it. Press **Ctrl + F** to find a control. Home and Profile stay at the top and bottom of the sidebar. Find interface sounds under **Notifications** and hot corners under **Hyprland**.
@@ -91,7 +207,7 @@ Choose **Test changes** and **Keep** within 15 seconds. **Esc**, closing Setting
 
 Open **Settings → Appearance → App transparency** and search by app name or window class. Automatic background-only control (0–100%) supports Kitty, foot, Ghostty, Alacritty, Rio and simple WezTerm configurations. Choose **Hide background** to set the default background alpha to zero. Valora updates only the selected app’s native background setting on selection or slider release; text and images are not faded by Valora. Reopen the app if needed. The trash button restores the previous setting, unless a conflicting edit requires manual resolution. Zen Browser and Konsole have in-app instructions for their native controls, not Valora percentage sliders. Complex/custom configs and unsupported apps stay unchanged; old whole-window rules remain paused. [Supported apps and limitations](docs/APP-BACKGROUNDS.md).
 
-At the bottom of **Appearance → Shell style → Window material**, choose Solid, Blur, Liquid glass, Satin or Prism. Adjust blur and tint, then tune refraction and highlights for glass. The effect samples the current monitor’s wallpaper only. Game Mode turns it off. Software rendering and power saving use a softened background without refraction.
+At the bottom of **Appearance → Shell style → Window material**, choose Solid, Blur, Liquid glass, Satin, Sand or Prism. Adjust blur and tint, then tune refraction and highlights for glass. The effect samples the current monitor’s wallpaper only. Game Mode turns it off. Software rendering and power saving use a softened background without refraction.
 
 Open **Bar & Dock → Styles** and browse three collections with the arrow buttons. Nocturne places the clock between two floating groups. **Keep my layout** preserves the module order, clock and position. Editing modules enables it automatically. To restore the original layout, turn it off and choose **Mosaic**. Under **Modules**, drag a row or focus it with **Tab** and use the arrow keys to reorder it or move it across groups.
 
@@ -103,7 +219,27 @@ With multiple displays, choose a monitor beside **Apply**. Previews and the dice
 
 **Transitions** offers 22 previews, random selection, duration and strength controls. With Qt software rendering, advanced shaders fall back to a gentle zoom.
 
+</details>
+
+## Widget editor
+
+Choose, place and resize desktop widgets directly on your workspace.
+
+<details>
+<summary>Widget controls and editing instructions</summary>
+
+In **Settings → Widgets**, use **Library** to choose widgets, resize them and change the background opacity. Text and album covers stay clear. **Placement** controls the layout and order. **Styles** previews Classic, Minimal and Aurora for the clock, player and system status. Search for **Vela** to enable the butterfly.
+
+Right-click the desktop and choose **Edit widgets**. Pick a category at the bottom. A dot marks widgets already on the desktop. Select one to resize it or change its style where available. The grid button enables 32-pixel snapping. Choose **Done** or press **Esc** to finish.
+
+</details>
+
 ## Fonts and colors
+
+Choose your interface typeface and compare multilingual previews.
+
+<details>
+<summary>Font selection and Arch packages</summary>
 
 Open **Settings → Appearance → Interface font**. Search by family name and compare Cyrillic, Latin and digits. Select a sample to apply it immediately. The folder button loads a local font file. Keep the file in place between sessions. Reset restores Sans Serif.
 
@@ -114,102 +250,31 @@ sudo pacman -S --needed inter-font ttf-dejavu ttf-fira-sans ttf-ibm-plex ttf-jet
   ttf-fira-code ttf-0xproto-nerd ttf-agave-nerd ttf-inconsolata-go-nerd ttf-daddytime-mono-nerd otf-comicshanns-nerd otf-opendyslexic-nerd
 ```
 
+</details>
+
 ## Mouse cursors
+
+Choose Iris, Frost, Ink or your system cursor.
+
+<details>
+<summary>Cursor setup</summary>
 
 Open **Settings → Appearance → Mouse cursor** or search for **cursor**. Pick Iris, Frost or Ink and choose 24, 32, 40 or 48 px. Valora requests the change through Hyprland and remembers successful selections. **System cursor** uses the session environment, falling back to Adwaita at 24 px. The bundled themes provide arrow, link, text and crosshair shapes and inherit the remaining shapes from Adwaita. Applications that draw their own pointers can differ.
 
+</details>
+
 ## Optional Fish theme
+
+Bring the active Valora palette to your interactive Fish terminal without replacing your login shell.
+
+<details>
+<summary>Fish setup and commands</summary>
 
 New interactive sessions use the current Valora palette, including Matugen colors when enabled. The greeting shows Vela, your local system information and a color strip. Use a Nerd Font such as JetBrainsMono Nerd Font in your terminal for the icons. Compact terminals get a shorter greeting. No Fastfetch or Starship dependency is required.
 
 Valora Nocturne highlights commands, shortens paths and shows Git status, failed exit codes and slow command durations. Install Fish separately. Search Settings for **Fish** or open **Appearance → Fish terminal theme** below Interface font. Try the theme with `valora fish preview`, enable it with `valora fish enable` or remove it with `valora fish disable`. Open a new Fish session after changing it. The CLI manages a single link in Fish’s `conf.d` directory. It leaves `config.fish` and your login shell unchanged. A prompt defined later in your own config takes precedence.
 
-## Widget editor
-
-In **Settings → Widgets**, use **Library** to choose widgets, resize them and change the background opacity. Text and album covers stay clear. **Placement** controls the layout and order. **Styles** previews Classic, Minimal and Aurora for the clock, player and system status. Search for **Vela** to enable the butterfly.
-
-Right-click the desktop and choose **Edit widgets**. Pick a category at the bottom. A dot marks widgets already on the desktop. Select one to resize it or change its style where available. The grid button enables 32-pixel snapping. Choose **Done** or press **Esc** to finish.
-
-## Gallery
-
-After Rain features excerpts from **Staind — Raining Again**. The recording is excluded from the project’s software license. The film uses a test MPRIS player and simulated weather. See the [wallpaper credits](assets/wallpapers/catalog.json).
-
-Captured in Quickshell on an isolated Sway test desktop. The forecast uses sample data. Valora targets Hyprland.
-
-| Font browser | Control Center |
-| --- | --- |
-| [![Font browser](assets/showcase/valora/fonts.jpg)](assets/showcase/valora/fonts.jpg) | [![Control Center](assets/showcase/valora/cc.jpg)](assets/showcase/valora/cc.jpg) |
-
-| Widget editor | Wallpapers |
-| --- | --- |
-| [![Widget editor](assets/showcase/valora/edit.jpg)](assets/showcase/valora/edit.jpg) | [![Wallpapers](assets/showcase/valora/classic.jpg)](assets/showcase/valora/classic.jpg) |
-
-## Features
-
-| Area | Capabilities |
-| --- | --- |
-| **Bar & Dock** | Mosaic by default on new installations, horizontal and vertical layouts, configurable module order, workspace indicators, auto-hide, clock styles, Context Island and multiple visual presets. |
-| **Wallpaper Studio** | Classic, Grid and Gallery pickers, favorites, saved folder collections, per-monitor overrides, video previews, slideshow scheduling and adaptive colors. |
-| **Themes & appearance** | Shared Valora theme system, built-in presets, user theme import/export, configurable visual density and motion preferences. |
-| **Dynamic color** | Built-in wallpaper palette extraction, Matugen provider, accent-only coloring and full Material You role mapping. |
-| **Wallpaper transitions** | Random or fixed effects for still images, with duration and strength controls. Choose Fade, Wipe, Circle, Dissolve, Zoom, Silk wave, Lens or Glass blinds. |
-| **Mosaic and search** | Open Wi-Fi or Bluetooth from the bar or the compact Control Center. The controls slide aside when space allows. Open the launcher to browse pinned apps first, then type to filter. |
-| **Day panel** | Press Super+S or click the clock for a calendar, daylight arc and five-day forecast. Choose a city in Weather settings to enable the forecast. |
-| **Widget Studio** | Right-click the desktop to edit widgets. Choose a category, add a widget, then drag or resize it. The Vela butterfly flies across the desktop when motion is enabled and returns to its placement during editing. The butterfly, seven-day calendar, city weather and 25-minute focus timer are opt-in. The timer resets when the shell restarts. |
-| **Launcher & Overview** | Keyboard-oriented app/action search, workspace navigation and running-window overview. |
-| **Control Center** | **System** puts connectivity above the sliders and shows playback controls when a player is available. Open **Player** for seeking and quick actions or **Alerts** for notifications. Switch tabs with the arrow keys. Power actions stay at the bottom. |
-| **Media** | MPRIS playback controls, album art, lyrics, media capsule and fullscreen overlay. |
-| **Utilities** | Screenshots, screen recording, OCR/translation, clipboard history, on-screen keyboard, Task Manager and session controls. |
-| **Scenes** | Balanced, Gaming, Focus and Work behavior profiles. |
-
-Feature availability depends on installed optional packages and the current desktop session. See the relevant documentation before relying on hardware-specific behavior.
-
-See [data flows and local history](docs/PRIVACY.md) before sharing diagnostics.
-
-## Installation
-
-### Arch Linux and derivatives
-
-With Git, curl and Python 3 installed, run this as your regular user. This downloads and runs the [bootstrap script](install/bootstrap.sh) from `main`.
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/killmyselfrin/Velora/main/install/bootstrap.sh | bash
-```
-
-Use the arrow keys, Enter and Q to review packages, choose the SDDM theme and set whether to start Valora immediately. Run the command again to update while keeping your settings.
-
-In an existing **Hyprland** session, run the installer from the extracted Valora directory.
-
-```bash
-bash install.sh
-```
-
-The installer checks dependencies, explains required changes and requests permission before system-level actions. Review the package plan before proceeding.
-
-For an unattended installation:
-
-```bash
-bash install.sh --yes
-```
-
-The unattended mode accepts the installer's default choices. GPU drivers are not automatically replaced.
-
-The full profile installs the [core](install/arch/required.txt) and [desktop features](install/arch/features.txt). Choose `bash install.sh --minimal` for the shell and capture shortcuts without SDDM. You can add [application styles](install/arch/appearance.txt), [optional renderers](install/arch/effects.txt) or [shader development tools](install/arch/development.txt) separately. See the [package guide](docs/DEPENDENCIES.md) for individual commands and fallbacks.
-
-### Uninstall
-
-Preview the changes, then confirm removal.
-
-```bash
-valora deinstall --dry-run
-valora deinstall
-```
-
-You can also use `valora uninstall` or run `bash install.sh --uninstall` from the checkout. Removal covers the user service, installed shell and Hyprland includes. Your profile, personal wallpapers, packages and system-wide SDDM theme remain in place. Sign out and back in afterwards.
-
-### NixOS / Home Manager
-
-The flake exports a package, a NixOS module and a Home Manager module. See the [Nix installation guide](docs/NIX.md) and the [module definitions](nix/).
+</details>
 
 ## Update
 
@@ -257,9 +322,12 @@ The left sidebar and its managed Super+A binding have been retired. The shell le
 
 Use **Settings → Wallpapers** to select a persistent picker layout. Under **Transitions**, hover a card to preview it or select one to switch from random to fixed mode. Duration zero disables desktop transitions. Strength controls distortion in Silk wave, Lens and Glass blinds, and the scale of Zoom. Videos use a fade. Qt Quick's software renderer substitutes a zoom fade for the three shader effects. The compiled shader is shipped with its source in `modules/valora/shaders`.
 
-**Super + R** opens search. Use **Ctrl + 1** through **Ctrl + 5** to switch between apps, actions, commands, calculator and clipboard history without retyping your query. You can also start with `/`, `>`, `=` or `:` for the last four modes. With focus on a tab, use **←** and **→** to change modes.
-
 ## Appearance and configuration
+
+Manage your own themes and wallpaper-derived Material You colors.
+
+<details>
+<summary>Configuration files, theme commands and Matugen</summary>
 
 The native settings file is:
 
@@ -294,6 +362,8 @@ The Arch installer includes **Matugen**. Use **Settings → Material You → Wal
 - Video wallpapers use a bounded still-frame sample; there is no continuous video color analysis daemon.
 
 For existing Arch installations without Matugen, run `sudo pacman -S --needed matugen` and retry palette extraction in Appearance. Implementation notes and limitations are documented in [Wallpaper Studio redesign](docs/WALLPAPER-STUDIO-MATERIAL-REDESIGN.md).
+
+</details>
 
 ## Project status and validation
 
