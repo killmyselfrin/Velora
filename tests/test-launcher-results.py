@@ -191,6 +191,43 @@ Window {
                 check(viewport.contentHeight > viewport.height, "long list no longer scrolls")
                 viewport.reveal(7)
                 check(viewport.contentY + viewport.height >= viewport.contentHeight - 1, "last result hidden")
+                // Keyboard navigation can advance before the delayed rows
+                // populate. The row does not exist when reveal is requested.
+                viewport.populate = false
+                viewport.contentY = 0
+                viewport.selectedIndex = 7
+                viewport.reveal(7)
+                viewport.populate = true
+                break
+            case 6:
+                check(viewport.selectedIndex === 7 && viewport.contentY + viewport.height >= viewport.contentHeight - 1,
+                      "selected keyboard row hidden after delayed population")
+                // A live service can replace a result array with the same
+                // count while the selected index is retained by the coordinator.
+                viewport.results = apps(8, "Live result ")
+                break
+            case 7:
+                check(viewport.selectedIndex === 7 && viewport.contentY + viewport.height >= viewport.contentHeight - 1,
+                      "live result update hid the selected row")
+                viewport.selectedIndex = 4
+                viewport.contentY = 37
+                viewport.results = apps(8, "Visible live result ")
+                break
+            case 8:
+                check(viewport.contentY === 37, "live results jumped despite visible selection")
+                // An ordinary manual scroll may move the selected row out of
+                // view. Do not yank it back without a real layout/model event.
+                viewport.selectedIndex = 7
+                viewport.contentY = 0
+                break
+            case 9:
+                check(viewport.contentY === 0, "ordinary scrolling fought selected-row follow")
+                viewport.contentY = 80
+                viewport.results = apps(8, "Typed query ")
+                viewport.selectedIndex = 0
+                break
+            case 10:
+                check(viewport.contentY === 0, "new typed query did not show reset first selection")
                 viewport.browsing = true
                 viewport.arrival = 0.3
                 // Recreate and discard rows before returning to the event loop,
@@ -203,7 +240,7 @@ Window {
                 viewport.arrival = 1
                 viewport.results = apps(3, "Latest ")
                 break
-            case 6:
+            case 11:
                 check(rowAt(0).resultData.name === "Latest 0" && rowAt(0).opacity === 1,
                       "interrupted opening left a blank or stale result")
                 viewport.selectedIndex = 0
@@ -217,13 +254,13 @@ Window {
                 modes.choose(2, true)
                 viewport.selectedIndex = 2
                 break
-            case 7:
+            case 12:
                 check(modes.currentIndex === 2 && modeIndicator.selected.activeFocus && search.query === ">",
                       "mode selection and focus must not wait for the highlight")
                 // The first timer tick can precede the render animation tick.
                 // Keep requiring a real intermediate frame in both views.
                 if ((modeIndicator.x === initialX || mark().y === rowAt(1).y) && firstFrameWaits++ < 4) {
-                    step = 7
+                    step = 12
                     return
                 }
                 check(modeIndicator.x > initialX && modeIndicator.x < modeIndicator.destination.x,

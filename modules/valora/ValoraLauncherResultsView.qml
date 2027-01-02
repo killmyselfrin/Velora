@@ -31,7 +31,7 @@ Flickable {
 
     function reveal(index: int): void {
         const row = rows.itemAt(index);
-        if (!row || height <= 0)
+        if (!row || row.height <= 0 || height <= 0)
             return;
         const top = row.mapToItem(contentItem, 0, 0).y;
         const bottom = top + row.height;
@@ -45,8 +45,18 @@ Flickable {
         reveal(selectedIndex)
     }
 
+    // Navigation can precede the deferred first population. Live search
+    // services can also replace a same-count result array without resetting
+    // the coordinator's selected index. Reveal after the final delegates and
+    // layout are available, without snapping ordinary pointer/hover scroll.
     onHeightChanged: Qt.callLater(root.revealSelected)
-    onResultsChanged: contentY = 0
+    onContentHeightChanged: if (root.populate) Qt.callLater(root.revealSelected)
+    onPopulateChanged: if (root.populate) Qt.callLater(root.revealSelected)
+    onResultsChanged: {
+        if (root.results.length === 0 || root.selectedIndex < 0)
+            contentY = 0
+        Qt.callLater(root.revealSelected)
+    }
 
     ValoraSelectionHighlight {
         leadingMark: true
@@ -313,6 +323,12 @@ Flickable {
             onPositionChanged: if (containsMouse && !root.moving) root.selectionHovered(row.rowIndex)
             onClicked: root.activateRequested(row.rowIndex)
         }
+
+        // Layout polish can happen after the population callback, with the
+        // same final contentHeight as before. Watch only the selected row's
+        // actual document geometry, never contentY or pointer movement.
+        onYChanged: if (selected) Qt.callLater(root.revealSelected)
+        onHeightChanged: if (selected) Qt.callLater(root.revealSelected)
 
         onActiveFocusChanged: if (activeFocus) {
             root.selectionHovered(rowIndex)
