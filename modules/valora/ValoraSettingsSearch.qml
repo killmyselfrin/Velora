@@ -106,6 +106,7 @@ Item {
 
                 TextInput {
                     id: searchInput
+                    ValoraInputPulse { field: searchInput }
                     objectName: "settingsSearchInput"
                     anchors.fill: parent
                     verticalAlignment: TextInput.AlignVCenter

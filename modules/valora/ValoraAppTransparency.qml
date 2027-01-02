@@ -135,6 +135,7 @@ Flickable {
                 ValoraIcon { text: "search"; iconSize: 19; color: query.activeFocus ? ValoraTheme.accent : ValoraTheme.textMuted }
                 TextField {
                     id: query
+                    ValoraInputPulse { field: query }
                     objectName: "appTransparencySearch"
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0

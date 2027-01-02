@@ -156,6 +156,7 @@ Item {
                     }
                     TextInput {
                         id: passwordInput
+                        ValoraInputPulse { field: passwordInput }
                         objectName: "lockPassword"
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0

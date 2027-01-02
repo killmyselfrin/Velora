@@ -99,6 +99,7 @@ ValoraAppearanceStudio {
     width: 650
     height: 410
     initialControl: "appTransparency"
+    function inputMotion(on: bool): void { ValoraMotion.transformMotionEnabled = on }
     property string snapshot: JSON.stringify(ValoraConfig.appTransparency)
     property int writes: ValoraAppBackgrounds.writes
     function setOutcome(code: int): void {
@@ -134,9 +135,20 @@ ValoraAppearanceStudio {
     field = page.findChild(QQuickItem, "appTransparencySearch")
     slider = page.findChild(QQuickItem, "appTransparencySlider")
     assert field.hasActiveFocus()
-    for key in (Qt.Key_F, Qt.Key_I, Qt.Key_R, Qt.Key_Return):
+    pulse = field.findChild(QQuickItem, "inputPulse")
+    assert pulse and not pulse.isVisible()
+    page.inputMotion(True)
+    for key in (Qt.Key_F, Qt.Key_I, Qt.Key_R):
+        QTest.keyClick(view, key)
+        QTest.qWait(32)
+        assert pulse.isVisible() and pulse.property("playing") and pulse.property("energy") > 0
+    QTest.qWait(550)
+    assert not pulse.property("playing") and not pulse.isVisible()
+    page.inputMotion(False)
+    for key in (Qt.Key_Backspace, Qt.Key_R, Qt.Key_Return):
         QTest.keyClick(view, key)
     QTest.qWait(80)
+    assert not pulse.isVisible() and not pulse.property("playing")
     assert field.hasActiveFocus() and page.property("snapshot") == "[]"
     assert page.property("writes") == 0
     for term, expected in (("zen", "zen.widget.linux.transparency"), ("konsole", "Edit Current Profile")):

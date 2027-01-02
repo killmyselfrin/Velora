@@ -33,6 +33,7 @@ ValoraAdaptiveIcon 1.0 ValoraAdaptiveIcon.qml
 ValoraSurface 1.0 ValoraSurface.qml
 ValoraDivider 1.0 ValoraDivider.qml
 ValoraFocusReveal 1.0 ValoraFocusReveal.qml
+ValoraInputPulse 1.0 ValoraInputPulse.qml
 ValoraIconButton 1.0 ValoraIconButton.qml
 ValoraSlider 1.0 ValoraSlider.qml
 ValoraSwitch 1.0 ValoraSwitch.qml

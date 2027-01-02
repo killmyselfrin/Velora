@@ -197,7 +197,7 @@ def singleton(folder, name, body):
 
 
 def prepare(folder):
-    for name in ("QuickControlTile", "ConnectionMap", "Surface", "SelectionHighlight", "IconButton", "Icon",
+    for name in ("QuickControlTile", "ConnectionMap", "Surface", "SelectionHighlight", "InputPulse", "IconButton", "Icon",
                  "QuickControlRegistry", "ActionButton", "ControlCenterHeader", "ControlCenterSections", "DesktopVelaWidget", "ProfileAvatar", "Hint"):
         shutil.copy(SOURCE / f"Valora{name}.qml", folder)
     shutil.copy(SOURCE / "ValoraRoseVine.js", folder)

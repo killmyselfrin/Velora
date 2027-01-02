@@ -466,6 +466,7 @@ Scope {
 
                                     TextField {
                                         id: searchField
+                                        ValoraInputPulse { field: searchField }
                                         Layout.fillWidth: true
                                         background: null
                                         color: ValoraTheme.text

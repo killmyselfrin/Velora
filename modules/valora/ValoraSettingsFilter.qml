@@ -5,6 +5,7 @@ import QtQuick.Controls as Controls
 
 Controls.TextField {
     id: root
+    ValoraInputPulse { field: root }
 
     implicitHeight: 36
     leftPadding: 35
