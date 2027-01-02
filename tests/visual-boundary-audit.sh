@@ -174,7 +174,15 @@ done
 # The boundary audit intentionally checks shared ValoraSurface/theme ownership
 # instead of freezing every shell surface to one raised/matte treatment.
 
-for file in "$context" "$dock" "$control" "$media" "$session" "$task_manager" "$overlay" "$lock_surface" "$polkit" "$dropshelf" "$translator" "$osk"; do
+# The island chooses the semantic palette from the shared Theme function
+# (including warning/critical for capture) instead of reading accent directly.
+rg -Fq 'ValoraTheme.contextColor(root.displayMode, ValoraContext.eventTone, root.sceneId)' "$context" \
+  || fail 'Context Island lost its shared semantic mode color'
+rg -Fq 'default: return root.accent' "$theme" \
+  || fail 'Theme lost the ordinary context accent fallback'
+rg -q 'color: .*root\.modeColor' "$context" \
+  || fail 'Context Island does not render the shared mode color'
+for file in "$dock" "$control" "$media" "$session" "$task_manager" "$overlay" "$lock_surface" "$polkit" "$dropshelf" "$translator" "$osk"; do
   rg -q 'ValoraTheme\.(accent|accentSecondary|accentGlow|accentBorder)' "$file" || fail "$file lost the centralized Valora accent system"
 done
 
