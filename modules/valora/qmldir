@@ -171,6 +171,7 @@ ValoraWallpaperTransitionEffect 1.0 ValoraWallpaperTransitionEffect.qml
 ValoraWallpaperTransitions 1.0 ValoraWallpaperTransitions.qml
 ValoraWallpaperStudio 1.0 ValoraWallpaperStudio.qml
 ValoraWallpaperHero 1.0 ValoraWallpaperHero.qml
+ValoraWallpaperShellPreview 1.0 ValoraWallpaperShellPreview.qml
 ValoraWallpaperCinema 1.0 ValoraWallpaperCinema.qml
 ValoraVideoPoster 1.0 ValoraVideoPoster.qml
 ValoraDesktopMenu 1.0 ValoraDesktopMenu.qml
