@@ -49,6 +49,7 @@ Item {
             spacing: ValoraTheme.spacing + 2
 
             ValoraSurface {
+                visible: root.width >= 300
                 Layout.preferredWidth: root.compact ? 32 : 38
                 Layout.preferredHeight: root.compact ? 32 : 38
                 surfaceRadius: ValoraTheme.radius
