@@ -3,8 +3,9 @@
 The canonical theme is `display-manager/sddm/valora`. Both installer names
 now use this source; the retired `login/sddm/valora` copy must not return.
 
-The compact two-column layout pairs clock/power cards with a circular avatar
-and login form. The session picker sits directly below the password, aligned
+The wide two-column layout pairs clock/power cards with a circular avatar
+and an integrated login card. Narrow and portrait screens reflow to one card
+with a clock strip and compact power row instead of shrinking the two columns. The session picker sits directly below the password, aligned
 to the same width, rather than occupying a detached third column.
 Valora supplies the graphite/lavender palette, keyboard-accessible controls,
 masked password, pending/error states and reduced-motion option.
@@ -55,11 +56,13 @@ SDDM’s user model. No username input or decorative text card is displayed.
 ### Visual refinement
 
 The login area uses a single password capsule with an integrated arrow action,
-a smaller circular avatar and no visible account label. Side cards share
+a smaller circular avatar and no visible account label. Successful sign-in
+crossfades the disabled login form to a centered Vela identity card, matching
+the native shell welcome. This is purely visual: SDDM launches the session
+without any added wait, and neither the shell nor this animation handles PAM. Side cards share
 one radius, subtle borders and consistent line icons. Translucency is static;
 there are no blur passes or decorative background animation loops.
 
-![Offscreen Qt preview](../../docs/previews/sddm-nocturne.png)
-
-This preview is rendered from the actual QML with mock SDDM models and the
-bundled fallback images; it is not a screenshot from a live SDDM/PAM session.
+Run `VALORA_TEST_RENDER=1 python3 tests/test-sddm-theme.py` for current offscreen
+wide, small, portrait and successful-login fixture renders. These use the actual
+QML with mock SDDM models and fallback images, not a live SDDM/PAM session.

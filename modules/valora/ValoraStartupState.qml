@@ -42,7 +42,7 @@ Singleton {
         if (!root.ready || !root.started || ValoraState.screenLocked)
             return
         if (root.introEnabled && !root.introSeen
-                && !ValoraPerformance.gameModeActive) {
+                && ValoraMotion.panelTransformEnabled) {
             root.introVisible = true
             return
         }

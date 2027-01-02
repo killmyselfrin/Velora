@@ -21,7 +21,9 @@ Rectangle {
     readonly property color secondary: "#a3a7b9"
     readonly property color lavender: "#c1b2ea"
     readonly property color borderColor: "#24c0c8e0"
-    readonly property real uiScale: Math.min(1.12, (width - 48) / 820, (height - 100) / 500)
+    readonly property bool compact: width < 1000 || width / Math.max(1, height) < 1.24
+    readonly property real uiScale: Math.max(0.1, Math.min(1.12, (width - 48) / scene.width,
+                                                           (height - 100) / scene.height))
 
     // Keep account resolution outside the visual hierarchy. Some greeters,
     // including SDDM test mode, have users but no remembered lastUser.
@@ -82,7 +84,7 @@ Rectangle {
     }
     Timer {
         interval: 1000
-        running: true
+        running: !root.leaving
         repeat: true
         onTriggered: root.now = new Date()
     }
@@ -100,29 +102,32 @@ Rectangle {
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop {
-                position: 0
-                color: "#910c101b"
-            }
-            GradientStop {
-                position: 1
-                color: "#750c101b"
-            }
+            GradientStop { position: 0; color: "#d60c101b" }
+            GradientStop { position: 0.52; color: "#8c0c101b" }
+            GradientStop { position: 1; color: "#db0c101b" }
         }
     }
-    Text {
-        anchors {
-            left: parent.left
-            top: parent.top
-            margins: 36
+    Row {
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.margins: root.compact ? 14 : 28
+        spacing: 10
+        opacity: root.leaving ? 0 : 1
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: root.reducedMotion ? 0 : 160 } }
+        Image {
+            source: "valora.svg"
+            width: 30
+            height: 30
+            sourceSize: Qt.size(60, 60)
         }
-        text: "valora"
-        color: root.foreground
-        font {
-            pixelSize: 15
-            letterSpacing: 1.4
-            weight: Font.Medium
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: "VALORA"
+            color: root.foreground
+            font.pixelSize: 13
+            font.letterSpacing: 3
+            font.weight: Font.DemiBold
         }
     }
 
@@ -130,6 +135,7 @@ Rectangle {
         id: pill
         property string symbol: ""
         property bool primary: false
+        property bool centered: false
         hoverEnabled: true
         implicitHeight: 52
         opacity: enabled ? 1 : 0.4
@@ -141,7 +147,7 @@ Rectangle {
             }
         }
         contentItem: RowLayout {
-            spacing: 13
+            spacing: pill.centered ? 6 : 13
             Image {
                 source: pill.symbol === "⏻" ? "power.svg" : pill.symbol === "↻" ? "restart.svg" : pill.symbol
                                                                                   === "☾" ? "sleep.svg" :
@@ -156,16 +162,17 @@ Rectangle {
                 visible: !pill.primary
                 text: pill.text
                 color: root.foreground
+                horizontalAlignment: pill.centered ? Text.AlignHCenter : Text.AlignLeft
                 font {
-                    pixelSize: 13
+                    pixelSize: pill.centered ? 11 : 13
                     weight: Font.Normal
                 }
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
         }
-        leftPadding: primary ? 13 : 17
-        rightPadding: primary ? 13 : 17
+        leftPadding: primary ? 13 : centered ? 5 : 17
+        rightPadding: primary ? 13 : centered ? 5 : 17
         background: Rectangle {
             radius: pill.primary ? 15 : 16
             color: pill.primary ? (pill.hovered ? "#dfd3f7" : root.lavender) : pill.hovered ? "#44323a4c" :
@@ -181,7 +188,7 @@ Rectangle {
     }
     component Card: Rectangle {
         color: "#bd141924"
-        radius: 26
+        radius: 30
         border.color: root.borderColor
         // A cheap, static upper rim replaces blur and animated bloom.
         Rectangle {
@@ -199,8 +206,8 @@ Rectangle {
     Item {
         id: scene
         objectName: "scene"
-        width: 820
-        height: 500
+        width: root.compact ? 460 : 820
+        height: root.compact ? 560 : 500
         anchors.centerIn: parent
         scale: root.uiScale * (root.appeared && !root.leaving ? 1 : 0.97)
         opacity: root.appeared && !root.leaving ? 1 : 0
@@ -219,7 +226,11 @@ Rectangle {
         }
 
         Column {
-            width: 270
+            id: sideCards
+            objectName: "sideCards"
+            visible: !root.compact
+            enabled: visible
+            width: 280
             spacing: 16
             Card {
                 width: parent.width
@@ -328,15 +339,98 @@ Rectangle {
             }
         }
 
+        Card {
+            anchors.right: parent.right
+            anchors.top: parent.top
+            width: root.compact ? parent.width : 482
+            height: parent.height
+            Rectangle {
+                anchors.top: parent.top
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.topMargin: 1
+                radius: 1
+                width: 96
+                height: 2
+                color: root.lavender
+                opacity: 0.68
+            }
+        }
+        // Instead of shrinking the two-column desktop design to unreadable
+        // sizes, narrow/portrait displays get a dedicated clock + power strip.
+        RowLayout {
+            id: compactClock
+            objectName: "compactClock"
+            visible: root.compact
+            enabled: visible
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.margins: 24
+            height: 46
+            spacing: 16
+            Text {
+                text: Qt.formatTime(root.now, "HH:mm")
+                color: root.foreground
+                font.pixelSize: 36
+                font.weight: Font.Light
+            }
+            Text {
+                Layout.fillWidth: true
+                text: Qt.formatDate(root.now, "dddd, d MMMM")
+                color: root.secondary
+                font.pixelSize: 13
+                horizontalAlignment: Text.AlignRight
+                elide: Text.ElideRight
+            }
+        }
+        RowLayout {
+            id: compactPower
+            objectName: "compactPower"
+            visible: root.compact
+            enabled: visible
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.margins: 16
+            spacing: 2
+            Pill {
+                centered: true
+                text: qsTr("Suspend")
+                symbol: "☾"
+                Layout.fillWidth: true
+                enabled: sddm.canSuspend && !root.pending
+                onClicked: sddm.suspend()
+            }
+            Pill {
+                centered: true
+                text: qsTr("Restart")
+                symbol: "↻"
+                Layout.fillWidth: true
+                enabled: sddm.canReboot && !root.pending
+                onClicked: sddm.reboot()
+            }
+            Pill {
+                centered: true
+                text: qsTr("Power off")
+                symbol: "⏻"
+                Layout.fillWidth: true
+                enabled: sddm.canPowerOff && !root.pending
+                onClicked: sddm.powerOff()
+            }
+        }
+
         Column {
+            id: loginColumn
+            objectName: "loginColumn"
             width: 420
             anchors.right: parent.right
+            anchors.rightMargin: root.compact ? 20 : 31
             anchors.verticalCenter: parent.verticalCenter
             spacing: 20
             Rectangle {
-                width: 120
-                height: 120
-                radius: 60
+                width: root.compact ? 88 : 108
+                height: width
+                radius: width / 2
                 anchors.horizontalCenter: parent.horizontalCenter
                 color: "#661f2432"
                 border.color: root.borderColor
@@ -370,9 +464,10 @@ Rectangle {
                 spacing: 3
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: root.leaving ? qsTr("Welcome home") : qsTr("Welcome back")
-                    color: root.secondary
-                    font.pixelSize: 13
+                    text: qsTr("Welcome back")
+                    color: root.foreground
+                    font.pixelSize: 22
+                    font.weight: Font.DemiBold
                 }
             }
             Column {
@@ -442,16 +537,19 @@ Rectangle {
                     text: root.message.length ? root.message : keyboard.capsLock ? qsTr("Caps Lock is on") :
                                                                                    qsTr("Press Enter to sign in")
                     color: root.failed ? "#e0b2bd" : root.secondary
-                    opacity: root.message.length || keyboard.capsLock ? 1 : 0.65
+                    opacity: 1
                     font.pixelSize: 11
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                 }
             }
 
-            Card {
+            Rectangle {
                 width: parent.width
                 height: 96
+                radius: 21
+                color: "#661f2735"
+                border.color: root.borderColor
                 ColumnLayout {
                     anchors {
                         fill: parent
@@ -534,6 +632,65 @@ Rectangle {
                     }
                 }
             }
+        }
+    }
+    Card {
+        id: handoff
+        objectName: "handoff"
+        anchors.centerIn: parent
+        width: 460
+        height: 350
+        color: "#fa1b1f2c"
+        radius: 32
+        enabled: false
+        visible: opacity > 0
+        opacity: root.leaving ? 1 : 0
+        scale: Math.max(0.1, Math.min(1.12, (root.width - 32) / width,
+                                    (root.height - 32) / height))
+        Behavior on opacity { NumberAnimation { duration: root.reducedMotion ? 0 : 180; easing.type: Easing.OutCubic } }
+        Rectangle {
+            anchors.top: parent.top
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.topMargin: 1
+            width: 96
+            height: 2
+            radius: 1
+            color: root.lavender
+            opacity: 0.68
+        }
+        Image {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 30
+            width: 162
+            height: 138
+            source: "valora.svg"
+            fillMode: Image.PreserveAspectFit
+            sourceSize: Qt.size(324, 276)
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 174
+            width: parent.width - 36
+            height: 51
+            text: "VALORA"
+            color: root.foreground
+            font.pixelSize: 41
+            font.weight: Font.DemiBold
+            font.letterSpacing: 7
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 229
+            width: parent.width - 36
+            height: 32
+            text: qsTr("Welcome home")
+            color: root.secondary
+            font.pixelSize: 17
+            fontSizeMode: Text.Fit
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
         }
     }
     SequentialAnimation {
