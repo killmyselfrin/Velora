@@ -23,7 +23,7 @@ ValoraSurface {
     }
     readonly property real widest: Math.max(...sections.map(entry =>
         measure.advanceWidth(entry.title) + 32 + (entry.key === "activity" && unread > 0
-            ? measure.advanceWidth(unread > 99 ? "99+" : String(unread)) + 12 : 0)))
+            ? measure.advanceWidth(unread > 99 ? "99+" : String(unread)) + 14 : 0)))
     readonly property bool iconOnly: (width - 12) / 3 < widest
     implicitHeight: 40
     surfaceRadius: ValoraTheme.radiusLarge
@@ -78,7 +78,7 @@ ValoraSurface {
                     anchors.fill: parent
                     anchors.margins: 5
                     spacing: 4
-                    Item { Layout.fillWidth: true; visible: root.iconOnly }
+                    Item { Layout.fillWidth: true; Layout.preferredWidth: 0 }
                     ValoraIcon {
                         text: tab.modelData.icon
                         iconSize: 17
@@ -86,7 +86,6 @@ ValoraSurface {
                     }
                     Text {
                         visible: !root.iconOnly
-                        Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         text: tab.modelData.title
                         textFormat: Text.PlainText
@@ -111,10 +110,10 @@ ValoraSurface {
                             font.weight: Font.DemiBold
                         }
                     }
-                    Item { Layout.fillWidth: true; visible: root.iconOnly }
+                    Item { Layout.fillWidth: true; Layout.preferredWidth: 0 }
                 }
 
-                ValoraHint { visible: tab.hovered && root.iconOnly; text: tab.modelData.title }
+                ValoraHint { visible: hover.hovered && root.iconOnly; text: tab.modelData.label }
                 Rectangle {
                     visible: tab.activeFocus
                     anchors.fill: parent

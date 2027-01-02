@@ -75,8 +75,11 @@ Scope {
     property bool expanded: false
     readonly property int panelWidth: Math.max(1, Math.min(root.placement.width,
         !root.expanded ? 428 : Math.min(1240, Math.max(820, Math.round(root.screenWidth * 0.81)))))
+    // Reserve the live transport and privacy row before clamping to
+    // the output. Keep both reachable in the scroller on short outputs.
+    readonly property int controlsHeight: 462 + (miniPlayer ? 64 : 0) + (privacyActive ? 32 + gap : 0)
     readonly property int panelHeight: Math.max(1, Math.min(root.placement.height,
-        !root.expanded ? (section === "controls" ? (miniPlayer ? 526 : 462) : section === "media" ? 530 : 580) : 760))
+        !root.expanded ? (section === "controls" ? controlsHeight : section === "media" ? 530 : 580) : 760))
     // Give each lane at least 300 logical pixels. A 1280px output can
     // show the whole dashboard without scrolling past a full-width spacer.
     readonly property int dashboardColumns: panelWidth < 740 ? 1 : panelWidth < 980 ? 2 : 3
