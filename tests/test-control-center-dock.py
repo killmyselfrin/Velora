@@ -166,7 +166,8 @@ with tempfile.TemporaryDirectory() as tmp:
     """)
     component(folder, "ValoraControlCenterMediaCard", """
         objectName: "media"
-        implicitHeight: 110
+        property bool compact: false
+        implicitHeight: compact ? 54 : 110
         property bool mediaAvailable
         property bool playing
         property bool canGoPrevious
@@ -224,6 +225,7 @@ Window {
             {edge:"top", center:620, clearance:42, module:"context"}, "media")
     }
     function changeOutput() { Hyprland.focusedMonitor = {name:"DP-1"} }
+    function setPlayer(active: bool) { ValoraMedia.available = active }
     function playing() { return ValoraMedia.isPlaying }
     function removeOutput() { Quickshell.screens = [{name:"DP-1", width:1280,height:720}] }
     function lock() { ValoraState.screenLocked = true }
@@ -275,12 +277,22 @@ Window {
     QTest.qWait(80)
     assert media.property("visible") and not activity.property("visible")
     click(item("controlCenterSection-controls"))
-    assert quick.property("visible") and not activity.property("visible") and not media.property("visible")
+    assert quick.isVisible() and not activity.isVisible() and not actions.isVisible()
+    assert media.isVisible() and media.property("compact")
+    media.togglePlayingRequested.emit()
+    assert not win.playing(), "mini player did not use the same media route"
+    win.setPlayer(False)
+    QTest.qWait(80)
+    assert quick.isVisible() and not media.isVisible() and not actions.isVisible()
+    win.setPlayer(True)
+    QTest.qWait(80)
+    assert media.isVisible() and media.property("compact")
     win.changeOutput()
     QTest.qWait(80)
     assert center.property("screenWidth") == 853, "focused monitor stole bar-owned drawer"
     click(item("controlCenterLayout"))
     assert quick.property("visible") and activity.property("visible") and media.property("visible")
+    assert actions.isVisible() and not media.property("compact")
     win.removeOutput()
     QTest.qWait(120)
     assert not layer.property("visible"), "drawer remained mapped after invoking output disappeared"
