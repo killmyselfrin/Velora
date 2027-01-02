@@ -110,6 +110,7 @@ required_runtime=(
   "display-manager/sddm/valora/metadata.desktop"
   "scripts/valora"
   "scripts/uninstall.py"
+  "scripts/audio-engine.py"
   "scripts/app_backgrounds.py"
   "scripts/compositor_probe.py"
   "scripts/lock-metrics.py"

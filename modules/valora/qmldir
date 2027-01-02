@@ -111,6 +111,7 @@ ValoraSettingsPageHeader 1.0 ValoraSettingsPageHeader.qml
 ValoraActionButton 1.0 ValoraActionButton.qml
 ValoraSettingsSummary 1.0 ValoraSettingsSummary.qml
 ValoraSettingsDevices 1.0 ValoraSettingsDevices.qml
+ValoraAudioStudio 1.0 ValoraAudioStudio.qml
 ValoraCaptureSettings 1.0 ValoraCaptureSettings.qml
 ValoraSettingsPreview 1.0 ValoraSettingsPreview.qml
 ValoraSettingsSectionPage 1.0 ValoraSettingsSectionPage.qml

@@ -271,6 +271,8 @@ Singleton {
         densityScale: 1.0,
         motionScale: 0.92,
         motionAmount: 1.0,
+        motionSpring: 1.0,
+        motionInertia: 0.5,
         settingsTransition: "desktop",
         accentStrength: 1.0,
         sheenEnabled: true,
@@ -330,7 +332,8 @@ Singleton {
             workspaceMs: 300,
             layerMs: 220,
             fadeMs: 170,
-            workspaceDistance: 14
+            workspaceDistance: 14,
+            curve: "balanced"
         }
     }
 
@@ -354,7 +357,8 @@ Singleton {
             workspaceMs: Math.round(root.clampNumber(input.workspaceMs, 80, 1600, 300)),
             layerMs: Math.round(root.clampNumber(input.layerMs, 80, 1200, 220)),
             fadeMs: Math.round(root.clampNumber(input.fadeMs, 60, 1000, 170)),
-            workspaceDistance: Math.round(root.clampNumber(input.workspaceDistance, 4, 40, 14))
+            workspaceDistance: Math.round(root.clampNumber(input.workspaceDistance, 4, 40, 14)),
+            curve: ["snappy", "soft"].includes(input.curve) ? input.curve : "balanced"
         }
     }
 
@@ -631,6 +635,8 @@ Singleton {
             densityScale: 1.0,
             motionScale: 0.92,
             motionAmount: 1.0,
+            motionSpring: 1.0,
+            motionInertia: 0.5,
             settingsTransition: "desktop",
             accentStrength: 1.0,
             sheenEnabled: true,
@@ -700,6 +706,8 @@ Singleton {
             densityScale: root.clampNumber(input.densityScale, 0.82, 1.18, 1.0),
             motionScale: root.clampNumber(input.motionScale, 0.0, 1.4, 0.92),
             motionAmount: root.clampNumber(input.motionAmount, 0.0, 1.0, 1.0),
+            motionSpring: root.clampNumber(input.motionSpring, 0.65, 1.35, 1.0),
+            motionInertia: root.clampNumber(input.motionInertia, 0.0, 1.0, 0.5),
             settingsTransition: ["wallpaper", "off"].includes(input.settingsTransition) ? input.settingsTransition : "desktop",
             accentStrength: root.clampNumber(input.accentStrength, 0.45, 1.5, 1.0),
             sheenEnabled: input.sheenEnabled === undefined ? true : Boolean(input.sheenEnabled),

@@ -109,6 +109,9 @@ required=(
   panelFamilies/ValoraFamily.qml
   scripts/autostart.sh
   scripts/uninstall.py
+  modules/valora/ValoraAudioStudio.qml
+  modules/valora/services/ValoraAudioEffects.qml
+  scripts/audio-engine.py
   scripts/app_backgrounds.py
   scripts/fish-theme.sh
   scripts/valora-nocturne.fish

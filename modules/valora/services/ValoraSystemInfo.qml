@@ -11,11 +11,28 @@ Singleton {
     // One read-only sampler shared by visible lock dashboards and their preview.
     property int lockReaders: 0
     property var lockStats: ({})
+    readonly property string lockMetricsBackend: String(lockStats.source ?? "")
+    readonly property bool lockSampling: lockSampler.running
+    onLockReadersChanged: if (lockReaders <= 0) lockStats = ({})
+
+    function applyLockSnapshot(line: string): void {
+        if (root.lockReaders <= 0)
+            return
+        try {
+            const snapshot = JSON.parse(line)
+            if (snapshot && ["core", "procfs"].includes(snapshot.source))
+                root.lockStats = snapshot
+        } catch (_) {
+            // A partial/invalid helper response must not break the lock.
+        }
+    }
+
     Process {
+        id: lockSampler
         running: root.lockReaders > 0
         command: ["python3", Quickshell.shellPath("scripts/lock-metrics.py")]
         stdout: SplitParser {
-            onRead: line => root.lockStats = JSON.parse(line)
+            onRead: line => root.applyLockSnapshot(line)
         }
     }
 

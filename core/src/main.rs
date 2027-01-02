@@ -43,6 +43,7 @@ impl Manager {
             "system.uptime".to_owned(),
             "system.cpu-count".to_owned(),
             "system.cpu-times".to_owned(),
+            "system.cpu-sampling-lease".to_owned(),
         ]
     }
 }
@@ -263,7 +264,8 @@ mod tests {
         assert!(capabilities.contains(&"system.uptime".to_owned()));
         assert!(capabilities.contains(&"system.cpu-count".to_owned()));
         assert!(capabilities.contains(&"system.cpu-times".to_owned()));
-        assert_eq!(capabilities.len(), 7);
+        assert!(capabilities.contains(&"system.cpu-sampling-lease".to_owned()));
+        assert_eq!(capabilities.len(), 8);
     }
 
     #[test]

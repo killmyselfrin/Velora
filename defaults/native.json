@@ -287,7 +287,8 @@
     "workspaceMs": 300,
     "layerMs": 220,
     "fadeMs": 170,
-    "workspaceDistance": 14
+    "workspaceDistance": 14,
+    "curve": "balanced"
   },
   "style": {
     "interfaceFont": "",
@@ -305,6 +306,8 @@
     "densityScale": 1,
     "motionScale": 0.92,
     "motionAmount": 1.0,
+    "motionSpring": 1.0,
+    "motionInertia": 0.5,
     "settingsTransition": "desktop",
     "accentStrength": 1,
     "sheenEnabled": true,

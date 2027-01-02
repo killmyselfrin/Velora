@@ -79,6 +79,23 @@ class MotionAudit(unittest.TestCase):
             self.assertIn(t[key], lua)
             self.assertIn(t[key], legacy)
 
+    def test_curve_allowlist_and_identical_renderer_values(self) -> None:
+        for curve, points in motion.MOTION_CURVES.items():
+            cfg = motion.animations_from({"animations": {"curve": curve}})
+            self.assertEqual(cfg["curve"], curve)
+            (x1, y1), (x2, y2) = points
+            lua = "\n".join(motion.lua_animation_lines(cfg))
+            legacy = "\n".join(motion.legacy_animation_lines(cfg))
+            self.assertIn("points = { {" + x1 + ", " + y1 + "}, {" + x2 + ", " + y2 + "} }", lua)
+            self.assertIn(f"valoraEase, {x1}, {y1}, {x2}, {y2}", legacy)
+        for malformed in (None, {}, [], "unknown", "\nunsafe"):
+            cfg = motion.animations_from({"animations": {"curve": malformed}})
+            self.assertEqual(cfg["curve"], "balanced")
+            self.assertEqual(motion.lua_animation_lines(cfg),
+                             motion.lua_animation_lines(motion.animations_from({})))
+            self.assertEqual(motion.legacy_animation_lines(cfg),
+                             motion.legacy_animation_lines(motion.animations_from({})))
+
     def test_workspace_distance_and_persisted_settings_stay_intact(self) -> None:
         lua = "\n".join(motion.lua_animation_lines(self.cfg))
         legacy = "\n".join(motion.legacy_animation_lines(self.cfg))

@@ -441,6 +441,7 @@ QtObject {
         { section: "services", key: "connections", label: qsTr("Wi-Fi & Ethernet"), detail: qsTr("Integrations"), keywords: "network wifi сеть интернет вайфай подключение", icon: "wifi" },
         { section: "services", key: "bluetooth", label: qsTr("Bluetooth devices"), detail: qsTr("Integrations"), keywords: "bluetooth блютуз", icon: "bluetooth" },
         { section: "general", key: "systemAudio", label: qsTr("Audio output"), detail: qsTr("Sound & media"), keywords: "volume speakers sound звук громкость колонки наушники", icon: "speaker" },
+        { section: "general", key: "audioEngine", label: qsTr("Valora Audio"), detail: qsTr("Sound & media"), keywords: "equalizer compressor bass headphones баланс эквалайзер компрессор бас наушники", icon: "equalizer" },
         { section: "general", key: "microphone", label: qsTr("Audio input"), detail: qsTr("Sound & media"), keywords: "microphone mic микрофон", icon: "mic" },
         { section: "screenshot", key: "recording", label: qsTr("Screen recording"), detail: qsTr("Screen capture"), keywords: "record video wf-recorder запись экрана видео", icon: "videocam" },
         { section: "screenshot", key: "captureTools", label: qsTr("Capture tools"), detail: qsTr("Screen capture"), keywords: "grim slurp wl-copy ffmpeg pactl", icon: "checklist" },
@@ -492,7 +493,14 @@ QtObject {
         { section: "preferences", key: "keybinds", icon: "keyboard", label: qsTr("Keyboard shortcuts"), detail: qsTr("Keyboard & Motion") },
         { section: "preferences", key: "applications", icon: "app_registration", label: qsTr("Application shortcuts"),
             detail: qsTr("Keyboard & Motion"), keywords: "custom command запуск приложений команды" },
-        { section: "preferences", key: "motion", icon: "animation", label: qsTr("Motion & animations"), detail: qsTr("Keyboard & Motion") },
+        { section: "preferences", key: "motion", icon: "animation", label: qsTr("Motion & animations"), detail: qsTr("Keyboard & Motion"),
+            keywords: "studio физика студия анимации" },
+        { section: "preferences", key: "motionScale", icon: "speed", label: qsTr("Valora shell motion"),
+            detail: qsTr("Keyboard & Motion"), keywords: "speed duration скорость длительность" },
+        { section: "preferences", key: "motionSpring", icon: "animation", label: qsTr("Spring response"),
+            detail: qsTr("Keyboard & Motion"), keywords: "spring stiffness жесткость пружины" },
+        { section: "preferences", key: "motionInertia", icon: "motion_photos_on", label: qsTr("Spring inertia"),
+            detail: qsTr("Keyboard & Motion"), keywords: "momentum damping инерция затухание" },
         { section: "preferences", key: "motionAmount", icon: "swap_horiz", label: qsTr("Movement intensity"),
             detail: qsTr("Keyboard & Motion"), keywords: "travel distance spring amplitude амплитуда движение анимации пружина" },
         { section: "preferences", key: "settingsTransition", icon: "unfold_more", label: qsTr("Opening settings"), detail: qsTr("Keyboard & Motion"),
@@ -623,6 +631,13 @@ QtObject {
             detail: qsTr("Panels and compositor layer timing"), min: 80, max: 1200, step: 10, unit: qsTr("ms") },
         { key: "fadeMs", type: "number", icon: "opacity", label: qsTr("Fade duration"),
             detail: qsTr("Opacity transition timing"), min: 60, max: 1000, step: 10, unit: qsTr("ms") },
+        { key: "curve", type: "choice", icon: "timeline", label: qsTr("Compositor easing"),
+            detail: qsTr("Shape window, layer and workspace transitions; fades and exits keep their own curves"),
+            options: [
+                { value: "balanced", label: qsTr("Balanced") },
+                { value: "snappy", label: qsTr("Snappy") },
+                { value: "soft", label: qsTr("Soft") }
+            ] },
         { key: "workspaceDistance", type: "number", icon: "width", label: qsTr("Workspace travel"),
             detail: qsTr("How far workspace transitions move across the screen"), min: 4, max: 40, step: 1, unit: "%" }
     ]
