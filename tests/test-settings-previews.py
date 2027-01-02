@@ -8,6 +8,7 @@ import tempfile
 os.environ.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QGuiApplication
+from PySide6.QtQml import QQmlComponent
 from PySide6.QtQuick import QQuickItem, QQuickView
 from PySide6.QtTest import QTest
 
@@ -37,7 +38,7 @@ with tempfile.TemporaryDirectory() as tmp:
     fixture["prepare"](folder)
     service = folder / "qs/modules/valora/services"
     config = service.parent / "config"
-    for name in ("SettingsPreview", "SettingsSummary", "TimeSource", "ForecastStrip", "SettingsLanguage",
+    for name in ("SettingsPreview", "SettingsSummary", "SettingsDevices", "TimeSource", "ForecastStrip", "SettingsLanguage",
                  "SettingsPreferences", "SettingsFilter", "SettingsTabs", "SettingsControlRow",
                  "Slider", "Switch", "SettingsChoice", "Divider"):
         shutil.copy(source / f"Valora{name}.qml", folder)
@@ -165,6 +166,10 @@ ValoraSettingsPreferences {
 
     view = QQuickView()
     view.engine().addImportPath(str(folder))
+    # The audio and radios panels share a lazy loader. A broken artwork
+    # binding must fail this test even when the preview opens on Weather.
+    devices = QQmlComponent(view.engine(), QUrl.fromLocalFile(str(folder / "ValoraSettingsDevices.qml")))
+    assert devices.isReady(), devices.errorString()
     warnings = []
     view.engine().warnings.connect(lambda errors: warnings.extend(e.toString() for e in errors))
     view.setSource(QUrl.fromLocalFile(str(folder / "Preview.qml")))
