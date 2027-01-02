@@ -22,9 +22,10 @@ Flickable {
             entry: ValoraSearch.desktopEntry(id) }))
     readonly property var catalog: Apps.catalog(windows, ValoraSearch.applications.map(entry => ({entry: entry})))
     readonly property var suggestions: Apps.matches(searching ? catalog
-        : catalog.filter(item => item.supported && Apps.indexOf(rules, item.appId) < 0), query.text)
+        : catalog.filter(item => (item.supported || Apps.guide(item.appId)) && Apps.indexOf(rules, item.appId) < 0), query.text)
     readonly property bool searching: query.text.trim().length > 0
     property string selected: ""
+    property string selectedGuide: ""
     property int highlight: 0
     property int initialPercent: 18
     readonly property bool supported: !current || !!Apps.adapter(current.appId)
@@ -59,9 +60,14 @@ Flickable {
         if (!Apps.appId(id)) return
         const index = Apps.indexOf(rules, id)
         if (index < 0) {
+            if (Apps.guide(id)) {
+                root.showGuide(Apps.guide(id))
+                return
+            }
             if (root.full || !Apps.adapter(id)) return
             ValoraAppBackgrounds.request(id, initialPercent)
         }
+        root.selectedGuide = ""
         root.selected = id
         query.clear()
         root.contentY = 0
@@ -69,6 +75,22 @@ Flickable {
             if (root.supported) slider.forceActiveFocus()
             else clearRule.forceActiveFocus()
         })
+    }
+
+    function showGuide(id: string): void {
+        if (id !== "zen" && id !== "konsole") return
+        selectedGuide = id
+        query.clear()
+        contentY = 0
+        Qt.callLater(() => {
+            guideClose.forceActiveFocus(Qt.TabFocusReason)
+            root.reveal(guidePanel)
+        })
+    }
+
+    function closeGuide(): void {
+        selectedGuide = ""
+        focusSearch()
     }
 
     function setPercent(value: int): void {
@@ -160,12 +182,12 @@ Flickable {
         }
         Caption {
             visible: !root.current || root.searching
-            text: qsTr("Only the background fades. Selecting Kitty, foot, Ghostty or Alacritty updates its own configuration.")
+            text: qsTr("Automatic background controls: Kitty, foot, Ghostty, Alacritty, Rio and simple WezTerm configurations. Other apps may have their own native controls.")
         }
 
         ValoraSurface {
             id: sample
-            visible: !root.searching
+            visible: !root.searching && root.selectedGuide === ""
             Layout.fillWidth: true
             implicitHeight: Math.max(142, editor.implicitHeight + 28)
             showSheen: false
@@ -310,6 +332,71 @@ Flickable {
             }
         }
 
+        ValoraSurface {
+            id: guidePanel
+            objectName: "nativeTransparencyGuide"
+            Layout.fillWidth: true
+            visible: !root.searching && root.selectedGuide !== ""
+            implicitHeight: guideBody.implicitHeight + 22
+            surfaceRadius: ValoraTheme.radiusLarge
+            idleColor: ValoraTheme.surfaceDeep
+            showSheen: false
+            showInnerRim: false
+            ColumnLayout {
+                id: guideBody
+                anchors.centerIn: parent
+                width: Math.max(0, parent.width - 22)
+                spacing: 9
+                RowLayout {
+                    Layout.fillWidth: true
+                    ValoraIcon {
+                        text: "help"
+                        iconSize: 24
+                        color: ValoraTheme.accent
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.selectedGuide === "zen" ? "Zen Browser" : "Konsole"
+                        color: ValoraTheme.text
+                        wrapMode: Text.Wrap
+                        font.family: ValoraTheme.interfaceFont
+                        font.pixelSize: ValoraTheme.typeTitle
+                        font.weight: Font.DemiBold
+                    }
+                    ValoraIconButton {
+                        id: guideClose
+                        objectName: "nativeTransparencyGuideClose"
+                        icon: "close"
+                        Accessible.name: qsTr("Close guide")
+                        onClicked: root.closeGuide()
+                    }
+                }
+                Caption {
+                    text: qsTr("Native settings only. Valora does not read or modify this application's profile.")
+                }
+                Caption {
+                    objectName: "nativeTransparencyInstructions"
+                    text: root.selectedGuide === "zen"
+                        ? qsTr("In Zen, open about:config and enable zen.widget.linux.transparency. This changes browser chrome, not the opacity of text and images. Keep browser.tabs.allow_transparent_browser off if website backgrounds must remain unchanged.")
+                        : qsTr("In Konsole, open Settings → Edit Current Profile → Appearance, edit the active color scheme and adjust background transparency. Save the profile inside Konsole.")
+                    color: ValoraTheme.text
+                }
+                Caption {
+                    text: root.selectedGuide === "zen"
+                        ? qsTr("This is an on/off browser setting, not a percentage slider. Some themes and websites remain opaque. To undo, reset the preference in Zen.")
+                        : qsTr("To undo, restore the previous color scheme or transparency in Konsole.")
+                }
+                ValoraActionButton {
+                    Layout.alignment: Qt.AlignRight
+                    icon: "open_in_new"
+                    label: qsTr("Official documentation")
+                    onTriggered: Qt.openUrlExternally(root.selectedGuide === "zen"
+                        ? "https://docs.zen-browser.app/guides/about-config-flags"
+                        : "https://docs.kde.org/stable_kf6/en/konsole/konsole/profiles.html")
+                }
+            }
+        }
+
         Caption {
             visible: !root.searching && root.suggestions.length > 0
             text: qsTr("Available backgrounds")
@@ -322,7 +409,8 @@ Flickable {
                 required property int index
                 app: modelData
                 highlighted: query.activeFocus && root.highlight === index
-                description: !modelData.supported ? qsTr("Background unavailable")
+                description: Apps.guide(modelData.appId) ? qsTr("Native guide")
+                    : !modelData.supported ? qsTr("Background unavailable")
                     : modelData.running ? qsTr("Open now") : qsTr("Background only")
                 onChosen: root.select(modelData.appId)
             }
@@ -350,6 +438,33 @@ Flickable {
                 highlighted: false
                 description: rule?.background ? qsTr("Background only") : qsTr("Paused")
                 onChosen: root.select(app.appId)
+            }
+        }
+        Caption {
+            visible: !root.searching && root.selectedGuide === ""
+            text: qsTr("App-native guides")
+        }
+        GridLayout {
+            visible: !root.searching && root.selectedGuide === ""
+            Layout.fillWidth: true
+            columns: width < 380 ? 1 : 2
+            columnSpacing: 7
+            rowSpacing: 7
+            ValoraActionButton {
+                objectName: "guideZen"
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                label: "Zen Browser"
+                icon: "help"
+                onTriggered: root.showGuide("zen")
+            }
+            ValoraActionButton {
+                objectName: "guideKonsole"
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                label: "Konsole"
+                icon: "help"
+                onTriggered: root.showGuide("konsole")
             }
         }
         ValoraToolkitSettings {
@@ -380,7 +495,7 @@ Flickable {
         Layout.fillWidth: true
         implicitHeight: 44
         active: highlighted
-        enabled: !!existing || (!root.full && !!Apps.adapter(app.appId))
+        enabled: !!existing || !!Apps.guide(app.appId) || (!root.full && !!Apps.adapter(app.appId))
         hovered: hit.containsMouse || activeFocus
         border.color: activeFocus ? ValoraTheme.accent : active ? ValoraTheme.accentBorder : "transparent"
         showSheen: false
@@ -442,7 +557,7 @@ Flickable {
             }
             ValoraIcon {
                 visible: !row.saved
-                text: !row.enabled ? "info" : row.existing ? "tune" : "add"
+                text: !row.enabled || Apps.guide(row.app.appId) ? "info" : row.existing ? "tune" : "add"
                 color: ValoraTheme.accent
                 iconSize: 20
             }

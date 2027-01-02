@@ -101,6 +101,10 @@ ValoraAppearanceStudio {
     initialControl: "appTransparency"
     property string snapshot: JSON.stringify(ValoraConfig.appTransparency)
     property int writes: ValoraAppBackgrounds.writes
+    function setOutcome(code: int): void {
+        ValoraAppBackgrounds.hold = false
+        ValoraAppBackgrounds.outcome = code
+    }
     function exerciseQueue(): bool {
         const jobs = ValoraAppBackgrounds
         jobs.hold = true
@@ -135,6 +139,19 @@ ValoraAppearanceStudio {
     QTest.qWait(80)
     assert field.hasActiveFocus() and page.property("snapshot") == "[]"
     assert page.property("writes") == 0
+    for term, expected in (("zen", "zen.widget.linux.transparency"), ("konsole", "Edit Current Profile")):
+        field.setProperty("text", term)
+        QTest.keyClick(view, Qt.Key_Return)
+        QTest.qWait(70)
+        guide = find_item(page, "nativeTransparencyGuide")
+        instructions = find_item(page, "nativeTransparencyInstructions")
+        assert guide.isVisible() and expected in instructions.property("text")
+        assert page.property("snapshot") == "[]" and page.property("writes") == 0
+        assert not slider.isVisible()
+        QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier,
+                         pos(find_item(page, "nativeTransparencyGuideClose")))
+        QTest.qWait(70)
+        assert field.hasActiveFocus() and not guide.isVisible()
     field.setProperty("text", "kit")
     QTest.keyClick(view, Qt.Key_Return)
     QTest.qWait(70)
@@ -159,6 +176,20 @@ ValoraAppearanceStudio {
     assert "foot" in page.property("snapshot")
     QTest.qWait(20)
     assert page.exerciseQueue()
+    page.setOutcome(0)
+    # New native terminals must use the same explicit writer, not a
+    # compositor fallback; guide actions above never touched that writer.
+    for term in ("rio", "wezterm"):
+        page.goTo("appTransparency")
+        QTest.qWait(40)
+        field.forceActiveFocus()
+        previous = page.property("writes")
+        field.setProperty("text", term)
+        QTest.keyClick(view, Qt.Key_Return)
+        QTest.qWait(70)
+        assert term in page.property("snapshot")
+        assert page.property("writes") == previous + 1
+        assert slider.hasActiveFocus()
     # The shared strip sizes localized tabs with the actual font metrics.
     # An absolute x offset inherited from equal-width tabs can hit Interface
     # rather than Themes on a machine with a different default font.
