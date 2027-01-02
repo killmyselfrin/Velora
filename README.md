@@ -157,7 +157,7 @@ Captured in Quickshell on an isolated Sway test desktop. The forecast uses sampl
 | **Day panel** | Press Super+S or click the clock for a calendar, daylight arc and five-day forecast. Choose a city in Weather settings to enable the forecast. |
 | **Widget Studio** | Right-click the desktop to edit widgets. Choose a category, add a widget, then drag or resize it. The Vela butterfly flies across the desktop when motion is enabled and returns to its placement during editing. The butterfly, seven-day calendar, city weather and 25-minute focus timer are opt-in. The timer resets when the shell restarts. |
 | **Launcher & Overview** | Keyboard-oriented app/action search, workspace navigation and running-window overview. |
-| **Control Center** | Network, Bluetooth, audio, microphone, brightness, notifications and quick system actions. |
+| **Control Center** | **System** puts connectivity above the sliders and shows playback controls when a player is available. Open **Player** for seeking and quick actions or **Alerts** for notifications. Switch tabs with the arrow keys. Power actions stay at the bottom. |
 | **Media** | MPRIS playback controls, album art, lyrics, media capsule and fullscreen overlay. |
 | **Utilities** | Screenshots, screen recording, OCR/translation, clipboard history, on-screen keyboard, Task Manager and session controls. |
 | **Scenes** | Balanced, Gaming, Focus and Work behavior profiles. |
