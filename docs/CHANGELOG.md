@@ -2,6 +2,11 @@
 
 ## Unreleased · Éther
 
+- Keep application background edits on the selected app. If its native configuration rejects a new rule, return keyboard focus to search and leave previously saved rules untouched.
+- Fit app and schedule rules on small screens with one automation switch. Open the start time directly from Settings search.
+- Translate palette roles and preview valid hex colors as you type. Saving a draft no longer requires pressing Enter on the color field first.
+- Resume interrupted motion previews from the current frame and show the direction and amount of stereo balance beside the compact EQ.
+
 - Bring the new studios into Valora Nocturne: native themed color picker, recognizable shell material and motion previews, grouped EQ with log-frequency guides, scene policy groups and 24-hour schedule strips. No new rendering backend or settings migration.
 
 - Improve attached launcher and bar surface geometry, preserve shoulder outlines, and use local seam-aware material refraction; independent compositor layers remain.
