@@ -82,6 +82,13 @@ ValoraSurface {
             : qsTr("No supported physical output detected.")
     }
 
+    // A status probe can temporarily disable every child. Keep the
+    // search destination on this card, without jumping to another device.
+    function focusEditor(): void {
+        if (refreshButton.enabled) refreshButton.forceActiveFocus(Qt.ShortcutFocusReason)
+        else root.forceActiveFocus(Qt.ShortcutFocusReason)
+    }
+
     Component.onCompleted: backend.refresh()
     Connections {
         target: ValoraAudio
@@ -116,6 +123,7 @@ ValoraSurface {
                 wrapMode: Text.Wrap
             }
             ValoraIconButton {
+                id: refreshButton
                 icon: "refresh"
                 Accessible.name: qsTr("Refresh")
                 enabled: !root.backend.busy
@@ -283,55 +291,54 @@ ValoraSurface {
             idleBorderColor: ValoraTheme.borderFaint
             showSheen: false
             showInnerRim: false
-            ColumnLayout {
+            GridLayout {
                 id: bands
                 anchors.centerIn: parent
                 width: Math.max(0, parent.width - 2 * ValoraTheme.spacing)
-                spacing: ValoraTheme.spacingSmall
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: 2
-                    rowSpacing: 4
-                    columnSpacing: 8
+                columns: width >= 580 ? 2 : 1
+                uniformCellWidths: true
+                rowSpacing: ValoraTheme.spacingSmall
+                columnSpacing: ValoraTheme.spacingLarge
 
-                    Repeater {
-                        model: [80, 250, 1000, 3000, 8000]
-                        delegate: RowLayout {
-                            required property int index
-                            required property int modelData
-                            Layout.columnSpan: 2
+                Repeater {
+                    model: [80, 250, 1000, 3000, 8000]
+                    delegate: RowLayout {
+                        required property int index
+                        required property int modelData
+                        Layout.minimumWidth: 0
+                        Layout.fillWidth: true
+                        Text {
+                            Layout.preferredWidth: 48
+                            text: (modelData >= 1000 ? modelData / 1000 + " kHz" : modelData + " Hz")
+                            color: ValoraTheme.textMuted
+                            font.family: ValoraTheme.interfaceFont
+                            font.pixelSize: ValoraTheme.typeClock
+                        }
+                        ValoraSlider {
+                            objectName: "audio-engine-band-" + index
                             Layout.fillWidth: true
-                            Text {
-                                Layout.preferredWidth: 48
-                                text: (modelData >= 1000 ? modelData / 1000 + " kHz" : modelData + " Hz")
-                                color: ValoraTheme.textMuted
-                                font.family: ValoraTheme.interfaceFont
-                                font.pixelSize: ValoraTheme.typeClock
-                            }
-                            ValoraSlider {
-                                objectName: "audio-engine-band-" + index
-                                Layout.fillWidth: true
-                                enabled: root.profileEditable
-                                Accessible.name: modelData + " Hz"
-                                from: -6; to: 6; stepSize: 1
-                                wheelEnabled: false
-                                value: root.gains[index]
-                                onMoved: next => root.setBand(index, next)
-                            }
-                            Text {
-                                Layout.preferredWidth: 46
-                                horizontalAlignment: Text.AlignRight
-                                text: (root.gains[index] > 0 ? "+" : "") + root.gains[index] + " dB"
-                                color: ValoraTheme.text
-                                font.family: ValoraTheme.interfaceFont
-                                font.pixelSize: ValoraTheme.typeClock
-                            }
+                            enabled: root.profileEditable
+                            Accessible.name: modelData + " Hz"
+                            from: -6; to: 6; stepSize: 1
+                            wheelEnabled: false
+                            value: root.gains[index]
+                            onMoved: next => root.setBand(index, next)
+                        }
+                        Text {
+                            Layout.preferredWidth: 46
+                            horizontalAlignment: Text.AlignRight
+                            text: (root.gains[index] > 0 ? "+" : "") + root.gains[index] + " dB"
+                            color: ValoraTheme.text
+                            font.family: ValoraTheme.interfaceFont
+                            font.pixelSize: ValoraTheme.typeClock
                         }
                     }
                 }
                 RowLayout {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     Text {
+                        Layout.preferredWidth: Math.max(48, implicitWidth)
                         text: qsTr("Balance")
                         color: ValoraTheme.text
                         font.family: ValoraTheme.interfaceFont
@@ -346,6 +353,18 @@ ValoraSurface {
                         value: root.balance
                         wheelEnabled: false
                         onMoved: v => root.balance = v
+                    }
+                    Text {
+                        objectName: "audio-engine-balance-value"
+                        readonly property int amount: Math.round(root.balance * 100)
+                        Layout.preferredWidth: 46
+                        horizontalAlignment: Text.AlignRight
+                        text: amount === 0 ? qsTr("Center") : amount < 0 ? "← " + -amount + "%" : amount + "% →"
+                        color: ValoraTheme.text
+                        font.family: ValoraTheme.interfaceFont
+                        font.pixelSize: ValoraTheme.typeClock
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: 9
                     }
                 }
             }

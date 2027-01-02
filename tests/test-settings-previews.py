@@ -334,11 +334,26 @@ ValoraSettingsDevices {
     QTest.keyClick(audio_view, Qt.Key_Return)
     QTest.qWait(40)
     assert audio_page.property("stops") == 1
-    for width in (240, 650):
+    balance = find(audio_page, "audio-engine-balance")
+    readout = find(audio_page, "audio-engine-balance-value")
+    balance.forceActiveFocus()
+    QTest.keyClick(audio_view, Qt.Key_Right)
+    assert readout.property("text") == "10% →"
+    QTest.keyClick(audio_view, Qt.Key_Left)
+    assert readout.property("text") == "Center"
+    for width in (240, 380, 650, 860):
         audio_page.setWidth(width)
         QTest.qWait(60)
         assert engine_card.width() <= width and engine_card.height() > 0
-        for item in (target, preset, toggle, find(audio_page, "audio-engine-band-0")):
+        first = find(audio_page, "audio-engine-band-0")
+        second = find(audio_page, "audio-engine-band-1")
+        y1 = first.mapToScene(first.boundingRect().topLeft()).y()
+        y2 = second.mapToScene(second.boundingRect().topLeft()).y()
+        if width == 860:
+            assert abs(y1 - y2) < 1
+        if width == 240:
+            assert y2 > y1
+        for item in (target, preset, toggle, first, second, balance, readout):
             right = item.mapToItem(engine_card, item.boundingRect().topRight()).x()
             assert right <= engine_card.width() + 1 and item.width() > 0, (width, right)
     audio_view.close()
@@ -435,8 +450,12 @@ ValoraSettingsDevices {
     assert math.isclose(page.property("spring"), base_response, abs_tol=0.000001)
     assert math.isclose(page.property("damping"), 1.58 * math.sqrt(base_response), abs_tol=0.000001)
     replay.trigger()
-    assert motion.property("phase") < 1
-    QTest.qWait(260)
+    QTest.qWait(48)
+    halfway = motion.property("phase")
+    assert 0.31 <= halfway < 1
+    replay.trigger()
+    assert abs(motion.property("phase") - halfway) < 0.001
+    QTest.qWait(300)
     assert motion.property("phase") == 1
     # Actual Settings route and keyboard-driven slider updates adjust the
     # production spring coefficients, not only the sample.

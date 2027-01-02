@@ -482,14 +482,15 @@ Item {
                 showSheen: false
                 showInnerRim: false
                 property real phase: 1
-                readonly property bool canMove: ValoraMotion.transformMotionEnabled
+                readonly property bool canMove: ValoraMotion.panelTransformEnabled
                 readonly property bool canFade: ValoraMotion.panelMotionEnabled
 
                 function play(): void {
+                    if (!visible || !canFade) return
+                    // A second click retargets the current frame. The
+                    // miniature stays readable while the preview rewinds.
                     pulse.stop()
-                    phase = 0
-                    if (canFade) pulse.restart()
-                    else phase = 1
+                    pulse.start()
                 }
                 onCanFadeChanged: if (!canFade) {
                     pulse.stop()
@@ -683,14 +684,22 @@ Item {
                     }
                 }
 
-                NumberAnimation {
+                SequentialAnimation {
                     id: pulse
-                    target: motionGallery
-                    property: "phase"
-                    from: 0
-                    to: 1
-                    duration: ValoraMotion.panelEnterDuration
-                    easing.type: ValoraMotion.easeEnter
+                    NumberAnimation {
+                        target: motionGallery
+                        property: "phase"
+                        to: 0.32
+                        duration: Math.round(ValoraMotion.panelEnterDuration * 0.32)
+                        easing.type: ValoraMotion.easeStandard
+                    }
+                    NumberAnimation {
+                        target: motionGallery
+                        property: "phase"
+                        to: 1
+                        duration: Math.round(ValoraMotion.panelEnterDuration * 0.68)
+                        easing.type: ValoraMotion.easeEnter
+                    }
                 }
             }
 
