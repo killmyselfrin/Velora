@@ -1,5 +1,8 @@
 """Deterministic procfs fixtures for the Task Manager and the on-demand doctor."""
+import contextlib
 import importlib.util
+import io
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -21,6 +24,33 @@ assert metrics.weighted_percentile([(5, 2), (25, 2), (80, 5)], .95) == 80
 assert metrics.weighted_percentile([], .95) is None
 assert metrics.metric_delta(None, 12) is None
 assert metrics.metric_delta(3, 5) == 2
+
+# The JSON result represents a whole completed measurement, not just its
+# final interval. Unavailable metrics remain null; partial GPU coverage is
+# explicit. Use a short final interval to exercise the weighted p95.
+key = ("test-device", "client", "drm-engine-render")
+sequence = iter([
+    ((55, 100, 0.), (20., 10., 4., 3, 8), {key: 100}),
+    ((55, 100 + metrics.CLK_TCK, 2.), (28., 12., 5., 4, 9), {key: 2_000_100}),
+    ((55, 100 + 3 * metrics.CLK_TCK, 3.), (22., None, 6., 3, 8), {}),
+])
+original_sample, original_sleep = metrics.runtime_sample, metrics.time.sleep
+try:
+    metrics.runtime_sample = lambda *_: next(sequence)
+    metrics.time.sleep = lambda *_: None
+    capture = io.StringIO()
+    with contextlib.redirect_stdout(capture):
+        assert metrics.measure(["123", "--seconds", "3", "--interval", "2", "--json"]) == 0
+    report = json.loads(capture.getvalue())
+    assert report["schema"] == "valora.performance.v1" and report["status"] == "ok"
+    assert report["samples"] == 2 and report["sampled_seconds"] == 3
+    assert report["cpu_mean_percent"] == 100 and report["cpu_p95_interval_percent"] == 200
+    assert report["rss_sampled_peak_mib"] == 28 and report["delta"]["rss_mib"] == 2
+    assert report["final"]["pss_mib"] is None and report["delta"]["pss_mib"] is None
+    assert report["gpu_covered_seconds"] == 2 and report["gpu_mean_engine_ms_per_second"] == 1
+    assert report["delta"]["threads"] == 0 and report["delta"]["fds"] == 0
+finally:
+    metrics.runtime_sample, metrics.time.sleep = original_sample, original_sleep
 
 with tempfile.TemporaryDirectory() as temp:
     proc = Path(temp)
@@ -69,7 +99,7 @@ with tempfile.TemporaryDirectory() as temp:
     # including no-session and duplicate-session handling, without Qt or D-Bus.
     for name, script in {
         "qs": 'test "$*" = "-c valora list --json" || exit 1\necho "$INSTANCES"',
-        "systemctl": 'exit 1',
+        "systemctl": 'case "$*" in *"-p NRestarts --value") echo 2;; *) exit 1;; esac',
     }.items():
         file = proc / name
         file.write_text("#!/bin/sh\n" + script + "\n")
@@ -80,6 +110,9 @@ with tempfile.TemporaryDirectory() as temp:
                               text=True, capture_output=True, timeout=8,
                               env=dict(HOME=str(proc), PATH=f"{proc}:{os.environ['PATH']}", INSTANCES=instances))
 
+    installed = proc / ".config/quickshell/valora"
+    installed.mkdir(parents=True)
+    (installed / "REVISION").write_text("b" * 40 + "\n")
     session = '[{"pid":%d}]' % os.getpid()
     before = doctor("No running instances for valora")
     assert before.returncode == 0 and "No samples collected" in before.stdout
@@ -89,4 +122,21 @@ with tempfile.TemporaryDirectory() as temp:
     assert result.returncode == 0 and "Mean CPU" in result.stdout and "PSS MiB" in result.stdout, result
     assert "Interval CPU p95" in result.stdout and "FDs change" in result.stdout and "GPU mean" in result.stdout, result
 
-print("Interval CPU, PID reuse, memory rollup, optional GPU counters and shared GPU descriptors passed.")
+    missing = doctor("No running instances for valora", "--json")
+    absent = json.loads(missing.stdout)
+    assert missing.returncode == 3 and absent["status"] == "no-runtime" and absent["samples"] == 0
+    assert "cpu_mean_percent" not in absent and absent["installed_revision"] == "b" * 40
+    assert doctor("No running instances for valora", "--json", "--seconds", "0").returncode == 2
+    assert doctor('[{"pid":27},{"pid":28}]', "--json").stdout == ""
+    result = doctor(session, "--seconds", "1", "--json")
+    assert result.returncode == 0, result
+    actual = json.loads(result.stdout)
+    assert actual["status"] == "ok" and actual["samples"] == 1 and actual["sampled_seconds"] >= 1
+    assert actual["installed_revision"] == "b" * 40 and actual["service_restarts_at_start"] == 2
+    assert actual["scope"] == "selected-quickshell-process"
+    assert actual["rss_sampled_peak_mib"] >= actual["final"]["rss_mib"]
+    assert actual["delta"]["rss_mib"] == actual["final"]["rss_mib"] - actual["initial"]["rss_mib"]
+    assert not {"pid", "name", "command", "path"}.intersection(actual)
+    assert "--json" in doctor(session, "--help").stdout
+
+print("Interval CPU, PID reuse, memory rollup, optional GPU counters, shared GPU descriptors and JSON CLI summaries passed.")

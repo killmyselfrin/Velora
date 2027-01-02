@@ -37,6 +37,14 @@ valora doctor performance --seconds 3600 --interval 30
 
 By default the command samples for one second. CPU is the change in user and system ticks during each interval, with 100% for one logical CPU. RSS, PSS and private dirty memory are in MiB. The peak is the maximum sampled RSS. Rising descriptor and thread counts that fail to settle after closing a panel deserve investigation. Optional GPU time sums engine milliseconds across unique DRM clients of this process. A dash means unavailable counters or a changing set of clients. The command excludes other applications, the compositor, wallpaper helpers and recorder processes. It stops on PID reuse. The final summary adds a time-weighted p95 of **interval-average** CPU, memory/descriptor/thread deltas and GPU coverage. Compare baseline and candidate using the same sample interval; this is not a frame-time p95 or a compositor FPS measurement.
 
+For a machine-readable comparison, run the same workload and interval on each revision and save a separate summary after each run:
+
+```bash
+valora doctor performance --seconds 60 --interval 5 --json > valora-performance.json
+```
+
+`--json` emits a single `valora.performance.v1` summary object after a completed measurement. It includes the requested and measured duration, interval-weighted CPU p95, sampled peak RSS, initial/final/delta memory and descriptor counts, and GPU coverage. Unknown counters are `null`; installed revision (when recorded) describes installed files, not proof of the running process revision. There are no process names, command lines or paths. With no running instance it emits `status: "no-runtime"`, zero samples and exits 3; if the process changes or a duplicate is detected, it fails rather than reporting a partial result as complete. Compare only `status: "ok"` reports from the same hardware, renderer, monitor layout, interval and workload; GPU engine time should only be compared with matching coverage. This is not a GPU FPS or latency benchmark.
+
 For each physical output separately, repeat the overlay-open, search reversal, wallpaper and widget sequences at 60/120/144 Hz if supported. Record compositor presentation timestamps or an external frame pacing trace, plus native screen captures and the output scale. Do not equate timer ticks or an offscreen Qt test with frames presented by Hyprland.
 
 ## 2. Run the full validator
