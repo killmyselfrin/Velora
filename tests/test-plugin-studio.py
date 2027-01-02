@@ -55,7 +55,11 @@ with tempfile.TemporaryDirectory() as temp:
                    "'commit':os.environ.get('FIXTURE_COMMIT',''), 'dirty':os.environ.get('FIXTURE_DIRTY')=='1'}))\n"
                    "elif 'getoption' in sys.argv:\n"
                    " name=sys.argv[-1]; language='lua' if name.startswith('plugin.') else 'hyprlang'\n"
-                   " if language not in os.environ.get('FIXTURE_FORMATS','').split(','): print('no such option')\n"
+                   " if name.startswith('plugin:hyprglass:'):\n"
+                   "  if os.environ.get('FIXTURE_GLASS_SCHEMA') != '1': print('no such option')\n"
+                   "  elif name.endswith('xray'): print(json.dumps({'option':name,'int':0}))\n"
+                   "  else: print(json.dumps({'option':name,'float':0.6}))\n"
+                   " elif language not in os.environ.get('FIXTURE_FORMATS','').split(','): print('no such option')\n"
                    " elif name.endswith('mode'): print(json.dumps({'option':name,'str':'tilt'}))\n"
                    " elif name.endswith('enabled'): print(json.dumps({'option':name,'bool':True}))\n"
                    " else: print(json.dumps({'option':name,'float': 0.0 if os.environ.get('FIXTURE_BAD_LIMIT')!='1' else 'invalid'}))\n"
@@ -210,6 +214,43 @@ with tempfile.TemporaryDirectory() as temp:
         os.environ["FIXTURE_LOADED"] = '[{"name":"dynamic-cursors"}]'
         state(manager, "cursor", enabled=False)
         assert not entry(probe(), "cursor")["draftFormats"]
+
+        state(manager, "glass", enabled=True)
+        state(manager, "liquid", enabled=False)
+        os.environ["FIXTURE_LOADED"] = '[{"name":"hyprglass"}]'
+        os.environ["FIXTURE_GLASS_SCHEMA"] = "1"
+        for version in ("0.57.0", "0.57.2"):
+            commit, revision, _ = studio.GLASS_PINS[version]
+            os.environ["FIXTURE_VERSION"] = version
+            os.environ["FIXTURE_COMMIT"] = commit
+            draft = entry(probe(), "glass")
+            assert draft["draftFormats"] == ["lua"], draft
+            assert draft["draftSource"].endswith(revision + "/README.md#configuration")
+        count = len(log.read_text().splitlines())
+        studio.snapshot(False)
+        assert not any("getoption" in line for line in log.read_text().splitlines()[count:])
+        os.environ["FIXTURE_GLASS_SCHEMA"] = "0"
+        assert not entry(probe(), "glass")["draftFormats"]
+        os.environ["FIXTURE_GLASS_SCHEMA"] = "1"
+        state(manager, "liquid", enabled=True)
+        assert not entry(probe(), "glass")["draftFormats"]  # competing renderer
+        state(manager, "liquid", enabled=False)
+        state(manager, "glass", enabled=True, rev="custom")
+        assert not entry(probe(), "glass")["draftFormats"]
+        state(manager, "glass", enabled=True)
+        os.environ["FIXTURE_DIRTY"] = "1"
+        assert not entry(probe(), "glass")["draftFormats"]
+        os.environ.pop("FIXTURE_DIRTY")
+        os.environ["FIXTURE_VERSION"] = "0.57.1"
+        os.environ["FIXTURE_COMMIT"] = studio.CURSOR_PINS["0.57.1"][0]
+        assert not entry(probe(), "glass")["draftFormats"]  # missing upstream glass pin
+        os.environ["FIXTURE_VERSION"] = "0.57.2"
+        os.environ["FIXTURE_COMMIT"] = studio.GLASS_PINS["0.57.2"][0]
+        os.environ["FIXTURE_LOADED"] = '[{"name":"hyprliquid"}]'
+        assert not entry(probe(), "glass")["draftFormats"]
+        os.environ["FIXTURE_LOADED"] = '[{"name":"hyprglass"}]'
+        state(manager, "glass", enabled=False)
+        assert not entry(probe(), "glass")["draftFormats"]
 
         # No probe ever invoked hyprpm, and no symlink state is accepted.
         (manager / "BadLink").symlink_to(root, target_is_directory=True)

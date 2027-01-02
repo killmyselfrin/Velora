@@ -443,6 +443,7 @@ QtObject {
         { section: "interface", key: "toolkits", label: qsTr("Qt and GTK apps"), detail: qsTr("Appearance"), keywords: "qt6ct adw-gtk-theme adw gtk3", icon: "apps" },
         { section: "interface", key: "userThemes", label: qsTr("User presets"), detail: qsTr("Themes"), keywords: "import export импорт экспорт", icon: "palette" },
         { section: "plugins", key: "glass", label: "HyprGlass", detail: qsTr("Plugin Studio"), keywords: "liquid glass refraction стекло преломление", icon: "blur_on" },
+        { section: "plugins", key: "glass-draft", label: qsTr("HyprGlass application draft"), detail: qsTr("Plugin Studio"), keywords: "glass terminal kitty foot draft конфигурация стекло терминал", icon: "blur_on" },
         { section: "plugins", key: "liquid", label: "Hyprliquid", detail: qsTr("Plugin Studio"), keywords: "acrylic mica aero стекло", icon: "layers" },
         { section: "plugins", key: "shade", label: "HyprWindowShade", detail: qsTr("Plugin Studio"), keywords: "shader animation шейдер анимация", icon: "animation" },
         { section: "plugins", key: "cursor", label: "Dynamic Cursors", detail: qsTr("Plugin Studio"), keywords: "cursor physics курсор", icon: "mouse" },

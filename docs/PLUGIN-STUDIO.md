@@ -133,3 +133,43 @@ repository head rather than the built pin. There is no live apply path.
 Это не текущие значения и не автоматическое применение. Valora не
 изменяет файлы Hyprland и не перезагружает композитор. При неизвестной
 версии или схеме остаётся ссылка на руководство.
+
+### HyprGlass one-application example
+
+The **Settings draft** button in the HyprGlass card opens a separate copy-only
+Lua example. It is intentionally limited to the exact clean 0.57.0 and
+0.57.2 Hyprland releases in the
+[reviewed manifest](https://github.com/hyprnux/hyprglass/blob/b4a302e3714c73e8d0ac78df61775708cfe47a17/hyprpm.toml).
+The corresponding plugin pins are v1.1.1 and v1.3.0; their READMEs and
+`PluginConfig.hpp/.cpp` document the option names/types and the guarded
+`hg.preset` and per-window tag API. The manifest has no 0.57.1 pin.
+Earlier/unknown releases, custom revisions, absent live option types or a
+competing glass renderer stay guide-only. As with the cursor draft, the
+manager name/URL and actual option probes are evidence for the documented
+schema, **not verification of the loaded binary or ABI compatibility**.
+
+Choose one example, Kitty or foot, with its normal window class and its
+own native transparent background enabled. The draft exposes conservative
+glass opacity (0.2–1.0), blur radius scale (0–2), edge refraction (0–1) and
+frosted grain (0–0.5). These are parameter values, not an optical rendering
+preview. The copy button is inactive until a valid example app is explicitly
+selected. The resulting snippet defines a uniquely named application preset
+in the guarded Lua API and two dynamic per-window tags matching only the
+anchored default class and `fullscreen = false`. It sets self-sampling
+and x-ray to zero in that preset. No global preset or layer rule, no lock
+or capture change, and no whole-window opacity rule is generated. The
+plugin itself may manage compositor blur and shadows, as its README notes.
+
+Review the exact upstream documentation and back up your config before you
+manually paste a draft. If you have customized the app's window class, the
+fixed example does not target it. Replace your own previous example block
+rather than appending duplicates. Valora does not execute Lua, edit config,
+load plugins, reload Hyprland or change the clipboard until you copy.
+
+**Черновик HyprGlass:** для проверенной схемы Lua выберите Kitty или foot
+со стандартным классом окна и нативной прозрачностью фона. Настройте
+непрозрачность стекла, размытие, преломление и зернистость. Это значения
+параметров без имитации шейдера. Скопируйте пример и применяйте его вручную.
+Он задаёт отдельный пресет для выбранного неполноэкранного терминала,
+не трогая общие настройки, слои, блокировку или захват. Самосэмплирование
+и X-ray выключены в пресете; сам плагин может управлять тенями и размытием.

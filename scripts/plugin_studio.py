@@ -77,6 +77,56 @@ CURSOR_PINS = {
 }
 CURSOR_MODES = ("tilt", "rotate", "stretch", "none")
 
+# HyprGlass v1.1.1 / v1.3.0's exact pinned READMEs and PluginConfig.{hpp,cpp}
+# were inspected. The reviewed manifest b4a302e3714c73e8d0ac78df61775708cfe47a17
+# has no pin for Hyprland 0.57.1; do not assume an adjacent release is safe.
+# Other releases remain guide-only until the specific preset API is reviewed.
+GLASS_PINS = {
+    "0.57.0": ("0aa6745f705f2c4b0a5004eb019ef76e5bbdb426", "03a57c4451b4abee38feda2ffb725f55ecc0f2fd", ("lua",)),
+    "0.57.2": ("11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947", "11c0dd6a3f8ce7ecfb22471a67931244b24ce367", ("lua",)),
+}
+GLASS_NUMERIC_OPTIONS = ("glass_opacity", "blur_strength", "refraction_strength",
+                         "noise_strength", "self_sample")
+
+
+def glass_options():
+    # Upstream registers these exact colon-separated config names even with
+    # the Lua preset API. Only observe their types; never use hyprctl eval.
+    for field in GLASS_NUMERIC_OPTIONS + ("xray",):
+        name = "plugin:hyprglass:" + field
+        probe = query_json(["hyprctl", "-j", "getoption", name], timeout=0.6)
+        if not isinstance(probe, dict) or probe.get("option") != name:
+            return False
+        if field == "xray":
+            if not (type(probe.get("int")) is int and probe["int"] in (0, 1)):
+                return False
+        elif (type(probe.get("float")) not in (int, float)
+              or not -1e9 <= probe["float"] <= 1e9):
+            return False
+    return True
+
+
+def documented_pin(entry, repos, version, commit, pins):
+    """Match the exact documented pin and normal manager configuration."""
+    pin = pins.get(version)
+    if (entry["state"] != "enabled" or entry["loaded"] != "yes"
+            or entry.get("conflict") or not pin or commit != pin[0]):
+        return None
+    repo = next((r for r in repos if normalized_url(r["url"]) == normalized_url(entry["url"])), None)
+    if not repo or repo.get("rev") != "":
+        return None
+    return pin
+
+
+def glass_draft(entry, repos, version, commit):
+    entry["draftFormats"] = []
+    entry["draftSource"] = ""
+    pin = documented_pin(entry, repos, version, commit, GLASS_PINS)
+    if pin and glass_options():
+        _, revision, formats = pin
+        entry["draftFormats"] = list(formats)
+        entry["draftSource"] = entry["url"] + "/blob/" + revision + "/README.md#configuration"
+
 
 def cursor_options(config_format):
     """Observe types for all three documented options, not contents of files."""
@@ -108,12 +158,9 @@ def cursor_draft(entry, repos, version, commit):
     """
     entry["draftFormats"] = []
     entry["draftSource"] = ""
-    pin = CURSOR_PINS.get(version)
-    if entry["state"] != "enabled" or entry["loaded"] != "yes" or not pin or commit != pin[0]:
+    pin = documented_pin(entry, repos, version, commit, CURSOR_PINS)
+    if not pin:
         return
-    repo = next((r for r in repos if normalized_url(r["url"]) == normalized_url(entry["url"])), None)
-    if not repo or repo.get("rev") != "":
-        return  # custom revision, old/unverified schema, or mismatched repo
     _, revision, formats = pin
     entry["draftFormats"] = [language for language in formats if cursor_options(language)]
     if entry["draftFormats"]:
@@ -302,6 +349,8 @@ def snapshot(with_draft=True):
     if with_draft:
         cursor = next(entry for entry in entries if entry["id"] == "cursor")
         cursor_draft(cursor, repos, version, commit)
+        glass = next(entry for entry in entries if entry["id"] == "glass")
+        glass_draft(glass, repos, version, commit)
     global_actions = []
     if terminal and state in ("setup", "ready"):
         global_actions = ["update"] + (["reload"] if state == "ready" and loaded is not None else [])

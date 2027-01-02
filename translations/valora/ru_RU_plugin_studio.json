@@ -56,5 +56,15 @@
   "Maximum magnification": "Максимальное увеличение",
   "Copy config draft": "Скопировать конфигурацию",
   "Only paste into the correct config after reviewing the upstream guide. Back up your config first. Legacy syntax requires the plugin to stay loaded.": "Вставляйте пример только в подходящий конфиг после изучения инструкции. Сохраните резервную копию. Старый синтаксис требует загруженного плагина.",
-  "Read upstream configuration guide": "Руководство по настройке"
+  "Read upstream configuration guide": "Руководство по настройке",
+  "HyprGlass application draft": "Черновик HyprGlass для приложения",
+  "Example values for one terminal, not a rendered effect.": "Пример параметров для одного терминала, без имитации эффекта.",
+  "The HyprGlass Lua preset schema is not verified for this session. Use the upstream guide.": "Схема пресета HyprGlass Lua для этого сеанса не подтверждена. Используйте руководство проекта.",
+  "The documented release and live options match. Choose a terminal using its default class and native transparent background.": "Документированный выпуск и доступные параметры совпадают. Выберите терминал со стандартным классом окна и нативной прозрачностью фона.",
+  "Choose example application": "Выберите приложение",
+  "Example application": "Приложение для примера",
+  "Blur radius scale": "Масштаб радиуса размытия",
+  "Edge refraction": "Преломление краёв",
+  "Frosted grain": "Матовая зернистость",
+  "The example excludes fullscreen and does not change global or layer settings. Self-sampling and x-ray are off in this preset. HyprGlass may manage blur and shadows itself. Review before pasting into your Lua config.": "Пример исключает полноэкранный режим и не меняет общие настройки или слои. Самосэмплирование и X-ray выключены в пресете. HyprGlass может сам управлять размытием и тенями. Проверьте пример перед вставкой в Lua-конфиг."
 }
