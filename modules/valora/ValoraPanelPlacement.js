@@ -123,9 +123,14 @@ function desktopEditor(width, height, vertical, barRight, barBottom, barHeight, 
         dockEnabled ? dockHeight + 8 : 0)
     const usableWidth = Math.max(1, width - left - right)
     const usableHeight = Math.max(1, height - top - bottom)
-    const stacked = usableWidth < 660 || usableHeight < 320
-    const panelWidth = stacked ? usableWidth : Math.min(320, Math.max(232, Math.round(usableWidth * 0.24)))
-    const panelHeight = stacked ? Math.min(200, Math.max(1, Math.round(usableHeight * 0.47))) : usableHeight
+    // A wide, short output has room for a sidebar, not for two stacked
+    // bands whose header and footer alone can consume the catalog.
+    const short = usableHeight < 320
+    const stacked = usableWidth < 660 && !(short && usableWidth >= 420)
+    const panelWidth = stacked ? usableWidth : Math.min(320, Math.max(short ? 248 : 232, Math.round(usableWidth * 0.24)))
+    const minimumCanvasHeight = Math.min(72, Math.max(1, Math.round(usableHeight * 0.24)))
+    const panelHeight = stacked ? Math.max(1, Math.min(200, usableHeight - gap - minimumCanvasHeight,
+        Math.max(110, Math.round(usableHeight * 0.47)))) : usableHeight
     const viewWidth = Math.max(1, usableWidth - (stacked ? 0 : panelWidth + gap))
     const viewHeight = Math.max(1, usableHeight - (stacked ? panelHeight + gap : 0))
     const scale = Math.min(1, viewWidth / Math.max(1, width), viewHeight / Math.max(1, height))
