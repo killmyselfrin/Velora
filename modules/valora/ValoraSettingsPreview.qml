@@ -8,23 +8,31 @@ import qs.modules.valora.config
 
 // Load a single preview. A trip to Profile must not construct notification,
 // weather or clock bindings (or start any of their background work).
-Loader {
+Item {
     id: root
 
     property string sectionKey: ""
     property string wallpaperPreviewUrl: ""
+    property bool inViewport: true
     signal editRequested(string key, var value)
 
-    sourceComponent: {
-        switch (sectionKey) {
-        case "profile": return identity
-        case "notifications": return message
-        case "lockscreen": return lock
-        case "weather": return forecast
-        case "wellbeing": return screenTime
-        case "hyprland": return edges
-        case "launcher": return search
-        default: return null
+    // Loader retains the old item's size after its source is cleared.
+    // Collapse the preview when a live setting removes its last row.
+    implicitHeight: preview.item?.implicitHeight ?? 0
+
+    Loader {
+        id: preview
+        width: parent.width
+        sourceComponent: {
+            switch (root.sectionKey) {
+            case "profile": return identity
+            case "notifications": return message
+            case "weather": return forecast
+            case "wellbeing": return screenTime
+            case "hyprland": return edges
+            case "launcher": return search
+            default: return null
+            }
         }
     }
 
@@ -75,18 +83,97 @@ Loader {
     Component {
         id: forecast
 
-        ValoraSettingsSummary {
-            title: !ValoraConfig.weatherEnabled ? qsTr("Weather is off")
-                : !ValoraWeather.city ? qsTr("Enter a city")
-                : ValoraWeather.available ? ValoraWeather.result.city + "   " + ValoraWeather.temperature
-                : ValoraWeather.loading ? qsTr("Loading…") : qsTr("Check the city name and connection")
-            detail: "Open-Meteo" + (ValoraWeather.city ? "  ·  " + ValoraConfig.weatherMinutes + " " + qsTr("min") : "")
-            icon: !ValoraConfig.weatherEnabled ? "cloud_off" : "partly_cloudy_day"
-            actions: ValoraActionButton {
-                label: qsTr("Refresh")
-                icon: "refresh"
-                enabled: ValoraWeather.city !== "" && !ValoraWeather.loading
-                onTriggered: ValoraWeather.refresh()
+        Column {
+            spacing: ValoraTheme.spacingSmall
+            ValoraSurface {
+                id: weatherCard
+                objectName: "weather-current-preview"
+                width: parent.width
+                implicitHeight: weatherBody.implicitHeight + 24
+                idleColor: ValoraTheme.surfaceDeep
+                surfaceRadius: ValoraTheme.radiusLarge
+                showSheen: false
+                showInnerRim: false
+                readonly property bool ready: ValoraWeather.city !== "" && ValoraWeather.available
+                readonly property bool enabledWeather: ValoraConfig.weatherEnabled
+                GridLayout {
+                    id: weatherBody
+                    anchors.centerIn: parent
+                    width: Math.max(0, parent.width - 24)
+                    columns: width < 360 ? 1 : 2
+                    columnSpacing: 12
+                    rowSpacing: 12
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+                        Rectangle {
+                            implicitWidth: 64
+                            implicitHeight: 64
+                            color: ValoraTheme.accentSoft
+                            radius: ValoraTheme.radiusLarge
+                            ValoraIcon {
+                                anchors.centerIn: parent
+                                text: !weatherCard.enabledWeather ? "cloud_off" : ValoraWeather.currentIcon
+                                iconSize: 36
+                                color: ValoraTheme.accent
+                            }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Text {
+                                Layout.fillWidth: true
+                                objectName: "weather-temperature"
+                                text: weatherCard.ready ? ValoraWeather.temperature : "—"
+                                color: ValoraTheme.text
+                                font.family: ValoraTheme.interfaceFont
+                                font.pixelSize: ValoraTheme.typeDisplay + 8
+                                font.weight: Font.DemiBold
+                                wrapMode: Text.Wrap
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                objectName: "weather-status"
+                                text: weatherCard.ready ? ValoraWeather.result.city
+                                    : !weatherCard.enabledWeather ? qsTr("Weather is off")
+                                    : !ValoraWeather.city ? qsTr("Enter a city")
+                                    : ValoraWeather.loading ? qsTr("Loading…") : qsTr("Check the city name and connection")
+                                textFormat: Text.PlainText
+                                color: ValoraTheme.text
+                                font.family: ValoraTheme.interfaceFont
+                                font.pixelSize: ValoraTheme.typeBody
+                                wrapMode: Text.Wrap
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: "Open-Meteo  ·  " + ValoraConfig.weatherMinutes + " " + qsTr("min")
+                                color: ValoraTheme.textMuted
+                                font.family: ValoraTheme.interfaceFont
+                                font.pixelSize: ValoraTheme.typeClock
+                                wrapMode: Text.Wrap
+                            }
+                        }
+                    }
+                    ValoraActionButton {
+                        objectName: "weather-refresh"
+                        Layout.alignment: weatherBody.columns === 1 ? Qt.AlignRight : Qt.AlignVCenter
+                        label: qsTr("Refresh")
+                        icon: "refresh"
+                        enabled: weatherCard.enabledWeather && ValoraWeather.city !== "" && !ValoraWeather.loading
+                        onTriggered: ValoraWeather.refresh()
+                    }
+                }
+            }
+            ValoraTimeSource {
+                id: weatherClock
+                running: root.inViewport && forecastHours.visible
+            }
+            ValoraForecastStrip {
+                id: forecastHours
+                width: parent.width
+                visible: weatherCard.ready
+                height: visible ? implicitHeight : 0
+                hour: ValoraWeather.available ? ValoraWeather.hourIndex(ValoraWeather.cityTime(weatherClock.now)) : -1
             }
         }
     }
@@ -98,6 +185,8 @@ Loader {
             id: activity
             spacing: 6
             readonly property var ranking: ValoraFocusTime.enabled ? ValoraFocusTime.ranking : []
+            readonly property real total: ranking.length ? Object.values(ValoraFocusTime.totals)
+                .reduce((sum, duration) => sum + duration, 0) : 0
             function duration(ms: real): string {
                 const minutes = Math.floor(ms / 60000)
                 return minutes + ":" + String(Math.floor(ms / 1000) % 60).padStart(2, "0")
@@ -107,8 +196,7 @@ Loader {
                 width: parent.width
                 title: !ValoraFocusTime.enabled ? qsTr("Tracking is off")
                     : activity.ranking.length === 0 ? qsTr("Waiting for a focused application")
-                    : qsTr("Total focus time") + "   " + activity.duration(Object.values(ValoraFocusTime.totals)
-                        .reduce((sum, duration) => sum + duration, 0))
+                    : qsTr("Total focus time") + "   " + activity.duration(activity.total)
                 detail: qsTr("Minutes and seconds · This session only")
                 icon: "timelapse"
                 actions: ValoraActionButton {
@@ -125,20 +213,32 @@ Loader {
 
                     required property string modelData
                     readonly property real elapsed: ValoraFocusTime.totals[modelData] ?? 0
-                    height: 38
+                    height: 48
                     width: activity.width
                     color: ValoraTheme.surfaceSubtle
                     radius: ValoraTheme.radiusSmall
                     Rectangle {
-                        height: parent.height
-                        radius: parent.radius
-                        color: ValoraTheme.accentSoft
-                        width: parent.width * usage.elapsed / Math.max(1, ValoraFocusTime.totals[activity.ranking[0]] ?? 0)
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.margins: 7
+                        height: 4
+                        radius: 2
+                        color: ValoraTheme.borderFaint
+                        Rectangle {
+                            height: parent.height
+                            radius: parent.radius
+                            color: ValoraTheme.accent
+                            // Share of the session total, not a misleading
+                            // relative bar anchored to the longest-used app.
+                            width: parent.width * usage.elapsed / Math.max(1, activity.total)
+                        }
                     }
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 13
                         anchors.rightMargin: 13
+                        anchors.bottomMargin: 7
                         Text {
                             Layout.fillWidth: true
                             text: usage.modelData.slice(4)
@@ -149,7 +249,7 @@ Loader {
                             elide: Text.ElideMiddle
                         }
                         Text {
-                            text: activity.duration(usage.elapsed)
+                            text: activity.duration(usage.elapsed) + "  ·  " + Math.round(100 * usage.elapsed / Math.max(1, activity.total)) + "%"
                             font.family: ValoraTheme.interfaceFont
                             font.pixelSize: ValoraTheme.typeClock
                             font.weight: Font.DemiBold
@@ -176,85 +276,6 @@ Loader {
                     body: qsTr("This sample shows how longer messages wrap. Adjust the card size and line limit to see the result before the next notification arrives."),
                     actions: [], urgency: "normal"
                 })
-            }
-        }
-    }
-
-    Component {
-        id: lock
-
-        Rectangle {
-            id: stage
-            readonly property bool minimal: ValoraConfig.lockStyle === "minimal"
-            readonly property bool cinema: ValoraConfig.lockStyle === "cinematic"
-            readonly property bool hideData: minimal || ValoraConfig.lockPrivate
-
-            implicitHeight: width < 500 ? 132 : 168
-            color: ValoraTheme.surfaceDeep
-            clip: true
-            ValoraTimeSource { id: clock; running: stage.visible }
-            Image {
-                anchors.fill: parent
-                asynchronous: true
-                sourceSize.width: 1024
-                fillMode: Image.PreserveAspectCrop
-                source: root.wallpaperPreviewUrl
-                cache: false
-            }
-            Rectangle {
-                anchors.fill: parent
-                color: Qt.rgba(0.03, 0.04, 0.08, ValoraConfig.lockWallpaperDim)
-            }
-
-            Rectangle {
-                anchors.centerIn: parent
-                width: stage.cinema ? Math.min(stage.width - 22, 400) : stage.minimal ? 156 : Math.min(stage.width - 22, 330)
-                height: stage.height - (stage.height < 155 ? 12 : 28)
-                color: stage.cinema ? "#32000000" : "#9921222a"
-                radius: ValoraTheme.radiusLarge
-                border.color: "#34ffffff"
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 12
-                    ValoraProfileAvatar {
-                        visible: !stage.hideData && !stage.cinema && stage.width > 330
-                        identity: ValoraConfig.profileDisplayName || ValoraSystemInfo.username
-                        source: visible ? ValoraPaths.fileUrl(ValoraConfig.profileAvatarPath) : ""
-                        implicitWidth: 52
-                    }
-                    ColumnLayout {
-                        spacing: 3
-                        Layout.fillWidth: true
-                        ValoraIcon {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: stage.hideData ? "shield" : "lock"
-                            iconSize: 17
-                            color: "white"
-                        }
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: clock.formatted(ValoraConfig.barClock24Hour)
-                            font.family: ValoraTheme.interfaceFont
-                            font.pixelSize: stage.cinema ? 41 : 29
-                            font.weight: Font.DemiBold
-                            color: "white"
-                            style: Text.Raised
-                            styleColor: "#78000000"
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            visible: !stage.hideData
-                            horizontalAlignment: Text.AlignHCenter
-                            text: visible ? ValoraConfig.profileDisplayName || ValoraSystemInfo.username : ""
-                            textFormat: Text.PlainText
-                            font.pixelSize: ValoraTheme.typeClock
-                            font.family: ValoraTheme.interfaceFont
-                            elide: Text.ElideRight
-                            color: "white"
-                        }
-                    }
-                }
             }
         }
     }
@@ -297,17 +318,109 @@ Loader {
                             onTriggered: ValoraState.toggleSurface("launcher")
                         }
                     }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 32
+                        radius: ValoraTheme.radius
+                        color: ValoraTheme.surfaceDeep
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            spacing: 6
+                            ValoraIcon { text: "search"; color: ValoraTheme.textMuted; iconSize: 16 }
+                            Text {
+                                Layout.fillWidth: true
+                                text: qsTr("Search Valora")
+                                color: ValoraTheme.textMuted
+                                font.family: ValoraTheme.interfaceFont
+                                font.pixelSize: ValoraTheme.typeClock
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: width >= 390 ? 5 : 3
+                        columnSpacing: 4
+                        rowSpacing: 4
+                        Repeater {
+                            model: ValoraSearch.modes
+                            delegate: Rectangle {
+                                required property int index
+                                required property var modelData
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                Layout.minimumWidth: 0
+                                implicitHeight: 26
+                                radius: ValoraTheme.radiusSmall
+                                color: index === 0 ? ValoraTheme.accentSoft : ValoraTheme.surfaceDeep
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 4
+                                    spacing: 4
+                                    ValoraIcon { text: modelData.icon; color: ValoraTheme.textMuted; iconSize: 14 }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: modelData.label
+                                        color: ValoraTheme.text
+                                        font.family: ValoraTheme.interfaceFont
+                                        font.pixelSize: ValoraTheme.typeLabel
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Row {
                         Layout.alignment: Qt.AlignHCenter
                         visible: icons.count > 0
                         spacing: 12
                         Repeater {
                             id: icons
-                            model: ValoraSearch.pinnedApps.slice(0, Math.max(0, Math.floor(layout.width / 40)))
+                            model: ValoraConfig.launcherPinned ? ValoraSearch.pinnedApps.slice(0, Math.max(0, Math.floor(layout.width / 40))) : []
                             delegate: ValoraAdaptiveIcon {
                                 required property var modelData
                                 iconSource: modelData.icon || modelData.id
                                 iconSize: 27
+                            }
+                        }
+                    }
+                    Repeater {
+                        model: ValoraSearch.browseResults(Math.min(ValoraConfig.launcherResults, 4))
+                        delegate: Rectangle {
+                            id: result
+                            required property int index
+                            required property var modelData
+                            Layout.fillWidth: true
+                            implicitHeight: 30
+                            radius: ValoraTheme.radiusSmall
+                            color: index === 0 ? ValoraTheme.accentSoft : ValoraTheme.surfaceSubtle
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.margins: 5
+                                spacing: 7
+                                Loader {
+                                    Layout.preferredWidth: 18
+                                    Layout.preferredHeight: 18
+                                    sourceComponent: result.modelData.iconType === "system" ? appIcon : symbolIcon
+                                    Component {
+                                        id: appIcon
+                                        ValoraAdaptiveIcon { iconSource: result.modelData.iconName || ""; iconSize: 18 }
+                                    }
+                                    Component {
+                                        id: symbolIcon
+                                        ValoraIcon { text: result.modelData.iconName || "apps"; iconSize: 18; color: ValoraTheme.accent }
+                                    }
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: result.modelData.name
+                                    textFormat: Text.PlainText
+                                    color: ValoraTheme.text
+                                    font.family: ValoraTheme.interfaceFont
+                                    font.pixelSize: ValoraTheme.typeClock
+                                    elide: Text.ElideRight
+                                }
                             }
                         }
                     }

@@ -17,6 +17,7 @@ Item {
 
     readonly property var pageInfo: ValoraSettingsPageRegistry.page(root.sectionKey)
     readonly property var entries: ValoraSettingsPageRegistry.sectionEntries(root.sectionKey)
+        .filter(row => !ValoraSettingsSectionRegistry.previewReplaces(root.sectionKey, row.key))
     readonly property string sectionTitle: ValoraSettingsPageRegistry.sectionTitle(root.sectionKey)
     readonly property string sectionDescription: ValoraSettingsPageRegistry.sectionDescription(root.sectionKey)
     readonly property string extensionSource: ValoraSettingsSectionRegistry.source(root.sectionKey)
@@ -44,6 +45,8 @@ Item {
 
     function selectTab(index: int): void {
         highlightTimer.stop()
+        root.revealTarget = null
+        settingsFlick.cancelFlick()
         subpage = index
         settingsFlick.contentY = 0
         highlightedControl = ""
@@ -52,10 +55,20 @@ Item {
     function reveal(item): void {
         root.revealTarget = item ?? null
         const editor = item?.row ?? item
-        if (typeof editor?.focusEditor === "function" && editor.enabled)
+        // A deep link must move keyboard activation with the outline. Qt's
+        // tab chain can leave a card if all its actions are unavailable.
+        if (!editor?.enabled || !editor.visible) {
+            settingsFlick.forceActiveFocus(Qt.OtherFocusReason)
+        } else if (typeof editor.focusEditor === "function") {
             editor.focusEditor()
-        else if (editor?.activeFocusOnTab && editor.enabled)
-            editor.forceActiveFocus(Qt.TabFocusReason)
+        } else {
+            const next = editor.activeFocusOnTab ? editor : editor.nextItemInFocusChain(true)
+            let ancestor = next
+            while (ancestor && ancestor !== editor) ancestor = ancestor.parent
+            const target = ancestor === editor ? next : editor
+            target.forceActiveFocus(Qt.TabFocusReason)
+        }
+        sectionColumn.forceLayout()
         root.revealCurrent()
         highlightTimer.restart()
     }
@@ -66,18 +79,32 @@ Item {
         const item = root.revealTarget
         if (!item || !item.visible || settingsFlick.moving)
             return
-        sectionColumn.forceLayout()
-        const top = item.mapToItem(sectionColumn, 0, 0).y + sectionColumn.y
-        if (top >= settingsFlick.contentY && top + item.height <= settingsFlick.contentY + settingsFlick.height)
+        let target = item
+        // At fractional scale or in a short landscape window, a complete
+        // card can be taller than the viewport. Keep the actual activated
+        // control visible instead of continually aligning the card's title.
+        if (item.height > settingsFlick.height) {
+            const focus = item.Window.window?.activeFocusItem
+            let ancestor = focus
+            while (ancestor && ancestor !== item) ancestor = ancestor.parent
+            if (ancestor === item && focus && focus.height > 0) target = focus
+        }
+        const top = target.mapToItem(settingsFlick.contentItem, 0, 0).y
+        const bottom = top + target.height
+        if (top >= settingsFlick.contentY && bottom <= settingsFlick.contentY + settingsFlick.height)
             return
-        settingsFlick.contentY = Math.max(0, Math.min(settingsFlick.contentHeight - settingsFlick.height,
-            top - ValoraTheme.spacingLarge))
+        const inset = Math.min(ValoraTheme.spacingLarge, Math.max(0, settingsFlick.height - target.height) * 0.5)
+        const next = top < settingsFlick.contentY || target.height > settingsFlick.height
+            ? top - inset : bottom - settingsFlick.height + inset
+        settingsFlick.contentY = Math.max(0, Math.min(settingsFlick.contentHeight - settingsFlick.height, next))
     }
 
     Connections {
         target: root.revealTarget
-        function onYChanged(): void { Qt.callLater(root.revealCurrent) }
-        function onHeightChanged(): void { Qt.callLater(root.revealCurrent) }
+        // Keep the focused editor on screen in the same frame as the layout
+        // change. A deferred scroll briefly exposes the previous group's row.
+        function onYChanged(): void { root.revealCurrent() }
+        function onHeightChanged(): void { root.revealCurrent() }
     }
 
     function goTo(search: string): void {
@@ -117,7 +144,10 @@ Item {
         id: highlightTimer
         interval: 1100
         repeat: false
-        onTriggered: root.highlightedControl = ""
+        onTriggered: {
+            root.highlightedControl = ""
+            root.revealTarget = null
+        }
     }
 
     component SectionIntro: Column {
@@ -130,20 +160,22 @@ Item {
             visible: text !== ""
             width: parent.width - heading.leftPadding - heading.rightPadding
             text: heading.title
+            textFormat: Text.PlainText
             color: ValoraTheme.text
             font.family: ValoraTheme.interfaceFont
-            font.pixelSize: ValoraTheme.typeBody
+            font.pixelSize: ValoraTheme.typeTitle
             font.weight: Font.DemiBold
-            wrapMode: Text.WordWrap
+            wrapMode: Text.Wrap
         }
         Text {
             visible: text !== ""
             width: parent.width - heading.leftPadding - heading.rightPadding
             text: heading.note
+            textFormat: Text.PlainText
             color: ValoraTheme.textMuted
             font.family: ValoraTheme.interfaceFont
             font.pixelSize: ValoraTheme.typeClock
-            wrapMode: Text.WordWrap
+            wrapMode: Text.Wrap
         }
     }
 
@@ -151,7 +183,7 @@ Item {
         id: tabBar
         anchors.horizontalCenter: parent.horizontalCenter
         y: 8
-        width: Math.min(parent.width - 24, 134 * root.tabs.length)
+        width: Math.min(Math.max(1, parent.width - 24), Math.max(134 * root.tabs.length, preferredTotal + 6))
         visible: root.tabs.length > 0
         labels: root.tabs
         currentIndex: root.subpage
@@ -161,14 +193,14 @@ Item {
     Flickable {
         id: settingsFlick
         anchors.fill: parent
-        anchors.topMargin: tabBar.visible ? 52 : 0
+        anchors.topMargin: tabBar.visible ? tabBar.y + tabBar.height + 4 : 0
         contentWidth: width
         contentHeight: sectionColumn.y + sectionColumn.implicitHeight + ValoraTheme.spacingLarge
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         flickDeceleration: 2600
-        onContentHeightChanged: if (root.revealTarget) Qt.callLater(root.revealCurrent)
-        onHeightChanged: if (root.revealTarget) Qt.callLater(root.revealCurrent)
+        onContentHeightChanged: if (root.revealTarget) root.revealCurrent()
+        onHeightChanged: if (root.revealTarget) root.revealCurrent()
         onMovementStarted: root.revealTarget = null
 
         ScrollBar.vertical: ScrollBar {
@@ -208,6 +240,9 @@ Item {
                 visible: active && height > 0
                 height: item?.implicitHeight ?? 0
                 onLoaded: {
+                    if (item.hasOwnProperty("inViewport"))
+                        item.inViewport = Qt.binding(() => sectionColumn.y + previewLoader.y + previewLoader.height
+                            > settingsFlick.contentY)
                     for (const key of ["sectionKey", "outputName", "wallpaperPreviewUrl", "highlightedControl"]) {
                         if (item.hasOwnProperty(key))
                             item[key] = Qt.binding(() => root[key])
@@ -226,7 +261,7 @@ Item {
 
             ValoraSurface {
                 id: settingsSurface
-                visible: root.inBaseTab
+                visible: root.inBaseTab && root.entries.length > 0
                 width: parent.width
                 height: settingsList.implicitHeight
                 surfaceRadius: ValoraTheme.radiusLarge
@@ -259,8 +294,8 @@ Item {
                                 visible: active
                                 sourceComponent: SectionIntro {
                                     topPadding: ValoraTheme.spacingLarge
-                                    leftPadding: 14
-                                    rightPadding: 14
+                                    leftPadding: ValoraTheme.panelPadding
+                                    rightPadding: ValoraTheme.panelPadding
                                     title: setting.modelData.heading
                                     note: setting.modelData.note
                                 }

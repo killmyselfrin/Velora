@@ -53,17 +53,107 @@ function horizontalBar(height, scale, surface) {
     const podHeight = Math.max(34, Math.min(64, Math.round(height * scale)))
     const outerGap = surface === "hug" || surface === "panel" ? 0 : 6
     const baseHeight = Math.max(40, podHeight + 2 * outerGap)
-    const launcherStretch = 9
+    const launcherStretch = Math.max(12, Math.round(podHeight * 0.32))
+    // Layer-shell margins use integer logical pixels. Both surfaces meet on
+    // a shared row, independent of the output scale and odd pod heights.
+    const dockLine = Math.floor(outerGap + (baseHeight + podHeight) / 2) + launcherStretch
     return {
         podHeight: podHeight,
         outerGap: outerGap,
         baseHeight: baseHeight,
         launcherStretch: launcherStretch,
-        launcherTop: Math.ceil(outerGap + (baseHeight + podHeight) / 2) + launcherStretch + 6
+        launcherTop: dockLine
     }
+}
+
+// Use exactly the same integer edge for the island and launcher. Layer-shell
+// positions are whole logical pixels; quantising the extension in both owners
+// avoids a one-pixel seam at fractional compositor scale.
+function launcherExtension(geometry, progress) {
+    return Math.round(geometry.launcherStretch * Math.max(0, Math.min(1, progress)))
+}
+
+function launcherAttachmentTop(geometry, progress) {
+    return geometry.launcherTop - geometry.launcherStretch + launcherExtension(geometry, progress)
 }
 
 function launcherCanDock(vertical, bottom, surface, preset, showBackground, centeredModules) {
     return !vertical && !bottom && surface !== "panel" && preset !== "halo"
         && preset !== "orbit" && showBackground && centeredModules.includes("context")
+}
+
+// A shared aspect-preserving canvas for wallpaper and actual desktop faces.
+// The editor is a separate, unscaled surface; normalized saved placements
+// remain in the full-size desktop coordinates. Small outputs use a bottom tray.
+function desktopEditor(width, height, vertical, barRight, barBottom, barHeight, dockEnabled, dockHeight) {
+    const gap = 14
+    const left = gap + (vertical && !barRight ? barHeight + 26 : 0)
+    const right = gap + (vertical && barRight ? barHeight + 26 : 0)
+    const top = gap + (!vertical && !barBottom ? barHeight + 12 : 0)
+    const bottom = gap + Math.max(!vertical && barBottom ? barHeight + 12 : 0,
+        dockEnabled ? dockHeight + 8 : 0)
+    const usableWidth = Math.max(1, width - left - right)
+    const usableHeight = Math.max(1, height - top - bottom)
+    const stacked = usableWidth < 660 || usableHeight < 320
+    const panelWidth = stacked ? usableWidth : Math.min(320, Math.max(232, Math.round(usableWidth * 0.24)))
+    const panelHeight = stacked ? Math.min(200, Math.max(1, Math.round(usableHeight * 0.47))) : usableHeight
+    const viewWidth = Math.max(1, usableWidth - (stacked ? 0 : panelWidth + gap))
+    const viewHeight = Math.max(1, usableHeight - (stacked ? panelHeight + gap : 0))
+    const scale = Math.min(1, viewWidth / Math.max(1, width), viewHeight / Math.max(1, height))
+    return {
+        stacked: stacked,
+        scale: scale,
+        x: left + (viewWidth - width * scale) / 2,
+        y: top + (viewHeight - height * scale) / 2,
+        panelX: stacked ? left : left + viewWidth + gap,
+        panelY: stacked ? top + viewHeight + gap : top,
+        panelWidth: panelWidth,
+        panelHeight: panelHeight
+    }
+}
+
+// The source is expressed in output-local logical pixels, so the same
+// calculation also works for fractional scaling and non-primary monitors.
+// Ignore the compositor's exclusive-zone inset only for this known anchor.
+function controlDockLimits(screenWidth, screenHeight, anchor) {
+    const gap = Math.min(12, Math.max(0, Math.floor((Math.min(screenWidth, screenHeight) - 1) / 2)))
+    const vertical = anchor.edge === "left" || anchor.edge === "right"
+    const cross = vertical ? screenWidth : screenHeight
+    const clearance = Math.max(0, Number(anchor.clearance) || 0)
+    const inset = Math.min(Math.max(0, cross - gap - 1), Math.round(clearance) + 2)
+    return {
+        gap: gap,
+        inset: inset,
+        width: Math.max(1, screenWidth - (vertical ? inset + gap : 2 * gap)),
+        height: Math.max(1, screenHeight - (vertical ? 2 * gap : inset + gap))
+    }
+}
+
+function controlDockPanel(screenWidth, screenHeight, anchor, panelWidth, panelHeight) {
+    const limits = controlDockLimits(screenWidth, screenHeight, anchor)
+    const vertical = anchor.edge === "left" || anchor.edge === "right"
+    const right = anchor.edge === "right"
+    const bottom = anchor.edge === "bottom"
+    const extent = Math.max(1, Math.min(vertical ? limits.height : limits.width,
+        vertical ? panelHeight : panelWidth))
+    const axis = vertical ? screenHeight : screenWidth
+    const coordinate = Number(anchor.center)
+    const mid = Number.isFinite(coordinate) ? coordinate : axis / 2
+    const minimum = Math.min(limits.gap, Math.max(0, axis - extent))
+    const maximum = Math.max(minimum, axis - extent - limits.gap)
+    const start = Math.round(Math.max(minimum, Math.min(maximum, mid - extent / 2)))
+    return {
+        attached: true,
+        width: limits.width,
+        height: limits.height,
+        right: right,
+        bottom: bottom,
+        leftMargin: vertical ? limits.inset : start,
+        rightMargin: right ? limits.inset : limits.gap,
+        topMargin: vertical ? start : limits.inset,
+        bottomMargin: bottom ? limits.inset : limits.gap,
+        anchorPosition: Math.max(0, Math.min(extent, mid - start)),
+        enterX: vertical ? (right ? 8 : -8) : 0,
+        enterY: vertical ? 0 : (bottom ? 8 : -8)
+    }
 }

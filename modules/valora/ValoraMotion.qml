@@ -25,7 +25,8 @@ QtObject {
     // responsible for disabling expensive transforms where appropriate.
     readonly property bool conserving: UPower.onBattery && UPower.displayDevice.ready
         && UPower.displayDevice.percentage <= 0.20
-    readonly property bool transformMotionEnabled: motionScale > 0.05 && !conserving && !ValoraPerformance.gameModeActive
+    readonly property bool transformMotionEnabled: motionScale > 0.05 && ValoraTheme.motionAmount > 0.001
+        && !conserving && !ValoraPerformance.gameModeActive
 
     readonly property int micro: Math.max(0, Math.round(ValoraTheme.animationFast * sceneDurationFactor))
     readonly property int standard: Math.max(0, Math.round(ValoraTheme.animationDuration * sceneDurationFactor))
@@ -62,9 +63,18 @@ QtObject {
     readonly property int easeEnter: Easing.OutQuart
     readonly property int easeExit: Easing.InCubic
 
-    readonly property real pressScale: 0.968
-    readonly property real softPressScale: 0.984
-    readonly property real hoverScale: 1.01
-    readonly property real subtleHoverScale: 1.004
+    // Amplitude is independent of duration. A quiet scene softens motion
+    // without modifying the persisted style or changing hit target geometry.
+    readonly property real strength: transformMotionEnabled
+        ? ValoraTheme.motionAmount * (sceneMotionHint === "quiet" ? 0.55 : 1) : 0
+    // Qt integrates SpringAnimation in fixed steps. Keep the system damped
+    // on short durations as well as when the target reverses mid-flight.
+    readonly property real response: Math.max(0.13, Math.min(0.47, 0.24 * Math.pow(150 / Math.max(1, standard), 2)))
+    readonly property real resistance: Math.min(0.98, 1.58 * Math.sqrt(response) + (1 - strength) * 0.12)
+    readonly property real pressScale: 1 - 0.032 * strength
+    readonly property real softPressScale: 1 - 0.016 * strength
+    readonly property real hoverScale: 1 + 0.01 * strength
+    readonly property real subtleHoverScale: 1 + 0.004 * strength
+
     readonly property real disabledOpacity: 0.42
 }

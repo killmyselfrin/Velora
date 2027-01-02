@@ -8,71 +8,50 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    property string requestedSource: ""
+    // Only the visible player requests color work. A track change while the
+    // overlay is closed must not launch Python or make a network request.
+    property string artwork: ""
+    readonly property string requestedSource: {
+        const value = artwork.trim()
+        return value.length <= 8192 && /^(?:file:|https?:\/\/|\/)/i.test(value) ? value : ""
+    }
     property string currentSource: ""
     property string accentHex: ""
-    property bool busy: false
-    property var cache: ({})
+    readonly property bool busy: extractor.running
+    readonly property bool available: /^#[0-9a-fA-F]{6}$/.test(accentHex)
+    readonly property color accent: available ? accentHex : "transparent"
 
-    readonly property bool available: /^#[0-9a-fA-F]{6}$/.test(root.accentHex)
-    readonly property color accent: root.available ? root.accentHex : "transparent"
+    readonly property int cacheLimit: 32
+    readonly property var cache: new Map()
 
-    function requestAccent(source): void {
-        const normalized = String(source ?? "").trim()
-        root.requestedSource = normalized
-
-        if (normalized.length === 0) {
-            root.accentHex = ""
-            debounce.stop()
-            return
-        }
-
-        const cached = root.cache[normalized]
-        if (cached) {
-            root.accentHex = cached
-            debounce.stop()
-            return
-        }
-
-        debounce.restart()
+    onRequestedSourceChanged: {
+        debounce.stop()
+        accentHex = cache.get(requestedSource) ?? ""
+        if (requestedSource && !available && !busy)
+            debounce.restart()
     }
 
     function startExtraction(): void {
-        if (extractor.running || root.requestedSource.length === 0)
+        if (busy || !requestedSource || available)
             return
-
-        const cached = root.cache[root.requestedSource]
-        if (cached) {
-            root.accentHex = cached
-            return
-        }
-
-        root.currentSource = root.requestedSource
-        root.busy = true
-        extractor.running = true
+        currentSource = requestedSource
+        // MPRIS artwork URLs can include private paths and signed parameters.
+        // Use the child's pipe rather than exposing the URL in the process list.
+        extractor.stdinEnabled = true
+        extractor.exec(["python3", Quickshell.shellPath("scripts/cover-accent.py"), "--stdin"])
+        extractor.write(currentSource + "\n")
+        extractor.stdinEnabled = false
     }
 
-    function applyResult(payload: string): void {
-        const value = String(payload ?? "").trim().split("\n")[0] ?? ""
-        if (!/^#[0-9a-fA-F]{6}$/.test(value))
+    function applyResult(source: string, payload: string): void {
+        const value = payload.trim()
+        if (!source || !/^#[0-9a-fA-F]{6}$/.test(value))
             return
-
-        const nextCache = Object.assign({}, root.cache)
-        nextCache[root.currentSource] = value
-        root.cache = nextCache
-
-        if (root.currentSource === root.requestedSource)
-            root.accentHex = value
-    }
-
-    Component.onCompleted: root.requestAccent(ValoraMedia.artUrl)
-
-    Connections {
-        target: ValoraMedia
-
-        function onArtUrlChanged(): void {
-            root.requestAccent(ValoraMedia.artUrl)
-        }
+        cache.set(source, value)
+        if (cache.size > cacheLimit)
+            cache.delete(cache.keys().next().value)
+        if (source === requestedSource)
+            accentHex = value
     }
 
     Timer {
@@ -84,25 +63,15 @@ Singleton {
 
     Process {
         id: extractor
-        running: false
-        command: [
-            "python3",
-            Quickshell.shellPath("scripts/cover-accent.py"),
-            root.currentSource
-        ]
+        stdout: StdioCollector { id: result }
 
-        stdout: StdioCollector {
-            onStreamFinished: root.applyResult(text)
-        }
-
-        onExited: (exitCode, exitStatus) => {
-            root.busy = false
-
-            if (root.currentSource === root.requestedSource && exitCode !== 0)
-                root.accentHex = ""
-
-            if (root.currentSource !== root.requestedSource)
-                Qt.callLater(root.startExtraction)
+        onExited: exitCode => {
+            const completed = root.currentSource
+            root.currentSource = ""
+            if (exitCode === 0)
+                root.applyResult(completed, result.text)
+            if (completed !== root.requestedSource && root.requestedSource && !root.available)
+                debounce.restart()
         }
     }
 }

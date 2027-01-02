@@ -10,6 +10,9 @@ QtObject {
     id: root
 
     property bool launcherOpen: false
+    // Drives only the island's extension. The launcher retains ownership
+    // of keyboard focus and the panel animation, including reversals.
+    property real launcherReveal: 0
     // The launcher loads asynchronously. Pass just the requested mode
     // across that boundary, never clipboard entries or the previous query.
     property bool launcherClipboardRequested: false
@@ -41,6 +44,25 @@ QtObject {
     property bool barOpen: true
     signal focusPowerActions()
     property bool controlCenterOpen: false
+    // A bar invocation owns its destination and logical position, independent
+    // of keyboard focus. The visible panel retains a snapshot during exit.
+    property var controlCenterRequest: null
+    onControlCenterOpenChanged: if (!controlCenterOpen) controlCenterRequest = null
+
+    function showControlCenter(output: string, anchor, section: string, keepOpen = false): void {
+        if (root.screenLocked)
+            return
+        const destination = ["controls", "media", "activity"].includes(section) ? section : "controls"
+        const previous = root.controlCenterRequest
+        if (!keepOpen && root.controlCenterOpen && previous?.output === output
+                && previous?.anchor?.module === anchor?.module && previous?.section === destination) {
+            root.setPrimaryOpen("controlCenter", false)
+            return
+        }
+        root.controlCenterRequest = { output: output, anchor: anchor, section: destination }
+        root.setPrimaryOpen("controlCenter", true)
+    }
+
     property bool radioPanelOpen: false
     property string radioPanelMode: "wifi"
     property string radioPanelOutput: ""
@@ -94,8 +116,52 @@ QtObject {
     }
 
     // Transient on-desktop widget editing; placements remain in ValoraConfig.
+    readonly property int focusDuration: 1500
     property double focusDeadline: 0
-    property int focusRemaining: 1500
+    property int focusRemaining: focusDuration
+    property bool focusPaused: false
+    property double focusNow: Date.now()
+    readonly property bool focusCounting: focusDeadline > 0
+    readonly property bool focusSessionActive: focusCounting || focusPaused
+    readonly property int focusSeconds: focusCounting
+        ? Math.max(0, Math.ceil((focusDeadline - focusNow) / 1000)) : focusRemaining
+    readonly property string focusTime: String(Math.floor(focusSeconds / 60)).padStart(2, "0")
+        + ":" + String(focusSeconds % 60).padStart(2, "0")
+    // One deadline-driven clock for desktop widgets, notifications and every
+    // output's Context Island. No periodic work outside a running session.
+    property Timer focusClock: Timer {
+        repeat: true
+        interval: 1000
+        running: root.focusCounting
+        onTriggered: root.refreshFocusClock(Date.now())
+    }
+
+    function refreshFocusClock(now: double): void {
+        root.focusNow = now
+        if (root.focusCounting && now >= root.focusDeadline)
+            root.resetFocus()
+    }
+
+    function toggleFocus(): void {
+        if (root.screenLocked)
+            return
+        const now = Date.now()
+        root.refreshFocusClock(now)
+        if (root.focusCounting) {
+            root.focusRemaining = root.focusSeconds
+            root.focusPaused = true
+            root.focusDeadline = 0
+        } else {
+            root.focusPaused = false
+            root.focusDeadline = now + (root.focusRemaining || root.focusDuration) * 1000
+        }
+    }
+
+    function resetFocus(): void {
+        root.focusRemaining = root.focusDuration
+        root.focusPaused = false
+        root.focusDeadline = 0
+    }
     property bool desktopWidgetEditMode: false
     property string desktopWidgetEditScreenName: ""
     property string desktopWidgetEditWidgetId: "clock"

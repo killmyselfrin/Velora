@@ -86,8 +86,10 @@ ValoraSurface {
                 active: ValoraNotifications.focusActive
                 tooltip: active ? qsTr("End focus") : qsTr("Focus for 25 minutes")
                 onTriggered: {
-                    ValoraState.focusRemaining = 1500
-                    ValoraState.focusDeadline = active ? 0 : Date.now() + 1500000
+                    if (active)
+                        ValoraState.resetFocus()
+                    else
+                        ValoraState.toggleFocus()
                 }
             }
 
@@ -193,6 +195,36 @@ ValoraSurface {
                     anchors.verticalCenterOffset: quiet.inlineArt ? 0 : -(caption.implicitHeight + ValoraTheme.spacingSmall) / 2
                     scale: Math.max(0, Math.min(quiet.width / width, quiet.room / height))
 
+                    // Finish each arrival at the same perch. Hover can wake
+                    // Vela later, without rendering an empty inbox at 60 Hz.
+                    property real landing: 1
+                    readonly property bool animate: visible && ValoraMotion.transformMotionEnabled
+                    onAnimateChanged: {
+                        if (animate) approach.restart()
+                        else {
+                            approach.stop()
+                            landing = 1
+                        }
+                    }
+                    NumberAnimation {
+                        id: approach
+                        target: flight
+                        property: "landing"
+                        from: 0
+                        to: 1
+                        duration: Math.min(1400, 6 * ValoraMotion.panelEnterDuration)
+                        easing.type: Easing.InOutSine
+                    }
+                    PathInterpolator {
+                        id: arc
+                        progress: flight.landing
+                        path: Path {
+                            startX: 54; startY: 72
+                            PathCubic { control1X: 86; control1Y: 66; control2X: 94; control2Y: 106; x: 123; y: 91 }
+                            PathCubic { control1X: 149; control1Y: 82; control2X: 155; control2Y: 43; x: 174; y: 59 }
+                        }
+                    }
+
                     // A single, tapered loop behind Vela. The path is fixed in the
                     // scene graph, including while the wings move.
                     Shape {
@@ -208,28 +240,20 @@ ValoraSurface {
                             }
                             PathSvg { path: "M5 87 C68 45 100 118 119 95 C133 77 103 64 93 86 C80 115 131 128 165 82 C134 131 76 116 91 85 C102 60 136 78 120 96 C99 121 68 47 5 87 Z" }
                         }
-                        opacity: 0.62
+                        opacity: 0.62 * flight.landing
                     }
 
                     ValoraDesktopVelaWidget {
                         id: restingVela
-                        anchors.centerIn: parent
-                        anchors.horizontalCenterOffset: 34
-                        anchors.verticalCenterOffset: -5
+                        x: arc.x - width / 2
+                        y: arc.y - height / 2
                         width: 124
                         height: 104
-                        rotation: 17
-                        flutter: true
-                        transform: Translate {
-                            id: drift
-                            SequentialAnimation on y {
-                                running: restingVela.visible && ValoraMotion.transformMotionEnabled
-                                loops: Animation.Infinite
-                                NumberAnimation { from: 0; to: 7; duration: 1550; easing.type: Easing.InOutSine }
-                                NumberAnimation { to: 0; duration: 1550; easing.type: Easing.InOutSine }
-                                onStopped: drift.y = 0
-                            }
-                        }
+                        scale: 0.56 + 0.44 * flight.landing
+                        rotation: 17 + 13 * Math.sin(2 * Math.PI * flight.landing)
+                        airborne: approach.running && flight.landing < 0.79
+                        flutter: approach.running
+                        effort: 1 - flight.landing
                     }
                 }
 

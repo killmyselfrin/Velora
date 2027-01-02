@@ -42,6 +42,30 @@ Window {
 
         onTriggered: {
             if (step++ === 0) {
+                for (const style of ["hug", "floating", "panel"]) {
+                    for (const scale of [0.75, 1, 1.25, 1.5, 2]) {
+                        for (let h = 33; h <= 65; ++h) {
+                            const bar = Placement.horizontalBar(h, scale, style)
+                            const bottom = bar.outerGap + (bar.baseHeight + bar.podHeight) / 2
+                            win.check(bar.launcherTop === Math.floor(bottom) + bar.launcherStretch,
+                                "launcher must share the logical edge of the extended island")
+                            for (const progress of [0, .13, .33, .57, .81, 1]) {
+                                const extension = Placement.launcherExtension(bar, progress)
+                                win.check(Placement.launcherAttachmentTop(bar, progress) === Math.floor(bottom) + extension,
+                                    "launcher and island diverged during travel")
+                            }
+                        }
+                    }
+                }
+                for (const [vertical, bottom, surface, preset, background, modules, expected] of [
+                    [false, false, "hug", "nocturne", true, ["context"], true],
+                    [false, true, "hug", "nocturne", true, ["context"], false],
+                    [true, false, "floating", "nocturne", true, ["context"], false],
+                    [false, false, "hug", "orbit", true, ["context"], false],
+                    [false, false, "hug", "nocturne", true, ["clock"], false],
+                    [false, false, "hug", "nocturne", false, ["context"], false]
+                ]) win.check(Placement.launcherCanDock(vertical, bottom, surface, preset, background, modules)
+                    === expected, "only attach to an available top island")
                 const side = Placement.verticalBar(44, "floating", 12)
                 win.check(side.thickness === 62 && side.gap === 4, "floating vertical geometry")
                 win.check(Placement.verticalBar(90, "panel", 30).gap === 0, "flush bar must touch edge")
@@ -75,11 +99,73 @@ Window {
                           && right.leftMargin === 12, "right bar inset and entry vector")
                 win.check(tiny.height > 0 && tiny.height < 96 && tiny.width > 0 && tiny.bottomMargin === 12,
                           "extreme small screen must remain bounded")
+                // Panel positions use the actual opening module and do not
+                // depend on the focused monitor or the compositor scale.
+                for (const [w, h] of [[1920,1080], [853,480], [600,800], [240,180], [16,8]]) {
+                    for (const edge of ["top", "bottom", "left", "right"]) {
+                        const vertical = edge === "left" || edge === "right"
+                        const axis = vertical ? h : w
+                        for (const center of [3, axis / 2, axis - 3]) {
+                            const anchor = { edge, center, clearance: 46 }
+                            const limits = Placement.controlDockLimits(w, h, anchor)
+                            const pw = Math.min(428, limits.width)
+                            const ph = Math.min(462, limits.height)
+                            const dock = Placement.controlDockPanel(w, h, anchor, pw, ph)
+                            const x = dock.right ? w - pw - dock.rightMargin : dock.leftMargin
+                            const y = dock.bottom ? h - ph - dock.bottomMargin : dock.topMargin
+                            win.check(x >= 0 && y >= 0 && x + pw <= w && y + ph <= h,
+                                "anchored drawer exceeds " + w + "x" + h + " on " + edge)
+                            win.check(dock.attached && dock.right === (edge === "right")
+                                && dock.bottom === (edge === "bottom"), "drawer attached to incorrect edge")
+                            const leading = vertical ? y : x
+                            const extent = vertical ? ph : pw
+                            win.check(Math.abs(leading + extent / 2 - center) <= .51
+                                || leading === limits.gap || leading + extent === axis - limits.gap,
+                                "drawer failed to follow button coordinates")
+                            if (w >= 100 && h >= 100) {
+                                const clear = edge === "top" ? y : edge === "bottom" ? h - y - ph
+                                    : edge === "left" ? x : w - x - pw
+                                win.check(clear === 48, "drawer overlapped bar or applied inset twice")
+                            }
+                        }
+                    }
+                }
                 win.check(frame.color.a < 1 && !frame.opaqueFallback, "normal translucent material")
+                frame.joinTop = 1
+                frame.joinRight = .5
+                win.check(frame.cornerRadii.x === 0 && frame.cornerRadii.y === 0
+                    && frame.cornerRadii.z === frame.contourRadius * .5
+                    && frame.cornerRadii.w === frame.contourRadius, "per-edge contour contract")
+                frame.joinTop = 0
+                frame.joinRight = 0
                 ValoraPerformance.gameModeActive = true
-            } else {
+            } else if (step === 2) {
                 win.check(frame.opaqueFallback && frame.color.a === 1,
                           "gaming mode must use a fully opaque frame")
+                frame.entered = false
+                win.check(frame.opacity === 0 && frame.scale === 1, "motion disabled must close immediately")
+                ValoraPerformance.gameModeActive = false
+                ValoraMotion.panelMotionEnabled = true
+                ValoraMotion.panelEnterDuration = 480
+                frame.entered = true
+            } else if (step === 3) {
+                win.check(frame.reveal > 0 && frame.reveal < 1 && frame.scale < 1,
+                          "opening must animate inside the layer")
+                const halfway = frame.reveal
+                frame.entered = false
+                win.check(Math.abs(halfway - frame.reveal) < 0.001, "interrupted entry jumped")
+                win.check(frame.transitionDuration < ValoraMotion.panelExitDuration, "partial close uses full traversal duration")
+                frame.entered = true
+                win.check(Math.abs(halfway - frame.reveal) < 0.001, "reopen restarted at zero")
+                win.check(frame.transitionDuration < Math.round(ValoraMotion.panelEnterDuration * 1.28), "partial reopen uses full traversal duration")
+            } else if (step >= 11) {
+                win.check(frame.opacity === 1 && frame.scale === 1, "reopened frame must settle")
+                ValoraMotion.panelMotionEnabled = false
+                frame.entered = false
+                win.check(frame.opacity === 0 && frame.scale === 1, "reduced motion after a full animation")
+                frame.lockSurfaceGeometry = true
+                frame.progress = .5
+                win.check(frame.scale === 1 && frame.retreat === 0, "joined panel moved outside layer")
                 probe.stop()
                 console.log("system panel checks passed")
                 Qt.quit()

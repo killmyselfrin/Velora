@@ -70,6 +70,44 @@ Window {
                 break
             case 7:
                 win.check(!vela.animating && !vela.fold && !vela.trailingFold, "perched wings did not settle")
+                vela.airborne = false
+                vela.wake("return")
+                win.check(vela.greetingActive && vela.animating, "return cue did not acknowledge a completed event")
+                probe.interval = 110
+                break
+            case 8:
+                win.check(vela.greetingActive && vela.fold > 0, "return cue did not move wings")
+                vela.visible = false
+                win.check(!vela.greetingActive && !vela.animating && !vela.fold, "hidden cue retained animation")
+                vela.wake("return")
+                win.check(!vela.greetingActive, "hidden instance accepted a cue")
+                vela.visible = true
+                ValoraMotion.transformMotionEnabled = false
+                vela.wake("return")
+                win.check(!vela.greetingActive, "reduced motion accepted a return cue")
+                ValoraMotion.transformMotionEnabled = true
+                vela.wake("return")
+                probe.interval = 1300
+                break
+            case 9:
+                win.check(!vela.greetingActive && !vela.animating && !vela.fold && !vela.trailingFold,
+                          "return cue did not return to idle")
+                vela.externalClock = true
+                vela.airborne = true
+                vela.flutter = true
+                win.check(vela.animating && !vela.localClockRunning, "flight started a duplicate frame clock")
+                const previousBeat = vela.beat
+                // The caller supplies real elapsed seconds, at different refresh rates.
+                for (let i = 0; i < 12; i++) vela.advanceStroke(1 / 120)
+                win.check(vela.beat !== previousBeat && vela.fold > 0, "external clock did not drive wings")
+                vela.motionAllowed = false
+                const stoppedBeat = vela.beat
+                vela.advanceStroke(1 / 60)
+                win.check(!vela.animating && vela.beat === stoppedBeat && !vela.fold,
+                          "covered flight still animated")
+                vela.motionAllowed = true
+                vela.externalClock = false
+                win.check(vela.localClockRunning, "standalone clock did not restore")
                 probe.stop()
                 console.log("Vela motion checks passed")
                 Qt.quit()

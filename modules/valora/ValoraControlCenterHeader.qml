@@ -20,13 +20,14 @@ Item {
 
     property bool drawer: false
     readonly property bool singleRow: drawer && width >= 340
-    readonly property bool compactHeader: !singleRow && width < 780
+    readonly property bool compactHeader: !singleRow && width < 660
     readonly property bool iconSearch: singleRow || width < 300
 
     implicitHeight: headerLayout.implicitHeight + 2 * headerLayout.anchors.margins
 
     ValoraSurface {
         anchors.fill: parent
+        visible: !root.drawer
         surfaceRadius: ValoraTheme.radiusLarge
         raised: true
         idleColor: ValoraTheme.surfaceRaised
@@ -139,7 +140,9 @@ Item {
                 hovered: searchMouse.containsMouse || activeFocus
                 pressed: searchMouse.pressed
                 activeFocusOnTab: true
-                idleColor: root.iconSearch ? ValoraTheme.surface : ValoraTheme.surfaceSubtle
+                transparentIdle: root.iconSearch
+                idleColor: ValoraTheme.surfaceSubtle
+                ValoraHint { visible: root.iconSearch && searchButton.hovered; text: searchButton.Accessible.name }
                 idleBorderColor: ValoraTheme.borderFaint
                 hoverBorderColor: ValoraTheme.borderStrong
 
@@ -187,7 +190,7 @@ Item {
 
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
-                        root.launcherRequested()
+                        if (!event.isAutoRepeat) root.launcherRequested()
                         event.accepted = true
                     }
                 }
@@ -220,11 +223,14 @@ Item {
     }
 
     component HeaderButton: ValoraIconButton {
+        id: action
         Layout.preferredWidth: 36
         Layout.preferredHeight: 36
         buttonSize: 36
-        iconSize: 17
+        iconSize: 18
+        transparentIdle: true
         showSheen: false
+        ValoraHint { visible: action.pointerInside && !action.pressed; text: action.Accessible.name }
         Accessible.role: Accessible.Button
         Accessible.onPressAction: clicked()
     }

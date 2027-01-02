@@ -55,3 +55,22 @@ function accessibleForeground(background, preferred) {
         ? light
         : dark
 }
+
+
+// Interpolate only shared valid wallpaper roles. Missing roles immediately
+// use the new preset fallback, not lingering values from the old wallpaper.
+function paletteFrame(from, to, progress) {
+    const target = to ?? {}
+    if (progress >= 1)
+        return target
+    const t = Math.max(0, Math.min(1, progress))
+    const result = {}
+    for (const role of Object.keys(target)) {
+        const a = rgbChannels(from?.[role])
+        const b = rgbChannels(target[role])
+        result[role] = a && b ? "#" + a.map((channel, index) =>
+            Math.round(255 * (channel + (b[index] - channel) * t)).toString(16).padStart(2, "0")).join("")
+            : target[role]
+    }
+    return result
+}

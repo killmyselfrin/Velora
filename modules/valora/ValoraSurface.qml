@@ -13,7 +13,24 @@ Rectangle {
     property bool transparentIdle: false
     property int surfaceRadius: ValoraTheme.radius
     property bool showSheen: true
-    property bool showInnerRim: true
+    property bool showInnerRim: raised && !interactive
+    // Each edge can meet a neighbouring surface independently. Keep the
+    // contour and its coating on the same path even at partial attachment.
+    property real joinTop: 0
+    property real joinBottom: 0
+    property real joinLeft: 0
+    property real joinRight: 0
+    readonly property real topJoin: Math.max(0, Math.min(1, joinTop))
+    readonly property real rightJoin: Math.max(0, Math.min(1, joinRight))
+    readonly property real bottomJoin: Math.max(0, Math.min(1, joinBottom))
+    readonly property real leftJoin: Math.max(0, Math.min(1, joinLeft))
+    readonly property real contourRadius: Math.max(0, Math.min(radius, width / 2, height / 2))
+    readonly property vector4d cornerRadii: Qt.vector4d(topLeftRadius, topRightRadius, bottomRightRadius, bottomLeftRadius)
+    readonly property vector4d joinedEdges: Qt.vector4d(topJoin, rightJoin, bottomJoin, leftJoin)
+    topLeftRadius: contourRadius * (1 - Math.max(topJoin, leftJoin))
+    topRightRadius: contourRadius * (1 - Math.max(topJoin, rightJoin))
+    bottomLeftRadius: contourRadius * (1 - Math.max(bottomJoin, leftJoin))
+    bottomRightRadius: contourRadius * (1 - Math.max(bottomJoin, rightJoin))
     property bool transformMotion: true
     property real hoverScale: 1
     property real pressedScale: 1
@@ -97,7 +114,10 @@ Rectangle {
         z: 98
         anchors.fill: parent
         anchors.margins: 1
-        radius: Math.max(0, root.surfaceRadius - 1)
+        topLeftRadius: Math.max(0, root.topLeftRadius - 1)
+        topRightRadius: Math.max(0, root.topRightRadius - 1)
+        bottomLeftRadius: Math.max(0, root.bottomLeftRadius - 1)
+        bottomRightRadius: Math.max(0, root.bottomRightRadius - 1)
         color: "transparent"
         border.width: 1
         border.color: root.active
@@ -154,7 +174,7 @@ Rectangle {
         }
         height: 1
         color: root.active ? root.activeBorderColor : ValoraTheme.highlight
-        opacity: root.pressed ? 0.03 : root.active ? 0.24 : root.hovered ? 0.18 : root.raised ? 0.12 : 0.07
+        opacity: (1 - root.topJoin) * (root.pressed ? 0.03 : root.active ? 0.24 : root.hovered ? 0.18 : root.raised ? 0.12 : 0.07)
 
         Behavior on opacity {
             enabled: root.transformMotionAllowed

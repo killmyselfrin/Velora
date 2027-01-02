@@ -8,7 +8,7 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    // A single read-only sampler for all locked outputs.
+    // One read-only sampler shared by visible lock dashboards and their preview.
     property int lockReaders: 0
     property var lockStats: ({})
     Process {

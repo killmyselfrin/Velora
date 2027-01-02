@@ -35,7 +35,9 @@ valora doctor performance --seconds 60 --interval 5
 valora doctor performance --seconds 3600 --interval 30
 ```
 
-By default the command samples for one second. CPU is the change in user and system ticks during each interval, with 100% for one logical CPU. RSS, PSS and private dirty memory are in MiB. The peak is the maximum sampled RSS. Rising descriptor and thread counts that fail to settle after closing a panel deserve investigation. Optional GPU time sums engine milliseconds across unique DRM clients of this process. A dash means unavailable counters or a changing set of clients. The command excludes other applications, the compositor, wallpaper helpers and recorder processes. It stops on PID reuse.
+By default the command samples for one second. CPU is the change in user and system ticks during each interval, with 100% for one logical CPU. RSS, PSS and private dirty memory are in MiB. The peak is the maximum sampled RSS. Rising descriptor and thread counts that fail to settle after closing a panel deserve investigation. Optional GPU time sums engine milliseconds across unique DRM clients of this process. A dash means unavailable counters or a changing set of clients. The command excludes other applications, the compositor, wallpaper helpers and recorder processes. It stops on PID reuse. The final summary adds a time-weighted p95 of **interval-average** CPU, memory/descriptor/thread deltas and GPU coverage. Compare baseline and candidate using the same sample interval; this is not a frame-time p95 or a compositor FPS measurement.
+
+For each physical output separately, repeat the overlay-open, search reversal, wallpaper and widget sequences at 60/120/144 Hz if supported. Record compositor presentation timestamps or an external frame pacing trace, plus native screen captures and the output scale. Do not equate timer ticks or an offscreen Qt test with frames presented by Hyprland.
 
 ## 2. Run the full validator
 
@@ -168,20 +170,21 @@ After the automated sequence, verify the normal product flow once on the same in
 2. Vertical Bar mode and Super reveal.
 3. Dock pinned/running apps, focus cycling, middle-click, pin/unpin and autohide.
 4. Spaces / Overview workspace and individual-window activation.
-5. Launcher app search plus `/`, `>`, `=` and `:` modes.
-6. Control Center: Wi-Fi, Bluetooth, audio, microphone, brightness/night light and notifications.
-7. Settings: Theme Library, global search and several live-persisted controls.
-8. Wallpaper image/video preview, apply and random/slideshow behavior.
+5. Type immediately after opening the launcher. Repeat with a cold process and a warm one. Check the first character, **Ctrl + 1** through **Ctrl + 5**, arrow navigation, closing during entry and reopening during exit. The clipboard query must clear on dismissal.
+6. Check Wi-Fi, Bluetooth, audio, microphone, brightness, night light and notifications in Control Center. Disconnect an audio device during playback. Verify that mute, zero volume and missing devices remain distinguishable.
+7. Check Theme Library, search and pinned controls in both languages and both palettes. Navigate into a nested section, resize the window and confirm the focused row stays visible. Repeat with motion off. Confirm changes survive a restart.
+8. Wallpaper image/video preview, apply and random/slideshow behavior. Open Settings with a video on two outputs. Only the covered wallpaper should pause. Close Settings to resume, then lock to pause both.
 9. Notification popup, history and actions.
 10. OSD for audio/display changes.
-11. Media controls with at least one native MPRIS player and one browser MPRIS source.
+11. Test a native MPRIS player and a browser. Seek, change tracks before cover art loads, then try a live stream with no duration. Check that the closed fullscreen player starts no new color extractions.
 12. Lyrics with a known supported track; confirm the correct artist/title is selected and synced lines follow playback.
 13. Native Task Manager search/sort/process details; test graceful End on a disposable process.
 14. Command Deck in a normal workspace and in a real fullscreen application.
 15. Screenshot/OCR/translation/recording.
 16. OSK and DropShelf.
-17. Lock/password, fingerprint if configured, and Polkit authentication.
+17. Compare the normal and enlarged lock previews with the wallpaper and layout on each locked display. Attach and remove an output while locked. With disposable text, confirm the dots follow keyboard focus, survive output removal and clear with Escape. Verify `qs -c valora ipc call lock secure` and test password, configured fingerprints and Polkit separately.
 18. Session actions/warnings.
+19. Open the calendar with a horizontal and a vertical bar. Check the offline week strip, a configured forecast and its last day. Toggle weather off while its settings page is open. The preview should collapse without a blank row.
 
 ## 6. Hardware coverage
 

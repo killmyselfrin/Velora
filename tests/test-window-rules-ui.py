@@ -21,6 +21,18 @@ def pos(item, x=0.5):
     return item.mapToScene(QPointF(item.width() * x, item.height() / 2)).toPoint()
 
 
+def find_item(parent, name):
+    # Repeater delegates are visual children; their QObject ownership is not
+    # guaranteed to follow the same tree.
+    if parent.objectName() == name:
+        return parent
+    for child in parent.childItems():
+        result = find_item(child, name)
+        if result is not None:
+            return result
+    return None
+
+
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     fixture["prepare"](folder)
@@ -87,8 +99,13 @@ ValoraAppearanceStudio {
     width: 650
     height: 410
     initialControl: "appTransparency"
+    function inputMotion(on: bool): void { ValoraMotion.panelMotionEnabled = on }
     property string snapshot: JSON.stringify(ValoraConfig.appTransparency)
     property int writes: ValoraAppBackgrounds.writes
+    function setOutcome(code: int): void {
+        ValoraAppBackgrounds.hold = false
+        ValoraAppBackgrounds.outcome = code
+    }
     function exerciseQueue(): bool {
         const jobs = ValoraAppBackgrounds
         jobs.hold = true
@@ -118,11 +135,35 @@ ValoraAppearanceStudio {
     field = page.findChild(QQuickItem, "appTransparencySearch")
     slider = page.findChild(QQuickItem, "appTransparencySlider")
     assert field.hasActiveFocus()
-    for key in (Qt.Key_F, Qt.Key_I, Qt.Key_R, Qt.Key_Return):
+    pulse = field.findChild(QQuickItem, "inputPulse")
+    assert pulse and not pulse.isVisible()
+    page.inputMotion(True)
+    for key in (Qt.Key_F, Qt.Key_I, Qt.Key_R):
+        QTest.keyClick(view, key)
+        QTest.qWait(32)
+        assert pulse.isVisible() and pulse.property("playing") and pulse.property("energy") > 0
+    QTest.qWait(550)
+    assert not pulse.property("playing") and not pulse.isVisible()
+    page.inputMotion(False)
+    for key in (Qt.Key_Backspace, Qt.Key_R, Qt.Key_Return):
         QTest.keyClick(view, key)
     QTest.qWait(80)
+    assert not pulse.isVisible() and not pulse.property("playing")
     assert field.hasActiveFocus() and page.property("snapshot") == "[]"
     assert page.property("writes") == 0
+    for term, expected in (("zen", "zen.widget.linux.transparency"), ("konsole", "Edit Current Profile")):
+        field.setProperty("text", term)
+        QTest.keyClick(view, Qt.Key_Return)
+        QTest.qWait(70)
+        guide = find_item(page, "nativeTransparencyGuide")
+        instructions = find_item(page, "nativeTransparencyInstructions")
+        assert guide.isVisible() and expected in instructions.property("text")
+        assert page.property("snapshot") == "[]" and page.property("writes") == 0
+        assert not slider.isVisible()
+        QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier,
+                         pos(find_item(page, "nativeTransparencyGuideClose")))
+        QTest.qWait(70)
+        assert field.hasActiveFocus() and not guide.isVisible()
     field.setProperty("text", "kit")
     QTest.keyClick(view, Qt.Key_Return)
     QTest.qWait(70)
@@ -135,19 +176,49 @@ ValoraAppearanceStudio {
     preview = page.findChild(QQuickItem, "backgroundPreview")
     label = page.findChild(QQuickItem, "opaquePreviewText")
     assert page.property("writes") == 1 and preview.opacity() == label.opacity() == 1
-    assert 0.45 < preview.property("color").alphaF() < 0.51
+    assert 0.22 < preview.property("color").alphaF() < 0.30
     QTest.mouseRelease(view, Qt.LeftButton, Qt.NoModifier, pos(slider, 0.74))
     value = slider.property("value")
-    assert 50 <= value <= 54 and page.property("writes") == 2, value
+    assert 72 <= value <= 76 and page.property("writes") == 2, value
     QTest.keyClick(view, Qt.Key_Right)
     assert slider.property("value") == value + 1
+    hide = page.findChild(QQuickItem, "backgroundOnly")
+    image = page.findChild(QQuickItem, "opaquePreviewImage")
+    QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, pos(hide))
+    QTest.qWait(50)
+    assert slider.property("value") == 100 and preview.property("color").alphaF() == 0
+    assert preview.opacity() == image.opacity() == label.opacity() == 1
+    QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, pos(hide))
+    assert slider.property("value") == 0 and preview.property("color").alphaF() == 1
     QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, pos(page.findChild(QQuickItem, "removeCurrentRule")))
     assert page.property("snapshot") == "[]"
     QTest.keyClick(view, Qt.Key_Return)
     assert "foot" in page.property("snapshot")
     QTest.qWait(20)
     assert page.exerciseQueue()
-    QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPointF(180, 26).toPoint())
+    page.setOutcome(0)
+    # New native terminals must use the same explicit writer, not a
+    # compositor fallback; guide actions above never touched that writer.
+    for term in ("rio", "wezterm"):
+        page.goTo("appTransparency")
+        QTest.qWait(40)
+        field.forceActiveFocus()
+        previous = page.property("writes")
+        field.setProperty("text", term)
+        QTest.keyClick(view, Qt.Key_Return)
+        QTest.qWait(70)
+        assert term in page.property("snapshot")
+        assert page.property("writes") == previous + 1
+        assert slider.hasActiveFocus()
+    # The shared strip sizes localized tabs with the actual font metrics.
+    # An absolute x offset inherited from equal-width tabs can hit Interface
+    # rather than Themes on a machine with a different default font.
+    theme_tab = find_item(page, "settingsTab-0")
+    viewport = find_item(page, "settingsTabViewport")
+    assert theme_tab is not None and viewport is not None
+    target = theme_tab.mapToItem(viewport, QPointF(theme_tab.width() / 2, theme_tab.height() / 2))
+    assert 0 <= target.x() < viewport.width() and 0 <= target.y() < viewport.height()
+    QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, pos(theme_tab))
     assert page.property("currentIndex") == 0
     assert page.findChild(QQuickItem, "themeCatalog")
     QTest.keyClick(view, Qt.Key_End)

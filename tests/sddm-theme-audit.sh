@@ -16,10 +16,13 @@ for path in \
   "$theme/theme.conf" \
   "$theme/background.png" \
   "$theme/avatar.svg" \
+  "$theme/valora.svg" \
   scripts/install-sddm-theme.sh \
   scripts/play-ui-sound.sh; do
   [[ -e "$path" ]] || fail "missing greeter/audio path: $path"
 done
+
+cmp assets/icons/valora.svg "$theme/valora.svg" || fail 'greeter brand mark differs from the shell mark'
 
 rg -q '^MainScript=Main\.qml$' "$theme/metadata.desktop" \
   || fail 'theme metadata does not select Main.qml'

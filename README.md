@@ -4,8 +4,9 @@
 
 # Valora
 
-**A desktop with its own rhythm.**  
-A native [Quickshell](https://quickshell.org/) desktop shell for **Hyprland**, with wallpaper-driven color, configurable panels and a workspace you can make your own.
+[Éther tour · 12s](docs/media/Valora-Ether.mp4) &nbsp;·&nbsp; [After Rain film](docs/media/Valora-After-Rain.mp4)
+
+A [Quickshell](https://quickshell.org/) desktop shell for **Hyprland**. Arrange your panel and widgets, then match the palette to your wallpaper.
 
 `Éther 2.0.0-rc.1` &nbsp;·&nbsp; `Wayland` &nbsp;·&nbsp; `Qt 6 / QML` &nbsp;·&nbsp; [GPL-3.0](LICENSE)
 
@@ -14,7 +15,7 @@ A native [Quickshell](https://quickshell.org/) desktop shell for **Hyprland**, w
 </div>
 
 > [!IMPORTANT]
-> **Éther is a release candidate, not Stable.** The quick installer follows the current `main` branch. Real Hyprland, GPU, PAM and long-session validation remain open. See [release validation](docs/RELEASE-VALIDATION.md) and [changelog](docs/CHANGELOG.md).
+> **Éther 2.0.0-rc.1 is a release candidate.** The installer follows `main`. Hardware checks for Hyprland, GPU performance, PAM and long sessions are still pending.
 
 ## Installation
 
@@ -104,7 +105,7 @@ The flake exports a package, a NixOS module and a Home Manager module. See the [
 | **Widget editor** | **Interface fonts** |
 | [![Desktop widget editor](assets/showcase/valora/edit.jpg)](assets/showcase/valora/edit.jpg) | [![Font browser in Settings](assets/showcase/valora/fonts.jpg)](assets/showcase/valora/fonts.jpg) |
 
-*Real captures from an earlier isolated Sway / Quickshell test session (15 December 2026), not mockups or a physical Hyprland benchmark. The current Éther candidate has evolved since these captures; new screenshots are pending live validation.*
+*Captured in Quickshell on a virtual Sway desktop. Control Center shows the build from PR #201. The other captures show earlier versions.*
 
 <details>
 <summary>Desktop films and artwork credits</summary>
@@ -128,7 +129,7 @@ After Rain features excerpts from **Staind — Raining Again**; the recording is
 | **Day panel** | Press Super+S or click the clock for a calendar, daylight arc and five-day forecast. Choose a city in Weather settings to enable the forecast. |
 | **Widget Studio** | Right-click the desktop to edit widgets. Choose a category, add a widget, then drag or resize it. The Vela butterfly flies across the desktop when motion is enabled and returns to its placement during editing. The butterfly, seven-day calendar, city weather and 25-minute focus timer are opt-in. The timer resets when the shell restarts. |
 | **Launcher & Overview** | Keyboard-oriented app/action search, workspace navigation and running-window overview. |
-| **Control Center** | Network, Bluetooth, audio, microphone, brightness, notifications and quick system actions. |
+| **Control Center** | **System** puts connectivity above the sliders and shows playback controls when a player is available. Open **Player** for seeking and quick actions or **Alerts** for notifications. Switch tabs with the arrow keys. Power actions stay at the bottom. |
 | **Media** | MPRIS playback controls, album art, lyrics, media capsule and fullscreen overlay. |
 | **Utilities** | Screenshots, screen recording, OCR/translation, clipboard history, on-screen keyboard, Task Manager and session controls. |
 | **Scenes** | Balanced, Gaming, Focus and Work behavior profiles. |
@@ -140,7 +141,7 @@ See [data flows and local history](docs/PRIVACY.md) before sharing diagnostics.
 ### Try Éther
 
 - Open **Bar & Dock** to compare Éther, Silk, Nova and Minimal. Nova expands on track changes. Existing layouts stay untouched until you select a preset.
-- Choose **Dashboard**, **Cinematic** or **Minimal** under Lock screen. Private mode omits the profile, weather, app names and media. Keep-awake rules are on the same page.
+- Preview **Dashboard**, **Cinematic** or **Minimal** under Lock screen. Use the magnifier to inspect the layout on this display. Private mode omits the profile, weather, app names and media. Keep-awake rules are on the same page.
 - Start a 25-minute focus session from the notification header. The timer temporarily pauses popups and preserves your manual Do Not Disturb preference.
 - Open lyrics and select fullscreen. Click the view to exit. Local enhanced LRC files can highlight individual words. Optional CAVA uses the PulseAudio monitor during fullscreen playback.
 - **About** offers the main and experimental update channels. Experimental updates require manual approval. Switching channels turns off automatic installation.
@@ -158,6 +159,10 @@ The launcher is `valora`, the user service is `valora.service`, and the default 
 | **Super + Shift + R** | Select what to record or stop the current recording |
 | **Super + W** | Browse wallpapers and transitions |
 | **Super + Esc** | Open settings |
+
+**Super + R** opens search. Use **Ctrl + 1** through **Ctrl + 5** to switch between apps, actions, commands, calculator and clipboard history without retyping your query. You can also start with `/`, `>`, `=` or `:` for the last four modes. With focus on a tab, use **←** and **→** to change modes.
+
+In the calendar, **←** and **→** change the month. Tab to the forecast to move between days instead. **Home** returns to today. Set a city under **Settings → Weather** to see a forecast. The lock dashboard shows the current week when weather is unavailable.
 
 ### Screenshots and recordings
 
@@ -200,13 +205,13 @@ Open **Settings → Displays** and select a monitor. Choose **Resolution** and *
 
 Choose **Test changes** and **Keep** within 15 seconds. **Esc**, closing Settings or leaving Displays restores the previous mode. **Save profile** remembers the current mode without switching. **Forget profile** stops restoring it at login, reconnect and Hyprland reload. The profile stores the connector, make, model and settings locally in `~/.config/valora/monitors.json`.
 
-Open **Settings → Appearance → App transparency**. Select Kitty, foot, Ghostty or Alacritty and adjust the background from 0 to 70%. Text and images keep their own opacity. Valora writes the terminal’s local configuration when you select it or release the slider. Reopen the app to see changes. The trash button restores the previous setting. Old window rules are paused, and unsupported apps stay unchanged.
+Open **Settings → Appearance → App transparency** and search by app name or window class. Automatic background-only control (0–100%) supports Kitty, foot, Ghostty, Alacritty, Rio and simple WezTerm configurations. Choose **Hide background** to set the default background alpha to zero. Valora updates only the selected app’s native background setting on selection or slider release; text and images are not faded by Valora. Reopen the app if needed. The trash button restores the previous setting, unless a conflicting edit requires manual resolution. Zen Browser and Konsole have in-app instructions for their native controls, not Valora percentage sliders. Complex/custom configs and unsupported apps stay unchanged; old whole-window rules remain paused. [Supported apps and limitations](docs/APP-BACKGROUNDS.md).
 
-At the bottom of **Appearance → Shell style → Window material**, choose Solid, Blur, Liquid glass, Satin or Prism. Adjust blur and tint, then tune refraction and highlights for glass. The effect samples the current monitor’s wallpaper only. Game Mode turns it off. Software rendering and power saving use a softened background without refraction.
+At the bottom of **Appearance → Shell style → Window material**, choose Solid, Blur, Liquid glass, Satin, Sand or Prism. Adjust blur and tint, then tune refraction and highlights for glass. The effect samples the current monitor’s wallpaper only. Game Mode turns it off. Software rendering and power saving use a softened background without refraction.
 
 Open **Bar & Dock → Styles** and browse three collections with the arrow buttons. Nocturne places the clock between two floating groups. **Keep my layout** preserves the module order, clock and position. Editing modules enables it automatically. To restore the original layout, turn it off and choose **Mosaic**. Under **Modules**, drag a row or focus it with **Tab** and use the arrow keys to reorder it or move it across groups.
 
-Under **Bar & Dock → New Year**, configure the snow and greeting. In RC.1, the greeting preview can be unavailable while Settings is open. Enable the winter theme and greeting, then close Settings for the automatic presentation. Brush the snow off with the pointer. Lights, snow and the greeting have individual switches. The greeting appears once on 1 January at local midnight or at the next available moment before 06:00. Previewing it does not use up the annual greeting. Click or press any key to dismiss.
+Under **Bar & Dock → New Year**, try the snow and greeting before enabling the winter theme. Brush the snow off with the pointer. Lights, snow and the greeting have individual switches. The greeting appears once on 1 January at local midnight or at the next available moment before 06:00. Previewing it does not use up the annual greeting. Click or press any key to dismiss.
 
 In **Wallpapers → Library**, choose a folder, a picker layout and up to eight grid columns. Smaller windows fit as many columns as space allows. **Super + W** opens the gallery. Select **Videos** beside search to browse local clips. Two bundled loops appear when the folder contains no videos. The sliders button opens favorites and collections.
 
@@ -316,8 +321,6 @@ In **Settings → Bar & Dock → Bar Studio**, select **Mosaic** for a modular t
 The left sidebar and its managed Super+A binding have been retired. The shell leaves that shortcut free after Hyprland preferences are synced. Super+C opens Control Center.
 
 Use **Settings → Wallpapers** to select a persistent picker layout. Under **Transitions**, hover a card to preview it or select one to switch from random to fixed mode. Duration zero disables desktop transitions. Strength controls distortion in Silk wave, Lens and Glass blinds, and the scale of Zoom. Videos use a fade. Qt Quick's software renderer substitutes a zoom fade for the three shader effects. The compiled shader is shipped with its source in `modules/valora/shaders`.
-
-Launcher search supports app names, `/` for actions, `>` for commands, `=` for calculations and `:` for clipboard history.
 
 ## Appearance and configuration
 

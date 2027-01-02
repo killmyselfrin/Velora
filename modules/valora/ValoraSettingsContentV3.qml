@@ -12,6 +12,7 @@ Item {
     property real split: 0
     property string outputName: ""
     property string wallpaperPreviewUrl: ""
+    property string wallpaperTitle: ""
     property bool opening: false
     property bool deferLoading: false
     property alias flyingHome: navigation.flyingHome
@@ -74,6 +75,8 @@ Item {
             pageLoader.item.outputName = Qt.binding(() => root.outputName)
         if (pageLoader.item.hasOwnProperty("wallpaperPreviewUrl"))
             pageLoader.item.wallpaperPreviewUrl = Qt.binding(() => root.wallpaperPreviewUrl)
+        if (pageLoader.item.hasOwnProperty("wallpaperTitle"))
+            pageLoader.item.wallpaperTitle = Qt.binding(() => root.wallpaperTitle)
         if (pageLoader.item.hasOwnProperty("sectionKey"))
             pageLoader.item.openSection(page.key, root.pendingControl)
         else if (root.pendingControl !== "" && typeof pageLoader.item.goTo === "function")

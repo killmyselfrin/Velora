@@ -6,9 +6,9 @@ src="$(cd "$(dirname "$0")/../modules/valora" && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
-mkdir -p qs/modules/valora/{config,services}
-cp "$src"/Valora{ShellColors,MaterialYouEditor,WallpaperStudio,WallpaperTransitions,WallpaperHero,Slider,Theme,Surface,Icon,IconButton,BarFlow,BarChromaticWash}.qml "$src/ValoraColor.js" .
-cp "$src"/Valora{SettingsPageRegistry,SettingsControlRow,SettingsChoice,SettingsFilter,ActionButton,SettingsTabs,SettingsSearch,SettingsRouter,Dialogs,DesktopWidgetRegistry,Switch,Divider,Hint}.qml .
+mkdir -p qs/modules/valora/{config,services} Quickshell/Services/UPower
+cp "$src"/Valora{ShellColors,MaterialYouEditor,WallpaperStudio,WallpaperTransitions,WallpaperHero,WallpaperShellPreview,Slider,Theme,Surface,Icon,IconButton,BarFlow,BarChromaticWash}.qml "$src/ValoraColor.js" .
+cp "$src"/Valora{SettingsPageRegistry,SettingsControlRow,SettingsChoice,InputPulse,SettingsFilter,ActionButton,SettingsTabs,SelectionHighlight,SettingsSearch,SettingsRouter,Dialogs,DesktopWidgetRegistry,Switch,Divider,Hint}.qml .
 cat > ValoraState.qml <<'QML'
 pragma Singleton
 import QtQuick
@@ -36,16 +36,46 @@ QtObject {
     property var panelMotionEnabled: 0
     property bool panelTransformEnabled: false
     property int panelEnterDuration: 0
+    property real strength: 1
+    property real response: 0.24
+    property real resistance: 0.78
     property bool conserving: false
     readonly property bool transformMotionEnabled: enabled && !conserving
 }
 QML
+cat > Quickshell/Services/UPower/qmldir <<'QML'
+module Quickshell.Services.UPower
+singleton UPower 1.0 UPower.qml
+QML
+cat > Quickshell/Services/UPower/UPower.qml <<'QML'
+pragma Singleton
+import QtQuick
+QtObject {
+    property bool onBattery: false
+    property QtObject displayDevice: QtObject { property bool ready: true; property real percentage: 1.0 }
+}
+QML
+cat > sample.svg <<'SVG'
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#192d50"/></svg>
+SVG
 cat > qs/modules/valora/config/ValoraConfig.qml <<'QML'
 pragma Singleton
 import QtQuick
 QtObject {
     property string wallpaperPaletteProvider: "matugen"
     property bool wallpaperAdaptiveTheme: false
+    property real wallpaperDim: 0.06
+    property bool barVertical: false
+    property bool barRight: false
+    property bool barBottom: false
+    property bool dockEnabled: true
+    property int dockHeight: 68
+    property int barHeight: 44
+    property int barRadius: 12
+    property int barEdgeMargin: 8
+    property string barGroupStyle: "segmented"
+    property real barOpacity: 1
+    property int barWorkspaceCount: 6
 
     property var wallpaperAdaptivePalette: ({})
 
@@ -69,7 +99,7 @@ QtObject {
     property bool ready: true
     property int wallpaperTransitionDuration: 0
     property string themePreset: ""
-    property var style: ({materialOverrides: {}})
+    property var style: ({materialOverrides: {}, motionScale:0})
     function sanitizeStyle(s) {return s}
 }
 QML
@@ -121,9 +151,15 @@ cat > Check.qml <<'QML'
 import QtQuick
 import qs.modules.valora.config
 import qs.modules.valora.services
+import Quickshell.Services.UPower
 import "ValoraColor.js" as ColorUtils
+Window {
+    width: 900
+    height: 760
+    visible: true
 Item {
     id: screen
+    anchors.fill: parent
     property bool dismissed: false
     ValoraSettingsSearch {
         id: search
@@ -145,6 +181,36 @@ Item {
     ValoraMaterialYouEditor { id: editor; width: 750; height: 700 }
     ValoraWallpaperStudio { id: wallpapers; width: 680; height: 700 }
     ValoraShellColors { id: narrow; width: 320; height: implicitHeight }
+    ValoraWallpaperShellPreview {
+        id: audition
+        width: 660
+        height: 600
+        previewSource: Qt.resolvedUrl("sample.svg")
+        wallpaperName: "Local fixture"
+        video: true
+        globalSelection: true
+        palettePending: false
+        paletteFailed: false
+        samplePalette: ({primary:"#ba93fe",secondary:"#dfae91",palettes:{
+            dark:{primary:"#ba93fe",surface:"#15151d",surface_container:"#24242e"},
+            light:{primary:"#954922",surface:"#fbf1e0",surface_container:"#f6eddb"}
+        }})
+        outputAspect: 16 / 9
+        canApply: true
+        property int applied: 0
+        property int returned: 0
+        onApply: applied++
+        onBack: returned++
+        onToggleVideo: videoPaused = !videoPaused
+    }
+    function named(item, name) {
+        if (item.objectName === name) return item
+        for (const child of item.children) {
+            const found = named(child, name)
+            if (found) return found
+        }
+        return null
+    }
     function check(ok, label) {
         if (ok) return
         console.error(label)
@@ -238,9 +304,95 @@ Item {
         check(wallpapers.transitions && wallpapers.transitionEffects.length === 22, "transition library")
         wallpapers.selectEffect("wave")
         check(ValoraConfig.wallpaperTransitionEffect === "wave" && ValoraConfig.wallpaperTransitionMode === "custom", "choice")
-        console.log("PASS shell colors")
-        Qt.quit()
+        // A selected wallpaper can be auditioned without touching any
+        // persisted material role or the real shell palette.
+        ValoraConfig.themePreset = ""
+        ValoraConfig.style = ({materialOverrides:{}, motionScale:1})
+        ValoraConfig.wallpaperAdaptiveTheme = true
+        check(String(audition.accent) === "#ba93fe" && String(ValoraTheme.accent) === "#a1b2c3", "staged palette changed shell")
+        audition.globalSelection = false
+        check(audition.accent == ValoraTheme.accent, "per-output preview changed global palette")
+        audition.globalSelection = true
+        ValoraConfig.style = ({materialOverrides:{primary:"#112233"}, motionScale:1})
+        check(String(audition.accent) === "#112233", "preview ignored manual material role")
+        ValoraConfig.style = ({materialOverrides:{}, motionScale:1})
+        const actualConfig = JSON.stringify(ValoraConfig.wallpaperAdaptivePalette)
+        named(audition, "previewLauncher").trigger()
+        check(audition.panel === "launcher", "launcher audition")
+        named(audition, "previewControl").trigger()
+        check(audition.panel === "control", "control center audition")
+        named(audition, "auditionVideoControl").trigger()
+        check(audition.videoPaused, "video audition pause")
+        named(audition, "auditionBack").trigger()
+        named(audition, "auditionApply").trigger()
+        check(audition.returned === 1 && audition.applied === 1 && JSON.stringify(ValoraConfig.wallpaperAdaptivePalette) === actualConfig,
+            "preview must delegate explicit actions without writes")
+        audition.canApply = false
+        named(audition, "auditionApply").trigger()
+        check(audition.applied === 1, "preview apply must reject unavailable output")
+
+        // Start a real bounded palette interpolation. Interruption retargets
+        // the currently displayed frame, not the old destination.
+        ValoraConfig.wallpaperAdaptivePalette = {dark:{primary:"#f0a050", surface:"#282522"},light:{primary:"#254360",surface:"#eeeeee"}}
+        check(ValoraTheme.paletteClock.running && String(ValoraTheme.accent) === "#a1b2c3", "palette animation didn't start at displayed frame")
+        // Exercise the same interpolation as the 33 ms timer at a known
+        // point. On a busy renderer the first scheduled callback may run
+        // after the entire transition. The final stage still waits for
+        // the real clock to animate and stop without intervention.
+        ValoraTheme.paletteStartedAt = Date.now() - ValoraTheme.paletteDuration / 2
+        ValoraTheme.advancePalette()
+        screen.check(String(ValoraTheme.accent) !== "#a1b2c3" && String(ValoraTheme.accent) !== "#f0a050", "no interpolated frame")
+        screen.checkForegrounds()
+        const current = String(ValoraTheme.accent)
+        ValoraConfig.wallpaperAdaptivePalette = {dark:{primary:"#74b6d2",surface:"#202530"},light:{primary:"#254360",surface:"#eeeeee"}}
+        screen.check(String(ValoraTheme.accent) === current, "rapid wallpaper changes flashed")
+        stages.start()
     }
+    Timer {
+        id: stages
+        interval: 120
+        repeat: true
+        property int step: 0
+        onTriggered: {
+            const canvas = screen.named(audition, "auditionDesktop")
+            const wallpaper = screen.named(audition, "auditionWallpaper")
+            screen.check(canvas.width > 0 && canvas.height > 0 && canvas.width <= audition.width && wallpaper.status === Image.Ready,
+                "preview desktop size/source")
+            if (step === 0) {
+                audition.width = 274
+                audition.outputAspect = 9 / 16
+                ValoraConfig.barVertical = true
+                ValoraConfig.barRight = true
+            } else if (step === 1) {
+                screen.check(canvas.width <= audition.width && canvas.height > canvas.width, "portrait preview proportions")
+                const previewBar = screen.named(audition, "auditionBar")
+                screen.check(previewBar.height > previewBar.width && previewBar.x > canvas.width / 2, "portrait right-edge bar")
+                ValoraPerformance.gameModeActive = true
+                screen.check(!ValoraTheme.paletteClock.running && String(ValoraTheme.accent) === "#74b6d2", "game mode didn't finish transition")
+                ValoraPerformance.gameModeActive = false
+                UPower.onBattery = true
+                UPower.displayDevice.percentage = 0.12
+                ValoraConfig.wallpaperAdaptivePalette = {dark:{primary:"#b8d080",surface:"#242c20"},light:{primary:"#254360",surface:"#eeeeee"}}
+                screen.check(!ValoraTheme.paletteClock.running && String(ValoraTheme.accent) === "#b8d080", "low battery animation")
+                UPower.onBattery = false
+                ValoraConfig.style = ({motionScale:0,materialOverrides:{}})
+                ValoraConfig.wallpaperAdaptivePalette = {dark:{primary:"#a0bece",surface:"#252529"},light:{primary:"#254360",surface:"#eeeeee"}}
+                screen.check(!ValoraTheme.paletteClock.running && String(ValoraTheme.accent) === "#a0bece", "reduced motion animation")
+                ValoraConfig.style = ({motionScale:1,materialOverrides:{}})
+                ValoraConfig.wallpaperAdaptivePalette = {dark:{primary:"#bc9de0",surface:"#291b30"},light:{primary:"#254360",surface:"#eeeeee"}}
+                screen.check(ValoraTheme.paletteClock.running, "animation did not resume")
+                interval = 520
+            } else {
+                screen.check(!ValoraTheme.paletteClock.running && String(ValoraTheme.accent) === "#bc9de0", "palette clock did not stop")
+                screen.checkForegrounds()
+                stop()
+                console.log("PASS shell colors")
+                Qt.quit()
+            }
+            step++
+        }
+    }
+}
 }
 QML
 export QML_IMPORT_PATH="$tmp" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software

@@ -19,7 +19,7 @@ Scope {
     readonly property bool focusedSpecialOpen: (focusedHyprMonitor?.lastIpcObject?.specialWorkspace?.name ?? "") !== ""
     readonly property bool barSuppressedByFullscreen: root.focusedFullscreen && !root.focusedSpecialOpen
     readonly property var horizontalBarLayout: ValoraBarModuleRegistry.sanitizeLayout(
-        ValoraConfig.barModuleLayout,
+        ValoraConfig.barOutputLayouts[focusedScreen?.name]?.horizontal ?? ValoraConfig.barModuleLayout,
         "horizontal"
     )
     readonly property bool contextModuleConfigured: root.horizontalBarLayout.left.includes("context")
@@ -28,6 +28,8 @@ Scope {
     readonly property var brightnessMonitor: ValoraDisplay.getMonitorForScreen(focusedScreen)
     readonly property bool contextFeedbackAvailable: ValoraConfig.contextIslandEnabled
         && root.contextModuleConfigured
+        && ValoraBarModuleRegistry.selectBarScreens(Quickshell.screens, ValoraConfig.barScreenList,
+            Hyprland.focusedMonitor?.name ?? "").some(screen => screen.name === root.focusedScreen?.name)
         && ValoraState.barOpen
         && !ValoraConfig.barVertical
         && !ValoraState.screenLocked

@@ -12,6 +12,8 @@ ValoraSurface {
     property bool emphasized: false
     property bool selected: false
     property bool alignLeft: false
+    property bool wrapLabel: false
+    readonly property bool labelTruncated: caption.truncated
     property real trailingInset: 0
     property bool destructive: false
     property bool dense: false
@@ -69,6 +71,8 @@ ValoraSurface {
             Layout.minimumWidth: 0
             text: root.label
             textFormat: Text.PlainText
+            maximumLineCount: root.wrapLabel ? 2 : 1
+            wrapMode: root.wrapLabel ? Text.WordWrap : Text.NoWrap
             elide: Text.ElideRight
             font.family: ValoraTheme.interfaceFont
             font.pixelSize: ValoraTheme.typeClock

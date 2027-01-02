@@ -34,59 +34,117 @@ Column {
             .replace(/\s*\+\s*/g, "\u202f+\u202f") : ""
     }
 
-    ValoraSettingsSummary {
+    GridLayout {
         width: parent.width
-        title: qsTr("Screenshot") + root.shortcut("screenshot")
-        detail: qsTr("Copy a selection or an entire display to the clipboard.")
-            + (ValoraConfig.captureSave ? "\n" + root.imagePath : "")
-        icon: "screenshot"
-        actions: ValoraActionButton {
-            objectName: "captureSelection"
-            icon: "crop_free"
-            label: qsTr("Select area")
-            emphasized: true
-            enabled: root.allowed && ValoraRecorder.screenshotAvailable
-            onTriggered: ValoraState.setSurfaceOpen("regionSelector", true)
-        }
-    }
+        columns: width >= 760 ? 2 : 1
+        columnSpacing: ValoraTheme.spacing
+        rowSpacing: ValoraTheme.spacing
 
-    ValoraSettingsSummary {
-        id: video
-        width: parent.width
-        highlighted: root.highlightedControl === "recording"
-        title: qsTr("Screen recording") + root.shortcut("regionRecord")
-        icon: ValoraRecorder.busy ? "fiber_manual_record" : "videocam"
-        detail: ValoraRecorder.stopping ? qsTr("Saving…")
-            : ValoraRecorder.busy ? ValoraRecorder.elapsedText + "  ·  " + (ValoraRecorder.captureSound
-                ? qsTr("System audio") : qsTr("Video only"))
-            : ValoraRecorder.externalRecording ? qsTr("Another recorder is active")
-            : (root.withSound && ValoraRecorder.soundAvailable ? qsTr("System audio · No microphone") : qsTr("Video only"))
-                + "  ·  MP4\n" + root.recordingPath
-        actions: Row {
-            spacing: 8
-
-            ValoraIconButton {
-                objectName: "captureSound"
-                visible: !ValoraRecorder.recording && !ValoraRecorder.busy
-                buttonSize: 36
-                enabled: ValoraRecorder.soundAvailable
-                icon: emphasized ? "volume_up" : "volume_off"
-                emphasized: enabled && root.withSound
-                Accessible.role: Accessible.CheckBox
-                Accessible.checked: emphasized
-                Accessible.name: qsTr("System audio · No microphone")
-                onClicked: root.withSound = !root.withSound
+        ValoraSettingsSummary {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredWidth: 1
+            title: qsTr("Screenshot") + root.shortcut("screenshot")
+            detail: qsTr("Copy a selection or an entire display to the clipboard.")
+                + (ValoraConfig.captureSave ? "\n" + root.imagePath : "")
+            artwork: Item {
+                implicitWidth: 62
+                implicitHeight: 50
+                Rectangle {
+                    anchors.fill: parent
+                    radius: ValoraTheme.radius
+                    color: ValoraTheme.surfaceRaised
+                    border.color: ValoraTheme.border
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 42; height: 28
+                        radius: ValoraTheme.radiusSmall
+                        color: ValoraTheme.accentSoft
+                        border.color: ValoraTheme.accent
+                        ValoraIcon {
+                            anchors.centerIn: parent
+                            text: "crop_free"
+                            color: ValoraTheme.accent
+                            iconSize: 20
+                        }
+                    }
+                }
             }
-            ValoraActionButton {
-                objectName: "captureVideo"
-                icon: ValoraRecorder.busy ? "stop" : "videocam"
-                label: ValoraRecorder.busy ? qsTr("Stop recording") : qsTr("Select screen area")
-                destructive: ValoraRecorder.busy
-                enabled: ValoraRecorder.busy ? !ValoraRecorder.stopping
-                    : root.allowed && ValoraRecorder.available && !ValoraRecorder.externalRecording
-                onTriggered: {
-                    if (ValoraRecorder.busy) ValoraRecorder.stop()
-                    else ValoraRecorder.startRegion(root.withSound && ValoraRecorder.soundAvailable)
+            actions: ValoraActionButton {
+                objectName: "captureSelection"
+                icon: "crop_free"
+                label: qsTr("Select area")
+                emphasized: true
+                enabled: root.allowed && ValoraRecorder.screenshotAvailable
+                onTriggered: ValoraState.setSurfaceOpen("regionSelector", true)
+            }
+        }
+
+        ValoraSettingsSummary {
+            id: video
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredWidth: 1
+            highlighted: root.highlightedControl === "recording"
+            title: qsTr("Screen recording") + root.shortcut("regionRecord")
+            artwork: Item {
+                implicitWidth: 62
+                implicitHeight: 50
+                Rectangle {
+                    anchors.fill: parent
+                    radius: ValoraTheme.radius
+                    color: ValoraTheme.surfaceRaised
+                    border.color: ValoraRecorder.busy ? ValoraTheme.critical : ValoraTheme.border
+                    ValoraIcon {
+                        anchors.centerIn: parent
+                        text: ValoraRecorder.busy ? "stop_circle" : "videocam"
+                        iconSize: 26
+                        color: ValoraRecorder.busy ? ValoraTheme.critical : ValoraTheme.accent
+                    }
+                    Rectangle {
+                        anchors.top: parent.top
+                        anchors.right: parent.right
+                        anchors.margins: 5
+                        width: 7; height: 7; radius: 4
+                        visible: ValoraRecorder.busy
+                        color: ValoraTheme.critical
+                    }
+                }
+            }
+            detail: ValoraRecorder.stopping ? qsTr("Saving…")
+                : ValoraRecorder.busy ? ValoraRecorder.elapsedText + "  ·  " + (ValoraRecorder.captureSound
+                    ? qsTr("System audio") : qsTr("Video only"))
+                : ValoraRecorder.externalRecording ? qsTr("Another recorder is active")
+                : (root.withSound && ValoraRecorder.soundAvailable ? qsTr("System audio · No microphone") : qsTr("Video only"))
+                    + "  ·  MP4\n" + root.recordingPath
+            actions: Row {
+                readonly property alias primaryAction: recordButton
+                spacing: 8
+
+                ValoraIconButton {
+                    objectName: "captureSound"
+                    visible: !ValoraRecorder.recording && !ValoraRecorder.busy
+                    buttonSize: 36
+                    enabled: ValoraRecorder.soundAvailable
+                    icon: emphasized ? "volume_up" : "volume_off"
+                    emphasized: enabled && root.withSound
+                    Accessible.role: Accessible.CheckBox
+                    Accessible.checked: emphasized
+                    Accessible.name: qsTr("System audio · No microphone")
+                    onClicked: root.withSound = !root.withSound
+                }
+                ValoraActionButton {
+                    id: recordButton
+                    objectName: "captureVideo"
+                    icon: ValoraRecorder.busy ? "stop" : "videocam"
+                    label: ValoraRecorder.busy ? qsTr("Stop recording") : qsTr("Select screen area")
+                    destructive: ValoraRecorder.busy
+                    enabled: ValoraRecorder.busy ? !ValoraRecorder.stopping
+                        : root.allowed && ValoraRecorder.available && !ValoraRecorder.externalRecording
+                    onTriggered: {
+                        if (ValoraRecorder.busy) ValoraRecorder.stop()
+                        else ValoraRecorder.startRegion(root.withSound && ValoraRecorder.soundAvailable)
+                    }
                 }
             }
         }

@@ -485,6 +485,85 @@ Singleton {
         }
     }
 
+    // Whole-shell audition is explicitly requested, unlike thumbnail hover.
+    // It uses the same local-only adapter but never persists its result. At
+    // most one sampler is running and only the latest request may publish.
+    property string studioPreviewPath: ""
+    property var studioPreviewPalette: ({})
+    property bool studioPreviewFailed: false
+    property int studioPreviewRevision: 0
+    readonly property bool studioPreviewPending: studioPreviewPath.length > 0
+        && (studioPaletteDebounce.running || studioPaletteProcess.running)
+        && !studioPreviewFailed && !studioPreviewPalette.primary
+
+    function auditionPalette(path: string): void {
+        const clean = ValoraPaths.cleanPath(path)
+        if (!clean.startsWith("/") || clean === root.studioPreviewPath)
+            return
+        ++root.studioPreviewRevision
+        root.studioPreviewPath = clean
+        root.studioPreviewPalette = ({})
+        root.studioPreviewFailed = false
+        studioPaletteDebounce.restart()
+    }
+
+    function cancelPaletteAudition(): void {
+        ++root.studioPreviewRevision
+        root.studioPreviewPath = ""
+        root.studioPreviewPalette = ({})
+        root.studioPreviewFailed = false
+        studioPaletteDebounce.stop()
+    }
+
+    Timer {
+        id: studioPaletteDebounce
+        interval: 380
+        repeat: false
+        onTriggered: studioPaletteProcess.drain()
+    }
+
+    Process {
+        id: studioPaletteProcess
+        property int revision: -1
+        property bool received: false
+        function drain(): void {
+            if (running || !root.studioPreviewPath.length
+                    || revision === root.studioPreviewRevision)
+                return
+            revision = root.studioPreviewRevision
+            received = false
+            command = ["python3", "-E", root.matugenPaletteScriptPath,
+                       "matugen", root.studioPreviewPath]
+            running = true
+        }
+        stdout: SplitParser {
+            onRead: data => {
+                if (studioPaletteProcess.revision !== root.studioPreviewRevision
+                        || !root.studioPreviewPath.length)
+                    return
+                let result
+                try { result = JSON.parse(String(data).trim()) } catch (_) { return }
+                const primary = String(result?.primary ?? "")
+                const secondary = String(result?.secondary ?? "")
+                if (!/^#[0-9a-fA-F]{6}$/.test(primary) || !/^#[0-9a-fA-F]{6}$/.test(secondary))
+                    return
+                studioPaletteProcess.received = true
+                root.studioPreviewPalette = {
+                    primary: primary.toLowerCase(), secondary: secondary.toLowerCase(),
+                    palettes: ValoraConfig.sanitizeWallpaperPalette(result?.palettes ?? {})
+                }
+            }
+        }
+        onExited: {
+            if (revision === root.studioPreviewRevision) {
+                if (!received && root.studioPreviewPath.length > 0)
+                    root.studioPreviewFailed = true
+            } else if (root.studioPreviewPath.length && !studioPaletteDebounce.running) {
+                Qt.callLater(studioPaletteProcess.drain)
+            }
+        }
+    }
+
     // One sequential decoder. Bound each invocation even if the user scrolls
     // through hundreds of videos or closes the picker during the first batch.
     Process {

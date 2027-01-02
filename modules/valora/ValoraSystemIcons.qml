@@ -10,7 +10,7 @@ Item {
 
     property bool compact: false
     property string openRadio: ""
-    signal activated()
+    signal activated(string section, Item origin)
     signal radioRequested(string mode)
 
     implicitWidth: statusRow.implicitWidth
@@ -22,11 +22,12 @@ Item {
         spacing: 7
 
         StatusChip {
-            symbol: ValoraAudio.muted ? "volume_off" : "volume_up"
-            label: ValoraAudio.muted ? qsTr("Muted") : Math.round(ValoraAudio.volume * 100) + "%"
-            accessibleLabel: qsTr("Volume")
-            highlighted: !ValoraAudio.muted
-            onClicked: root.activated()
+            id: volume
+            symbol: ValoraAudio.volumeIcon
+            label: ValoraAudio.volumeLabel
+            accessibleLabel: ValoraAudio.ready ? qsTr("Volume") : qsTr("No output device")
+            highlighted: ValoraAudio.ready && !ValoraAudio.muted
+            onClicked: root.activated("controls", volume)
         }
         ValoraIcon {
             visible: ValoraAudio.microphoneMuted
@@ -56,7 +57,17 @@ Item {
         }
 
         Item {
+            id: notification
             visible: ValoraNotifications.silent || ValoraNotifications.unread > 0
+            activeFocusOnTab: visible
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("Notifications")
+            Accessible.description: ValoraNotifications.unread > 0
+                ? qsTr("%1 unread").arg(ValoraNotifications.unread) : ""
+            Accessible.onPressAction: root.activated("activity", notification)
+            Keys.onReturnPressed: root.activated("activity", notification)
+            Keys.onEnterPressed: root.activated("activity", notification)
+            Keys.onSpacePressed: root.activated("activity", notification)
             Layout.preferredWidth: 21
             Layout.preferredHeight: 22
 
@@ -64,7 +75,8 @@ Item {
                 anchors.centerIn: parent
                 text: ValoraNotifications.silent ? "notifications_off" : "notifications"
                 iconSize: 16
-                color: ValoraNotifications.unread > 0 ? ValoraTheme.accent : ValoraTheme.textMuted
+                color: ValoraNotifications.unread > 0 || notification.activeFocus
+                    ? ValoraTheme.accent : ValoraTheme.textMuted
             }
 
             Rectangle {
@@ -80,6 +92,21 @@ Item {
                 border.width: 1
                 border.color: ValoraTheme.glassStrong
             }
+            Rectangle {
+                anchors.fill: parent
+                radius: 5
+                color: "transparent"
+                border.width: 1
+                border.color: ValoraTheme.accent
+                visible: notification.activeFocus
+            }
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onPressed: notification.forceActiveFocus()
+                onClicked: root.activated("activity", notification)
+            }
         }
     }
 
@@ -88,7 +115,7 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.activated()
+        onClicked: root.activated("controls", root)
     }
 
     component StatusChip: Rectangle {

@@ -43,6 +43,18 @@ Window {
         return descendants(quick).filter(child => child instanceof ValoraSlider && child.visible)
             .map(t => [t.width, t.children[0].height])
     }
+    function devices(display, output, input) {
+        ValoraConfig.quickSliderMic = true
+        ValoraDisplay.backlight = display
+        ValoraAudio.volume = 0
+        ValoraAudio.ready = output
+        ValoraAudio.microphoneReady = input
+    }
+    function unavailable() {
+        return descendants(quick).filter(child => child instanceof Text && child.visible
+            && ["Brightness unavailable", "No output device", "No input device"].includes(child.text))
+            .map(child => child.text)
+    }
     function change(order, w, labels) {
         quick.width = w
         quick.showTileLabels = labels
@@ -70,6 +82,15 @@ Window {
               actions: [{identifier: "open", text: "Open folder ".repeat(10)}] },
             { appName: "Valora", summary: "Saved", body: "Sent", actions: [] }
         ]
+    }
+    function empty() {
+        ValoraNotifications.list = []
+        ValoraMotion.panelEnterDuration = 110
+        ValoraMotion.transformMotionEnabled = true
+    }
+    function velaMoving() {
+        const vela = descendants(notifications).find(c => c instanceof ValoraDesktopVelaWidget)
+        return vela && vela.visible && vela.animating
     }
     function focusAction() {
         const action = descendants(notifications).find(c => c.modelData?.identifier === "open")
@@ -128,7 +149,8 @@ with tempfile.TemporaryDirectory() as tmp:
         property bool silent: false
     """)
     singleton(services, "ValoraDisplay", """
-        function getMonitorForScreen(s) { return null }
+        property bool backlight: true
+        function getMonitorForScreen(s) { return backlight ? { ready:true, brightness:0.5, name:"Panel" } : null }
         function compositeValue(s) { return 0.5 }
         property real gamma: 100
         property bool temperatureActive: false
@@ -138,6 +160,12 @@ with tempfile.TemporaryDirectory() as tmp:
         property string temperatureError: ""
     """)
     singleton(services, "ValoraAudio", """
+        property bool ready: true
+        property bool microphoneReady: true
+        property var outputDevices: []
+        property var inputDevices: []
+        property string volumeIcon: ready ? "volume_up" : "volume_off"
+        property string volumePercent: ready ? Math.round(volume * 100) + "%" : "—"
         property bool muted: false
         property real volume: 0.6
         property real microphoneVolume: 0.2
@@ -173,11 +201,31 @@ with tempfile.TemporaryDirectory() as tmp:
             assert tiles[0][3] == tiles[1][3] < tiles[2][3] == tiles[-1][3], tiles
         sliders = win.sliders().toVariant()
         assert len(sliders) == 2 and sliders[0] == sliders[1] and sliders[0][1] == 16, sliders
+    for availability, messages in [
+        ((False, False, False), ["Brightness unavailable", "No output device", "No input device"]),
+        ((False, True, False), ["Brightness unavailable", "No input device"]),
+        ((True, False, True), ["No output device"]),
+        ((True, True, True), []),
+    ]:
+        win.devices(*availability)
+        QTest.qWait(60)
+        assert len(win.sliders().toVariant()) == sum(availability), availability
+        assert win.unavailable().toVariant() == messages, (availability, win.unavailable().toVariant())
     for scale in (0.85, 1, 1.15):
         win.fill(scale)
         QTest.qWait(100)
         win.focusAction()
-        QTest.qWait(80)
+        # Nested Flickables reveal focus after layout. Wait for the event
+        # loop to deliver both scrolls, including on a loaded software host.
+        for _ in range(25):
+            QTest.qWait(20)
+            if win.verify():
+                break
         assert win.verify(), scale
+    win.empty()
+    QTest.qWait(120)
+    assert win.velaMoving(), "empty inbox has no arrival"
+    QTest.qWait(980)
+    assert not win.velaMoving(), "empty inbox still animates at rest"
     assert not warnings, warnings
     print("Drawer layout, notification sizing and nested focus passed")

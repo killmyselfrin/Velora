@@ -12,10 +12,31 @@ Item {
 
     readonly property bool vertical: orientation === "vertical"
     readonly property var zones: ["left", "center", "right"]
-    readonly property var sourceLayout: vertical
+    property string outputName: ""
+    readonly property var customLayout: outputName ? ValoraConfig.barOutputLayouts[outputName]?.[orientation] : null
+    readonly property var sourceLayout: customLayout ?? (vertical
         ? ValoraConfig.barVerticalModuleLayout
-        : ValoraConfig.barModuleLayout
-    readonly property var layout: ValoraBarModuleRegistry.sanitizeLayout(sourceLayout, orientation)
+        : ValoraConfig.barModuleLayout)
+    property bool previewOnly: false
+    property var draft: null
+    readonly property var layout: ValoraBarModuleRegistry.sanitizeLayout(draft ?? sourceLayout, orientation)
+    onSourceLayoutChanged: draft = null
+    onOrientationChanged: cancelScope()
+    onOutputNameChanged: cancelScope()
+
+    function cancelScope(): void {
+        draft = null
+        dragInfo = null
+        dropZone = ""
+        dropIndex = -1
+    }
+
+    function applyDraft(): void {
+        if (draft) persist(draft)
+        draft = null
+        previewOnly = false
+    }
+
     readonly property bool sideBySide: width >= 632
     readonly property int rowHeight: sideBySide ? 44 : 52
     readonly property int moduleCount: layout.left.length + layout.center.length + layout.right.length
@@ -75,6 +96,15 @@ Item {
 
     function commit(next): void {
         const sanitized = ValoraBarModuleRegistry.sanitizeLayout(next, root.orientation)
+        if (previewOnly) draft = sanitized
+        else persist(sanitized)
+    }
+
+    function persist(sanitized: var): void {
+        if (outputName) {
+            ValoraConfig.setOutputModules(outputName, orientation, sanitized)
+            return
+        }
         ValoraConfig.editGroup(root.vertical
             ? { barKeepLayout: true, barVerticalModuleLayout: sanitized }
             : { barKeepLayout: true, barModuleLayout: sanitized })
@@ -237,6 +267,12 @@ Item {
                 }
             }
 
+            ValoraActionButton {
+                icon: "link"
+                visible: !!root.customLayout && !root.previewOnly
+                label: qsTr("Use shared layout")
+                onTriggered: ValoraConfig.setOutputModules(root.outputName, root.orientation, null)
+            }
             ValoraIconButton {
                 buttonSize: 32
                 iconSize: 15

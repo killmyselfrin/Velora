@@ -1,6 +1,8 @@
 pragma Singleton
 
 import QtQuick
+import Quickshell.Services.UPower
+import qs.modules.valora.services
 import qs.modules.valora.config
 import "ValoraColor.js" as ColorUtils
 
@@ -117,6 +119,7 @@ QtObject {
     readonly property real borderStrength: Number(styleValue("borderStrength", 1.0))
     readonly property real radiusScale: Number(styleValue("radiusScale", 1.0))
     readonly property real densityScale: Number(styleValue("densityScale", 1.0))
+    readonly property real motionAmount: Number(styleValue("motionAmount", 1.0))
     readonly property real motionScale: Number(styleValue("motionScale", 1.0))
     readonly property real accentStrength: Number(styleValue("accentStrength", 1.0))
     readonly property bool sheenEnabled: Boolean(styleValue("sheenEnabled", true))
@@ -140,7 +143,69 @@ QtObject {
 
     // Full Material You roles are opt-in and layered over the selected
     // Valora preset. Missing roles always fall back to the preset token.
-    readonly property var wallpaperPalette: ValoraConfig.wallpaperAdaptivePalette && ValoraConfig.wallpaperAdaptivePalette[dark ? "dark" : "light"] ? ValoraConfig.wallpaperAdaptivePalette[dark ? "dark" : "light"] : ({})
+    readonly property var wallpaperPaletteTarget: ValoraConfig.wallpaperAdaptivePalette && ValoraConfig.wallpaperAdaptivePalette[dark ? "dark" : "light"] ? ValoraConfig.wallpaperAdaptivePalette[dark ? "dark" : "light"] : ({})
+    // A single short presentation clock for the entire palette. Only same-tone
+    // valid palette replacements interpolate; toggling off or changing preset
+    // tone snaps immediately to avoid illegible intermediate light/dark roles.
+    // No disk writes, effects, polling or new sampling during interpolation.
+    property var displayedWallpaperPalette: ({})
+    readonly property var wallpaperPalette: displayedWallpaperPalette
+    property var paletteStart: ({})
+    property bool paletteDark: true
+    property double paletteStartedAt: 0
+    property int paletteDuration: 0
+    // Keep dependency direction one-way: ValoraMotion already consumes Theme.
+    readonly property bool paletteConserving: UPower.onBattery && UPower.displayDevice.ready
+        && UPower.displayDevice.percentage <= 0.20
+    readonly property bool paletteMotionAllowed: motionScale > 0.05 && root.motionAmount > 0.001
+        && !paletteConserving && !ValoraPerformance.gameModeActive
+        && ValoraConfig.wallpaperAdaptiveTheme
+    readonly property Timer paletteClock: Timer {
+        interval: 33
+        repeat: true
+        onTriggered: root.advancePalette()
+    }
+    function finishPalette(): void {
+        paletteClock.stop()
+        displayedWallpaperPalette = wallpaperPaletteTarget
+        paletteDark = dark
+        paletteDuration = 0
+    }
+    function advancePalette(): void {
+        if (!paletteMotionAllowed || dark !== paletteDark) {
+            finishPalette()
+            return
+        }
+        const t = Math.min(1, Math.max(0, (Date.now() - paletteStartedAt) / Math.max(1, paletteDuration)))
+        if (t >= 1) {
+            finishPalette()
+            return
+        }
+        displayedWallpaperPalette = ColorUtils.paletteFrame(paletteStart, wallpaperPaletteTarget,
+            1 - Math.pow(1 - t, 3))
+    }
+    function updatePalette(): void {
+        if (!paletteMotionAllowed || dark !== paletteDark
+                || !wallpaperPalette?.primary || !wallpaperPalette?.surface
+                || !wallpaperPaletteTarget?.primary || !wallpaperPaletteTarget?.surface) {
+            finishPalette()
+            return
+        }
+        if (JSON.stringify(wallpaperPalette) === JSON.stringify(wallpaperPaletteTarget)) {
+            finishPalette()
+            return
+        }
+        // Retarget from the currently displayed palette, so rapid changes do
+        // not flash back to the previous target.
+        paletteStart = wallpaperPalette
+        paletteDuration = Math.max(100, Math.min(420, Math.round(280 * motionScale)))
+        paletteStartedAt = Date.now()
+        paletteClock.restart()
+    }
+    onWallpaperPaletteTargetChanged: updatePalette()
+    onDarkChanged: finishPalette()
+    onPaletteMotionAllowedChanged: if (!paletteMotionAllowed) finishPalette()
+    Component.onCompleted: finishPalette()
     readonly property bool wallpaperAdaptiveThemeActive: ValoraConfig.wallpaperAdaptiveTheme
         && ValoraConfig.wallpaperPaletteProvider === "matugen"
         && Boolean(wallpaperPalette.primary)
@@ -184,6 +249,11 @@ QtObject {
     readonly property color surfacePanel: surfaceRaised
     readonly property color surfaceCard: surface
     readonly property color surfaceMuted: surfaceSubtle
+
+    // Text over photographs needs a stable contrast pair regardless of
+    // Matugen's palette or the active light/dark theme.
+    readonly property color photoShade: "#080a14"
+    readonly property color photoInk: "#ffffff"
 
     readonly property color border: (root.wallpaperAdaptiveThemeActive || root.hasMaterialOverride("outline_variant")) ? root.materialSurface("outline_variant", presetBorder, presetBorder.a * borderStrength) : Qt.rgba(presetBorder.r, presetBorder.g, presetBorder.b, Math.min(1, presetBorder.a * borderStrength))
     readonly property color borderStrong: (root.wallpaperAdaptiveThemeActive || root.hasMaterialOverride("outline")) ? root.materialSurface("outline", presetBorderStrong, presetBorderStrong.a * borderStrength) : Qt.rgba(presetBorderStrong.r, presetBorderStrong.g, presetBorderStrong.b, Math.min(1, presetBorderStrong.a * borderStrength))

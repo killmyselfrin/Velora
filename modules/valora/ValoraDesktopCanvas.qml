@@ -24,38 +24,45 @@ Variants {
         id: desktopWindow
         required property var modelData
         readonly property HyprlandMonitor monitor: Hyprland.monitorFor(modelData)
-        readonly property list<HyprlandWorkspace> monitorWorkspaces: Hyprland.workspaces.values.filter(workspace =>
-            workspace.monitor && desktopWindow.monitor && workspace.monitor.name === desktopWindow.monitor.name)
-        readonly property bool fullscreenActive: monitorWorkspaces.some(workspace =>
-            workspace.active && workspace.toplevels.values.some(window => window.wayland?.fullscreen))
+        // Use the advertised per-workspace fullscreen property (the bar,
+        // dock and wallpaper use the same state) rather than scanning windows.
+        readonly property bool fullscreenActive: desktopWindow.monitor?.activeWorkspace?.hasFullscreen ?? false
         readonly property bool canvasVisible: ValoraConfig.desktopWidgetsEnabled
             && !ValoraState.screenLocked
             && !ValoraState.wallpaperSelectorOpen
             && !ValoraState.calendarOpen
             && !ValoraState.launcherOpen
             && !(ValoraConfig.wallpaperHideWhenFullscreen && fullscreenActive)
-        readonly property bool editInputEnabled: canvasVisible && !fullscreenActive
+        // A disappearing ShellScreen becomes null before the destruction
+        // signal. Retain the identity that owns any unfinished gesture.
+        property string editOutput: ""
+        readonly property bool editInputEnabled: desktopWidgets.acceptsInput && desktopWidgets.desktopEditActive && !fullscreenActive
             && ValoraState.desktopWidgetEditMode
-            && ValoraState.desktopWidgetEditScreenName === String(modelData.name)
+            && ValoraState.desktopWidgetEditScreenName === String(modelData?.name)
 
         onFullscreenActiveChanged: {
             if (fullscreenActive && ValoraState.desktopWidgetEditMode
-                    && ValoraState.desktopWidgetEditScreenName === String(modelData.name))
+                    && ValoraState.desktopWidgetEditScreenName === String(modelData?.name))
                 ValoraState.desktopWidgetEditMode = false
         }
 
         Component.onDestruction: {
             if (ValoraState.desktopWidgetEditMode
-                    && ValoraState.desktopWidgetEditScreenName === String(modelData.name))
+                    && ValoraState.desktopWidgetEditScreenName === editOutput)
                 ValoraState.desktopWidgetEditMode = false
         }
         onEditInputEnabledChanged: {
             if (editInputEnabled) {
+                editOutput = String(modelData?.name ?? "")
                 Qt.callLater(() => {
                     if (!desktopWindow.editInputEnabled)
                         return
                     desktopWidgets.forceActiveFocus()
                 })
+            } else if (editOutput && ValoraState.desktopWidgetEditMode
+                    && ValoraState.desktopWidgetEditScreenName === editOutput) {
+                ValoraState.desktopWidgetEditMode = false
+                editOutput = ""
             }
         }
 
@@ -102,12 +109,18 @@ Variants {
             anchors.fill: parent
             screen: desktopWindow.modelData
             shown: desktopWindow.canvasVisible
+            // Keep the configured widget state, but stop flight clocks when
+            // the wallpaper is behind fullscreen content or primary overlays.
+            ambientMotionAllowed: desktopWindow.canvasVisible && !desktopWindow.fullscreenActive
+                && !ValoraState.controlCenterOpen && !ValoraState.radioPanelOpen
+                && !ValoraState.overlayOpen && !ValoraState.sessionOpen
+                && !ValoraState.screenTranslatorOpen && !ValoraState.taskManagerOpen
             sideClearance: {
                 if (!ValoraConfig.barVertical || !ValoraState.barOpen)
                     return 0
                 const screens = ValoraBarModuleRegistry.selectBarScreens(
                     Quickshell.screens, ValoraConfig.barScreenList, Hyprland.focusedMonitor?.name ?? "")
-                if (!screens.some(s => s.name === desktopWindow.modelData.name))
+                if (!screens.some(s => s.name === desktopWindow.modelData?.name))
                     return 0
                 const bar = Placement.verticalBar(ValoraConfig.barHeight, ValoraConfig.barSurfaceStyle, ValoraConfig.barEdgeMargin)
                 return bar.thickness + bar.gap + 12

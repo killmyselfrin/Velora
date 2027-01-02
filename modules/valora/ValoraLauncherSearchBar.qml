@@ -14,6 +14,7 @@ RowLayout {
     signal escapeRequested()
     signal selectionMoveRequested(int delta)
     signal submitRequested()
+    signal inputFocused()
 
     function focusSearch(): void {
         searchInput.forceActiveFocus()
@@ -30,20 +31,43 @@ RowLayout {
         active: searchInput.activeFocus
         showSheen: false
         showInnerRim: false
-        idleColor: ValoraTheme.surface
-        activeColor: ValoraTheme.surface
-        idleBorderColor: ValoraTheme.borderStrong
-        activeBorderColor: ValoraTheme.accentBorder
+        transparentIdle: true
+        activeColor: "transparent"
+        activeBorderColor: "transparent"
+
+        Rectangle {
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width - 8
+            height: 1
+            color: ValoraTheme.border
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: searchInput.activeFocus ? parent.width : 0
+                height: 1
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: "transparent" }
+                    GradientStop { position: 0.34; color: ValoraTheme.accent }
+                    GradientStop { position: 0.68; color: ValoraTheme.accentBlue }
+                    GradientStop { position: 1; color: "transparent" }
+                }
+                Behavior on width {
+                    enabled: ValoraMotion.panelTransformEnabled && root.visible
+                    NumberAnimation { duration: ValoraMotion.panelEnterDuration; easing.type: ValoraMotion.easeEmphasized }
+                }
+            }
+        }
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: ValoraTheme.panelPadding + 1
-            anchors.rightMargin: ValoraTheme.spacing + 1
-            spacing: ValoraTheme.spacing
+            anchors.leftMargin: ValoraTheme.spacingSmall
+            anchors.rightMargin: ValoraTheme.spacingTiny
+            spacing: ValoraTheme.panelPadding
 
             ValoraIcon {
                 text: "search"
-                iconSize: 19
+                iconSize: 23
                 fill: searchInput.activeFocus ? 1 : 0
                 symbolWeight: searchInput.activeFocus ? 540 : 430
                 color: searchInput.activeFocus ? ValoraTheme.accent : ValoraTheme.textMuted
@@ -51,6 +75,8 @@ RowLayout {
 
             TextInput {
                 id: searchInput
+                ValoraInputPulse { field: searchInput }
+                onActiveFocusChanged: if (activeFocus) root.inputFocused()
                 font.family: ValoraTheme.interfaceFont
 
                 Layout.fillWidth: true
@@ -63,7 +89,7 @@ RowLayout {
                 color: ValoraTheme.text
                 selectionColor: ValoraTheme.accentSoft
                 selectedTextColor: ValoraTheme.text
-                font.pixelSize: ValoraTheme.typeBody + 1
+                font.pixelSize: ValoraTheme.typeTitle
                 clip: true
                 text: root.queryText
 
@@ -75,7 +101,7 @@ RowLayout {
                     elide: Text.ElideRight
                     text: qsTr("Search apps and Valora")
                     color: ValoraTheme.textMuted
-                    font.pixelSize: ValoraTheme.typeBody
+                    font.pixelSize: ValoraTheme.typeTitle - 1
                 }
 
                 onTextEdited: {

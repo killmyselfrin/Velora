@@ -122,10 +122,14 @@ FocusScope {
         color: root.fillColor
         border.width: 2
         border.color: ValoraTheme.surfaceDeep
-        scale: pointer.pressed ? 0.9 : root.hovered || root.activeFocus ? 1.1 : 1
+        scale: 1 + ValoraMotion.strength * (pointer.pressed ? -0.10 : root.hovered || root.activeFocus ? 0.10 : 0)
         Behavior on scale {
-            enabled: ValoraMotion.transformMotionEnabled
-            NumberAnimation { duration: ValoraMotion.micro; easing.type: ValoraMotion.easeStandard }
+            enabled: root.visible && ValoraMotion.transformMotionEnabled
+            SpringAnimation {
+                spring: ValoraMotion.response
+                damping: ValoraMotion.resistance
+                epsilon: 0.002
+            }
         }
     }
 

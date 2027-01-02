@@ -45,25 +45,31 @@ ValoraWidgetSurface {
                 Canvas {
                     id: record
                     anchors.fill: parent
-                    property string art: root.visible && root.hasMedia ? root.coverUrl : ""
+                    readonly property bool drawable: visible && root.hasMedia && width > 6 && height > 6
+                    property string art: drawable ? root.coverUrl : ""
                     property string previousArt: ""
-                    property real progress: ValoraMedia.progress
-                    onProgressChanged: if (record.visible && root.visible && root.hasMedia) requestPaint()
+                    property real progress: drawable ? ValoraMedia.progress : 0
+                    onProgressChanged: if (drawable) requestPaint()
+                    onDrawableChanged: if (drawable) requestPaint()
                     onArtChanged: {
                         if (previousArt.length) unloadImage(previousArt)
                         previousArt = art
                         if (art.length) loadImage(art)
-                        requestPaint()
+                        if (drawable) requestPaint()
                     }
-                    onImageLoaded: requestPaint()
-                    onWidthChanged: requestPaint()
-                    onHeightChanged: requestPaint()
+                    onImageLoaded: if (drawable) requestPaint()
+                    onWidthChanged: if (drawable) requestPaint()
+                    onHeightChanged: if (drawable) requestPaint()
                     Connections {
+                        enabled: record.drawable
                         target: ValoraTheme
                         function onAccentChanged() { record.requestPaint() }
                         function onSurfaceDeepChanged() { record.requestPaint() }
                     }
                     onPaint: {
+                        // A pending paint can arrive after the layout has
+                        // collapsed the disc. Its clip uses a 3px inset.
+                        if (!drawable) return
                         const c = getContext("2d"), size = Math.min(width, height), r = size / 2
                         c.reset(); c.save(); c.beginPath(); c.arc(r, r, r - 3, 0, Math.PI * 2); c.clip()
                         c.fillStyle = ValoraTheme.surfaceDeep; c.fillRect(0, 0, size, size)
@@ -150,28 +156,18 @@ ValoraWidgetSurface {
                     Item { Layout.fillWidth: true }
                     Text { font.family: ValoraTheme.interfaceFont; text: ValoraMedia.formatTime(ValoraMedia.length); color: ValoraTheme.textMuted; font.pixelSize: 10 }
                 }
-                RowLayout {
+                ValoraPlaybackControls {
                     visible: root.hasMedia
                     spacing: 8
-                    ValoraIconButton {
-                        icon: "skip_previous"; buttonSize: 28
-                        enabled: ValoraMedia.canGoPrevious
-                        Accessible.name: qsTr("Previous track")
-                        onClicked: ValoraMedia.previous()
-                    }
-                    ValoraIconButton {
-                        icon: ValoraMedia.isPlaying ? "pause" : "play_arrow"
-                        buttonSize: 34; emphasized: true
-                        enabled: ValoraMedia.canTogglePlaying
-                        Accessible.name: ValoraMedia.isPlaying ? qsTr("Pause") : qsTr("Play")
-                        onClicked: ValoraMedia.togglePlaying()
-                    }
-                    ValoraIconButton {
-                        icon: "skip_next"; buttonSize: 28
-                        enabled: ValoraMedia.canGoNext
-                        Accessible.name: qsTr("Next track")
-                        onClicked: ValoraMedia.next()
-                    }
+                    buttonSize: 28
+                    playSize: 34
+                    playing: ValoraMedia.isPlaying
+                    canGoPrevious: ValoraMedia.canGoPrevious
+                    canTogglePlaying: ValoraMedia.canTogglePlaying
+                    canGoNext: ValoraMedia.canGoNext
+                    onPreviousRequested: ValoraMedia.previous()
+                    onTogglePlayingRequested: ValoraMedia.togglePlaying()
+                    onNextRequested: ValoraMedia.next()
                 }
             }
         }

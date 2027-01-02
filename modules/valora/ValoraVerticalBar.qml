@@ -13,10 +13,6 @@ import "ValoraPanelPlacement.js" as Placement
 Scope {
     id: root
 
-    readonly property var activeLayout: ValoraBarModuleRegistry.sanitizeLayoutForBar(
-        ValoraConfig.barVerticalModuleLayout,
-        "vertical", ValoraContext.privacyActive, ValoraConfig.contextIslandEnabled
-    )
     readonly property bool showDateConfigured: ValoraConfig.barShowDate
 
     readonly property alias panels: windows.instances
@@ -31,6 +27,9 @@ Scope {
         PanelWindow {
             id: barWindow
             required property ShellScreen modelData
+            readonly property var activeLayout: ValoraBarModuleRegistry.sanitizeLayoutForBar(
+                ValoraConfig.barOutputLayouts[modelData?.name]?.vertical ?? ValoraConfig.barVerticalModuleLayout,
+                "vertical", ValoraContext.privacyActive, ValoraConfig.contextIslandEnabled)
             readonly property Item panelContent: barContent
 
             screen: modelData
@@ -41,6 +40,18 @@ Scope {
             readonly property bool superShow: ValoraState.superDown
             readonly property bool autoHide: ValoraConfig.barAutoHide
             readonly property bool mustShow: !autoHide || hoverRegion.containsMouse || superShow || ValoraRecorder.ownedRecording
+                || controlCenterAttached
+            readonly property bool controlCenterAttached: ValoraState.controlCenterOpen && !!ValoraState.controlCenterRequest?.output
+                && ValoraState.controlCenterRequest?.output === barWindow.screen?.name
+            function syncControlCenterGrab(): void {
+                if (controlCenterAttached)
+                    ValoraFocusGrab.addPersistent(barWindow)
+                else
+                    ValoraFocusGrab.removePersistent(barWindow)
+            }
+            onControlCenterAttachedChanged: syncControlCenterGrab()
+            Component.onCompleted: syncControlCenterGrab()
+            Component.onDestruction: ValoraFocusGrab.removePersistent(barWindow)
             readonly property var hyprMonitor: Hyprland.monitorFor(barWindow.screen)
             readonly property bool monitorHasFullscreen: hyprMonitor?.activeWorkspace?.hasFullscreen ?? false
             readonly property bool monitorHasSpecialOpen: (hyprMonitor?.lastIpcObject?.specialWorkspace?.name ?? "") !== ""
@@ -48,7 +59,7 @@ Scope {
             readonly property bool fullscreenSuppressed: effectiveFullscreen && !superShow
             readonly property bool contentShown: !fullscreenSuppressed && mustShow
             readonly property bool liveContent: visible && contentShown
-                && modelData.name !== ValoraSettingsRouter.coveredOutputName
+                && !ValoraSettingsRouter.covers(modelData?.name)
             readonly property string surfaceStyle: ValoraConfig.barSurfaceStyle
             readonly property string groupStyle: ValoraConfig.barGroupStyle
             readonly property var barGeometry: Placement.verticalBar(ValoraConfig.barHeight, surfaceStyle, ValoraConfig.barEdgeMargin)
@@ -156,7 +167,7 @@ Scope {
                             spacing: barWindow.effectiveModuleSpacing
 
                             Repeater {
-                                model: root.activeLayout.left
+                                model: barWindow.activeLayout.left
 
                                 delegate: ValoraBarModule {
                                     required property var modelData
@@ -181,7 +192,7 @@ Scope {
                             spacing: barWindow.effectiveModuleSpacing
 
                             Repeater {
-                                model: root.activeLayout.center
+                                model: barWindow.activeLayout.center
 
                                 delegate: ValoraBarModule {
                                     required property var modelData
@@ -214,7 +225,7 @@ Scope {
                             spacing: barWindow.effectiveModuleSpacing
 
                             Repeater {
-                                model: root.activeLayout.right
+                                model: barWindow.activeLayout.right
 
                                 delegate: ValoraBarModule {
                                     required property var modelData

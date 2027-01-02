@@ -33,14 +33,19 @@ Singleton {
 
     readonly property bool automaticEnabled: ValoraConfig.barWinter && ValoraConfig.barNewYearIntro
     readonly property int newYearGraceHours: 6
-    readonly property bool presentationBlocked: ValoraState.screenLocked || ValoraState.authenticating
+    readonly property bool previewBlocked: ValoraState.screenLocked || ValoraState.authenticating
         || !ValoraStartupState.started || ValoraStartupState.introVisible
-        || ValoraState.settingsOpen || ValoraMonitorManager.pending
+        || ValoraMonitorManager.pending
         || Quickshell.screens.length === 0
         || ValoraContext.recording
         || ValoraContext.camera
         || ValoraContext.microphone
         || ValoraPerformance.gameModeActive
+
+    // Manual previews originate inside Settings. Automatic greetings must
+    // wait for it to close, even during the midnight grace period.
+    readonly property bool presentationBlocked: previewBlocked || ValoraState.settingsOpen
+    readonly property bool sceneBlocked: activeEventKey === "preview" ? previewBlocked : presentationBlocked
 
     readonly property string statePath: ValoraPaths.join(
         ValoraPaths.stateDirectory, "seasonal-v1.state")
@@ -101,7 +106,8 @@ Singleton {
     }
 
     function applyRuntimeGates(): void {
-        if (root.presentationBlocked || (!root.automaticEnabled && root.activeEventKey !== "preview")) {
+        const preview = root.activeEventKey === "preview"
+        if (root.previewBlocked || (!preview && (ValoraState.settingsOpen || !root.automaticEnabled))) {
             root.dismissCelebration()
             return
         }
@@ -109,7 +115,7 @@ Singleton {
     }
 
     function previewCelebration(): void {
-        if (root.presentationBlocked || root.celebrationVisible)
+        if (root.previewBlocked || root.celebrationVisible)
             return
         root.activeYear = new Date().getFullYear() + 1
         root.activeEventKey = "preview"
@@ -139,6 +145,7 @@ Singleton {
     }
 
     onPresentationBlockedChanged: root.applyRuntimeGates()
+    onPreviewBlockedChanged: if (activeEventKey === "preview") root.applyRuntimeGates()
     onAutomaticEnabledChanged: root.applyRuntimeGates()
     Connections {
         target: ValoraConfig

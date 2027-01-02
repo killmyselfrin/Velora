@@ -28,47 +28,110 @@ Loader {
                 return key === "bluetooth" ? bluetooth : network
             }
 
-            ValoraSettingsSummary {
-                id: network
+            GridLayout {
                 width: parent.width
-                highlighted: root.highlightedControl === "connections"
-                icon: ValoraNetwork.materialSymbol
-                title: qsTr("Wi-Fi & Ethernet")
-                detail: !ValoraTools.ready ? qsTr("Checking tools…")
-                    : !ValoraNetwork.canManage ? ValoraNetwork.unavailableMessage
-                    : ValoraNetwork.connecting ? qsTr("Connecting…")
-                    : ValoraNetwork.ethernet || ValoraNetwork.wifiConnected
-                        ? ValoraNetwork.networkName || qsTr("Connected")
-                    : ValoraNetwork.wifiEnabled ? qsTr("Not connected") : qsTr("Wi-Fi is off")
-                actions: ValoraActionButton {
-                    label: ValoraNetwork.canManage ? qsTr("Networks") : qsTr("Refresh")
-                    icon: ValoraNetwork.canManage ? "wifi_find" : "refresh"
-                    enabled: !ValoraTools.checking
-                    onTriggered: {
-                        if (ValoraNetwork.canManage) ValoraState.showRadioPicker("wifi", root.outputName, 0)
-                        else {
-                            ValoraTools.refresh()
-                            ValoraNetwork.refresh(true)
+                columns: width >= 620 ? 2 : 1
+                columnSpacing: ValoraTheme.spacing
+                rowSpacing: ValoraTheme.spacing
+
+                ValoraSettingsSummary {
+                    id: network
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 1
+                    highlighted: root.highlightedControl === "connections"
+                    icon: ValoraNetwork.materialSymbol
+                    artwork: Column {
+                        width: 40
+                        spacing: 5
+                        ValoraIcon {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            iconSize: 28
+                            color: ValoraNetwork.ethernet || ValoraNetwork.wifiConnected
+                                ? ValoraTheme.accent : ValoraTheme.textMuted
+                            text: ValoraNetwork.materialSymbol
+                        }
+                        Row {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            visible: ValoraNetwork.wifiConnected && !ValoraNetwork.ethernet
+                            spacing: 3
+                            Repeater {
+                                model: 4
+                                Rectangle {
+                                    required property int index
+                                    width: 5; height: 16
+                                    radius: 2
+                                    color: "transparent"
+                                    Rectangle {
+                                        anchors.bottom: parent.bottom
+                                        width: parent.width
+                                        height: 7 + index * 3
+                                        radius: 2
+                                        color: ValoraNetwork.networkStrength > index * 25
+                                            ? ValoraTheme.accent : ValoraTheme.borderFaint
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    title: qsTr("Wi-Fi & Ethernet")
+                    detail: !ValoraTools.ready ? qsTr("Checking tools…")
+                        : !ValoraNetwork.canManage ? ValoraNetwork.unavailableMessage
+                        : ValoraNetwork.connecting ? qsTr("Connecting…")
+                        : ValoraNetwork.ethernet || ValoraNetwork.wifiConnected
+                            ? (ValoraNetwork.networkName || qsTr("Connected")) + (ValoraNetwork.wifiConnected && !ValoraNetwork.ethernet
+                                ? "  ·  " + ValoraNetwork.networkStrength + "%" : "")
+                        : ValoraNetwork.wifiEnabled ? qsTr("Not connected") : qsTr("Wi-Fi is off")
+                    actions: ValoraActionButton {
+                        label: ValoraNetwork.canManage ? qsTr("Networks") : qsTr("Refresh")
+                        icon: ValoraNetwork.canManage ? "wifi_find" : "refresh"
+                        enabled: !ValoraTools.checking
+                        onTriggered: {
+                            if (ValoraNetwork.canManage) ValoraState.showRadioPicker("wifi", root.outputName, 0)
+                            else {
+                                ValoraTools.refresh()
+                                ValoraNetwork.refresh(true)
+                            }
                         }
                     }
                 }
-            }
 
-            ValoraSettingsSummary {
-                id: bluetooth
-                width: parent.width
-                highlighted: root.highlightedControl === "bluetooth"
-                title: "Bluetooth"
-                icon: ValoraBluetooth.connected ? "bluetooth_connected" : "bluetooth"
-                detail: !ValoraBluetooth.available ? qsTr("No adapter. Check BlueZ and the Bluetooth service.")
-                    : ValoraBluetooth.blocked ? qsTr("Bluetooth is blocked")
-                    : !ValoraBluetooth.enabled ? qsTr("Off")
-                    : ValoraBluetooth.connected ? ValoraBluetooth.firstConnectedName : qsTr("Not connected")
-                actions: ValoraActionButton {
-                    icon: "devices"
-                    label: qsTr("Devices")
-                    enabled: ValoraBluetooth.available
-                    onTriggered: ValoraState.showRadioPicker("bluetooth", root.outputName, 0)
+                ValoraSettingsSummary {
+                    id: bluetooth
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 1
+                    highlighted: root.highlightedControl === "bluetooth"
+                    title: "Bluetooth"
+                    artwork: Column {
+                        width: 40
+                        spacing: 5
+                        ValoraIcon {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: ValoraBluetooth.connected ? "bluetooth_connected" : "bluetooth"
+                            iconSize: 30
+                            color: ValoraBluetooth.enabled ? ValoraTheme.accent : ValoraTheme.textMuted
+                        }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            visible: ValoraBluetooth.enabled
+                            text: String(ValoraBluetooth.connectedCount)
+                            color: ValoraTheme.text
+                            font.family: ValoraTheme.interfaceFont
+                            font.pixelSize: ValoraTheme.typeTitle
+                            font.weight: Font.DemiBold
+                        }
+                    }
+                    detail: !ValoraBluetooth.available ? qsTr("No adapter. Check BlueZ and the Bluetooth service.")
+                        : ValoraBluetooth.blocked ? qsTr("Bluetooth is blocked")
+                        : !ValoraBluetooth.enabled ? qsTr("Off")
+                        : ValoraBluetooth.connected ? ValoraBluetooth.firstConnectedName : qsTr("Not connected")
+                    actions: ValoraActionButton {
+                        icon: "devices"
+                        label: qsTr("Devices")
+                        enabled: ValoraBluetooth.available
+                        onTriggered: ValoraState.showRadioPicker("bluetooth", root.outputName, 0)
+                    }
                 }
             }
 

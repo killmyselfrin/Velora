@@ -22,7 +22,7 @@ Item {
 
     function goTo(control: string): void {
         const name = control.toLowerCase()
-        section = name === "motion" || name === "settingstransition" || name.startsWith("timing-")
+        section = name === "motion" || name === "motionamount" || name === "settingstransition" || name.startsWith("timing-")
             ? "motion" : name === "applications" ? "applications" : "keybinds"
         target = name === "settingstransition" ? "settingsTransition" : control
         feedback = ""
@@ -147,19 +147,47 @@ Item {
             id: bindings
             spacing: 9
 
+            property string category: ""
             readonly property var matches: {
                 const text = filter.text.trim()
-                if (!text) return null
-                const entries = root.actions.map(entry => ValoraSettingsPageRegistry.indexEntry(
+                const available = category ? root.actions.filter(entry => entry.category === category) : root.actions
+                if (!text) return category ? available.map(entry => entry.key) : null
+                const entries = available.map(entry => ValoraSettingsPageRegistry.indexEntry(
                     entry, [entry.category, root.keybindValue(entry.key), Shortcuts.canonical(root.keybindValue(entry.key))]))
                 return ValoraSettingsPageRegistry.rankedSearch(entries, text).map(row => row.key)
             }
 
             function select(key: string): Item {
                 filter.clear()
+                category = ""
                 if (!key.startsWith("bind-")) return null
                 const i = root.actions.findIndex(row => row.key === key.slice(5))
                 return rows.itemAt(i)?.recorder ?? null
+            }
+
+            // The shortcut map can be filtered by its real action categories.
+            // Unlike reset, choosing a category does not edit any bindings.
+            GridLayout {
+                Layout.fillWidth: true
+                columns: width < 430 ? 2 : 3
+                columnSpacing: 6
+                rowSpacing: 6
+                Repeater {
+                    model: [...new Set(root.actions.map(action => action.category))]
+                    delegate: ValoraActionButton {
+                        required property string modelData
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        dense: true
+                        objectName: "shortcut-category-" + modelData
+                        label: modelData + " · " + root.actions.filter(action => action.category === modelData).length
+                        selected: bindings.category === modelData
+                        onTriggered: {
+                            bindings.category = selected ? "" : modelData
+                            viewport.contentY = 0
+                        }
+                    }
+                }
             }
 
             RowLayout {
@@ -400,6 +428,7 @@ Item {
 
             function select(key: string): Item {
                 if (key === "settingsTransition") return opening
+                if (key === "motionAmount") return amplitude
                 const rows = ValoraSettingsPageRegistry.animationRows
                 const index = rows.findIndex(row => "timing-" + row.key === key)
                 return index < 0 ? null : timings.itemAt(index)
@@ -421,6 +450,103 @@ Item {
                         selected: root.matches(modelData)
                         onTriggered: root.applyMotionPreset(modelData)
                     }
+                }
+            }
+
+            ValoraSurface {
+                id: motionGallery
+                objectName: "motion-gallery"
+                Layout.fillWidth: true
+                implicitHeight: motionContent.implicitHeight + 20
+                idleColor: ValoraTheme.surfaceDeep
+                surfaceRadius: ValoraTheme.radiusLarge
+                showSheen: false
+                showInnerRim: false
+                property real phase: 1
+                readonly property bool canMove: ValoraMotion.transformMotionEnabled
+                readonly property bool canFade: ValoraMotion.panelMotionEnabled
+
+                function play(): void {
+                    pulse.stop()
+                    phase = 0
+                    if (canFade) pulse.restart()
+                    else phase = 1
+                }
+                onCanFadeChanged: if (!canFade) {
+                    pulse.stop()
+                    phase = 1
+                }
+                onVisibleChanged: if (!visible) {
+                    pulse.stop()
+                    phase = 1
+                }
+
+                ColumnLayout {
+                    id: motionContent
+                    anchors.centerIn: parent
+                    width: Math.max(0, parent.width - 22)
+                    spacing: 9
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            Layout.fillWidth: true
+                            color: ValoraTheme.text
+                            font.family: ValoraTheme.interfaceFont
+                            font.weight: Font.DemiBold
+                            font.pixelSize: ValoraTheme.typeTitle
+                            text: qsTr("Motion preview")
+                            wrapMode: Text.Wrap
+                        }
+                        ValoraActionButton {
+                            objectName: "motion-replay"
+                            label: qsTr("Replay")
+                            icon: "replay"
+                            enabled: motionGallery.canFade
+                            onTriggered: motionGallery.play()
+                        }
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 76
+                        radius: ValoraTheme.radius
+                        color: ValoraTheme.surfaceRaised
+                        clip: true
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: 8
+                            Repeater {
+                                model: 3
+                                Rectangle {
+                                    required property int index
+                                    width: Math.max(12, Math.min(80, (motionContent.width - 48) / 3))
+                                    height: 36
+                                    radius: ValoraTheme.radiusSmall
+                                    color: index === 1 ? ValoraTheme.accent : ValoraTheme.accentSoft
+                                    opacity: motionGallery.phase
+                                    transform: Translate {
+                                        x: motionGallery.canMove ? (index - 1) * 12 * (1 - motionGallery.phase) * ValoraMotion.strength : 0
+                                        y: motionGallery.canMove ? 16 * (1 - motionGallery.phase) * ValoraMotion.strength : 0
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Hint {
+                        text: motionGallery.canFade
+                            ? qsTr("Valora shell motion") + " · " + String(ValoraMotion.panelEnterDuration) + " " + qsTr("ms")
+                            : qsTr("Animations off")
+                    }
+                }
+
+                NumberAnimation {
+                    id: pulse
+                    target: motionGallery
+                    property: "phase"
+                    from: 0
+                    to: 1
+                    duration: ValoraMotion.panelEnterDuration
+                    easing.type: ValoraMotion.easeEnter
                 }
             }
 
@@ -453,6 +579,18 @@ Item {
                     label: qsTr("Valora shell motion"),
                     detail: qsTr("Scale QML surface transitions independently from Hyprland"),
                     min: 0, max: 1.4, step: 0.05, unit: "percent"
+                })
+            }
+
+            ValoraSettingsControlRow {
+                id: amplitude
+                Layout.fillWidth: true
+                standalone: true
+                entry: ({
+                    key: "motionAmount", style: true, type: "number", icon: "swap_horiz",
+                    label: qsTr("Movement intensity"),
+                    detail: qsTr("Adjust travel and spring feedback. Zero keeps fades without movement."),
+                    min: 0, max: 1, step: 0.05, unit: "percent"
                 })
             }
 

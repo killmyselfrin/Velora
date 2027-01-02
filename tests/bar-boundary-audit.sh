@@ -142,7 +142,7 @@ rg -Fxq 'ValoraBarFlow 1.0 ValoraBarFlow.qml' "$qmldir" || fail 'shared Bar cloc
 for host in "$bar" "$vertical"; do
   [[ "$(rg -Fc 'ValoraBarFlow {' "$host")" == 1 ]] || fail "expected one clock in $host"
   rg -Fq 'readonly property bool liveContent: visible && contentShown' "$host" || fail "ungated panel in $host"
-  rg -Fq 'modelData.name !== ValoraSettingsRouter.coveredOutputName' "$host" || fail "covered panel in $host"
+  rg -Fq '!ValoraSettingsRouter.covers(modelData?.name)' "$host" || fail "covered panel in $host"
   rg -Fq '&& barWindow.liveContent && !ValoraPerformance.gameModeActive' "$host" || fail "unnecessary winter rendering in $host"
   rg -Fq 'onScreen: barWindow.liveContent'  "$host" || fail "hidden clock in $host"
 done
@@ -281,6 +281,9 @@ if rg -Fq 'Timer {' "$bar_appearance" "$bar_styles"; then
 fi
 
 
+for surface in "$bar" "$vertical"; do
+  rg -Fq 'ValoraConfig.barOutputLayouts[modelData?.name]' "$surface" || fail 'bar ignored its output layout'
+done
 rg -q 'ValoraConfig\.barModuleLayout' "$bar" \
   || fail 'horizontal bar does not consume persisted module layout'
 rg -q 'readonly property var activeLayout:[[:space:]]*ValoraBarModuleRegistry\.sanitizeLayout' "$bar" \
@@ -288,7 +291,7 @@ rg -q 'readonly property var activeLayout:[[:space:]]*ValoraBarModuleRegistry\.s
 rg -q 'ValoraBarModule[[:space:]]*\{' "$bar" \
   || fail 'horizontal bar does not compose registered module hosts'
 for zone in left center right; do
-  rg -q "root\.activeLayout\.${zone}" "$bar" || fail "horizontal bar does not render persisted $zone zone"
+  rg -q "barWindow\.activeLayout\.${zone}" "$bar" || fail "horizontal bar does not render persisted $zone zone"
 done
 
 rg -q 'ValoraConfig\.barVerticalModuleLayout' "$vertical" \
@@ -298,7 +301,7 @@ rg -q 'readonly property var activeLayout:[[:space:]]*ValoraBarModuleRegistry\.s
 rg -q 'orientation:[[:space:]]*"vertical"' "$vertical" \
   || fail 'vertical bar does not request vertical module rendering'
 for zone in left center right; do
-  rg -q "root\.activeLayout\.${zone}" "$vertical" || fail "vertical bar does not render persisted $zone zone"
+  rg -q "barWindow\.activeLayout\.${zone}" "$vertical" || fail "vertical bar does not render persisted $zone zone"
 done
 
 for component in ValoraWorkspaces ValoraSysTray ValoraSystemIcons ValoraClock ValoraContextIsland; do
@@ -377,8 +380,8 @@ done
 for contract in \
   'property string orientation:[[:space:]]*"horizontal"' \
   'orientation === "vertical"' \
-  'verticalWorkspaces' \
-  'horizontalWorkspaces'; do
+  'columns: root\.vertical \? 1 : Math\.max\(1, root\.workspaceIds\.length\)' \
+  'verticalMode: root.vertical'; do
   rg -q "$contract" "$workspaces" || fail "native workspaces lost orientation contract: $contract"
 done
 if rg -n '^import qs\.(services|modules\.ii|modules\.common)$|\bWorkspaceModel\b' "$workspaces"; then
@@ -576,7 +579,7 @@ for contract in \
   'font.pixelSize: ValoraTheme.typeMicro'; do
   rg -Fq -- "$contract" modules/valora/ValoraContextIsland.qml || fail "Context Island bypasses typography roles: $contract"
 done
-rg -Fq 'ValoraTheme.typeTiny' "$workspaces" || fail 'workspace labels bypass shared typography roles'
+rg -Fq 'font.pixelSize: ValoraTheme.typeLabel' "$workspaces" || fail 'workspace labels bypass shared typography roles'
 rg -Fq 'ValoraTheme.typeClock' "$clock" || fail 'clock bypasses shared typography roles'
 
 # Vertical bar clock and count badges use the same legible type scale.
@@ -587,20 +590,20 @@ rg -Fq 'font.pixelSize: ValoraTheme.typeTiny' "$module_host" \
 rg -Fq 'width: 16' "$module_host" && rg -Fq 'height: 16' "$module_host" \
   || fail 'vertical notification badge lost readable 16px geometry'
 
-# The dots workspace preset is a deliberate Valora signature: a 16px
-# neutral surface marker grows into a 16x34 accent pill for the active desktop.
-# The spring is shared, finite and disabled under reduced motion/Game Mode.
+# A single active capsule travels across a stable grid of buttons.
+# Full-size and compact layouts use the same pointer and motion contract.
 for contract in \
   'readonly property bool indicatorMotionAllowed: ValoraMotion.transformMotionEnabled' \
   '&& !ValoraPerformance.gameModeActive' \
-  'readonly property bool dotStyle: root.workspaceStyle === "dots" && !verticalMode' \
+  'model: root.workspaceIds.length' \
   'root.workspaceStyle === "dots" ? 22' \
   'root.workspaceStyle === "dots" && !root.vertical ? 34' \
-  'width: workspaceButton.dotStyle ? (workspaceButton.selected ? 20 : 10)' \
-  'height: workspaceButton.dotStyle ? 10' \
-  'radius: height / 2' \
+  'stretchAxis: root.vertical ? Qt.Vertical : Qt.Horizontal' \
+  'motionAllowed: root.indicatorMotionAllowed' \
+  'readonly property int length: minimal ? 12 : 20' \
+  'readonly property int thickness: minimal ? 3 : 10' \
   'workspaceButton.occupied ? ValoraTheme.textMuted' \
-  'Behavior on width {' \
+  'Behavior on opacity {' \
   'NumberAnimation { duration: ValoraMotion.micro }' \
   'enabled: root.indicatorMotionAllowed'; do
   rg -Fq -- "$contract" "$workspaces" || fail "workspace dot morph lost design contract: $contract"

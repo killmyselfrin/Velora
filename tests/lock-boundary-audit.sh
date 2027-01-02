@@ -14,16 +14,21 @@ qmldir='modules/valora/qmldir'
 lock='modules/valora/ValoraLock.qml'
 context='modules/valora/ValoraLockContext.qml'
 surface='modules/valora/ValoraLockSurface.qml'
+stage='modules/valora/ValoraLockStage.qml'
+preview='modules/valora/ValoraLockStudio.qml'
 fingerprint_pam='modules/valora/pam/fprintd.conf'
 session='modules/valora/services/ValoraSession.qml'
 features='install/arch/features.txt'
 
-for path in "$family" "$qmldir" "$lock" "$context" "$surface" "$fingerprint_pam" "$session" "$features"; do
+for path in "$family" "$qmldir" "$lock" "$context" "$surface" "$stage" "$preview" "$fingerprint_pam" "$session" "$features"; do
   [[ -f "$path" ]] || fail "missing native lock path: $path"
 done
 
 for registration in \
   'ValoraLockContext 1.0 ValoraLockContext.qml' \
+  'ValoraLockStage 1.0 ValoraLockStage.qml' \
+  'ValoraLockStudio 1.0 ValoraLockStudio.qml' \
+  'ValoraLockTint 1.0 ValoraLockTint.qml' \
   'ValoraLockSurface 1.0 ValoraLockSurface.qml' \
   'ValoraLock 1.0 ValoraLock.qml'; do
   rg -q "^${registration}$" "$qmldir" || fail "missing qmldir registration: $registration"
@@ -76,7 +81,29 @@ for symbol in 'wallpaperPathForScreen' 'ValoraPaths\.defaultWallpaperPath' 'Valo
   rg -q "$symbol" "$surface" || fail "ValoraLockSurface lost native dependency: $symbol"
 done
 
-for symbol in 'echoMode: TextInput.Password' 'passwordMaskDelay: 0' 'Qt.ImhSensitiveData' 'Qt.ImhNoPredictiveText' 'Qt.ImhHiddenText' 'text: root.privateMode ? "" : root.displayName'; do
+for view in "$surface" "$preview"; do
+  for shared in 'ValoraLockStage {' 'ValoraLockTint {'; do
+    rg -Fq "$shared" "$view" || fail "Lock presentation is detached in $view"
+  done
+done
+rg -Fq 'displayName: privateMode ? ""' "$stage" || fail 'private lock resolves the account name'
+rg -Fq 'source: root.privateMode || !visible ? ""' "$stage" || fail 'private lock loads the profile photo'
+rg -Fq 'preview: true' "$preview" || fail 'lock preview enables live actions'
+rg -Fq 'enabled: false' "$preview" || fail 'designer stage may accept input'
+rg -Fq 'ValoraConfig.editGroup(next)' "$preview" || fail 'designer must use the existing committed setting owner'
+rg -Fq 'preview ? previewLayout : committedComposition.style ?? ValoraConfig.lockStyle' "$stage" || fail 'runtime lock may read the draft layout'
+rg -Fq 'preview ? previewPrivate : ValoraConfig.lockPrivate' "$stage" || fail 'runtime lock may read draft privacy'
+rg -Fq 'outputName: root.outputName' "$surface" || fail 'live lock composition is not output-bound'
+rg -Fq 'gradient: ValoraLockTint { dim: stage.effectiveDim }' "$surface" || fail 'live dim does not follow output composition'
+rg -Fq 'previewPositions: root.displayComposition.positions' "$preview" || fail 'preview does not share composition geometry'
+rg -Fq 'preview ? previewPositions : committedComposition.positions' "$stage" || fail 'runtime lock may read draft positions'
+if rg -q 'TextInput|Password|PamContext|ValoraLock(Surface|Context)|tryUnlock|currentText' "$stage" "$preview"; then
+  fail 'The shared lock preview may not accept credentials or start authentication'
+fi
+
+for symbol in 'text: root.Window.active ? root.context.currentText : ""' \
+  'enabled: !root.context.unlockInProgress && passwordInput.length > 0' \
+  'echoMode: TextInput.Password' 'passwordMaskDelay: 0' 'Qt.ImhSensitiveData' 'Qt.ImhNoPredictiveText' 'Qt.ImhHiddenText'; do
   rg -Fq "$symbol" "$surface" || fail "Lock input lost privacy property: $symbol"
 done
 rg -q 'ipc", "call", "lock", "activate"' "$session" \

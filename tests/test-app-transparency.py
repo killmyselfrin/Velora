@@ -43,6 +43,15 @@ assert evaluate('matches(apps, "fir").length') == 1
 assert evaluate('adapter("com.mitchellh.ghostty.desktop")') == "ghostty"
 assert evaluate('adapter("org.alacritty.Alacritty")') == "alacritty"
 assert evaluate('adapter("demo.kitty")') == ""
+assert evaluate('adapter("com.rioterm.Rio.desktop")') == "rio"
+assert evaluate('adapter("org.wezfurlong.wezterm")') == "wezterm"
+assert evaluate('capability("zen-browser")') == "manual"
+assert evaluate('capability("org.kde.konsole.desktop")') == "manual"
+assert evaluate('adapter("app.zen_browser.zen")') == ""
+assert evaluate('guide("app.zen_browser.zen")') == "zen"
+assert evaluate('capability("firefox")') == "unsupported"
+assert evaluate('matches([], "Zen Browser")[0].capability') == "manual"
+assert evaluate('sanitize([{appId:"zen",percent:10,background:true}])') == [{"appId":"zen","percent":10}]
 assert evaluate('sanitize([{appId:"foot",percent:42,background:true},{appId:"footclient",percent:32}])') == [
     {"appId": "foot", "percent": 42, "background": True}]
 assert evaluate('sanitize([{appId:"Firefox",percent:10,background:true}])') == [{"appId": "Firefox", "percent": 10}]
@@ -52,7 +61,7 @@ valid = [{"appId": "org.mozilla.firefox", "percent": 18},
          {"appId": "Заметки", "percent": 0}]
 rules = valid + [{"appId": "ORG.mozilla.Firefox", "percent": 65}, None, {}, 1,
                  {"appId": "broken", "percent": True}, {"appId": "a", "percent": 15.5},
-                 {"appId": "b", "percent": 71}, {"appId": "c", "percent": -1}]
+                 {"appId": "b", "percent": 101}, {"appId": "c", "percent": -1}]
 rules += [{"appId": value, "percent": 12} for value in (
     "", " ", ".*", "a,b", "code\nexec = sample", 'A"})', "# test", "x" * 97,
     "demo|other", "x$", "app;test", "test\\w", "$HOME")]
@@ -87,7 +96,7 @@ with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"XDG_CONFIG_
         before = snippet.stat()
         with patch.dict(write.__globals__, {"reload_hyprland": Mock(side_effect=AssertionError("unexpected reload"))}), \
                 patch("sys.argv", ["hyprland-sync.py", "--apply", "--check-apply"]):
-            for entries in ([], valid, valid[:1], [{"appId": "kitty", "percent": 70}], [], limit):
+            for entries in ([], valid, valid[:1], [{"appId": "kitty", "percent": 100}], [], limit):
                 config.write_text(json.dumps({"apps": {"transparency": entries}}))
                 assert sync["main"]() == 0
                 assert snippet.read_text() == first

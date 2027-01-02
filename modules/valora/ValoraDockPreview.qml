@@ -17,8 +17,7 @@ ColumnLayout {
 
     function controlTarget(key: string): Item {
         root.editing = key === "dockPinnedApps"
-        if (root.editing) Qt.callLater(() => editor.item?.focusSearch())
-        return options
+        return root.editing ? (editor.item?.searchField ?? appsButton) : pinToggle
     }
 
     ValoraPreviewFrame {
@@ -49,7 +48,7 @@ ColumnLayout {
                     model: ["space_dashboard", ValoraConfig.dockPinned ? "keep" : "keep_off"]
                     delegate: ValoraIcon {
                         required property string modelData
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenter: items.verticalCenter
                         text: modelData
                         iconSize: Math.max(16, root.previewSize * 0.62)
                         color: modelData === "keep" ? ValoraTheme.accent : ValoraTheme.text
@@ -57,7 +56,7 @@ ColumnLayout {
                 }
                 Rectangle {
                     visible: root.pins.length > 0
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenter: items.verticalCenter
                     width: 1
                     height: root.previewSize
                     color: ValoraTheme.borderStrong
@@ -67,14 +66,14 @@ ColumnLayout {
                     delegate: ValoraAdaptiveIcon {
                         required property string modelData
                         readonly property var app: ValoraSearch.desktopEntry(modelData)
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenter: items.verticalCenter
                         iconSource: app?.icon || modelData
                         iconSize: root.previewSize
                         Accessible.name: app?.name || modelData
                     }
                 }
                 Text {
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenter: items.verticalCenter
                     visible: root.pins.length > root.iconLimit
                     text: "+" + (root.pins.length - root.iconLimit)
                     font.family: ValoraTheme.interfaceFont
@@ -86,7 +85,6 @@ ColumnLayout {
     }
 
     RowLayout {
-        id: options
         Layout.fillWidth: true
         spacing: 8
 
@@ -134,6 +132,7 @@ ColumnLayout {
         visible: active
         sourceComponent: ColumnLayout {
             id: picker
+            readonly property alias searchField: filter
             readonly property string query: ValoraSearch.normalized(filter.text.trim())
             readonly property var results: {
                 if (!query)

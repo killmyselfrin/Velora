@@ -46,7 +46,6 @@ with tempfile.TemporaryDirectory() as tmp:
         property bool enabled: false
         property int standard: 40
         property int relaxed: 65
-        property int easeExit: Easing.InQuad
     }""")
     (folder / "ValoraSettingsNavigation.qml").write_text("""
 import QtQuick
@@ -147,14 +146,14 @@ ValoraSettingsContentV3 {
 
 print("Settings header, loaded page and requested control agree with motion on and off")
 
-# Real section loader, registered panel groups and input controls. Stub only
-# the desktop preview and the editors outside the Panel tab.
+# Real section loader, panel groups and capture cards. Substitute desktop
+# services so keyboard activation can be tested without recording a screen.
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     fixture["prepare"](folder)
     for name in ("SettingsSectionPage", "SettingsTabs", "ActionButton", "SettingsControlRow",
                  "SettingsSummary", "Slider", "Switch", "SettingsChoice", "BarStudio",
-                 "BarStudioShell", "BarAppearanceSettings", "Divider"):
+                 "BarStudioShell", "BarAppearanceSettings", "Divider", "CaptureSettings"):
         shutil.copy(source / f"Valora{name}.qml", folder)
     for name in ("ValoraSettingsPageRegistry", "ValoraSettingsSectionRegistry", "ValoraBarModuleRegistry"):
         shutil.copy(source / f"{name}.qml", folder)
@@ -163,7 +162,10 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copy(source / "ValoraShortcuts.js", folder)
     single(folder, "ValoraActionRegistry", "function hotCornerOptions() { return [] }")
     single(folder, "ValoraUiFeedback", "function play(effect) {}")
-    single(folder / "Quickshell", "Quickshell", 'property var screens: [{name:"DP-1"}]')
+    single(folder / "Quickshell", "Quickshell", """
+        property var screens: [{name:"DP-1"}]
+        function env(key) { return "" }
+    """)
     for name in ("BarPreview", "BarStyles", "BarLayoutEditor", "WinterSettings"):
         (folder / f"Valora{name}.qml").write_text("""
 import QtQuick
@@ -171,6 +173,10 @@ Item {
     property string wallpaperPreviewUrl
     property string orientation
     property string wallpaper
+    property string outputName
+    property var previewLayout
+    property var draft: null
+    property bool previewOnly: false
     property string target
     implicitHeight: 84
 }""")
@@ -178,6 +184,33 @@ Item {
     def extend(path, content):
         path.write_text(path.read_text().rstrip()[:-1] + "\n" + content + "\n}")
 
+    services = folder / "qs/modules/valora/services"
+    single(folder, "ValoraState", "property bool screenLocked: false\nproperty bool authenticating: false")
+    single(services.parent / "config", "ValoraPaths", """
+        property string videos: "/Videos"
+        property string pictures: "/Pictures"
+        property string home: "/home"
+        function join(a, b) { return a + "/" + b }
+    """)
+    single(services, "ValoraRecorder", """
+        property int starts: 0
+        property bool available: true
+        property bool soundAvailable: true
+        property bool screenshotAvailable: true
+        property bool externalRecording: false
+        property bool recording: false
+        property bool busy: false
+        property bool stopping: false
+        function startRegion(withSound) { ++starts }
+        function refreshExternalState() {}
+    """)
+    single(services, "ValoraTools", """
+        property var capture: ({})
+        property bool ready: true
+        property bool checking: false
+        property int checks: 0
+        function refresh() { ++checks }
+    """)
     extend(folder / "ValoraMotion.qml", "property int standard: 0")
     extend(folder / "ValoraTheme.qml", """
         property int spacingLarge: 16
@@ -185,6 +218,9 @@ Item {
         property color error: "red"
     """)
     extend(folder / "qs/modules/valora/config/ValoraConfig.qml", """
+        property bool captureSave: false
+        property bool captureNotification: true
+        property var keybinds: ({})
         property var lastControlEdit: null
         property bool barBottom: false
         property bool barRight: false
@@ -207,11 +243,16 @@ Item {
     (folder / "Panel.qml").write_text("""
 import QtQuick
 import qs.modules.valora.config
+import qs.modules.valora.services
 ValoraSettingsSectionPage {
     width: 660
     height: 340
     readonly property bool shadow: ValoraConfig.barShadow
     readonly property int gap: ValoraConfig.barModuleSpacing
+    readonly property bool saving: ValoraConfig.captureSave
+    readonly property int starts: ValoraRecorder.starts
+    readonly property int checks: ValoraTools.checks
+    function disableRecorder(): void { ValoraRecorder.available = false }
     function reachable(): bool {
         if (!revealTarget?.visible) return false
         let child = revealTarget.Window.window.activeFocusItem
@@ -232,13 +273,28 @@ ValoraSettingsSectionPage {
     view.show()
     page = view.rootObject()
     assert page, warnings
+
+    def follow(section, target):
+        page.openSection(section, target)
+        # Both focus and the polished Flickable must settle before the 1100 ms
+        # highlight fades. Keep checking while the previous group reflows.
+        deadline = time.monotonic() + 0.9
+        while time.monotonic() < deadline:
+            QTest.qWait(8)
+            if page.property("highlightedControl") == target and page.reachable():
+                break
+        for _ in range(5):
+            QTest.qWait(10)
+            assert page.reachable(), (page.width(), section, target, warnings)
+        assert page.property("highlightedControl") == target
+
     for width in (660, 380, 930):
         page.setWidth(width)
+        # A newer request wins even before the old group's layout has settled.
+        page.openSection("bar", "barModuleSpacing")
+        page.openSection("bar", "barEdgeMargin")
         for target in ("barShadow", "barModuleSpacing", "barShadow", "barEdgeMargin", "barHeight"):
-            page.openSection("bar", target)
-            QTest.qWait(85)
-            assert page.property("highlightedControl") == target
-            assert page.reachable(), (width, target, warnings)
+            follow("bar", target)
             if target == "barShadow":
                 before = page.property("shadow")
                 QTest.keyClick(view, Qt.Key_Space)
@@ -247,7 +303,43 @@ ValoraSettingsSectionPage {
                 before = page.property("gap")
                 QTest.keyClick(view, Qt.Key_Right)
                 assert page.property("gap") == before + 1
+        follow("bar", "barVertical")
+
+    # Space must activate the new action without editing the last toggle.
+    for count, width in enumerate((655, 375), start=1):
+        page.setWidth(width)
+        follow("screenshot", "captureSave")
+        follow("screenshot", "recording")
+        QTest.keyClick(view, Qt.Key_Space)
+        assert page.property("starts") == count and not page.property("saving")
+        follow("screenshot", "captureTools")
+        QTest.keyClick(view, Qt.Key_Return)
+        assert page.property("checks") == count and not page.property("saving")
+
+    # An unavailable recorder must leave focus in its own card. The sound
+    # option and the next card still accept Tab, but neither should fire.
+    page.disableRecorder()
+    follow("screenshot", "captureSave")
+    follow("screenshot", "recording")
+    QTest.keyClick(view, Qt.Key_Return)
+    assert not page.property("saving")
+    assert page.property("starts") == page.property("checks") == 2
+    # A short viewport may not fit the full action card. Its actual focused
+    # button still has to land on screen; an input on the old form must not
+    # be reached by mistake.
+    page.setWidth(375)
+    page.setHeight(85)
+    page.openSection("screenshot", "captureTools")
+    QTest.qWait(120)
+    target = page.property("revealTarget")
+    focus = view.activeFocusItem()
+    assert target and focus and target.height() > page.height(), (target, focus, warnings)
+    position = focus.mapToItem(page, 0, 0)
+    assert position.y() >= -1 and position.y() + focus.height() <= page.height() + 1, (position, focus.height())
+    QTest.keyClick(view, Qt.Key_Return)
+    assert page.property("checks") == 3 and not page.property("saving")
+
     assert not warnings, warnings
     view.close()
 
-print("Deep links into changing panel groups reveal and focus the requested editor")
+print("Deep links focus the requested panel editor or capture action without editing stale controls")

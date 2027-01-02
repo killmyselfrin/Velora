@@ -39,13 +39,13 @@ QtObject {
         }
     })
 
-    // A preview owns no settings. It reflects the current model or opens a
-    // service which already owns the corresponding operation.
+    // Previews reflect the existing model; staged editors commit through its
+    // existing setting owner rather than creating duplicate preferences.
     readonly property var previews: ({
         profile: "ValoraSettingsPreview.qml",
         launcher: "ValoraSettingsPreview.qml",
         notifications: "ValoraSettingsPreview.qml",
-        lockscreen: "ValoraSettingsPreview.qml",
+        lockscreen: "ValoraLockStudio.qml",
         weather: "ValoraSettingsPreview.qml",
         wellbeing: "ValoraSettingsPreview.qml",
         hyprland: "ValoraSettingsPreview.qml",
@@ -59,8 +59,17 @@ QtObject {
         bar: ["dockPinned", "dockPinnedApps"],
         services: ["connections", "bluetooth"],
         general: ["systemAudio", "microphone"],
-        screenshot: ["recording", "captureTools"]
+        screenshot: ["recording", "captureTools"],
+        lockscreen: ["lockStyle", "lockPrivate", "lockWallpaperDim"]
     })
+
+    // These controls are composed once by the staged editor, while their
+    // canonical entries remain searchable in the page catalog.
+    readonly property var replacedPreviewSections: ["lockscreen"]
+
+    function previewReplaces(sectionKey: string, key: string): bool {
+        return root.replacedPreviewSections.includes(sectionKey) && root.previewOwns(sectionKey, key)
+    }
 
     function previewOwns(sectionKey: string, key: string): bool {
         return root.previewKeys[sectionKey]?.includes(key) ?? false

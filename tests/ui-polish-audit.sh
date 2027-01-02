@@ -79,22 +79,22 @@ if rg -n 'source:[[:space:]]*root\.currentPageInfo\?\.source|property bool activ
   fail 'Settings reintroduced a stale static-page or active-property contract'
 fi
 
-# Settings Home has one keyboard-operable route per overview row. Its
-# shared cards must not crowd long machine names or animate in Gaming Mode.
+# The diagnostic shortcut uses the common keyboard-accessible action.
+# Home keeps hardware facts compact and noninteractive.
 for contract in \
   'width: ValoraTheme.settingsWidth(flick.width)' \
   'ValoraSettingsPageRegistry.pinnableSettings()' \
   'root.addPin(pinPicker.selection.key)' \
   'root.removePin(pin.modelData.key)' \
   'activeFocusOnTab: true' \
-  'border.width: row.activeFocus ? 1 : 0' \
-  'enabled: ValoraMotion.panelMotionEnabled && root.visible' \
-  'row.forceActiveFocus()' \
-  'row.triggered()' \
+  'objectName: "system-diagnostics"' \
+  'ValoraSettingsRouter.request("about", "diagnostics")' \
+  'tile.forceActiveFocus()' \
+  'tile.triggered()' \
   'event.key === Qt.Key_Space' \
   'event.key === Qt.Key_Return' \
   'event.key === Qt.Key_Enter' \
-  'row.width < 580' \
+  'columns: homeColumn.width >= 580 ? 3 : 1' \
   'Layout.minimumWidth: 0' \
   'showInnerRim: true'; do
   rg -Fq "$contract" "$settings_home" \
@@ -104,8 +104,10 @@ done
 # Stack the preview first, then collapse the shortcuts on very narrow screens.
 rg -Fq 'columns: homeColumn.width >= 580 ? 2 : 1' "$settings_home" \
   || fail 'Settings Home wallpaper preview lost its compact layout'
-rg -Fq 'source: root.wallpaperPreviewUrl' "$settings_home" \
+rg -Fq 'wallpaper: root.wallpaperPreviewUrl' "$settings_home" \
   || fail 'Settings Home lost the selected output wallpaper'
+rg -Fq 'ValoraPreviewFrame {' "$settings_home" \
+  || fail 'Settings Home bypasses the common preview frame and its low-power fallback'
 rg -Fq 'Modes.current(root.monitor)' "$settings_home" \
   || fail 'Settings Home lost its live display mode'
 rg -Fq 'id: setupGrid' "$settings_home" \
@@ -120,8 +122,10 @@ rg -Fq 'activeFocusOnTab: true' "$settings_home" \
   || fail 'Settings Home dashboard lost keyboard focus'
 [[ "$(rg -Fc 'SetupTile {' "$settings_home")" == 4 ]] \
   || fail 'Settings Home should expose four setup tiles alongside the wallpaper preview'
-[[ "$(rg -Fc 'OverviewRow {' "$settings_home")" == 1 ]] \
-  || fail 'Settings Home retained duplicated overview navigation rows'
+[[ "$(rg -Fc 'InfoRow {' "$settings_home")" == 3 ]] \
+  || fail 'Settings Home lost compact distribution, kernel and GPU facts'
+[[ "$(rg -Fc 'ValoraSettingsRouter.request("about", "diagnostics")' "$settings_home")" == 1 ]] \
+  || fail 'Settings Home duplicated its diagnostics destination'
 [[ "$(rg -Fc 'showInnerRim: true' "$settings_home")" == 3 ]] \
   || fail 'Settings Home modular and section surfaces lost glass material'
 for route in 'root.openPage("wallpapers")' 'root.openPage("themes")' 'root.openPage("displays")' 'root.openPage("scenes")' 'root.openPage("about")'; do
@@ -164,6 +168,13 @@ rg -Fq 'Math.min(root.placement.width,' "$control" \
   || fail 'Control Center width can exceed the output again'
 rg -Fq 'Math.min(root.placement.height,' "$control" \
   || fail 'Control Center height can exceed the output again'
+for contract in 'Placement.controlDockLimits(screenWidth, screenHeight, presentationRequest.anchor)' \
+  'Placement.controlDockPanel(screenWidth, screenHeight,' 'exclusionMode: root.attached ? ExclusionMode.Ignore : ExclusionMode.Normal' \
+  'visible: root.controlsVisible' 'visible: root.mediaVisible && !quickControls.pickerOpen' \
+  'visible: root.activityVisible && !quickControls.pickerOpen' 'transientSand: true' \
+  'ValoraControlCenterSections {'; do
+  rg -Fq "$contract" "$control" || fail "Control Center lost anchored section/material path: $contract"
+done
 rg -Fq 'screenWidth - 2 * gap - (vertical ? reserve : 0)' "$placement" \
   || fail 'shared panel width must account for margins and a vertical bar'
 rg -Fq 'screenHeight - 2 * gap - (vertical ? 0 : reserve)' "$placement" \
@@ -172,17 +183,19 @@ rg -Fq 'Flickable {' "$control" \
   || fail 'Control Center lost overflow scrolling'
 rg -Fq 'columns: root.dashboardColumns' "$control" \
   || fail 'Control Center lost responsive one/two/three-lane dashboard'
-rg -Fq 'readonly property int dashboardColumns: root.panelWidth < 1080 ? 1 : root.panelWidth < 1220 ? 2 : 3' "$control" \
+rg -Fq 'readonly property int dashboardColumns: panelWidth < 740 ? 1 : panelWidth < 980 ? 2 : 3' "$control" \
   || fail 'Control Center dashboard breakpoints drifted from its content widths'
 # On wide displays Quick Controls, media/actions and notifications each own
 # a deliberate lane. Device pickers expand across all three lanes.
 for contract in \
   'Layout.columnSpan: quickControls.pickerOpen && !root.compactPanel ? root.dashboardColumns : 1' \
-  'Layout.preferredWidth: root.compactPanel ? -1 : 380' \
-  'Layout.preferredWidth: root.compactPanel ? -1 : (visible ? 300 : 0)' \
+  'Layout.preferredWidth: root.compactPanel ? -1 : 430' \
+  'Layout.preferredWidth: root.compactPanel ? -1 : (visible ? 320 : 0)' \
   'Layout.columnSpan: root.dashboardColumns === 2 ? 2 : 1' \
   'Layout.preferredWidth: root.compactPanel ? -1 : 280' \
-  'Layout.preferredHeight: !root.expanded ? (root.panelHeight < 610 ? 86 : 156) : root.compactPanel ? 260 : 520' \
+  'Layout.preferredHeight: !root.expanded ? Math.max(160, Math.min(350, root.panelHeight - 170))' \
+  ': root.dashboardColumns === 3 ? 250 : 208' \
+  'Layout.preferredHeight: quickStack.implicitHeight + 2 * padding' \
   'idleColor: ValoraTheme.surfaceRaised' \
   'showSheen: root.expanded' \
   'showInnerRim: root.expanded'; do
@@ -234,7 +247,7 @@ for contract in \
   'visible: !root.compactFooter && root.systemIdentity.length > 0' \
   'Layout.maximumWidth: root.width * 0.36' \
   'Layout.minimumWidth: 0' \
-  'font.pixelSize: ValoraTheme.typeMicro'; do
+  'font.pixelSize: ValoraTheme.typeLabel'; do
   rg -Fq "$contract" "$control_footer" \
     || fail "Control Center footer lost bounded compact layout: $contract"
 done
@@ -264,7 +277,8 @@ done
 for contract in \
   'onLauncherRequested: panelWindow\.openSurface\("launcher"\)' \
   'onSettingsRequested: panelWindow\.openSurface\("settings"\)' \
-  'onPowerRequested: powerStrip\.focusActions\(\)' \
+  'onClipboardRequested: ValoraState\.openClipboardSearch\(\)' \
+  'function onFocusPowerActions\(\).*powerStrip\.focusActions\(\)' \
   'onReloadRequested: ValoraSession\.reloadDesktop\(\)' \
   'onCloseRequested: panelWindow\.hide\(\)'; do
   rg -q "$contract" "$control" \
@@ -274,15 +288,15 @@ if rg -n 'ValoraNotifications\.silent[[:space:]]*=[[:space:]]*!ValoraNotificatio
   fail 'Control Center header regained duplicate notification-silent toggle'
 fi
 
-for signal in screenshotRequested recordingRequested translatorRequested oskRequested wallpaperRequested powerRequested; do
+for signal in screenshotRequested recordingRequested translatorRequested oskRequested wallpaperRequested clipboardRequested; do
   rg -q "signal ${signal}\\(\\)" "$control_actions" \
     || fail "Control Center action dock lost signal: ${signal}"
 done
-for action in Screenshot Translate Keyboard Wallpaper Power; do
+for action in Screenshot Translate Keyboard Wallpaper Clipboard; do
   rg -q "label:[[:space:]]*qsTr\\(\\\"${action}\\\"\\)" "$control_actions" \
     || fail "Control Center action dock lost ${action}"
 done
-if rg -q 'label:[[:space:]]*qsTr\("Performance"\)|label:[[:space:]]*qsTr\("DND"\)' "$control_actions"; then
+if rg -q 'powerRequested|power_settings_new|label:[[:space:]]*qsTr\("Performance"\)|label:[[:space:]]*qsTr\("DND"\)' "$control_actions"; then
   fail 'Control Center reintroduced duplicate system toggles in the action dock'
 fi
 
@@ -291,35 +305,26 @@ fi
 for contract in \
   'readonly property bool singleColumn: root.width < 224' \
   'readonly property int actionRows: root.singleColumn ? 6 : 3' \
-  'readonly property int actionHeight: 40' \
+  'readonly property int actionHeight: 44' \
   'implicitHeight: 2 * ValoraTheme.spacing + root.headerHeight' \
   '+ root.actionRows * root.actionHeight' \
   'columns: root.singleColumn ? 1 : 2' \
   'icon: root.recording ? "stop_circle" : "screen_record"' \
   'onTriggered: root.recordingRequested()' \
-  'required property int actionHeight' \
-  'Layout.preferredHeight: action.actionHeight' \
+  'component ActionButton: ValoraActionButton' \
+  'Layout.minimumWidth: 0' \
+  'Layout.preferredHeight: root.actionHeight' \
   'showInnerRim: true' \
-  'hoverBorderColor: ValoraTheme.borderStrong' \
-  'font.pixelSize: ValoraTheme.typeMicro'; do
+  'ValoraHint {' \
+  'font.pixelSize: ValoraTheme.typeClock'; do
   rg -Fq "$contract" "$control_actions" \
     || fail "Control Center action dock lost adaptive layout/material: $contract"
 done
-[[ "$(rg -Fc 'Layout.minimumWidth: 0' "$control_actions")" == 6 ]] \
-  || fail 'Control Center action dock can overflow its compact columns'
-[[ "$(rg -Fc 'actionHeight: root.actionHeight' "$control_actions")" == 6 ]] \
-  || fail 'Action tiles lost their explicit shared height binding'
-python3 - "$control_actions" <<'PY'
-from pathlib import Path
-import sys
-source = Path(sys.argv[1]).read_text()
-assert source.count("ActionButton {") == 6, "action ownership has changed"
-for spacing in (4, 7, 10, 16):
-    for rows in (3, 6):
-        height = 2 * 10 + 24 + spacing + rows * 40 + (rows - 1) * spacing
-        required = 2 * 10 + 24 + spacing + rows * 40 + (rows - 1) * spacing
-        assert height >= required and height > 154
-PY
+[[ "$(rg -c '^[[:space:]]+ActionButton \{' "$control_actions")" == 6 ]] \
+  || fail 'Action dock needs six distinct shortcuts'
+# Actual bounds, keyboard and pointer delivery are exercised in offscreen Qt.
+rg -Fq 'ValoraControlCenterActionDock {' tests/test-inline-power.py \
+  || fail 'Missing live shortcut layout check'
 
 # Every Control Center surface shares the semantic Valora type scale.
 # Numeric font literals tend to drift between cards as the panel evolves.
@@ -360,6 +365,7 @@ for contract in \
   'property bool mediaAvailable: false' \
   'property bool playing: false' \
   'property real progress: 0' \
+  'signal seekRequested\(real ratio\)' \
   'signal openRequested\(\)' \
   'signal previousRequested\(\)' \
   'signal togglePlayingRequested\(\)' \
@@ -373,6 +379,9 @@ for contract in \
   'mediaAvailable: ValoraMedia\.available' \
   'playing: ValoraMedia\.isPlaying' \
   'progress: ValoraMedia\.progress' \
+  'canSeek: ValoraMedia\.canSeek' \
+  'hasDuration: ValoraMedia\.length > 0' \
+  'onSeekRequested: ratio => ValoraMedia\.seekRatio\(ratio\)' \
   'onOpenRequested: ValoraState\.toggleSurface\("mediaOverlay"\)' \
   'onPreviousRequested: ValoraMedia\.previous\(\)' \
   'onTogglePlayingRequested: ValoraMedia\.togglePlaying\(\)' \
@@ -388,10 +397,14 @@ for contract in \
   'idleBorderColor: ValoraTheme.borderFaint' \
   'hoverBorderColor: ValoraTheme.borderStrong' \
   'interactive: root.mediaAvailable' \
-  'source: root.mediaAvailable && root.visible ? root.artUrl : ""' \
+  'wallpaper: root.mediaAvailable && root.visible ? root.artUrl : ""' \
+  'resolution: root.artSize * 2' \
   'Layout.maximumWidth: root.width * 0.36' \
-  'Layout.preferredHeight: visible ? 5 : 0' \
-  'emphasized: root.canTogglePlaying' \
+  'trackHeight: 5' \
+  'enabled: root.mediaAvailable && root.hasDuration && root.canSeek' \
+  'onCommitted: ratio => root.seekRequested(ratio)' \
+  'canTogglePlaying: root.canTogglePlaying' \
+  'maximumLineCount: root.compact ? 1 : 2' \
   'enabled: root.mediaAvailable'; do
   rg -Fq "$contract" "$control_media" \
     || fail "Control Center media card lost the Valora Flow contract: $contract"
@@ -519,9 +532,9 @@ rg -q 'ValoraMedia\.progress' "$context_island" \
 # when the music capsule is hidden or another context takes priority.
 for contract in \
   'readonly property bool albumArtAvailable: root.mediaMode' \
-  'readonly property int modeMinimumWidth: root.mediaMode ? 286' \
+  'readonly property int modeMinimumWidth: root.mediaMode ? 320' \
   'id: mediaCover' \
-  'source: root.albumArtAvailable && root.visible ? ValoraMedia.artUrl : ""' \
+  'source: root.albumArtAvailable && root.visible && root.hostActive ? ValoraMedia.artUrl : ""' \
   'sourceSize.width: 96' \
   'asynchronous: true' \
   'fillMode: Image.PreserveAspectCrop' \
@@ -631,7 +644,9 @@ rg -Fq 'readonly property string tileState:' "$quick_tile" \
 rg -Fq 'enabled: root.available && root.serviceAvailable && !root.tileBusy' "$quick_tile" \
   || fail 'Unavailable or busy Quick Control tile is still actionable'
 rg -Fq 'opacity: root.serviceAvailable ? 1 : 0.62' "$quick_tile" \
-  || fail 'Unavailable Quick Control tile lost its subdued visual state'
+  || fail 'Unavailable Quick Control lost its subdued icon'
+rg -Fq 'visible: root.showMenu && !root.iconOnly && root.serviceAvailable' "$quick_tile" \
+  || fail 'Unavailable Quick Control advertises an unusable detail button'
 rg -Fq 'qsTr("Unavailable")' "$quick_tile" \
   || fail 'Unavailable EasyEffects state has no honest status label'
 rg -Fq 'readonly property string statusMessage:' "$device_picker" \

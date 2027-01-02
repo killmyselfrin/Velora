@@ -12,10 +12,13 @@ Item {
     property bool compact: false
     property real cardOpacity: 1
     property bool shown: true
+    // Catalog faces are read-only and never repair or persist preferences.
+    property bool preview: false
+    Accessible.ignored: root.preview
     // Keep the face loaded to receive changes from its own service. Only
     // free placement reserves a permanent target for an empty face.
     property bool reserveSpace: false
-    readonly property bool present: widgetEnabled && shown
+    readonly property bool present: (widgetEnabled || preview) && shown
         && (reserveSpace || contentLoader.item?.emptyFace !== true)
 
     signal widgetMenuRequested(string widgetId, real screenX, real screenY)
@@ -35,10 +38,10 @@ Item {
 
         width: parent.width
         height: item?.implicitHeight ?? 0
-        active: root.widgetEnabled && root.shown && root.definition !== null
+        active: (root.widgetEnabled || root.preview) && root.shown && root.definition !== null
         source: ValoraDesktopWidgetRegistry.sourceFor(root.widgetId, root.faceStyle)
         onStatusChanged: {
-            if (status === Loader.Error && root.faceStyle !== "classic") {
+            if (!root.preview && status === Loader.Error && root.faceStyle !== "classic") {
                 console.warn("[Valora] Widget face failed to load; restoring Classic:", root.widgetId)
                 ValoraConfig.setDesktopWidgetStyle(root.widgetId, "classic")
             }
@@ -51,7 +54,7 @@ Item {
         anchors.fill: parent
         z: 50
         acceptedButtons: Qt.RightButton
-        enabled: root.widgetEnabled && root.shown && !ValoraState.desktopWidgetEditMode
+        enabled: !root.preview && root.widgetEnabled && root.shown && !ValoraState.desktopWidgetEditMode
         onClicked: mouse => {
             const p = mapToItem(null, mouse.x, mouse.y)
             root.widgetMenuRequested(root.widgetId, p.x, p.y)

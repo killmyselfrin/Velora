@@ -349,6 +349,7 @@ Scope {
 
                             TextInput {
                                 id: searchInput
+                                ValoraInputPulse { field: searchInput }
                                 Layout.fillWidth: true
                                 color: ValoraTheme.text
                                 selectionColor: ValoraTheme.accentSoft

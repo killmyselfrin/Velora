@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import QtQml
 import Quickshell
 import Quickshell.Wayland
@@ -16,14 +17,7 @@ Scope {
 
     readonly property var focusedScreen: Quickshell.screens.find(screen => screen.name === Hyprland.focusedMonitor?.name)
         ?? Quickshell.screens[0]
-    readonly property var activeLayout: ValoraBarModuleRegistry.sanitizeLayoutForBar(
-        ValoraConfig.barModuleLayout,
-        "horizontal", ValoraContext.privacyActive, ValoraConfig.contextIslandEnabled
-    )
     readonly property bool showDateConfigured: ValoraConfig.barShowDate
-    readonly property bool contextConfigured: root.activeLayout.left.includes("context")
-        || root.activeLayout.center.includes("context")
-        || root.activeLayout.right.includes("context")
 
     readonly property alias panels: windows.instances
     Variants {
@@ -37,6 +31,11 @@ Scope {
         PanelWindow {
             id: barWindow
             required property ShellScreen modelData
+            readonly property var activeLayout: ValoraBarModuleRegistry.sanitizeLayoutForBar(
+                ValoraConfig.barOutputLayouts[modelData?.name]?.horizontal ?? ValoraConfig.barModuleLayout,
+                "horizontal", ValoraContext.privacyActive, ValoraConfig.contextIslandEnabled)
+            readonly property bool contextConfigured: activeLayout.left.includes("context")
+                || activeLayout.center.includes("context") || activeLayout.right.includes("context")
             readonly property Item panelContent: barContent
 
             screen: modelData
@@ -46,11 +45,24 @@ Scope {
 
             readonly property bool superShow: ValoraState.superDown
             readonly property bool autoHide: ValoraConfig.barAutoHide
-            readonly property bool contextAttention: root.contextConfigured
+            readonly property bool contextAttention: barWindow.contextConfigured
                 && (ValoraContext.mode === "event"
+                    || ValoraContext.mode === "notification"
                     || ValoraContext.mode === "recording"
                     || ValoraContext.mode === "privacy")
             readonly property bool normalReveal: !autoHide || hoverRegion.containsMouse || superShow || contextAttention
+                || controlCenterAttached
+            readonly property bool controlCenterAttached: ValoraState.controlCenterOpen && !!ValoraState.controlCenterRequest?.output
+                && ValoraState.controlCenterRequest?.output === barWindow.screen?.name
+            function syncControlCenterGrab(): void {
+                if (controlCenterAttached)
+                    ValoraFocusGrab.addPersistent(barWindow)
+                else
+                    ValoraFocusGrab.removePersistent(barWindow)
+            }
+            onControlCenterAttachedChanged: syncControlCenterGrab()
+            Component.onCompleted: syncControlCenterGrab()
+            Component.onDestruction: ValoraFocusGrab.removePersistent(barWindow)
             readonly property bool mustShow: normalReveal || launcherDockActive
             readonly property var hyprMonitor: Hyprland.monitorFor(barWindow.screen)
             readonly property bool monitorHasFullscreen: hyprMonitor?.activeWorkspace?.hasFullscreen ?? false
@@ -59,14 +71,15 @@ Scope {
             readonly property bool fullscreenSuppressed: effectiveFullscreen && !superShow
             readonly property bool contentShown: !fullscreenSuppressed && mustShow
             readonly property bool liveContent: visible && contentShown
-                && modelData.name !== ValoraSettingsRouter.coveredOutputName
+                && !ValoraSettingsRouter.covers(modelData?.name)
             readonly property real podScale: Number(ValoraTheme.styleValue("barScale", 1.0))
             readonly property var dockGeometry: Placement.horizontalBar(ValoraConfig.barHeight, podScale, surfaceStyle)
             readonly property int podHeight: dockGeometry.podHeight
             readonly property bool canDockLauncher: Placement.launcherCanDock(ValoraConfig.barVertical,
                 ValoraConfig.barBottom, surfaceStyle, ValoraConfig.barStylePreset,
-                ValoraConfig.barShowBackground, root.activeLayout.center)
-            readonly property bool launcherDockActive: canDockLauncher && ValoraState.launcherOpen
+                ValoraConfig.barShowBackground, barWindow.activeLayout.center)
+            readonly property bool launcherDockActive: canDockLauncher
+                && (ValoraState.launcherOpen || ValoraState.launcherReveal > 0)
                 && barWindow.screen?.name === root.focusedScreen?.name && !effectiveFullscreen
             readonly property string surfaceStyle: ValoraConfig.barSurfaceStyle
             readonly property string groupStyle: ValoraConfig.barGroupStyle
@@ -284,7 +297,7 @@ Scope {
 
                 ValoraSurface {
                     id: leftIsland
-                    visible: root.activeLayout.left.length > 0
+                    visible: barWindow.activeLayout.left.length > 0
                     anchors {
                         left: parent.left
                         leftMargin: barContent.sideInset
@@ -344,7 +357,7 @@ Scope {
                             spacing: barWindow.effectiveModuleSpacing
 
                             Repeater {
-                                model: root.activeLayout.left
+                                model: barWindow.activeLayout.left
 
                                 delegate: ValoraBarModule {
                                     required property var modelData
@@ -371,39 +384,75 @@ Scope {
                     }
                 }
 
+                // Concave shoulders grow into the launcher without enlarging
+                // the input mask or moving any module in the bar.
+                Loader {
+                    active: centerIsland.attachment > 0 && barWindow.liveContent
+                    x: centerIsland.x - 1
+                    width: centerIsland.width + 2
+                    height: centerIsland.launcherExtension
+                    y: centerIsland.y + centerIsland.height - height
+                    sourceComponent: Item {
+                        id: joint
+                        readonly property real flare: Math.min(20, height * 1.4) * centerIsland.attachment
+                        Repeater {
+                            model: 2
+                            delegate: Shape {
+                                required property int index
+                                x: index ? joint.width - 2 : 2
+                                width: joint.flare
+                                height: joint.height
+                                transform: Scale { xScale: index ? 1 : -1 }
+                                preferredRendererType: Shape.CurveRenderer
+                                ShapePath {
+                                    strokeWidth: -1
+                                    fillColor: ValoraTheme.surface
+                                    startX: 0
+                                    startY: 0
+                                    PathQuad { x: joint.flare; y: joint.height; controlX: 0; controlY: joint.height }
+                                    PathLine { x: 0; y: joint.height }
+                                    PathLine { x: 0; y: 0 }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 ValoraSurface {
                     id: centerIsland
-                    visible: root.activeLayout.center.length > 0
+                    visible: barWindow.activeLayout.center.length > 0
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.verticalCenterOffset: launcherExtension / 2
-                    property real launcherExtension: barWindow.launcherDockActive ? barWindow.dockGeometry.launcherStretch : 0
+                    readonly property real launcherExtension: barWindow.launcherDockActive
+                        ? Placement.launcherExtension(barWindow.dockGeometry, ValoraState.launcherReveal) : 0
+                    readonly property real attachment: launcherExtension / barWindow.dockGeometry.launcherStretch
+                    joinBottom: attachment
                     readonly property bool ownsBackdrop: barWindow.zoneBackgroundVisible || launcherExtension > 0
 
-                    Behavior on launcherExtension {
-                        enabled: barWindow.surfaceMotionAllowed
-                        NumberAnimation { duration: ValoraMotion.standard; easing.type: ValoraMotion.easeStandard }
-                    }
                     width: visible
                         ? Math.min(barWindow.centerWidthLimit, Math.max(0, centerRow.implicitWidth + barWindow.effectivePadding * 2))
                         : 0
                     height: visible ? barWindow.podHeight + launcherExtension : 0
                     clip: true
                     surfaceRadius: barWindow.effectiveRadius
-                    materialOpacity: ValoraConfig.barOpacity
+                    materialOpacity: ValoraConfig.barOpacity + (1 - ValoraConfig.barOpacity) * attachment
+                    // The connector and the launcher use the same material
+                    // rather than joining a raised pod to a darker panel.
+                    idleColor: attachment > 0 ? ValoraTheme.surface : raised ? ValoraTheme.surfaceRaised : transparentIdle ? "transparent" : ValoraTheme.surface
                     raised: !barWindow.chromaticFlowEnabled
                         && !barWindow.haloPreset && ValoraConfig.barShadow
-                    transparentIdle: barWindow.chromaticFlowEnabled
+                    transparentIdle: (barWindow.chromaticFlowEnabled && attachment === 0)
                         || barWindow.haloPreset || !ownsBackdrop
                     showSheen: !barWindow.chromaticFlowEnabled
                         && barWindow.cinematicPreset && ValoraConfig.barShowBackground
-                    showInnerRim: !barWindow.chromaticFlowEnabled && !barWindow.nocturnePreset
-                    border.color: ownsBackdrop
+                    showInnerRim: attachment === 0 && !barWindow.chromaticFlowEnabled && !barWindow.nocturnePreset
+                    border.color: ownsBackdrop && attachment === 0
                         ? (barWindow.cinematicPreset || barWindow.nocturnePreset ? ValoraTheme.accentBorder : ValoraTheme.border)
                         : "transparent"
 
                     ValoraBarChromaticWash {
-                        visible: barWindow.chromaticFlowEnabled && parent.visible
+                        visible: centerIsland.attachment < 1 && barWindow.chromaticFlowEnabled && parent.visible
                             && (!barWindow.panelPreset || parent === panelSurface)
                             && (!barWindow.haloPreset || parent === panelSurface)
                         flow: barFlow
@@ -423,6 +472,33 @@ Scope {
                         opacity: 0.85
                     }
 
+                    // This strip is reserved by the launcher handoff. Only the
+                    // owning output follows its mode. Keep the clock and the
+                    // recording and privacy indicators in their normal slots.
+                    Loader {
+                        active: centerIsland.launcherExtension > 0 && barWindow.liveContent
+                        anchors.bottom: parent.bottom
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: Math.max(0, Math.min(164, parent.width - 26))
+                        height: centerIsland.launcherExtension
+                        sourceComponent: Item {
+                            readonly property real step: width / ValoraSearch.modes.length
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width
+                                height: 2
+                                radius: 1
+                                color: ValoraTheme.border
+                            }
+                            ValoraSelectionHighlight {
+                                stretchAxis: Qt.Horizontal
+                                motionAllowed: barWindow.surfaceMotionAllowed
+                                destination: Qt.rect(parent.step * ValoraSearch.modeIndex,
+                                    Math.round((parent.height - 3) / 2), parent.step, 3)
+                            }
+                        }
+                    }
+
                     RowLayout {
                         id: centerRow
                         anchors {
@@ -434,7 +510,7 @@ Scope {
                         spacing: barWindow.effectiveModuleSpacing
 
                         Repeater {
-                            model: root.activeLayout.center
+                            model: barWindow.activeLayout.center
 
                             delegate: ValoraBarModule {
                                 required property var modelData
@@ -462,7 +538,7 @@ Scope {
 
                 ValoraSurface {
                     id: rightIsland
-                    visible: root.activeLayout.right.length > 0
+                    visible: barWindow.activeLayout.right.length > 0
                     anchors {
                         right: parent.right
                         rightMargin: barContent.sideInset + Math.min(barContent.radioShift, Math.max(0, barContent.sideIslandLimit - rightIsland.width))
@@ -523,7 +599,7 @@ Scope {
                             spacing: barWindow.effectiveModuleSpacing
 
                             Repeater {
-                                model: root.activeLayout.right
+                                model: barWindow.activeLayout.right
 
                                 delegate: ValoraBarModule {
                                     required property var modelData

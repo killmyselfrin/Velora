@@ -49,8 +49,12 @@ FocusScope {
         }
 
         Behavior on x {
-            enabled: ValoraMotion.transformMotionEnabled && !ValoraPerformance.gameModeActive
-            NumberAnimation { duration: ValoraMotion.standard; easing.type: ValoraMotion.easeEmphasized }
+            enabled: root.visible && ValoraMotion.transformMotionEnabled && !ValoraPerformance.gameModeActive
+            SpringAnimation {
+                spring: ValoraMotion.response
+                damping: ValoraMotion.resistance
+                epsilon: 0.1
+            }
         }
         Behavior on color { ColorAnimation { duration: ValoraMotion.micro } }
     }

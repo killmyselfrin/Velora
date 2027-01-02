@@ -556,6 +556,7 @@ Item {
 
                             TextInput {
                                 id: passwordField
+                                ValoraInputPulse { field: passwordField }
                                 anchors.fill: parent
                                 anchors.leftMargin: 10
                                 anchors.rightMargin: 10

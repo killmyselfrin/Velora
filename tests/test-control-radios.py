@@ -31,6 +31,15 @@ Window {
             dateText: "Mon, 14 Dec"
         }
         property string picked: ""
+        ValoraControlCenterSections {
+            id: sections
+            width: header.width
+            y: 120
+            height: implicitHeight
+            section: "controls"
+            unread: 2
+            onChosen: next => section = next
+        }
 
         // Let Qt Quick Layouts polish each width before inspecting hit targets.
         Timer {
@@ -38,7 +47,7 @@ Window {
             repeat: true
             running: true
             property int step: 0
-            readonly property var widths: [260, 310, 460, 778, 780, 1120, 460, 480, 340, 310]
+            readonly property var widths: [260, 310, 460, 659, 660, 778, 780, 1120, 460, 480, 340, 310]
             onTriggered: {
                 const actions = header.children.find(child => child.children.some(
                     row => row.objectName === "controlCenterActions")).children.find(
@@ -58,9 +67,24 @@ Window {
                 const right = settings.mapToItem(header, settings.width, settings.height)
                 tile.check(right.x <= header.width && right.y <= header.height, "header clipping at " + header.width)
                 const top = actions.mapToItem(header, 0, 0)
-                tile.check(header.width < 780 && !(header.drawer && header.width >= 340) ? top.y >= 38 : top.y < 38, "action row reflow at " + header.width)
+                tile.check(header.width < 660 && !(header.drawer && header.width >= 340) ? top.y >= 38 : top.y < 38, "action row reflow at " + header.width)
+                const tabs = sections.children.find(child => child.children.some(
+                    item => item.objectName === "controlCenterSection-activity")).children.filter(
+                    child => child.objectName.startsWith("controlCenterSection-"))
+                tile.check(tabs.length === 3 && tabs.every(tab => tab.width > 0),
+                    "compact module sections not available at " + header.width)
+                sections.choose(2)
+                tile.check(sections.section === "activity" && tabs[2].Accessible.selected
+                    && tabs[2].Accessible.description === "2 unread",
+                    "activity route lost selected/unread accessible state")
+                sections.choose(1)
+                tile.check(sections.section === "media" && tabs[1].Accessible.selected,
+                    "media route must use real section navigation")
+                sections.choose(0)
+                tile.check(sections.section === "controls" && tabs[0].Accessible.selected,
+                    "controls section restored")
                 step += 1
-                header.drawer = step >= 7
+                header.drawer = step >= widths.length - 4
                 if (step < widths.length)
                     header.width = widths[step]
                 else {
@@ -106,6 +130,21 @@ Window {
             tileId = "network"
             triggerPrimary()
             check(picked === "wifi" && ValoraNetwork.wifiEnabled, "drawer Wi-Fi picker")
+            ValoraNetwork.canManage = false
+            triggerSecondary()
+            check(!enabled && !filled && ValoraNetwork.wifiEnabled && Accessible.description === "nmcli",
+                "missing service must not look or act like Wi-Fi off")
+            iconOnly = false
+            const arrow = children.find(child => child instanceof ValoraIconButton && child.icon === "chevron_right")
+            check(arrow && !arrow.visible && opacity === 1, "inactive radio advertised a menu or faded its reason")
+            ValoraNetwork.canManage = true
+            check(arrow.visible, "restored radio did not regain details")
+            tileId = "gameMode"
+            ValoraPerformance.probeError = "Could not query Hyprland performance state"
+            check(!enabled && subtitle === "Unavailable" && Accessible.description === ValoraPerformance.probeError,
+                "game mode should retain the full probe error outside its short status")
+            ValoraPerformance.probeError = ""
+            iconOnly = true
             tileId = "bluetooth"
             ValoraBluetooth.available = false
             triggerPrimary()
@@ -158,8 +197,8 @@ def singleton(folder, name, body):
 
 
 def prepare(folder):
-    for name in ("QuickControlTile", "ConnectionMap", "Surface", "IconButton", "Icon",
-                 "QuickControlRegistry", "ControlCenterHeader", "DesktopVelaWidget", "ProfileAvatar", "Hint"):
+    for name in ("QuickControlTile", "ConnectionMap", "Surface", "SelectionHighlight", "InputPulse", "IconButton", "Icon",
+                 "QuickControlRegistry", "ActionButton", "ControlCenterHeader", "ControlCenterSections", "DesktopVelaWidget", "ProfileAvatar", "Hint"):
         shutil.copy(SOURCE / f"Valora{name}.qml", folder)
     shutil.copy(SOURCE / "ValoraRoseVine.js", folder)
     shutil.copy(SOURCE / "services/NetworkSnapshot.js", folder)
@@ -210,9 +249,15 @@ def prepare(folder):
     """)
     singleton(folder, "ValoraMotion", """
         property bool transformMotionEnabled: false
+        property real strength: 1
+        property real response: 0.24
+        property real resistance: 0.78
         property bool panelMotionEnabled: false
         property bool panelTransformEnabled: panelMotionEnabled
         property int panelEnterDuration: 220
+        property int panelExitDuration: 125
+        property int easeEnter: Easing.OutQuart
+        property int easeExit: Easing.InCubic
         property int micro: 0
         property int easeStandard: 0
         property int easeEmphasized: 0

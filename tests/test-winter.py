@@ -101,8 +101,21 @@ Item {
         check(!policy.celebrationVisible, "locked")
         ValoraState.screenLocked = false
         check(policy.celebrationVisible && !policy.saved, "not yet drawn")
+        ValoraState.settingsOpen = true
+        check(!policy.celebrationVisible, "automatic greeting over settings")
+        policy.previewCelebration()
+        check(policy.celebrationVisible && !policy.sceneBlocked, "preview from winter settings")
+        policy.acknowledgePresentation()
+        check(policy.activeEventKey === "preview" && !policy.saved, "preview consumed midnight")
+        ValoraState.screenLocked = true
+        check(!policy.celebrationVisible, "preview survived lock")
+        ValoraState.screenLocked = false
+        policy.checkNow()
+        check(!policy.celebrationVisible && !policy.saved, "greeting before settings closed")
+        ValoraState.settingsOpen = false
+        check(policy.celebrationVisible, "automatic event should resume")
         for (const [service, key] of [[ValoraState,"authenticating"], [ValoraStartupState,"introVisible"],
-                [ValoraState,"settingsOpen"], [ValoraContext,"recording"], [ValoraContext,"camera"],
+                [ValoraState,"screenLocked"], [ValoraContext,"recording"], [ValoraContext,"camera"],
                 [ValoraContext,"microphone"], [ValoraPerformance,"gameModeActive"], [ValoraMonitorManager,"pending"]]) {
             service[key] = true
             policy.previewCelebration()

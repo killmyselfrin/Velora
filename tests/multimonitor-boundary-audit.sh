@@ -31,8 +31,17 @@ for file in "${focused_surfaces[@]}"; do
   [[ -f "$file" ]] || fail "missing focused-screen surface: $file"
   rg -q '^import Quickshell\.Hyprland$' "$file" \
     || fail "$file does not import Quickshell.Hyprland"
-  rg -q 'readonly property var focusedScreen:[[:space:]]*Quickshell\.screens\.find\(' "$file" \
-    || fail "$file does not resolve a focused Quickshell screen"
+  if [[ "$file" == */ValoraControlCenter.qml ]]; then
+    # A bar click must pin the originating output, not drift to current focus.
+    # An unpinned IPC invocation still uses focus and the primary fallback.
+    rg -Uq 'readonly property var focusedScreen: presentationRequest\?\.output\s*\n\s*\? Quickshell\.screens\.find\(screen => screen.name === presentationRequest.output\)\s*\n\s*: Quickshell\.screens\.find\(' "$file" \
+      || fail "$file lost invocation-bound output selection"
+    rg -Uq 'onFocusedScreenChanged: \{\s*\n\s*if \(!focusedScreen && ValoraState.controlCenterOpen && presentationRequest\?\.output\)\s*\n\s*ValoraState.setPrimaryOpen\("controlCenter", false\)' "$file" \
+      || fail "$file must close when its pinned output disappears"
+  else
+    rg -q 'readonly property var focusedScreen:[[:space:]]*Quickshell\.screens\.find\(' "$file" \
+      || fail "$file does not resolve a focused Quickshell screen"
+  fi
   rg -q 'Hyprland\.focusedMonitor\?\.name' "$file" \
     || fail "$file does not anchor focusedScreen to Hyprland.focusedMonitor"
   rg -q '\?\?[[:space:]]*Quickshell\.screens\[0\]' "$file" \
@@ -52,8 +61,13 @@ for event in monitoradded monitorremoved configreloaded; do
 done
 for surface in Launcher ControlCenter Settings TaskManager MediaOverlay Overview Overlay; do
   file="modules/valora/Valora$surface.qml"
-  rg -q '^\s*visible: .*&& !!root\.focusedScreen$' "$file" \
-    || fail "$file can stay hidden after the active output is unplugged"
+  if [[ "$surface" == ControlCenter ]]; then
+    rg -q '^\s*visible: .*&& !!root\.focusedScreen && !ValoraState\.screenLocked$' "$file" \
+      || fail "$file can stay visible after output removal or lock"
+  else
+    rg -q '^\s*visible: .*&& !!root\.focusedScreen$' "$file" \
+      || fail "$file can stay hidden after the active output is unplugged"
+  fi
 done
 for pair in 'DayPanel:calendar' 'WallpaperSelector:wallpaper'; do
   file="modules/valora/Valora${pair%:*}.qml"

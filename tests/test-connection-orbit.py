@@ -79,13 +79,49 @@ Window {
             const dx = cx - Math.max(c.x, Math.min(cx, c.x + c.width))
             const dy = cy - Math.max(c.y, Math.min(cy, c.y + c.height))
             check(dx * dx + dy * dy >= core.width * core.width / 4, "node over core at " + map.width)
+            if (map.roomy && map.width >= 620) {
+                // Approximate the complete crown envelope, including sway,
+                // using the same physical offsets as the rose artwork.
+                const node = items(map, "connectionTelemetry")[i].parent
+                const a = node.flowerAnchor
+                const size = Math.min(1.15, Math.max(0.64, node.length / 158))
+                const side = i % 2 ? -1 : 1
+                const x = a.x + size * (14 * Math.cos(a.angle) + 22 * side * Math.sin(a.angle))
+                const y = a.y + size * (14 * Math.sin(a.angle) - 22 * side * Math.cos(a.angle))
+                const radius = (i === 0 || i === 2 ? 14.6 : 11.8) * size * 1.1 + 4
+                const gapX = x - Math.max(node.x, Math.min(node.x + node.width, x))
+                const gapY = y - Math.max(node.y, Math.min(node.y + node.height, y))
+                check(Math.hypot(gapX, gapY) >= radius, "roomy blossom overlaps its telemetry card")
+            }
             for (let j = 0; j < i; j++)
                 check(!overlaps(c, cards[j]), "nodes overlap at " + map.width)
         }
     }
 
     Component.onCompleted: {
+        const anchor = { edge: "bottom", module: "control", center: 794, clearance: 44 }
+        ValoraState.showControlCenter("DP-2", anchor, "controls")
+        win.check(ValoraState.controlCenterOpen && ValoraState.controlCenterRequest.output === "DP-2"
+                  && ValoraState.controlCenterRequest.anchor.center === 794
+                  && ValoraState.controlCenterRequest.section === "controls",
+                  "drawer lost its invoking monitor or geometry")
+        ValoraState.showControlCenter("HDMI-A-1", Object.assign({}, anchor, {module: "notifications"}), "activity")
+        win.check(ValoraState.controlCenterOpen && ValoraState.controlCenterRequest.output === "HDMI-A-1"
+                  && ValoraState.controlCenterRequest.section === "activity",
+                  "other module must retarget the open drawer")
+        ValoraState.showControlCenter("HDMI-A-1", Object.assign({}, anchor, {module: "notifications"}), "activity")
+        win.check(!ValoraState.controlCenterOpen && !ValoraState.controlCenterRequest,
+                  "same bar module must close and clear its request")
+        ValoraState.showControlCenter("DP-2", anchor, "controls", true)
+        ValoraState.showControlCenter("DP-2", anchor, "controls", true)
+        win.check(ValoraState.controlCenterOpen, "power action must keep drawer open for focus")
+        ValoraState.screenLocked = true
+        ValoraState.setPrimaryOpen("controlCenter", false)
+        ValoraState.showControlCenter("DP-2", anchor, "media")
+        win.check(!ValoraState.controlCenterOpen && !ValoraState.controlCenterRequest, "locked drawer opened")
+        ValoraState.screenLocked = false
         ValoraState.setPrimaryOpen("controlCenter", true)
+        win.check(!ValoraState.controlCenterRequest, "generic IPC open inherited previous bar geometry")
         ValoraState.showRadioPicker("wifi", "DP-2", 48)
         win.check(ValoraState.radioPanelOpen && !ValoraState.controlCenterOpen
                   && ValoraState.radioPanelOutput === "DP-2" && ValoraState.radioPanelBarInset === 48,
@@ -209,6 +245,8 @@ Window {
             case 15: {
                 const card = win.items(picker, "connectionTelemetry")[0].parent
                 win.check(card.title === "Studio" && card.selectable, "Wi-Fi shortcut unavailable")
+                card.forceActiveFocus(Qt.TabFocusReason)
+                win.check(card.routeLit, "keyboard focus did not illuminate the selected route")
                 card.choose()
                 win.check(picker.entriesExpanded && picker.selectedWifi === "Studio",
                           "secured shortcut did not open the password form")
@@ -216,7 +254,7 @@ Window {
                 picker.interactionActive = false
                 win.check(!picker.wifiPassword && !picker.selectedWifi && !picker.entriesExpanded,
                           "closing the panel kept credentials or selection")
-                win.check(!card.selectable, "closing picker still accepts shortcuts")
+                win.check(!card.selectable && !card.routeLit, "closing picker kept an interactive route")
                 picker.interactionActive = true
                 ValoraBluetooth.devices = [{name: "Headphones", state: 9}]
                 picker.mode = "bluetooth"

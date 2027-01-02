@@ -732,6 +732,7 @@ Item {
         }
         TextInput {
             id: input
+            ValoraInputPulse { field: input }
             anchors.fill: parent
             anchors.leftMargin: 30
             anchors.rightMargin: 10

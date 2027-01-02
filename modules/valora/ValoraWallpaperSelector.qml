@@ -26,10 +26,12 @@ Scope {
     readonly property bool targetAvailable: screenNames.length > 0
         && (!targetScreenName.length || screenNames.includes(targetScreenName))
     property bool studioExpanded: false
+    property bool shellPreviewOpen: false
     property bool choosingOption: false
     property int selectionRevision: 0
 
     onTargetScreenNameChanged: {
+        root.finishShellPreview()
         ++selectionRevision
         ValoraWallpapers.stopPreview()
     }
@@ -37,10 +39,16 @@ Scope {
     // would let the next Enter erase unrelated per-output choices.
     onTargetAvailableChanged: {
         ++selectionRevision
-        if (!targetAvailable)
+        if (!targetAvailable) {
+            root.finishShellPreview()
             ValoraWallpapers.stopPreview()
+        }
     }
-    onPendingPathChanged: ++selectionRevision
+    onPendingPathChanged: {
+        ++selectionRevision
+        if (shellPreviewOpen)
+            finishShellPreview()
+    }
 
     function appliedPath(): string {
         return ValoraConfig.wallpaperPathForScreen(root.targetScreenName)
@@ -75,8 +83,29 @@ Scope {
     }
 
     function close(): void {
+        root.finishShellPreview()
         ValoraWallpapers.stopPreview()
         ValoraState.setPrimaryOpen("wallpaper", false)
+    }
+
+    function beginShellPreview(): void {
+        if (!root.canApply || !ValoraState.wallpaperSelectorOpen)
+            return
+        root.shellPreviewOpen = true
+        root.previewPending()
+        if (ValoraWallpapers.isVideo(root.pendingPath))
+            ValoraWallpapers.requestVideoPoster(root.pendingPath)
+        if (!root.targetScreenName.length && (ValoraConfig.wallpaperAdaptiveTheme || ValoraConfig.barChromaticFlow))
+            ValoraWallpapers.auditionPalette(root.pendingPath)
+    }
+
+    function finishShellPreview(): void {
+        if (!root.shellPreviewOpen)
+            return
+        root.shellPreviewOpen = false
+        ValoraWallpapers.cancelPaletteAudition()
+        if (!ValoraConfig.wallpaperPreview)
+            ValoraWallpapers.stopPreview()
     }
 
     function toggle(): void {
@@ -119,11 +148,14 @@ Scope {
         return revision === root.selectionRevision && root.targetAvailable && ValoraState.wallpaperSelectorOpen
     }
 
-    function acceptFile(path: string, revision: int): bool {
+    function acceptFile(path: string, revision: int, applyNow = true): bool {
         if (!path.length || !root.currentSelection(revision))
             return false
         root.pendingPath = path
-        root.applyPending()
+        if (applyNow)
+            root.applyPending()
+        else if (ValoraConfig.wallpaperPreview)
+            root.previewPending()
         return !root.invalidSelection
     }
 
@@ -206,6 +238,7 @@ Scope {
             Component.onDestruction: {
                 ValoraDialogs.close("wallpaper")
                 ++root.selectionRevision
+                root.finishShellPreview()
                 root.choosingOption = false
                 ValoraWallpapers.stopPreview()
                 ValoraWallpapers.videosOnly = false
@@ -220,8 +253,10 @@ Scope {
             Connections {
                 target: root
                 function onInvalidSelectionChanged(): void {
-                    if (root.invalidSelection)
+                    if (root.invalidSelection) {
+                        root.finishShellPreview()
                         panelWindow.restoreGallery()
+                    }
                 }
             }
 
@@ -241,6 +276,7 @@ Scope {
                     return
                 }
                 previewDelay.stop()
+                root.finishShellPreview()
                 ValoraWallpapers.stopPreview()
                 filePicker.revision = ++root.selectionRevision
                 filePicker.currentFolder = ValoraPaths.fileUrl(ValoraWallpapers.effectiveDirectory
@@ -265,7 +301,7 @@ Scope {
                     qsTr("Videos") + " (" + videos + ")"
                 ]
                 onAccepted: {
-                    if (!root.acceptFile(ValoraPaths.cleanPath(selectedFile.toString()), revision))
+                    if (!root.acceptFile(ValoraPaths.cleanPath(selectedFile.toString()), revision, panelWindow.directRequest))
                         panelWindow.restoreGallery()
                 }
                 // Let the popup release its parent before destroying the layer.
@@ -333,8 +369,18 @@ Scope {
                     if (root.choosingOption || ValoraDialogs.active)
                         return
                     if (event.key === Qt.Key_Escape) {
-                        root.close()
+                        if (root.shellPreviewOpen) {
+                            root.finishShellPreview()
+                            selector.forceActiveFocus()
+                        } else {
+                            root.close()
+                        }
                         event.accepted = true
+                    } else if (root.shellPreviewOpen) {
+                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                            root.applyPending()
+                            event.accepted = true
+                        }
                     } else if ((event.modifiers & Qt.AltModifier) && event.key === Qt.Key_Up) {
                         ValoraWallpapers.navigateUp()
                         event.accepted = true
@@ -348,6 +394,10 @@ Scope {
                         event.accepted = true
                         if (!event.isAutoRepeat)
                             panelWindow.browse()
+                    } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_P) {
+                        previewDelay.stop()
+                        root.beginShellPreview()
+                        event.accepted = true
                     } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_F) {
                         searchField.forceActiveFocus()
                         event.accepted = true
@@ -369,6 +419,7 @@ Scope {
 
                 ColumnLayout {
                     anchors.fill: parent
+                    visible: !root.shellPreviewOpen
                     spacing: 0
 
                     Item {
@@ -415,6 +466,7 @@ Scope {
 
                                     TextField {
                                         id: searchField
+                                        ValoraInputPulse { field: searchField }
                                         Layout.fillWidth: true
                                         background: null
                                         color: ValoraTheme.text
@@ -466,6 +518,16 @@ Scope {
                                 onTriggered: root.randomWallpaper()
                             }
 
+                            NavButton {
+                                objectName: "shellPreviewAction"
+                                icon: "desktop_windows"
+                                Accessible.name: qsTr("Shell preview")
+                                enabled: root.canApply
+                                onTriggered: {
+                                    previewDelay.stop()
+                                    root.beginShellPreview()
+                                }
+                            }
                             NavButton {
                                 icon: "close"
                                 Accessible.name: qsTr("Close")
@@ -1287,6 +1349,41 @@ Scope {
                                     onTriggered: root.applyPending()
                                 }
                             }
+                        }
+                    }
+                }
+
+                Loader {
+                    anchors.fill: parent
+                    active: root.shellPreviewOpen && selector.visible
+                    focus: active
+                    sourceComponent: ValoraSurface {
+                        surfaceRadius: ValoraTheme.radiusHero
+                        idleColor: ValoraTheme.surfaceDeep
+                        showSheen: false
+                        ValoraWallpaperShellPreview {
+                            anchors.fill: parent
+                            previewSource: video
+                                ? ValoraWallpapers.generatedVideoPosterUrl(root.pendingPath)
+                                : ValoraPaths.fileUrl(root.pendingPath)
+                            video: ValoraWallpapers.isVideo(root.pendingPath)
+                            videoPaused: ValoraWallpapers.videoPreviewPaused
+                            onToggleVideo: ValoraWallpapers.videoPreviewPaused = !ValoraWallpapers.videoPreviewPaused
+                            wallpaperName: ValoraWallpapers.displayName(root.pendingPath)
+                            globalSelection: root.targetScreenName.length === 0
+                            palettePending: ValoraWallpapers.studioPreviewPending
+                            paletteFailed: ValoraWallpapers.studioPreviewFailed
+                            samplePalette: ValoraWallpapers.studioPreviewPalette
+                            readonly property var destination: Quickshell.screens.find(screen => screen.name === root.targetScreenName)
+                                ?? root.focusedScreen
+                            outputAspect: destination && destination.height > 0
+                                ? destination.width / destination.height : 16 / 9
+                            canApply: root.canApply
+                            onBack: {
+                                root.finishShellPreview()
+                                selector.forceActiveFocus()
+                            }
+                            onApply: root.applyPending()
                         }
                     }
                 }

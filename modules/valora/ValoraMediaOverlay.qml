@@ -55,6 +55,12 @@ Scope {
         value: panelWindow.visible ? String(panelWindow.screen?.name ?? "") : ""
     }
 
+    Binding {
+        target: ValoraCoverAccent
+        property: "artwork"
+        value: panelWindow.visible && ValoraMedia.available ? ValoraMedia.artUrl : ""
+    }
+
     function armGamingAutoHide(): void {
         gamingAutoHideTimer.stop()
         if (!ValoraState.mediaOverlayOpen
@@ -289,7 +295,7 @@ Scope {
                         && panelWindow.visible
                         && ValoraMedia.isPlaying
                         && !root.gamingScene
-                        && ValoraMotion.panelMotionEnabled
+                        && ValoraMotion.transformMotionEnabled
 
                     onEffectModeRequested: {
                         const choices = ["off", "gentle", "expressive"]

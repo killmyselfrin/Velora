@@ -8,6 +8,7 @@ import Quickshell.Wayland
 
 import qs.modules.valora.config
 import qs.modules.valora.services
+import "ValoraPanelPlacement.js" as Placement
 
 Variants {
     id: root
@@ -38,12 +39,12 @@ Variants {
         readonly property string requestedPath: {
             if (ValoraState.wallpaperSelectorOpen && ValoraWallpapers.previewPath.length > 0
                     && (ValoraWallpapers.previewScreenName.length === 0
-                        || ValoraWallpapers.previewScreenName === String(modelData.name)))
+                        || ValoraWallpapers.previewScreenName === String(modelData?.name)))
                 return ValoraWallpapers.previewPath
             // Monitor overrides are optional and fall back to the existing
             // global wallpaper. A configured monitor keeps its own background
             // even when other outputs change or the global slideshow runs.
-            const configured = ValoraConfig.wallpaperPathForScreen(String(modelData.name))
+            const configured = ValoraConfig.wallpaperPathForScreen(String(modelData?.name))
             return configured.length > 0 ? configured : ValoraPaths.defaultWallpaperPath
         }
 
@@ -62,7 +63,7 @@ Variants {
             && ValoraState.wallpaperSelectorOpen
             && ValoraWallpapers.previewPath === currentPath
             && (ValoraWallpapers.previewScreenName.length === 0
-                || ValoraWallpapers.previewScreenName === String(modelData.name))
+                || ValoraWallpapers.previewScreenName === String(modelData?.name))
         readonly property bool previousIsVideo: ValoraWallpapers.isVideo(previousPath)
 
         readonly property int transitionDuration: ValoraMotion.panelMotionEnabled
@@ -130,7 +131,30 @@ Variants {
 
         Item {
             id: content
-            anchors.fill: parent
+            width: parent.width
+            height: parent.height
+            transformOrigin: Item.TopLeft
+            readonly property bool editing: ValoraConfig.desktopWidgetsLayout === "free" && ValoraState.desktopWidgetEditMode
+                && ValoraState.desktopWidgetEditScreenName === backgroundWindow.modelData?.name
+                && !ValoraState.screenLocked
+            readonly property var geometry: Placement.desktopEditor(width, height,
+                ValoraConfig.barVertical, ValoraConfig.barRight, ValoraConfig.barBottom,
+                ValoraConfig.barHeight, ValoraConfig.dockEnabled, ValoraConfig.dockHeight)
+            scale: editing ? geometry.scale : 1
+            x: editing ? geometry.x : 0
+            y: editing ? geometry.y : 0
+            Behavior on x {
+                enabled: ValoraMotion.panelTransformEnabled
+                NumberAnimation { duration: ValoraMotion.panelEnterDuration; easing.type: ValoraMotion.easeEnter }
+            }
+            Behavior on y {
+                enabled: ValoraMotion.panelTransformEnabled
+                NumberAnimation { duration: ValoraMotion.panelEnterDuration; easing.type: ValoraMotion.easeEnter }
+            }
+            Behavior on scale {
+                enabled: ValoraMotion.panelTransformEnabled
+                NumberAnimation { duration: ValoraMotion.panelEnterDuration; easing.type: ValoraMotion.easeEnter }
+            }
             opacity: backgroundWindow.hiddenForFullscreen ? 0 : 1
             enabled: !backgroundWindow.hiddenForFullscreen
 
@@ -185,6 +209,19 @@ Variants {
                 sourceComponent: Item {
                     anchors.fill: parent
 
+                    // The cached still keeps a useful background while Qt
+                    // opens a video, when paused before playback, or on an
+                    // unsupported codec. Release the texture after playback.
+                    Image {
+                        anchors.fill: parent
+                        source: !videoPlayer.startedPlayback || videoPlayer.error !== MediaPlayer.NoError
+                            ? ValoraWallpapers.generatedVideoPosterUrl(backgroundWindow.currentPath) : ""
+                        sourceSize.width: 1920
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: false
+                    }
+
                     VideoOutput {
                         id: videoOutput
                         anchors.fill: parent
@@ -196,6 +233,11 @@ Variants {
                         source: ValoraPaths.fileUrl(backgroundWindow.currentPath)
                         videoOutput: videoOutput
                         loops: MediaPlayer.Infinite
+                        property bool startedPlayback: false
+                        onPositionChanged: {
+                            if (position > 0 && hasVideo)
+                                startedPlayback = true
+                        }
 
                         // Wallpaper audio is never part of the desktop experience.
                         // Muting an AudioOutput still makes FFmpeg decode the audio
@@ -204,19 +246,25 @@ Variants {
                         activeAudioTrack: -1
                         onTracksChanged: activeAudioTrack = -1
 
-                        // Applying a paused preview clears previewPath before
-                        // videoPreviewPaused. Observe both so the loop resumes.
-                        readonly property bool pausePreview: backgroundWindow.previewingVideo
-                            && ValoraWallpapers.videoPreviewPaused
+                        // Keep the frame and position during short covers. Only
+                        // the output behind Settings is obscured. A manual
+                        // preview pause still owns playback after uncovering.
+                        readonly property bool playbackPaused: ValoraState.screenLocked
+                            || (ValoraSettingsRouter.covers(backgroundWindow.modelData?.name)
+                                && !backgroundWindow.previewingVideo)
+                            || (backgroundWindow.previewingVideo && ValoraWallpapers.videoPreviewPaused)
                         function syncPlayback(): void {
-                            if (pausePreview)
+                            if (playbackPaused)
                                 pause()
                             else
                                 play()
                         }
                         Component.onCompleted: syncPlayback()
-                        onSourceChanged: Qt.callLater(syncPlayback)
-                        onPausePreviewChanged: Qt.callLater(syncPlayback)
+                        onSourceChanged: {
+                            startedPlayback = false
+                            Qt.callLater(syncPlayback)
+                        }
+                        onPlaybackPausedChanged: Qt.callLater(syncPlayback)
                     }
                 }
             }
