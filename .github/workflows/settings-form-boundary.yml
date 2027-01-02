@@ -10,6 +10,7 @@ on:
       - 'scripts/screenshot.sh'
       - 'scripts/videos/record.sh'
       - 'scripts/prune-runtime.sh'
+      - 'scripts/plugin_studio.py'
       - 'scripts/display-color.py'
       - 'scripts/hyprland-sync.py'
       - 'scripts/app_backgrounds.py'
@@ -63,6 +64,8 @@ jobs:
           python tests/test-app-transparency.py
           python tests/test-app-backgrounds.py
           python tests/test-window-rules-ui.py
+          python tests/test-plugin-studio.py
+          python tests/test-plugin-studio-ui.py
           python tests/test-polkit-ui.py
           python tests/test-wallpaper-target.py
           python tests/test-wallpaper-hero.py

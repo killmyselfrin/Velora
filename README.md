@@ -103,6 +103,8 @@ With multiple displays, choose a monitor beside **Apply**. Previews and the dice
 
 **Transitions** offers 22 previews, random selection, duration and strength controls. With Qt software rendering, advanced shaders fall back to a gentle zoom.
 
+**Settings → Plugin Studio** provides an optional hyprpm catalogue, explicit terminal build/enable/disable and source guides. Valora does not require or automatically load plugins. [Plugin Studio](docs/PLUGIN-STUDIO.md)
+
 ## Fonts and colors
 
 Open **Settings → Appearance → Interface font**. Search by family name and compare Cyrillic, Latin and digits. Select a sample to apply it immediately. The folder button loads a local font file. Keep the file in place between sessions. Reset restores Sans Serif.

@@ -125,6 +125,7 @@ required_runtime=(
   "scripts/hyprland-config-mode.sh"
   "scripts/hyprland_entry.py"
   "scripts/hyprland-sync.py"
+  "scripts/plugin_studio.py"
   "defaults/native.json"
   "install/arch/required.txt"
   "install/arch/features.txt"
