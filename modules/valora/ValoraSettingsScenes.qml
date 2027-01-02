@@ -14,6 +14,26 @@ Item {
     property string rulePattern: ""
     property string ruleScene: "gaming"
     property string ruleMatch: "exact"
+    property string scheduleStart: "09:00"
+    property string scheduleEnd: "18:00"
+    property string scheduleDays: "weekdays"
+    property string scheduleScene: "work"
+    property var editingTimeRule: null
+    property string scheduleFeedback: ""
+    readonly property var dayChoices: [
+        { id: "daily", label: qsTr("Every day") },
+        { id: "weekdays", label: qsTr("Weekdays") },
+        { id: "weekends", label: qsTr("Weekends") }
+    ]
+    readonly property var themeChoices: [{value: "", label: qsTr("Use regular theme")}]
+        .concat(ValoraTheme.presets.map(preset => ({value: preset.id, label: preset.name})))
+    readonly property bool validSchedule: ValoraScenes.minuteFromText(scheduleStart) >= 0
+        && ValoraScenes.minuteFromText(scheduleEnd) >= 0
+        && ValoraScenes.minuteFromText(scheduleStart) !== ValoraScenes.minuteFromText(scheduleEnd)
+    readonly property bool scheduleFull: !editingTimeRule && ValoraScenes.timeRules.length >= ValoraScenes.timeRuleLimit
+        && !ValoraScenes.timeRules.some(rule => rule.days === root.scheduleDays
+            && rule.start === ValoraScenes.minuteFromText(root.scheduleStart)
+            && rule.end === ValoraScenes.minuteFromText(root.scheduleEnd))
     readonly property var policy: ValoraScenes.policyFor(behaviorScene)
     readonly property var matchChoices: [
         { id: "exact", label: qsTr("Exact appId"), icon: "target" },
@@ -28,7 +48,9 @@ Item {
         { key: "gameMode", label: qsTr("Game Mode"), icon: "sports_esports",
             detail: qsTr("Use the low-latency Hyprland profile") },
         { key: "dockPolicy", label: qsTr("Hide Dock"), icon: "dock_to_bottom",
-            detail: qsTr("Keep the Dock hidden unless you reveal it"), onValue: "hide" }
+            detail: qsTr("Keep the Dock hidden unless you reveal it"), onValue: "hide" },
+        { key: "widgetPolicy", label: qsTr("Hide desktop widgets"), icon: "widgets",
+            detail: qsTr("Keep your widget layout but hide the desktop faces"), onValue: "hide" }
     ]
     readonly property var activeMatchRule: ValoraScenes.matchingRuleFor(ValoraScenes.activeAppId)
     readonly property string normalized: rulePattern.trim().toLowerCase()
@@ -39,7 +61,7 @@ Item {
     property string feedback: ""
 
     function goTo(control: string): void {
-        root.tab = ["sceneAutoSwitch", "sceneRules"].includes(control) ? 1 : 0
+        root.tab = control === "sceneSchedule" ? 2 : ["sceneAutoSwitch", "sceneRules"].includes(control) ? 1 : 0
         list.contentY = 0
         if (control === "sceneRules") Qt.callLater(root.focusPattern)
     }
@@ -71,12 +93,33 @@ Item {
         root.rulePattern = ""
     }
 
+    function editSchedule(rule): void {
+        root.editingTimeRule = rule
+        root.scheduleStart = ValoraScenes.timeText(rule.start)
+        root.scheduleEnd = ValoraScenes.timeText(rule.end)
+        root.scheduleDays = rule.days
+        root.scheduleScene = rule.scene
+        root.scheduleFeedback = ""
+        list.contentY = 0
+    }
+
+    function saveSchedule(): void {
+        if (!root.validSchedule || root.scheduleFull) return
+        if (!ValoraScenes.setTimeRule(root.scheduleStart, root.scheduleEnd, root.scheduleDays,
+                root.scheduleScene, root.editingTimeRule)) {
+            root.scheduleFeedback = qsTr("Check the time range and existing rules.")
+            return
+        }
+        root.editingTimeRule = null
+        root.scheduleFeedback = qsTr("Schedule saved")
+    }
+
     ValoraSettingsTabs {
         id: tabs
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(ValoraTheme.settingsWidth(root.width), 520)
         y: 8
-        labels: [qsTr("Scene behavior"), qsTr("Application rules")]
+        labels: [qsTr("Scene behavior"), qsTr("Application rules"), qsTr("Schedule")]
         currentIndex: root.tab
         onChosen: index => {
             root.tab = index
@@ -99,7 +142,7 @@ Item {
             y: 10
             anchors.horizontalCenter: parent.horizontalCenter
             width: ValoraTheme.settingsWidth(list.width)
-            sourceComponent: root.tab === 0 ? modes : rules
+            sourceComponent: root.tab === 0 ? modes : root.tab === 1 ? rules : schedules
         }
     }
 
@@ -115,7 +158,9 @@ Item {
                 title: ValoraScenes.autoSceneActive
                     ? qsTr("%1 · Automatic").arg(ValoraScenes.describe(ValoraScenes.activeSceneId).label)
                     : qsTr("Current scene") + " · " + ValoraScenes.describe(ValoraScenes.activeSceneId).label
-                detail: ValoraScenes.policySummary(ValoraScenes.activeSceneId)
+                detail: (ValoraScenes.autoTimeRule ? ValoraScenes.scheduleSummary(ValoraScenes.autoTimeRule) + "  ·  "
+                    : root.resumable ? qsTr("Manual override") + "  ·  " : "")
+                    + ValoraScenes.policySummary(ValoraScenes.activeSceneId)
                 actions: root.resumable ? resume : null
                 Component {
                     id: resume
@@ -183,6 +228,19 @@ Item {
                         })
                     }
                 }
+            }
+
+            ValoraSettingsControlRow {
+                Layout.fillWidth: true
+                standalone: true
+                entry: ({type: "choice", key: "sceneThemePreset", icon: "palette",
+                    label: qsTr("Scene theme"),
+                    detail: qsTr("Temporarily use a base preset; Material You and manual role colors still apply."),
+                    options: root.themeChoices})
+                serviceBinding: ({
+                    value: root.themeChoices.some(item => item.value === root.policy.themePreset) ? root.policy.themePreset : "",
+                    write: value => ValoraScenes.setPolicyValue(root.behaviorScene, "themePreset", value)
+                })
             }
 
             ValoraSettingsControlRow {
@@ -315,6 +373,192 @@ Item {
             Repeater {
                 model: ValoraScenes.defaultRules()
                 delegate: Rule { builtin: true }
+            }
+        }
+    }
+
+    Component {
+        id: schedules
+
+        ColumnLayout {
+            spacing: ValoraTheme.spacing
+
+            ValoraSettingsSummary {
+                Layout.fillWidth: true
+                icon: "schedule"
+                title: ValoraScenes.autoTimeRule
+                    ? qsTr("%1 · Automatic").arg(ValoraScenes.describe(ValoraScenes.activeSceneId).label)
+                    : qsTr("Scheduled scenes")
+                detail: ValoraScenes.autoTimeRule
+                    ? ValoraScenes.scheduleSummary(ValoraScenes.autoTimeRule)
+                    : qsTr("Application rules take priority. A manual selection pauses automation until you switch apps or resume.")
+                actions: root.resumable ? resumeSchedule : null
+                Component {
+                    id: resumeSchedule
+                    ValoraActionButton {
+                        label: qsTr("Resume automatic switching")
+                        icon: "auto_mode"
+                        onTriggered: ValoraScenes.clearManualOverride()
+                    }
+                }
+            }
+
+            ValoraSettingsControlRow {
+                Layout.fillWidth: true
+                standalone: true
+                entry: ({type: "toggle", key: "sceneAutoSwitch", icon: "auto_mode",
+                    label: qsTr("Automatic scene switching"),
+                    detail: qsTr("Scheduled scenes and application rules use the same switch.")})
+                serviceBinding: ({value: ValoraScenes.autoSwitchEnabled,
+                    write: checked => ValoraScenes.setAutoSwitch(checked)})
+            }
+
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 2
+                columnSpacing: ValoraTheme.spacingSmall
+                rowSpacing: ValoraTheme.spacingSmall
+
+                Caption { Layout.fillWidth: true; text: qsTr("Start time") }
+                Caption { Layout.fillWidth: true; text: qsTr("End time") }
+                ValoraSettingsFilter {
+                    objectName: "sceneScheduleStart"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    maximumLength: 5
+                    placeholderText: "09:00"
+                    Accessible.name: qsTr("Start time")
+                    text: root.scheduleStart
+                    onTextChanged: {
+                        if (text !== root.scheduleStart) root.scheduleStart = text
+                    }
+                    onAccepted: root.saveSchedule()
+                }
+                ValoraSettingsFilter {
+                    objectName: "sceneScheduleEnd"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    maximumLength: 5
+                    placeholderText: "18:00"
+                    Accessible.name: qsTr("End time")
+                    text: root.scheduleEnd
+                    onTextChanged: {
+                        if (text !== root.scheduleEnd) root.scheduleEnd = text
+                    }
+                    onAccepted: root.saveSchedule()
+                }
+                ValoraSettingsChoice {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    model: root.dayChoices
+                    currentIndex: model.findIndex(option => option.id === root.scheduleDays)
+                    Accessible.name: qsTr("Schedule days")
+                    onActivated: index => root.scheduleDays = model[index].id
+                }
+                ValoraSettingsChoice {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    model: ValoraScenes.catalog
+                    currentIndex: model.findIndex(option => option.id === root.scheduleScene)
+                    Accessible.name: qsTr("Scene")
+                    onActivated: index => root.scheduleScene = model[index].id
+                }
+                ValoraActionButton {
+                    objectName: "sceneScheduleSave"
+                    Layout.columnSpan: 2
+                    Layout.fillWidth: true
+                    enabled: root.validSchedule && !root.scheduleFull
+                    label: root.editingTimeRule ? qsTr("Update rule") : qsTr("Add rule")
+                    icon: root.editingTimeRule ? "check" : "add"
+                    emphasized: enabled
+                    onTriggered: root.saveSchedule()
+                }
+                ValoraActionButton {
+                    Layout.columnSpan: 2
+                    Layout.fillWidth: true
+                    visible: !!root.editingTimeRule
+                    label: qsTr("Cancel")
+                    icon: "close"
+                    onTriggered: {
+                        root.editingTimeRule = null
+                        root.scheduleFeedback = ""
+                    }
+                }
+            }
+
+            ValoraLabel {
+                Layout.fillWidth: true
+                color: !root.validSchedule || root.scheduleFull ? ValoraTheme.error : ValoraTheme.textMuted
+                wrapMode: Text.Wrap
+                text: !root.validSchedule ? qsTr("Use HH:mm (24-hour time); start and end must differ.")
+                    : root.scheduleFull ? qsTr("Limit reached. Remove a rule before adding another.")
+                    : root.scheduleFeedback || qsTr("Overnight ranges end on the following day. The newest matching schedule wins.")
+            }
+
+            Caption {
+                Layout.fillWidth: true
+                text: qsTr("Your rules") + " · " + ValoraScenes.timeRules.length + " / " + ValoraScenes.timeRuleLimit
+            }
+
+            Repeater {
+                model: ValoraScenes.timeRules
+                delegate: ValoraSurface {
+                    id: scheduleCard
+                    required property var modelData
+                    Layout.fillWidth: true
+                    implicitHeight: 68
+                    surfaceRadius: ValoraTheme.radius
+                    raised: false
+                    showSheen: false
+                    showInnerRim: false
+                    idleBorderColor: ValoraTheme.borderFaint
+                    active: !!ValoraScenes.autoTimeRule
+                        && ValoraScenes.timeRuleKey(ValoraScenes.autoTimeRule) === ValoraScenes.timeRuleKey(modelData)
+                    activeBorderColor: ValoraTheme.accentBorder
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: ValoraTheme.spacingSmall
+                        ValoraIcon {
+                            text: ValoraScenes.describe(scheduleCard.modelData.scene).icon
+                            color: ValoraTheme.accent
+                            iconSize: 18
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            Caption {
+                                Layout.fillWidth: true
+                                text: ValoraScenes.describe(scheduleCard.modelData.scene).label
+                            }
+                            ValoraLabel {
+                                Layout.fillWidth: true
+                                text: ValoraScenes.scheduleSummary(scheduleCard.modelData)
+                                wrapMode: Text.Wrap
+                                font.pixelSize: ValoraTheme.typeLabel
+                            }
+                        }
+                        ValoraIconButton {
+                            icon: "edit"
+                            buttonSize: 32
+                            Accessible.name: qsTr("Edit rule") + " · " + ValoraScenes.scheduleSummary(scheduleCard.modelData)
+                            onClicked: root.editSchedule(scheduleCard.modelData)
+                        }
+                        ValoraIconButton {
+                            icon: "delete"
+                            buttonSize: 32
+                            emphasisColor: ValoraTheme.error
+                            Accessible.name: qsTr("Remove") + " · " + ValoraScenes.scheduleSummary(scheduleCard.modelData)
+                            onClicked: {
+                                if (root.editingTimeRule && ValoraScenes.timeRuleKey(root.editingTimeRule)
+                                        === ValoraScenes.timeRuleKey(scheduleCard.modelData))
+                                    root.editingTimeRule = null
+                                ValoraScenes.removeTimeRule(scheduleCard.modelData)
+                                root.scheduleFeedback = ""
+                            }
+                        }
+                    }
+                }
             }
         }
     }

@@ -633,6 +633,11 @@ case "${1:-help}" in
           fi
         fi
         echo
+        echo 'Compositor capability probe'
+        if helper="$(find_script compositor_probe.py)"; then
+          python3 "$helper" || true
+        fi
+        echo
         echo 'Runtime context'
         printf '  WAYLAND_DISPLAY=%s\n' "${WAYLAND_DISPLAY:-<unset>}"
         printf '  HYPRLAND_INSTANCE_SIGNATURE=%s\n' "${HYPRLAND_INSTANCE_SIGNATURE:-<unset>}"

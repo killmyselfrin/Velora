@@ -486,6 +486,7 @@ QtObject {
         { section: "scenes", key: "sceneBehavior", icon: "psychology", label: qsTr("Scene behavior"), detail: qsTr("Scenes"), keywords: "gaming focus work motion dnd игровой фокус работа" },
         { section: "scenes", key: "sceneAutoSwitch", icon: "autorenew", label: qsTr("Automatic scene switching"), detail: qsTr("Scenes") },
         { section: "scenes", key: "sceneRules", icon: "rule", label: qsTr("Application rules"), detail: qsTr("Scenes"), keywords: "appId steam gamescope правила приложений" },
+        { section: "scenes", key: "sceneSchedule", icon: "schedule", label: qsTr("Scheduled scenes"), detail: qsTr("Scenes"), keywords: "time weekdays work режим расписание время" },
         { section: "about", key: "updates", icon: "update", label: qsTr("Software updates"), detail: qsTr("About"), keywords: "automatic experimental channel version откат версия экспериментальный канал автообновление" },
         { section: "about", key: "diagnostics", icon: "monitor_heart", label: qsTr("Diagnostics"), detail: qsTr("About"), keywords: "runtime doctor smoke cpu gpu kernel system info пакеты ядро процессор диагностика система" },
         { section: "preferences", key: "keybinds", icon: "keyboard", label: qsTr("Keyboard shortcuts"), detail: qsTr("Keyboard & Motion") },

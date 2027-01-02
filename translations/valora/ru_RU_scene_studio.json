@@ -1,0 +1,22 @@
+{
+  "Application rules take priority. A manual selection pauses automation until you switch apps or resume.": "Правила приложений имеют приоритет. Ручной выбор приостанавливает автоматику до смены приложения или её возобновления.",
+  "Check the time range and existing rules.": "Проверьте интервал времени и существующие правила.",
+  "End time": "Время окончания",
+  "Every day": "Каждый день",
+  "Hide desktop widgets": "Скрывать виджеты рабочего стола",
+  "Keep your widget layout but hide the desktop faces": "Сохранить расположение виджетов, скрыв их с рабочего стола",
+  "Manual override": "Ручной режим",
+  "Overnight ranges end on the following day. The newest matching schedule wins.": "Ночные интервалы заканчиваются на следующий день. Приоритет у последнего подходящего правила.",
+  "Scene theme": "Тема режима",
+  "Schedule": "Расписание",
+  "Schedule days": "Дни недели",
+  "Schedule saved": "Расписание сохранено",
+  "Scheduled scenes": "Режимы по расписанию",
+  "Scheduled scenes and application rules use the same switch.": "Правила приложений и расписание включаются вместе.",
+  "Start time": "Время начала",
+  "Temporarily use a base preset; Material You and manual role colors still apply.": "Временно использовать базовую тему; Material You и ручные цвета сохраняются.",
+  "Use HH:mm (24-hour time); start and end must differ.": "Формат ЧЧ:ММ (24 часа); начало и окончание должны различаться.",
+  "Use regular theme": "Использовать обычную тему",
+  "Weekdays": "Будни",
+  "Weekends": "Выходные"
+}

@@ -138,6 +138,12 @@ import QtQuick
 QtObject { property bool gameModeActive: false }
 QML
 
+cat > qs/modules/valora/services/ValoraScenes.qml <<'QML'
+pragma Singleton
+import QtQuick
+QtObject { property var activePolicy: ({}) }
+QML
+
 for directory in . qs/modules/valora/{config,services}; do
     (
         cd "$directory"
@@ -291,6 +297,14 @@ Item {
         check(editor.overrideCount === 0, "clear left a custom color")
         ValoraConfig.themePreset = ""
         check(String(ValoraTheme.accent) === original && editor.colorFor("primary") == ValoraTheme.accent,"restore")
+        ValoraConfig.themePreset = "valora-dark"
+        ValoraScenes.activePolicy = {themePreset:"paper"}
+        check(!ValoraTheme.dark && ValoraTheme.activePreset.id === "paper" &&
+            ValoraConfig.themePreset === "valora-dark", "scene preset changed base config")
+        ValoraScenes.activePolicy = {themePreset:"deleted-theme"}
+        check(ValoraTheme.dark, "missing scene preset did not inherit")
+        ValoraScenes.activePolicy = {}
+        check(ValoraTheme.activePreset.id === "valora-dark", "scene preset did not restore")
         for (const preset of ValoraTheme.builtInPresets) {
             ValoraConfig.themePreset = preset.id
             checkForegrounds()

@@ -124,7 +124,11 @@ QtObject {
     readonly property real accentStrength: Number(styleValue("accentStrength", 1.0))
     readonly property bool sheenEnabled: Boolean(styleValue("sheenEnabled", true))
 
-    readonly property var activePreset: presetFor(ValoraConfig.themePreset)
+    // A scene may audition a different base preset without mutating native
+    // config. Deleted/unknown custom preset IDs immediately inherit.
+    readonly property string sceneThemePreset: String(ValoraScenes.activePolicy?.themePreset ?? "")
+    readonly property var activePreset: root.presets.find(item => item.id === root.sceneThemePreset)
+        ?? presetFor(ValoraConfig.themePreset)
     readonly property bool dark: Boolean(activePreset.dark)
     readonly property string presetName: String(activePreset.name)
 

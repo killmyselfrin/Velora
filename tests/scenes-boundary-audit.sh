@@ -5,7 +5,26 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 fail() {
-  printf 'scenes-boundary-audit: %s\n' "$*" >&2
+  # Scheduling must subscribe only while needed and never replace the base
+# configuration with a temporary scene's presentation.
+for contract in \
+  'SystemClock[[:space:]]*\{' \
+  'enabled: root.ready && root.autoSwitchEnabled && root.timeRules.length > 0' \
+  'precision: SystemClock.Minutes' \
+  'function matchingTimeRuleFor\(date\): var' \
+  'timeRules: root.sanitizeTimeRules\(root.timeRules\)' \
+  'root.autoTimeRule = null'; do
+  rg -q "$contract" "$SCENES" || fail "Scene schedule lost contract: $contract"
+done
+rg -Fq 'ValoraScenes.activePolicy?.themePreset' modules/valora/ValoraTheme.qml \
+  || fail 'Scene theme is not a temporary native presentation policy'
+rg -Fq 'ValoraScenes.activePolicy?.widgetPolicy === "hide"' modules/valora/ValoraDesktopCanvas.qml \
+  || fail 'Scene widget visibility no longer uses temporary policy'
+rg -Fq '(!sceneWidgetsHidden || editingHere)' modules/valora/ValoraDesktopCanvas.qml \
+  || fail 'Scene widget overlay obstructs explicitly requested editing'
+rg -Fq 'key: "sceneSchedule"' "$SETTINGS_REGISTRY" \
+  || fail 'Scene schedules missing Settings search route'
+printf 'scenes-boundary-audit: %s\n' "$*" >&2
   exit 1
 }
 
