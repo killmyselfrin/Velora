@@ -12,6 +12,8 @@ Column {
     id: root
     property string stateOfFile: ""
     property bool failed: false
+    property var papirusIcons: []
+    readonly property bool kvantumReady: ValoraTools.has("kvantumpreview")
     readonly property bool qtReady: ValoraTools.has("qt6ct")
     readonly property string gtk: ValoraTheme.dark ? "adw-gtk3-dark" : "adw-gtk3"
     readonly property bool gtkReady: ValoraTools.has(gtk)
@@ -33,6 +35,23 @@ Column {
         }
         root.failed = false
         worker.exec(args)
+    }
+
+    function scanIcons(): void {
+        if (!icons.running) icons.running = true
+    }
+    Process {
+        id: icons
+        command: ["python3", Quickshell.shellPath("scripts/toolkit_theme.py"), "--icons"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const value = JSON.parse(text)
+                    root.papirusIcons = Array.isArray(value) ? value.slice(0, 4) : []
+                } catch (error) { root.papirusIcons = [] }
+            }
+        }
+        onExited: code => { if (code !== 0) root.papirusIcons = [] }
     }
 
     Process {
@@ -68,6 +87,7 @@ Column {
             onTriggered: {
                 ValoraTools.refresh()
                 root.palette("status")
+                root.scanIcons()
             }
         }
     }
@@ -119,5 +139,52 @@ Column {
             + (root.qtReady && root.gtkReady ? "" : "\nvalora deps --appearance")
             + (root.gtkReady || root.qtReady ? "\nvalora themed " + root.flag + " APP" : "")
     }
-    Component.onCompleted: root.palette("status")
+    ValoraSettingsSummary {
+        width: root.width
+        icon: "brush"
+        title: "Kvantum"
+        detail: root.kvantumReady ? qsTr("Preview the selected SVG widget style. Only programs launched with the command use this override.")
+            + "\nvalora themed --kvantum APP" : qsTr("Install Kvantum for an optional native Qt widget style.") + "\nvalora deps --appearance"
+        actions: ValoraActionButton {
+            dense: true
+            objectName: "toolkitKvantumPreview"
+            visible: root.kvantumReady
+            icon: "open_in_new"
+            label: qsTr("Preview style")
+            onTriggered: Quickshell.execDetached(["python3", Quickshell.shellPath("scripts/toolkit_theme.py"), "--kvantum", "kvantumpreview"])
+        }
+    }
+    ValoraSettingsSummary {
+        width: root.width
+        icon: "folder"
+        title: "Papirus"
+        detail: root.papirusIcons.length > 0 ? qsTr("Installed folder icons. Choose Papirus in your application theme settings; this preview changes nothing.")
+            : qsTr("Install Papirus to preview its folder colors.") + "\nvalora deps --appearance"
+        actions: Row {
+            spacing: 6
+            Repeater {
+                model: root.papirusIcons
+                delegate: Rectangle {
+                    required property string modelData
+                    objectName: "toolkitPapirusIcon"
+                    width: Math.min(42, Math.max(20, (root.width - 80) / 4))
+                    height: width
+                    radius: 8
+                    color: ValoraTheme.surfaceRaised
+                    Image {
+                        anchors.fill: parent
+                        anchors.margins: 4
+                        source: parent.modelData
+                        sourceSize: Qt.size(48, 48)
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                    }
+                }
+            }
+        }
+    }
+    Component.onCompleted: {
+        root.palette("status")
+        root.scanIcons()
+    }
 }

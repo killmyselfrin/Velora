@@ -51,6 +51,7 @@ required=(
   modules/valora/ValoraBackupSettings.qml
   modules/valora/ValoraShortcuts.js
   modules/valora/optional/ValoraVelaLottie.qml
+  modules/valora/optional/ValoraVelaReveal.qml
   modules/valora/optional/vela.json
   defaults/native.json
   install/arch/required.txt

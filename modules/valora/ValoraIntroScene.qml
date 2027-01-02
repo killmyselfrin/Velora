@@ -7,6 +7,7 @@ FocusScope {
 
     property bool shown: false
     property bool animate: true
+    property bool enhancedMotion: false
     property url picture: ""
     readonly property bool wallpaperReady: backdrop.status === Image.Ready
     property real revealProgress: 1
@@ -123,6 +124,21 @@ FocusScope {
                 width: 96
                 height: 2
                 color: Qt.alpha(ValoraTheme.accent, 0.68)
+            }
+            Loader {
+                objectName: "entryVelaReveal"
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 8
+                width: 280
+                height: 180
+                active: root.shown && root.animate && root.enhancedMotion && !root.leaving
+                    && entrance.running && GraphicsInfo.api !== GraphicsInfo.Software
+                source: active ? Qt.resolvedUrl("optional/ValoraVelaReveal.qml") : ""
+                onLoaded: {
+                    item.progress = Qt.binding(() => root.revealProgress)
+                    item.accent = Qt.binding(() => ValoraTheme.accent)
+                    item.secondary = Qt.binding(() => ValoraTheme.accentBlue)
+                }
             }
             ValoraDesktopVelaWidget {
                 anchors.horizontalCenter: parent.horizontalCenter

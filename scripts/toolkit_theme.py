@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -21,14 +22,50 @@ def gtk_available(theme):
     return any((base / "themes" / theme / "gtk-3.0/gtk.css").is_file() for base in paths)
 
 
-def qt_available():
-    tool = shutil.which("qt6ct")
+def qt_plugin_available(command, relative):
+    tool = shutil.which(command)
     if tool is None:
         return False
     lib = Path(tool).resolve().parent.parent / "lib"
     paths = [lib / "qt6/plugins", lib / "qt-6/plugins", Path("/usr/lib64/qt6/plugins")]
     paths.extend(Path(p) for p in os.getenv("QT_PLUGIN_PATH", "").split(":") if p.startswith("/"))
-    return any((base / "platformthemes/libqt6ct.so").is_file() for base in paths)
+    return any((base / relative).is_file() for base in paths)
+
+
+def qt_available():
+    return qt_plugin_available("qt6ct", "platformthemes/libqt6ct.so")
+
+
+def kvantum_available():
+    return qt_plugin_available("kvantumpreview", "styles/libkvantum.so")
+
+
+def papirus_samples():
+    # Only inspect four package-provided icons. No rebuilding icon caches,
+    # recoloring a shared theme or changing the desktop's icon theme.
+    data = [os.getenv("XDG_DATA_HOME") or str(Path.home() / ".local/share")]
+    data.extend((os.getenv("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":"))
+    names = ("folder", "folder-violet", "folder-blue", "folder-grey")
+    for directory in data:
+        base = Path(directory)
+        if not base.is_absolute():
+            continue
+        theme = base / "icons/Papirus"
+        if not (theme / "index.theme").is_file():
+            continue
+        paths = [theme / "48x48/places" / (name + ".svg") for name in names]
+        if all(path.is_file() for path in paths):
+            return [path.as_uri() for path in paths]
+    return []
+
+
+def run_kvantum(command):
+    if not kvantum_available():
+        raise ValueError("Kvantum Qt 6 style unavailable. Run valora deps --appearance.")
+    env = os.environ.copy()
+    env["QT_STYLE_OVERRIDE"] = "kvantum"
+    # No qt6ct or GTK override: keep these independent per-launch choices.
+    os.execvpe(command[0], command, env)
 
 
 def run_application(command, dark):
@@ -113,6 +150,8 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--light", action="store_true", help="use adw-gtk3")
     modes.add_argument("--dark", action="store_true", help="use adw-gtk3-dark (default)")
+    modes.add_argument("--kvantum", action="store_true", help="use the selected Kvantum style for this launch only")
+    modes.add_argument("--icons", action="store_true", help="list installed Papirus preview URLs, without changes")
     modes.add_argument("--palette", choices=("status", "write", "remove"), help="manage only the Valora qt6ct palette")
     parser.add_argument("command", nargs=argparse.REMAINDER, metavar="PROGRAM [ARGS...]")
     args = parser.parse_args()
@@ -121,9 +160,17 @@ def main():
         if args.palette:
             print(palette(args.palette, command))
             return 0
+        if args.icons:
+            if command:
+                parser.error("--icons does not accept a program")
+            print(json.dumps(papirus_samples()))
+            return 0
         if not command:
             parser.error("Pass a program, for example valora themed --dark qt6ct")
-        run_application(command, not args.light)
+        if args.kvantum:
+            run_kvantum(command)
+        else:
+            run_application(command, not args.light)
     except (OSError, ValueError) as error:
         print(f"Valora: {error}", file=sys.stderr)
         return 1

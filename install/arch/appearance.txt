@@ -1,3 +1,5 @@
 # Optional per-application styling and palette export. No global session changes.
 qt6ct
 adw-gtk-theme
+kvantum
+papirus-icon-theme

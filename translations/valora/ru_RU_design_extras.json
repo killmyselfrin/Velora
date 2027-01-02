@@ -1,0 +1,7 @@
+{
+  "Preview the selected SVG widget style. Only programs launched with the command use this override.": "Предпросмотр выбранного SVG-стиля виджетов. Стиль применяется только к программам, запущенным этой командой.",
+  "Install Kvantum for an optional native Qt widget style.": "Установите Kvantum для дополнительного нативного стиля виджетов Qt.",
+  "Preview style": "Предпросмотр стиля",
+  "Installed folder icons. Choose Papirus in your application theme settings; this preview changes nothing.": "Установленные значки папок. Выберите Papirus в настройках оформления приложений; предпросмотр ничего не меняет.",
+  "Install Papirus to preview its folder colors.": "Установите Papirus для предпросмотра цветов папок."
+}

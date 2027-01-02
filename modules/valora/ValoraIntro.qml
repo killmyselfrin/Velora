@@ -36,6 +36,7 @@ Scope {
             sourceComponent: ValoraIntroScene {
                 shown: window.visible
                 animate: ValoraMotion.panelTransformEnabled
+                enhancedMotion: ValoraTools.has("QtQuick/Timeline") && ValoraTools.has("QtQuick/Particles")
                 readonly property string wallpaperPath: ValoraConfig.wallpaperPathForScreen(root.focusedScreen?.name ?? "")
                     || ValoraPaths.defaultWallpaperPath
                 // Match the desktop crop with a bounded still, never an
