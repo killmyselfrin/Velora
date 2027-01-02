@@ -29,6 +29,9 @@ doc["schemaVersion"] += 1
 doc["future"] = {"x": 7}
 doc["features"]["futureSwitch"] = False
 doc["wallpaper"]["monitors"] = {"missing": "/tmp/old.jpg"}
+# Model an older v19 profile before per-output compositions.
+doc["wallpaper"].pop("lockCompositions", None)
+doc["wallpaper"]["lockStyle"] = "cinematic"
 Path(sys.argv[1]).write_text(json.dumps(doc))
 PY
 touch "$work/scripts/hyprland-sync.py"
@@ -58,11 +61,26 @@ ShellRoot {
         repeat: true
         onTriggered: {
             ++check.step
-            if (check.step === 1)
+            if (check.step === 1) {
+                if (ValoraConfig.lockStyle !== "cinematic"
+                        || Object.keys(ValoraConfig.lockOutputCompositions).length !== 0) {
+                    Qt.exit(1)
+                    return
+                }
                 ValoraConfig.wallpaperPath = "/tmp/first.jpg"
+                ValoraConfig.editGroup({ lockOutputCompositions: {
+                    "DP-1": { style: "dashboard", dim: 0.45, positions: { clock: { x: 0.2, y: 0.15 } } },
+                    "DP-2": { positions: { activity: { x: 0.8, y: 0.6 } } }
+                } })
+            }
             if (check.step === 2) {
                 ValoraConfig.wallpaperPath = check.lastPath
                 ValoraConfig.wallpaperMonitors = ({})
+                // Removing one override must not reintroduce it from the
+                // previous native document, nor discard the other display.
+                ValoraConfig.editGroup({ lockOutputCompositions: {
+                    "DP-1": ValoraConfig.lockCompositionForScreen("DP-1")
+                } })
             }
             if (check.step === 3) {
                 ValoraDropShelf.addItems([check.lastPath, ValoraPaths.fileUrl(check.lastPath), "/tmp/it's here.md"])
@@ -101,6 +119,10 @@ assert [unquote(url) for url in urls] == ["file:///tmp/Лето %20 #1?.jpg", "f
 saved = json.loads(Path(sys.argv[1]).read_text())
 assert saved["wallpaper"]["path"] == "/tmp/Лето %20 #1?.jpg"
 assert saved["wallpaper"]["monitors"] == {}
+assert saved["wallpaper"]["lockStyle"] == "cinematic"
+assert saved["wallpaper"]["lockCompositions"] == {
+    "DP-1": {"style": "dashboard", "dim": 0.45, "positions": {"clock": {"x": 0.2, "y": 0.15}}}
+}
 assert saved["schemaVersion"] == json.loads(Path("defaults/native.json").read_bytes())["schemaVersion"] + 1
 assert saved["future"] == {"x": 7} and saved["features"]["futureSwitch"] is False
 print("Config watcher, file URI transfer, rapid wallpaper selection and failed checks passed")

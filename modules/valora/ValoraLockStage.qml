@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.modules.valora.config
 import qs.modules.valora.services
+import "config/LockComposition.js" as Composition
 
 // Presentation only. The session lock supplies its own controls synchronously.
 // The settings preview never instantiates the lock context or any input field.
@@ -18,9 +19,15 @@ Rectangle {
     property bool preview: false
     // Settings can stage presentation-only values. The session lock always
     // follows the committed model, regardless of a preview's draft.
+    property string outputName: ""
     property string previewLayout: ValoraConfig.lockStyle
     property bool previewPrivate: ValoraConfig.lockPrivate
-    readonly property string effectiveLayout: preview ? previewLayout : ValoraConfig.lockStyle
+    property real previewDim: ValoraConfig.lockWallpaperDim
+    property var previewPositions: ({})
+    readonly property var committedComposition: ValoraConfig.lockCompositionForScreen(outputName)
+    readonly property string effectiveLayout: preview ? previewLayout : committedComposition.style ?? ValoraConfig.lockStyle
+    readonly property real effectiveDim: preview ? previewDim : committedComposition.dim ?? ValoraConfig.lockWallpaperDim
+    readonly property var effectivePositions: preview ? previewPositions : committedComposition.positions ?? ({})
     readonly property bool sidesReady: information.status === Loader.Ready && activity.status === Loader.Ready
     readonly property bool cinema: effectiveLayout === "cinematic"
     readonly property bool minimal: effectiveLayout === "minimal"
@@ -33,16 +40,94 @@ Rectangle {
     readonly property real sideInset: 22 + (width - fullWidth) / 2
     readonly property bool animate: visible && ValoraMotion.transformMotionEnabled
     property real reveal: !compact && sidesReady ? 1 : 0
+    readonly property var composition: compositionFor(effectivePositions)
+    readonly property bool customMode: composition.active.length > 0
+    readonly property bool customClock: composition.active.includes("clock")
+    readonly property real viewportX: (viewportWidth - width) / 2
+    readonly property real viewportY: (viewportHeight - height) / 2
+
+    function compositionFor(positions): var {
+        return Composition.layout(viewportWidth, viewportHeight, fullWidth, height, compact, height >= 240, positions)
+    }
+
+    // Only the Studio consumes these rectangles. They are in stage-local
+    // coordinates, including the visible card background where applicable.
+    function handleRect(key): rect {
+        if (key === "clock" && !customClock) {
+            const bottom = dateLabel.visible ? dateLabel.y + dateLabel.height : clockLabel.y + clockLabel.height
+            return clockLabel.visible ? Qt.rect(centerColumn.x + clockLabel.x, centerColumn.y + clockLabel.y,
+                                                 clockLabel.width, bottom - clockLabel.y) : Qt.rect(0, 0, 0, 0)
+        }
+        if (key !== "clock" && !compact && !customMode) {
+            const item = key === "information" ? information : activity
+            return Qt.rect(item.x - 8, item.y - 8, item.width + 16, item.height + 16)
+        }
+        const box = composition.rects[key]
+        return box ? Qt.rect(box.x - viewportX, box.y - viewportY, box.width, box.height) : Qt.rect(0, 0, 0, 0)
+    }
 
     // Side panels keep their final geometry. The centre never changes size
     // while the dashboard opens, even if a service is slow to start.
-    width: compact ? fullWidth : (sideWidth + 36) * (1 - reveal) + fullWidth * reveal
+    width: compact || customMode ? fullWidth : (sideWidth + 36) * (1 - reveal) + fullWidth * reveal
     height: compact ? Math.max(168, Math.min(minimal ? 298 : 460, viewportHeight - 112))
         : Math.min(520, viewportHeight - 132)
-    clip: !compact && width < fullWidth
+    clip: !customMode && !compact && width < fullWidth
     radius: 28
-    color: Qt.alpha(ValoraTheme.surfaceDeep, cinema ? 0.75 : 0.94)
-    border.color: ValoraTheme.borderStrong
+    readonly property color cardColor: Qt.alpha(ValoraTheme.surfaceDeep, cinema ? 0.75 : 0.94)
+    color: customMode ? "transparent" : cardColor
+    border.color: customMode ? "transparent" : ValoraTheme.borderStrong
+
+    // In a custom composition each group is a separate card. The central
+    // authentication card is always at its original logical position.
+    Rectangle {
+        visible: root.customMode
+        anchors.centerIn: parent
+        width: root.compact ? root.fullWidth : root.sideWidth + 36
+        height: root.height
+        radius: root.radius
+        color: root.cardColor
+        border.color: ValoraTheme.borderStrong
+    }
+    Repeater {
+        model: root.customMode && !root.compact ? ["information", "activity"] : []
+        delegate: Rectangle {
+            required property string modelData
+            readonly property rect box: root.handleRect(modelData)
+            x: box.x; y: box.y; width: box.width; height: box.height
+            radius: ValoraTheme.radiusLarge
+            color: root.cardColor
+            border.color: ValoraTheme.borderStrong
+            opacity: root.reveal * root.reveal
+        }
+    }
+
+    Rectangle {
+        id: movedClock
+        visible: root.customClock
+        readonly property rect box: root.handleRect("clock")
+        x: box.x; y: box.y; width: box.width; height: box.height
+        radius: ValoraTheme.radiusLarge
+        color: root.cardColor
+        border.color: ValoraTheme.borderStrong
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 12
+            spacing: 4
+            CenterLabel {
+                text: clockLabel.text
+                font: clockLabel.font
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 22
+            }
+            CenterLabel {
+                text: dateLabel.text
+                visible: dateLabel.visible
+                color: ValoraTheme.textMuted
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 10
+            }
+        }
+    }
     Behavior on reveal {
         enabled: root.animate && !root.compact
         NumberAnimation { duration: ValoraMotion.enter; easing.type: ValoraMotion.easeEnter }
@@ -117,7 +202,8 @@ Rectangle {
         active: !root.compact && root.visible
         asynchronous: true
         opacity: root.reveal * root.reveal
-        x: root.sideInset; y: 22
+        x: root.customMode ? root.handleRect("information").x + 8 : root.sideInset
+        y: root.customMode ? root.handleRect("information").y + 8 : 22
         width: root.sideWidth
         height: root.height - 44
         sourceComponent: ColumnLayout {
@@ -224,7 +310,8 @@ Rectangle {
         opacity: root.reveal * root.reveal
         width: root.sideWidth
         height: root.height - 44
-        x: root.width - width - root.sideInset; y: 22
+        x: root.customMode ? root.handleRect("activity").x + 8 : root.width - width - root.sideInset
+        y: root.customMode ? root.handleRect("activity").y + 8 : 22
         sourceComponent: ColumnLayout {
             spacing: 12
             Tile {
@@ -307,6 +394,8 @@ Rectangle {
     }
 
     ColumnLayout {
+        id: centerColumn
+        z: 1
         anchors.centerIn: parent
         width: Math.max(1, root.compact ? root.width - 36 : root.sideWidth)
         spacing: 12
@@ -335,7 +424,10 @@ Rectangle {
             }
         }
         CenterLabel {
+            id: clockLabel
             visible: root.height >= 240
+            opacity: root.customClock ? 0 : 1
+            Accessible.ignored: root.customClock
             text: Qt.formatTime(root.now, ValoraConfig.barClock24Hour ? "HH:mm" : "h:mm AP")
             font.pixelSize: root.cinema && root.height >= 420 ? 66 : 42
             font.weight: root.cinema ? Font.Light : Font.DemiBold
@@ -343,7 +435,10 @@ Rectangle {
             minimumPixelSize: 22
         }
         CenterLabel {
+            id: dateLabel
             visible: root.height >= 280
+            opacity: root.customClock ? 0 : 1
+            Accessible.ignored: root.customClock
             text: Qt.locale(ValoraLocale.language).toString(root.now, "dddd, d MMMM")
             color: ValoraTheme.textMuted
         }
