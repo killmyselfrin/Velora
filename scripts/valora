@@ -32,6 +32,8 @@ Diagnostics:
   validate release [--phase4|--full] [--report PATH]
   wifi [status|menu]
   audio [status|recover [percent]]
+
+Use doctor performance --json for a machine-readable summary.
 EOF
 }
 
@@ -154,18 +156,20 @@ print_shell_runtime_status() {
 }
 
 print_performance_report() {
-  local pid helper restarts="" total
+  local pid helper restarts="" total="" revision="" json=0 option
   helper="$(find_script process-snapshot.py)" || return 1
-  if [[ "${1:-}" == -h || "${1:-}" == --help ]]; then
-    python3 "$helper" --performance 0 --help
-    return
-  fi
-  echo 'Valora performance snapshot'
+  for option in "$@"; do
+    case "$option" in
+      -h|--help) python3 "$helper" --performance 0 --help; return ;;
+      --json) json=1 ;;
+    esac
+  done
+  if (( ! json )); then echo 'Valora performance snapshot'; fi
   # Include the legacy all-config count for diagnostics. Measure only
   # the selected configuration, never the first qs process we find.
   if command -v pgrep >/dev/null 2>&1; then
     total="$(pgrep -cu "$(id -u)" -r R,S,D,T,t,I -x 'qs|quickshell' 2>/dev/null || true)"
-    printf 'Running qs processes (all configs): %s\n' "${total:-unknown}"
+    if (( ! json )); then printf 'Running qs processes (all configs): %s\n' "${total:-unknown}"; fi
   fi
   pid="$(shell_instances)" || return 1
   if [[ "$pid" == *$'\n'* ]]; then
@@ -179,13 +183,20 @@ print_performance_report() {
     fi
   fi
   if [[ ! "$pid" =~ ^[1-9][0-9]*$ ]]; then
-    echo '[--] No running Valora process found. No samples collected.'
-    return 0
+    if (( ! json )); then
+      echo '[--] No running Valora process found. No samples collected.'
+      return 0
+    fi
+    pid=0
   fi
-  if [[ "$restarts" =~ ^[0-9]+$ ]]; then
+  if (( ! json )) && [[ "$restarts" =~ ^[0-9]+$ ]]; then
     printf 'Service restarts (systemd counter) %s\n' "$restarts"
   fi
-  python3 "$helper" --performance "$pid" "$@"
+  if (( json )) && [[ -f "$RUNTIME/REVISION" && -r "$RUNTIME/REVISION" ]]; then
+    revision=$(head -c 41 -- "$RUNTIME/REVISION" 2>/dev/null || true)
+  fi
+  VALORA_PERFORMANCE_PROCESSES="$total" VALORA_PERFORMANCE_RESTARTS="$restarts" \
+    VALORA_PERFORMANCE_INSTALLED_REVISION="$revision" python3 "$helper" --performance "$pid" "$@"
 }
 
 # Installed scripts take precedence over a checkout. Only internal command

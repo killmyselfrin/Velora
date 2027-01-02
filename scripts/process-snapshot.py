@@ -280,24 +280,62 @@ def metric_delta(before, after):
     return None if before is None or after is None else after - before
 
 
+def optional_count(name):
+    value = os.getenv(name, "")
+    return int(value) if 1 <= len(value) <= 12 and value.isascii() and value.isdecimal() else None
+
+
+def performance_metadata(args):
+    revision = os.getenv("VALORA_PERFORMANCE_INSTALLED_REVISION", "")
+    valid_revision = len(revision) == 40 and all(char in "0123456789abcdef" for char in revision)
+    return {
+        "schema": "valora.performance.v1",
+        "scope": "selected-quickshell-process",
+        # Installed bytes may differ from a foreground process; never label
+        # this as a verified running revision or include paths/arguments.
+        "installed_revision": revision if valid_revision else None,
+        "requested_seconds": args.seconds,
+        "requested_interval_seconds": args.interval,
+        "all_qs_processes": optional_count("VALORA_PERFORMANCE_PROCESSES"),
+        "service_restarts_at_start": optional_count("VALORA_PERFORMANCE_RESTARTS"),
+    }
+
+
+def metric_map(sample):
+    return dict(zip(("rss_mib", "pss_mib", "private_dirty_mib", "threads", "fds"), sample))
+
+
+def print_json_report(data):
+    import json
+    print(json.dumps(data, allow_nan=False, sort_keys=True))
+
+
 def measure(arguments):
     import argparse
     parser = argparse.ArgumentParser(prog="valora doctor performance",
-                                     description="Sample Quickshell only. CPU 100% is one logical core.")
+                                     description="Sample Quickshell only. CPU 100% is one logical core.",
+                                     allow_abbrev=False)
     parser.add_argument("--seconds", type=int, default=1, help="sample for 1 to 86400 seconds")
     parser.add_argument("--interval", type=int, default=5, help="seconds per row, 1 to 3600")
+    parser.add_argument("--json", action="store_true", help="emit a single summary object after sampling")
     args = parser.parse_args(arguments[1:])
     if not 1 <= args.seconds <= 86400 or not 1 <= args.interval <= 3600:
         parser.error("seconds or interval outside the supported range")
-    pid_path = PROC / str(int(arguments[0]))
+    pid = int(arguments[0])
+    metadata = performance_metadata(args) if args.json else None
+    if pid == 0 and args.json:
+        print_json_report({**metadata, "status": "no-runtime", "samples": 0})
+        return 3
+    pid_path = PROC / str(pid)
     start, initial, gpu = runtime_sample(pid_path)
     previous = start
     peak = initial[0]
     cpu_intervals = []
     gpu_total = 0.0
     gpu_covered_seconds = 0.0
-    print("Elapsed seconds   CPU %    RSS MiB    PSS MiB   Private dirty MiB   Threads   FDs   GPU engine ms")
-    print("GPU time sums per-process DRM engines. A dash means the counter is unavailable.", flush=True)
+    if not args.json:
+        print("Elapsed seconds   CPU %    RSS MiB    PSS MiB   Private dirty MiB   Threads   FDs   GPU engine ms")
+        print("GPU time sums per-process DRM engines. A dash means the counter is unavailable.", flush=True)
     while True:
         remaining = args.seconds - (previous[2] - start[2])
         time.sleep(min(args.interval, remaining))
@@ -311,16 +349,34 @@ def measure(arguments):
         if gpu_ms is not None:
             gpu_total += gpu_ms
             gpu_covered_seconds += span
-        row = (elapsed, cpu, *stats, gpu_ms)
-        print("".join(f"{value:>{width}.2f}" if isinstance(value, float) else
-                      str(value if value is not None else "-").rjust(width)
-                      for value, width in zip(row, (15, 8, 11, 11, 20, 10, 6, 16))), flush=True)
+        if not args.json:
+            row = (elapsed, cpu, *stats, gpu_ms)
+            print("".join(f"{value:>{width}.2f}" if isinstance(value, float) else
+                          str(value if value is not None else "-").rjust(width)
+                          for value, width in zip(row, (15, 8, 11, 11, 20, 10, 6, 16))), flush=True)
         if elapsed >= args.seconds:
             break
         previous, gpu = current, engines
-    print(f"Mean CPU {interval_cpu(*current, start):.2f}%   Sampled peak RSS {peak:.2f} MiB   "
-          f"RSS change {stats[0] - initial[0]:+.2f} MiB")
+    mean_cpu = interval_cpu(*current, start)
     p95 = weighted_percentile(cpu_intervals, 0.95)
+    if args.json:
+        print_json_report({
+            **metadata,
+            "status": "ok",
+            "sampled_seconds": elapsed,
+            "samples": len(cpu_intervals),
+            "cpu_mean_percent": mean_cpu,
+            "cpu_p95_interval_percent": p95,
+            "rss_sampled_peak_mib": peak,
+            "initial": metric_map(initial),
+            "final": metric_map(stats),
+            "delta": metric_map(metric_delta(before, after) for before, after in zip(initial, stats)),
+            "gpu_covered_seconds": gpu_covered_seconds,
+            "gpu_mean_engine_ms_per_second": gpu_total / gpu_covered_seconds if gpu_covered_seconds else None,
+        })
+        return 0
+    print(f"Mean CPU {mean_cpu:.2f}%   Sampled peak RSS {peak:.2f} MiB   "
+          f"RSS change {stats[0] - initial[0]:+.2f} MiB")
     print(f"Interval CPU p95 {p95:.2f}% ({len(cpu_intervals)} samples)" if p95 is not None
           else "Interval CPU p95 unavailable")
     for label, before, after in zip(("PSS MiB", "Private dirty MiB", "Threads", "FDs"),
