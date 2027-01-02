@@ -99,7 +99,7 @@ ValoraAppearanceStudio {
     width: 650
     height: 410
     initialControl: "appTransparency"
-    function inputMotion(on: bool): void { ValoraMotion.transformMotionEnabled = on }
+    function inputMotion(on: bool): void { ValoraMotion.panelMotionEnabled = on }
     property string snapshot: JSON.stringify(ValoraConfig.appTransparency)
     property int writes: ValoraAppBackgrounds.writes
     function setOutcome(code: int): void {

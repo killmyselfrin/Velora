@@ -10,7 +10,7 @@ Item {
 
     required property TextInput field
     readonly property bool allowed: field.activeFocus && field.visible && field.enabled
-        && ValoraMotion.transformMotionEnabled
+        && ValoraMotion.panelTransformEnabled
     readonly property bool playing: decay.running
     property real energy: 0
     property real head: 0
@@ -27,6 +27,10 @@ Item {
         decay.stop()
         glide.stop()
         energy = 0
+    }
+
+    function requestPulse(): void {
+        Qt.callLater(pulse.followCaret)
     }
 
     function followCaret(): void {
@@ -51,7 +55,7 @@ Item {
         target: pulse.field
         enabled: pulse.allowed
         // The text engine may scroll the line after emitting textEdited.
-        function onTextEdited(): void { Qt.callLater(pulse.followCaret) }
+        function onTextEdited(): void { pulse.requestPulse() }
     }
 
     Rectangle {
@@ -66,10 +70,13 @@ Item {
     }
 
     Rectangle {
+        // The highlight blooms below the cursor and contracts into the
+        // stroke. Even in secure fields this draws geometry only.
         x: pulse.head - width / 2
-        y: pulse.strokeY - 1
-        width: 4; height: 4
-        radius: 2
+        y: Math.min(pulse.height - height, pulse.strokeY - height / 2 + 1)
+        width: 3 + 4 * pulse.energy * ValoraMotion.strength
+        height: width
+        radius: width / 2
         color: ValoraTheme.accent
         opacity: pulse.energy
     }
