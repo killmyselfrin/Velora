@@ -31,7 +31,7 @@ Item {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             text: root.privacyActive ? qsTr("Privacy activity") : qsTr("System ready")
-            color: ValoraTheme.textFaint
+            color: root.privacyActive ? ValoraTheme.text : ValoraTheme.textFaint
             font.pixelSize: ValoraTheme.typeLabel
             font.weight: Font.Medium
             elide: Text.ElideRight

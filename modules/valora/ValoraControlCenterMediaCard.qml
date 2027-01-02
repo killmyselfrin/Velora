@@ -6,6 +6,7 @@ import QtQuick.Layouts
 ValoraSurface {
     id: root
 
+    property bool compact: false
     property bool mediaAvailable: false
     property bool playing: false
     property bool canGoPrevious: false
@@ -32,8 +33,8 @@ ValoraSurface {
     // Put the timeline below both the cover and metadata. Longer titles can
     // use a second line without pushing the artist away from the title.
     readonly property bool narrow: width < 260
-    readonly property int artSize: !mediaAvailable ? 48 : narrow ? 54 : 76
-    implicitHeight: content.implicitHeight + 2 * ValoraTheme.spacing
+    readonly property int artSize: compact ? 38 : !mediaAvailable ? 48 : narrow ? 54 : 76
+    implicitHeight: content.implicitHeight + 2 * content.anchors.margins
     surfaceRadius: ValoraTheme.radiusHero
     idleColor: ValoraTheme.surfaceSubtle
     hoverColor: ValoraTheme.surfaceHover
@@ -45,14 +46,16 @@ ValoraSurface {
     hovered: root.mediaAvailable && (summaryMouse.containsMouse || summaryMouse.activeFocus)
     pressed: root.mediaAvailable && summaryMouse.pressed
 
-    ColumnLayout {
+    GridLayout {
         id: content
         anchors.fill: parent
-        anchors.margins: ValoraTheme.spacing
-        spacing: ValoraTheme.spacingSmall
+        anchors.margins: root.compact ? ValoraTheme.spacingSmall : ValoraTheme.spacing
+        columns: root.compact ? 2 : 1
+        columnSpacing: ValoraTheme.spacingSmall
+        rowSpacing: ValoraTheme.spacingSmall
 
         RowLayout {
-            visible: root.mediaAvailable
+            visible: root.mediaAvailable && !root.compact
             Layout.fillWidth: true
             spacing: ValoraTheme.spacingSmall
 
@@ -84,6 +87,7 @@ ValoraSurface {
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.minimumWidth: 0
             implicitHeight: Math.max(root.artSize, metadata.implicitHeight)
 
             RowLayout {
@@ -139,7 +143,7 @@ ValoraSurface {
                         font.pixelSize: ValoraTheme.typeBody
                         font.weight: Font.DemiBold
                         wrapMode: Text.Wrap
-                        maximumLineCount: 2
+                        maximumLineCount: root.compact ? 1 : 2
                         elide: Text.ElideRight
                     }
 
@@ -184,7 +188,7 @@ ValoraSurface {
         }
 
         RowLayout {
-            visible: root.mediaAvailable && root.hasDuration
+            visible: !root.compact && root.mediaAvailable && root.hasDuration
             Layout.fillWidth: true
             spacing: ValoraTheme.spacingSmall
             Text {
@@ -217,7 +221,7 @@ ValoraSurface {
         ValoraPlaybackControls {
             visible: root.mediaAvailable
             Layout.alignment: Qt.AlignHCenter
-            buttonSize: root.narrow ? 32 : 36
+            buttonSize: root.narrow || root.compact ? 32 : 36
             playing: root.playing
             canGoPrevious: root.canGoPrevious
             canTogglePlaying: root.canTogglePlaying

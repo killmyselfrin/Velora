@@ -129,6 +129,7 @@ ValoraSurface {
             spacing: 9
             TextField {
                 id: presetNameInput
+                ValoraInputPulse { field: presetNameInput }
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 Layout.preferredHeight: 36

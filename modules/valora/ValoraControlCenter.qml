@@ -26,7 +26,8 @@ Scope {
         && presentationRequest.anchor.edge === currentBarEdge
     property string section: "controls"
     readonly property bool controlsVisible: expanded || section === "controls"
-    readonly property bool mediaVisible: expanded || section === "media"
+    readonly property bool miniPlayer: !expanded && section === "controls" && ValoraMedia.available
+    readonly property bool mediaVisible: expanded || section === "media" || miniPlayer
     readonly property bool activityVisible: expanded || section === "activity"
 
     function chooseSection(next: string): void {
@@ -74,8 +75,11 @@ Scope {
     property bool expanded: false
     readonly property int panelWidth: Math.max(1, Math.min(root.placement.width,
         !root.expanded ? 428 : Math.min(1240, Math.max(820, Math.round(root.screenWidth * 0.81)))))
+    // Reserve the live transport and privacy row before clamping to
+    // the output. Keep both reachable in the scroller on short outputs.
+    readonly property int controlsHeight: 462 + (miniPlayer ? 64 : 0) + (privacyActive ? 32 + gap : 0)
     readonly property int panelHeight: Math.max(1, Math.min(root.placement.height,
-        !root.expanded ? (section === "controls" ? 462 : section === "media" ? 530 : 580) : 760))
+        !root.expanded ? (section === "controls" ? controlsHeight : section === "media" ? 530 : 580) : 760))
     // Give each lane at least 300 logical pixels. A 1280px output can
     // show the whole dashboard without scrolling past a full-width spacer.
     readonly property int dashboardColumns: panelWidth < 740 ? 1 : panelWidth < 980 ? 2 : 3
@@ -312,8 +316,8 @@ Scope {
                 active: !root.expanded && root.controlsVisible && !quickControls.pickerOpen && root.panelHeight >= 400
                 visible: active
                 sourceComponent: sceneSwitcherComponent
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: root.inset
+                anchors.bottom: powerStrip.top
+                anchors.bottomMargin: root.gap
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: powerStrip.width
             }
@@ -323,7 +327,7 @@ Scope {
                 anchors {
                     bottom: parent.bottom
                     horizontalCenter: parent.horizontalCenter
-                    bottomMargin: sceneDock.visible ? sceneDock.height + root.gap + root.inset : root.inset
+                    bottomMargin: root.inset
                 }
                 width: Math.min(540, Math.max(1, parent.width - 2 * root.inset))
                 enabled: ValoraState.controlCenterOpen && !ValoraState.screenLocked
@@ -347,7 +351,7 @@ Scope {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.bottom: powerStrip.top
+                anchors.bottom: sceneDock.visible ? sceneDock.top : powerStrip.top
                 enabled: powerStrip.pending < 0
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -415,23 +419,16 @@ Scope {
                         // the output can support three cards without squeezing.
                         // Resize the Wayland layer once. Only the contents
                         // settle, so the existing controls retain focus.
-                        property real entrance: 1
-                        readonly property real arrival: ValoraMotion.panelTransformEnabled ? entrance : 1
-                        opacity: 0.68 + arrival * 0.32
-                        transform: Translate { y: (1 - dashboard.arrival) * 9 }
-                        NumberAnimation {
-                            id: rearrange
-                            target: dashboard
-                            property: "entrance"
-                            from: 0
-                            to: 1
-                            duration: ValoraMotion.panelEnterDuration
-                            easing.type: ValoraMotion.easeEmphasized
-                        }
-                        Connections {
-                            target: root
-                            function onExpandedChanged(): void {
-                                if (dashboard.visible && ValoraMotion.panelTransformEnabled) rearrange.restart()
+                        property real expansion: root.expanded ? 1 : 0
+                        readonly property real travel: ValoraMotion.panelTransformEnabled
+                            ? Math.sin(Math.PI * expansion) * ValoraMotion.strength : 0
+                        opacity: 1 - travel * 0.14
+                        transform: Translate { y: dashboard.travel * 6 }
+                        Behavior on expansion {
+                            enabled: dashboard.visible && ValoraMotion.panelTransformEnabled
+                            NumberAnimation {
+                                duration: ValoraMotion.panelEnterDuration
+                                easing.type: ValoraMotion.easeEmphasized
                             }
                         }
                         columns: root.dashboardColumns
@@ -512,6 +509,7 @@ Scope {
                             spacing: ValoraTheme.spacing
 
                             ValoraControlCenterMediaCard {
+                                compact: root.miniPlayer
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: implicitHeight
 
@@ -545,6 +543,7 @@ Scope {
                             }
 
                             ValoraControlCenterActionDock {
+                                visible: !root.miniPlayer
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: implicitHeight
                                 Layout.fillHeight: !root.compactPanel

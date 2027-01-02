@@ -10,9 +10,9 @@ ValoraSurface {
     property int unread: 0
     signal chosen(string section)
     readonly property var sections: [
-        { key: "controls", icon: "tune", label: qsTr("Quick Controls") },
-        { key: "media", icon: "play_circle", label: qsTr("Media controls") },
-        { key: "activity", icon: "notifications", label: qsTr("Notifications") }
+        { key: "controls", icon: "tune", title: qsTr("System"), label: qsTr("Quick Controls") },
+        { key: "media", icon: "play_circle", title: qsTr("Player"), label: qsTr("Media controls") },
+        { key: "activity", icon: "notifications", title: qsTr("Alerts"), label: qsTr("Notifications") }
     ]
     readonly property int currentIndex: sections.findIndex(item => item.key === section)
     FontMetrics {
@@ -22,8 +22,8 @@ ValoraSurface {
         font.weight: Font.DemiBold
     }
     readonly property real widest: Math.max(...sections.map(entry =>
-        measure.advanceWidth(entry.label) + 32 + (entry.key === "activity" && unread > 0
-            ? measure.advanceWidth(unread > 99 ? "99+" : String(unread)) + 12 : 0)))
+        measure.advanceWidth(entry.title) + 32 + (entry.key === "activity" && unread > 0
+            ? measure.advanceWidth(unread > 99 ? "99+" : String(unread)) + 14 : 0)))
     readonly property bool iconOnly: (width - 12) / 3 < widest
     implicitHeight: 40
     surfaceRadius: ValoraTheme.radiusLarge
@@ -36,6 +36,11 @@ ValoraSurface {
         const next = (index + sections.length) % sections.length
         tabs.itemAt(next)?.forceActiveFocus(Qt.TabFocusReason)
         root.chosen(sections[next].key)
+    }
+
+    ValoraSelectionHighlight {
+        delegates: tabs
+        currentIndex: root.currentIndex
     }
 
     RowLayout {
@@ -56,8 +61,7 @@ ValoraSurface {
                 Layout.preferredWidth: 1
                 Layout.minimumWidth: 0
                 surfaceRadius: ValoraTheme.radius
-                active: selected
-                hovered: hover.hovered || activeFocus
+                hovered: !selected && hover.hovered
                 transparentIdle: true
                 interactive: true
                 showSheen: false
@@ -74,7 +78,7 @@ ValoraSurface {
                     anchors.fill: parent
                     anchors.margins: 5
                     spacing: 4
-                    Item { Layout.fillWidth: true; visible: root.iconOnly }
+                    Item { Layout.fillWidth: true; Layout.preferredWidth: 0 }
                     ValoraIcon {
                         text: tab.modelData.icon
                         iconSize: 17
@@ -82,9 +86,8 @@ ValoraSurface {
                     }
                     Text {
                         visible: !root.iconOnly
-                        Layout.fillWidth: true
                         Layout.minimumWidth: 0
-                        text: tab.modelData.label
+                        text: tab.modelData.title
                         textFormat: Text.PlainText
                         font.family: ValoraTheme.interfaceFont
                         font.pixelSize: ValoraTheme.typeLabel
@@ -107,10 +110,10 @@ ValoraSurface {
                             font.weight: Font.DemiBold
                         }
                     }
-                    Item { Layout.fillWidth: true; visible: root.iconOnly }
+                    Item { Layout.fillWidth: true; Layout.preferredWidth: 0 }
                 }
 
-                ValoraHint { visible: tab.hovered && root.iconOnly; text: tab.modelData.label }
+                ValoraHint { visible: hover.hovered && root.iconOnly; text: tab.modelData.label }
                 Rectangle {
                     visible: tab.activeFocus
                     anchors.fill: parent

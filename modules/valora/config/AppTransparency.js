@@ -48,7 +48,7 @@ function sanitize(value) {
     for (const item of value) {
         const id = appId(item?.appId)
         if (!id || seen.has(identity(id)) || !Number.isInteger(item.percent)
-                || item.percent < 0 || item.percent > 70) continue
+                || item.percent < 0 || item.percent > 100) continue
         seen.add(identity(id))
         const rule = { appId: id, percent: item.percent }
         if (item.background === true && adapter(id)) rule.background = true

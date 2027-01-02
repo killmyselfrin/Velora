@@ -50,6 +50,8 @@ Item {
         searchInput.forceActiveFocus()
         searchInput.text = text
         searchInput.cursorPosition = text.length
+        // The first printable key outside the field is forwarded here.
+        searchPulse.requestPulse()
     }
 
     function clear(): void {
@@ -106,6 +108,7 @@ Item {
 
                 TextInput {
                     id: searchInput
+                    ValoraInputPulse { id: searchPulse; field: searchInput }
                     objectName: "settingsSearchInput"
                     anchors.fill: parent
                     verticalAlignment: TextInput.AlignVCenter

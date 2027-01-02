@@ -404,7 +404,7 @@ for contract in \
   'enabled: root.mediaAvailable && root.hasDuration && root.canSeek' \
   'onCommitted: ratio => root.seekRequested(ratio)' \
   'canTogglePlaying: root.canTogglePlaying' \
-  'maximumLineCount: 2' \
+  'maximumLineCount: root.compact ? 1 : 2' \
   'enabled: root.mediaAvailable'; do
   rg -Fq "$contract" "$control_media" \
     || fail "Control Center media card lost the Valora Flow contract: $contract"

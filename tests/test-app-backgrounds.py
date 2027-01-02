@@ -57,6 +57,8 @@ with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"HOME": temp
             path.write_bytes(original.encode())
             path.chmod(0o640)
             assert change(adapter, 70) == path and "0.30" in path.read_text()
+            assert change(adapter, 100) == path and "0.00" in path.read_text()
+            assert change(adapter, None) == path and path.read_bytes() == original.encode()
             assert change(adapter, 43) == path
             text = path.read_text()
             assert path.stat().st_mode & 0o777 == 0o640 and key in text
@@ -130,7 +132,7 @@ with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"HOME": temp
     assert rio.read_text() == "window-opacity=0.6\n"
     rio.unlink()
 
-    for value in (True, 71, -1, "2", 12.5):
+    for value in (True, 101, -1, "2", 12.5):
         refuse(change, "kitty", value)
     for app in ("../hypr/hyprland.conf", "unknown", "kitty\nexec"):
         refuse(change, app, 18)

@@ -27,6 +27,7 @@ Item {
 
     ValoraSurface {
         anchors.fill: parent
+        visible: !root.drawer
         surfaceRadius: ValoraTheme.radiusLarge
         raised: true
         idleColor: ValoraTheme.surfaceRaised

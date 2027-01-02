@@ -2,6 +2,11 @@
 
 ## Unreleased · Éther
 
+- Follow edits with a short caret trail in search, Settings, unlock and authentication fields. The trail reads cursor geometry only and respects reduced motion and gaming mode.
+- Group network controls above sliders, keep the current track within reach, and anchor session actions below scene presets. The compact player shares its live controls with the expanded view.
+- Set supported app backgrounds to 100% transparency with **Hide background**. Removing a rule restores the original native configuration. No compositor restart or whole-window opacity change is required.
+- Make room for translated Settings headings at widths below 300 logical pixels.
+
 - Keep one Context Island as it changes between actual media transport, timer, notification count and attached search; recording and privacy always take precedence.
 - Edit independent per-display lock compositions and move the clock and side cards safely. Privacy remains global and the unlock area stays fixed.
 - Audition a local wallpaper and Material You palette in the interactive shell preview; use bounded transitions and a poster fallback for live wallpaper.

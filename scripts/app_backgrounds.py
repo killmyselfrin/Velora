@@ -156,7 +156,7 @@ def markers(app: str) -> tuple[str, str, str]:
     return START, END, "#"
 
 def render(app: str, original: str, percent: int, created: bool) -> str:
-    if type(percent) is not int or not 0 <= percent <= 70:
+    if type(percent) is not int or not 0 <= percent <= 100:
         raise Conflict()
     alpha = f"{(100 - percent) / 100:.2f}"
     offset, previous = len(original), ""
@@ -200,7 +200,7 @@ def unwrap(app: str, text: str) -> tuple[str, bool]:
     start_marker, end_marker, prefix = markers(app)
     if text.count(start_marker) != 1 or text.count(end_marker) != 1:
         raise Conflict()
-    match = re.search(rf"^{re.escape(start_marker)} {app} (\d{{1,2}}) ([01]) ([01])(\r?\n)"
+    match = re.search(rf"^{re.escape(start_marker)} {app} (100|\d{{1,2}}) ([01]) ([01])(\r?\n)"
                       rf"(?:{re.escape(prefix)} Previous ([01]) ([^\r\n]*)\r?\n)?.*?^{re.escape(end_marker)}\r?\n", text, re.M | re.S)
     if not match:
         raise Conflict()
@@ -284,7 +284,7 @@ def change(app: str, percent: int | None, *, dry_run=False) -> Path | None:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("app", choices=ADAPTERS)
-    parser.add_argument("value", help="0–70 percent transparency, or remove")
+    parser.add_argument("value", help="0–100 percent transparency, or remove")
     args = parser.parse_args()
     try:
         change(args.app, None if args.value == "remove" else int(args.value))

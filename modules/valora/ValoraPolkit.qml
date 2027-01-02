@@ -348,6 +348,7 @@ Scope {
 
                     TextInput {
                         id: inputField
+                        ValoraInputPulse { field: inputField }
                         objectName: "authResponse"
                         anchors.fill: parent
                         anchors.leftMargin: 44

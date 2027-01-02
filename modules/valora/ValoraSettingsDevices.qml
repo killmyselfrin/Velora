@@ -42,7 +42,7 @@ Loader {
                     highlighted: root.highlightedControl === "connections"
                     icon: ValoraNetwork.materialSymbol
                     artwork: Column {
-                        implicitWidth: 40
+                        width: 40
                         spacing: 5
                         ValoraIcon {
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -104,7 +104,7 @@ Loader {
                     highlighted: root.highlightedControl === "bluetooth"
                     title: "Bluetooth"
                     artwork: Column {
-                        implicitWidth: 40
+                        width: 40
                         spacing: 5
                         ValoraIcon {
                             anchors.horizontalCenter: parent.horizontalCenter

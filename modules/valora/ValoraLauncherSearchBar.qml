@@ -75,6 +75,7 @@ RowLayout {
 
             TextInput {
                 id: searchInput
+                ValoraInputPulse { field: searchInput }
                 onActiveFocusChanged: if (activeFocus) root.inputFocused()
                 font.family: ValoraTheme.interfaceFont
 

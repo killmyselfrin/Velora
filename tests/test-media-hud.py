@@ -184,6 +184,15 @@ Window {
                     const corner = item.mapToItem(card, item.width, item.height)
                     scene.check(corner.x <= card.width && corner.y <= card.height, "compact card clips controls")
                 }
+                card.width = 312
+                card.compact = true
+                break
+            case 7:
+                scene.check(!seek.visible && controls.visible && card.height <= 72,
+                            "drawer should fit transport beside the current track")
+                const right = controls.mapToItem(card, controls.width, controls.height)
+                scene.check(right.x <= card.width && right.y <= card.height, "drawer transport overflow")
+                card.compact = false
                 card.hasDuration = false
                 scene.check(!seek.visible, "live stream showed a false duration")
                 card.visible = false
@@ -191,7 +200,7 @@ Window {
                 card.mediaAvailable = false
                 card.visible = true
                 break
-            case 7:
+            case 8:
                 scene.check(card.height < 100 && !String(preview.wallpaper) && !controls.visible,
                             "empty card retained transport or decode work")
                 console.log("media HUD fixture passed")

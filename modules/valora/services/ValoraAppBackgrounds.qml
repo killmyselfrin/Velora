@@ -31,7 +31,7 @@ Singleton {
                 ValoraConfig.appTransparency = Apps.updated(ValoraConfig.appTransparency, {appId: id, percent: -1})
             return
         }
-        if (percent < -1 || percent > 70 || (index < 0 && (rules.length >= 64 || percent === -1))) return
+        if (percent < -1 || percent > 100 || (index < 0 && (rules.length >= 64 || percent === -1))) return
         root.error = ""
         const job = {appId: id, app: app, percent: percent}
         root.queue = queue.filter(pending => pending.app !== app).concat([job])

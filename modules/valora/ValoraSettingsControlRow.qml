@@ -295,6 +295,7 @@ ValoraSurface {
             activeBorderColor: ValoraTheme.accent
             TextInput {
                 id: field
+                ValoraInputPulse { field: parent }
                 objectName: "field-" + (root.entry?.key ?? "")
                 Accessible.name: root.entry?.label ?? ""
                 font.family: ValoraTheme.interfaceFont

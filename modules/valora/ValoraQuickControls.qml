@@ -53,6 +53,50 @@ Item {
             Layout.preferredHeight: visible ? implicitHeight : 0
         }
 
+        GridLayout {
+            id: toggleGrid
+            visible: !root.pickerOpen
+            Layout.fillWidth: true
+            readonly property bool detailedDrawer: root.compactRows && root.showTileLabels && root.width >= 368
+            // Only group a leading pair. A custom order must retain both its
+            // reading order and its keyboard order, even with a radio removed.
+            readonly property int utilities: root.tileLayout.length - 2
+            readonly property bool splitRows: detailedDrawer && ValoraQuickControlRegistry.groupedRadios(root.tileLayout)
+            columns: splitRows ? 2 * utilities
+                : detailedDrawer ? 2
+                : root.compactRows ? Math.max(1, Math.min(root.tileLayout.length, Math.floor((root.width + columnSpacing) / (58 + columnSpacing))))
+                : Math.min(Math.max(1, root.tileColumns), Math.max(1, Math.floor((root.width + columnSpacing) / (176 + columnSpacing))))
+            uniformCellWidths: true
+            columnSpacing: ValoraTheme.spacingSmall
+            rowSpacing: ValoraTheme.spacingSmall
+
+            // Disabled MouseAreas cannot explain a missing adapter. Observe
+            // pointer position on the grid without making the tile clickable.
+            HoverHandler {
+                id: gridHover
+                readonly property Item underPointer: hovered
+                    ? toggleGrid.childAt(point.position.x, point.position.y) : null
+            }
+
+            Repeater {
+                model: root.tileLayout
+
+                delegate: ValoraQuickControlTile {
+                    id: tile
+                    required property var modelData
+
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.minimumWidth: 0
+                    Layout.columnSpan: toggleGrid.splitRows ? (showMenu ? toggleGrid.utilities : 2) : 1
+                    iconOnly: root.compactRows && (!toggleGrid.detailedDrawer || (toggleGrid.splitRows && !showMenu))
+                    tileId: String(modelData)
+                    unavailableHover: !enabled && gridHover.underPointer === tile
+                    onPickerRequested: mode => root.togglePicker(mode)
+                }
+            }
+        }
+
         ValoraSurface {
             visible: !root.pickerOpen && (ValoraConfig.quickSliderBrightness || ValoraConfig.quickSliderVolume || ValoraConfig.quickSliderMic)
             Layout.fillWidth: true
@@ -128,50 +172,6 @@ Item {
                     onValueChangedByUser: value => ValoraAudio.setMicrophoneVolume(value)
                     onIconTriggered: ValoraAudio.toggleMicrophoneMute()
                     onPickerTriggered: root.togglePicker("input")
-                }
-            }
-        }
-
-        GridLayout {
-            id: toggleGrid
-            visible: !root.pickerOpen
-            Layout.fillWidth: true
-            readonly property bool detailedDrawer: root.compactRows && root.showTileLabels && root.width >= 368
-            // Only group a leading pair. A custom order must retain both its
-            // reading order and its keyboard order, even with a radio removed.
-            readonly property int utilities: root.tileLayout.length - 2
-            readonly property bool splitRows: detailedDrawer && ValoraQuickControlRegistry.groupedRadios(root.tileLayout)
-            columns: splitRows ? 2 * utilities
-                : detailedDrawer ? 2
-                : root.compactRows ? Math.max(1, Math.min(root.tileLayout.length, Math.floor((root.width + columnSpacing) / (58 + columnSpacing))))
-                : Math.min(Math.max(1, root.tileColumns), Math.max(1, Math.floor((root.width + columnSpacing) / (176 + columnSpacing))))
-            uniformCellWidths: true
-            columnSpacing: ValoraTheme.spacingSmall
-            rowSpacing: ValoraTheme.spacingSmall
-
-            // Disabled MouseAreas cannot explain a missing adapter. Observe
-            // pointer position on the grid without making the tile clickable.
-            HoverHandler {
-                id: gridHover
-                readonly property Item underPointer: hovered
-                    ? toggleGrid.childAt(point.position.x, point.position.y) : null
-            }
-
-            Repeater {
-                model: root.tileLayout
-
-                delegate: ValoraQuickControlTile {
-                    id: tile
-                    required property var modelData
-
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    Layout.minimumWidth: 0
-                    Layout.columnSpan: toggleGrid.splitRows ? (showMenu ? toggleGrid.utilities : 2) : 1
-                    iconOnly: root.compactRows && (!toggleGrid.detailedDrawer || (toggleGrid.splitRows && !showMenu))
-                    tileId: String(modelData)
-                    unavailableHover: !enabled && gridHover.underPointer === tile
-                    onPickerRequested: mode => root.togglePicker(mode)
                 }
             }
         }
