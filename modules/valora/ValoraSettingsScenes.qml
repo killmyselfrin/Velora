@@ -95,6 +95,12 @@ Item {
         root.tab = control === "sceneSchedule" ? 2 : ["sceneAutoSwitch", "sceneRules"].includes(control) ? 1 : 0
         list.contentY = 0
         if (control === "sceneRules") Qt.callLater(root.focusPattern)
+        else if (control === "sceneAutoSwitch") autoRow.focusEditor()
+        else if (control === "sceneSchedule") Qt.callLater(root.focusSchedule)
+    }
+
+    function focusSchedule(): void {
+        if (root.tab === 2) page.item?.startField?.forceActiveFocus(Qt.ShortcutFocusReason)
     }
 
     function focusPattern(): void {
@@ -163,14 +169,30 @@ Item {
         anchors.fill: parent
         anchors.topMargin: tabs.y + tabs.height + 2
         contentWidth: width
-        contentHeight: page.implicitHeight + 24
+        contentHeight: page.y + page.implicitHeight + 14
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
+        // The two rule editors share one automation policy. Keep its
+        // switch and focus target alive when the loader changes pages.
+        ValoraSettingsControlRow {
+            id: autoRow
+            y: 10
+            width: ValoraTheme.settingsWidth(list.width)
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: root.tab !== 0
+            standalone: true
+            entry: ({ type: "toggle", key: "sceneAutoSwitch", icon: "auto_mode",
+                label: qsTr("Automatic scene switching"),
+                detail: qsTr("Scheduled scenes and application rules use the same switch.") })
+            serviceBinding: ({ value: ValoraScenes.autoSwitchEnabled,
+                write: checked => ValoraScenes.setAutoSwitch(checked) })
+        }
+
         Loader {
             id: page
-            y: 10
+            y: autoRow.visible ? autoRow.y + autoRow.height + ValoraTheme.spacing : 10
             anchors.horizontalCenter: parent.horizontalCenter
             width: ValoraTheme.settingsWidth(list.width)
             sourceComponent: root.tab === 0 ? modes : root.tab === 1 ? rules : schedules
@@ -406,18 +428,6 @@ Item {
             readonly property alias patternInput: patternField
             spacing: ValoraTheme.spacing
 
-            ValoraSettingsControlRow {
-                Layout.fillWidth: true
-                standalone: true
-                entry: ({ type: "toggle", key: "sceneAutoSwitch", icon: "auto_mode",
-                    label: qsTr("Automatic scene switching"),
-                    detail: qsTr("A manual choice lasts until you switch apps.") })
-                serviceBinding: ({
-                    value: ValoraScenes.autoSwitchEnabled,
-                    write: checked => ValoraScenes.setAutoSwitch(checked)
-                })
-            }
-
             ValoraSettingsSummary {
                 Layout.fillWidth: true
                 icon: "apps"
@@ -437,11 +447,13 @@ Item {
             GridLayout {
                 id: form
                 Layout.fillWidth: true
-                columns: width < 626 ? 2 : 4
+                columns: width < 390 ? 1 : width < 780 ? 2 : 4
                 columnSpacing: ValoraTheme.spacingSmall
                 rowSpacing: ValoraTheme.spacingSmall
                 ValoraSettingsFilter {
                     id: patternField
+                    objectName: "scenePatternField"
+                    Accessible.name: qsTr("Application ID")
                     Layout.columnSpan: form.columns === 2 ? 2 : 1
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
@@ -456,15 +468,16 @@ Item {
                     onAccepted: root.saveRule()
                 }
                 ValoraSettingsChoice {
-                    Layout.fillWidth: form.columns === 2
+                    Layout.fillWidth: form.columns !== 4
                     Layout.minimumWidth: 0
+                    objectName: "sceneMatchChoice"
                     model: root.matchChoices
                     currentIndex: model.findIndex(choice => choice.id === root.ruleMatch)
                     Accessible.name: qsTr("Match mode")
                     onActivated: index => root.ruleMatch = model[index].id
                 }
                 ValoraSettingsChoice {
-                    Layout.fillWidth: form.columns === 2
+                    Layout.fillWidth: form.columns !== 4
                     Layout.minimumWidth: 0
                     model: ValoraScenes.catalog
                     currentIndex: model.findIndex(choice => choice.id === root.ruleScene)
@@ -473,7 +486,7 @@ Item {
                 }
                 ValoraActionButton {
                     Layout.columnSpan: form.columns === 2 ? 2 : 1
-                    Layout.fillWidth: form.columns === 2
+                    Layout.fillWidth: form.columns !== 4
                     enabled: !!root.normalized && !root.full
                     label: root.existing ? qsTr("Update rule") : qsTr("Add rule")
                     icon: root.existing ? "check" : "add"
@@ -519,6 +532,7 @@ Item {
         id: schedules
 
         ColumnLayout {
+            readonly property alias startField: scheduleStartField
             spacing: ValoraTheme.spacing
 
             ValoraSettingsSummary {
@@ -539,16 +553,6 @@ Item {
                         onTriggered: ValoraScenes.clearManualOverride()
                     }
                 }
-            }
-
-            ValoraSettingsControlRow {
-                Layout.fillWidth: true
-                standalone: true
-                entry: ({type: "toggle", key: "sceneAutoSwitch", icon: "auto_mode",
-                    label: qsTr("Automatic scene switching"),
-                    detail: qsTr("Scheduled scenes and application rules use the same switch.")})
-                serviceBinding: ({value: ValoraScenes.autoSwitchEnabled,
-                    write: checked => ValoraScenes.setAutoSwitch(checked)})
             }
 
             ValoraSurface {
@@ -572,6 +576,7 @@ Item {
                         Caption { Layout.fillWidth: true; text: qsTr("Start time") }
                         Caption { Layout.fillWidth: true; text: qsTr("End time") }
                         ValoraSettingsFilter {
+                            id: scheduleStartField
                             objectName: "sceneScheduleStart"
                             leadingIcon: "schedule"
                             Layout.fillWidth: true

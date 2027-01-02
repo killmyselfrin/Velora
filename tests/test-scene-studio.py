@@ -101,6 +101,8 @@ ValoraSettingsScenes {
     readonly property string activeId: ValoraScenes.activeSceneId
     readonly property var firstRule: ValoraScenes.timeRules[0] ?? null
     function openSchedule() { goTo("sceneSchedule") }
+    function openRules() { goTo("sceneRules") }
+    function openAutomation() { goTo("sceneAutoSwitch") }
     function evaluate() { ValoraScenes.evaluateAutoScene() }
     function editFirst() { editSchedule(firstRule) }
     function openWallpaper(path) {
@@ -126,6 +128,24 @@ ValoraSettingsScenes {
     assert page, warnings
     page.openSchedule()
     QTest.qWait(120)
+    auto = find(page, "sceneAutoSwitch")
+    assert auto and auto.isVisible()
+    page.openRules()
+    QTest.qWait(80)
+    assert auto == find(page, "sceneAutoSwitch")
+    for pane in (300, 650, 860):
+        page.setWidth(pane)
+        QTest.qWait(50)
+        pattern = find(page, "scenePatternField")
+        match = find(page, "sceneMatchChoice")
+        assert pattern.width() > 145 and match.width() >= 140, (pane, pattern.width(), match.width())
+    page.setWidth(680)
+    page.openAutomation()
+    QTest.qWait(50)
+    assert auto.hasActiveFocus()
+    page.openSchedule()
+    QTest.qWait(80)
+    assert auto == find(page, "sceneAutoSwitch")
     # Enter the valid schedule by the same fields the user edits.
     start = find(page, "sceneScheduleStart")
     end = find(page, "sceneScheduleEnd")
