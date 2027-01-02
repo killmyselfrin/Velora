@@ -35,7 +35,9 @@ valora doctor performance --seconds 60 --interval 5
 valora doctor performance --seconds 3600 --interval 30
 ```
 
-By default the command samples for one second. CPU is the change in user and system ticks during each interval, with 100% for one logical CPU. RSS, PSS and private dirty memory are in MiB. The peak is the maximum sampled RSS. Rising descriptor and thread counts that fail to settle after closing a panel deserve investigation. Optional GPU time sums engine milliseconds across unique DRM clients of this process. A dash means unavailable counters or a changing set of clients. The command excludes other applications, the compositor, wallpaper helpers and recorder processes. It stops on PID reuse.
+By default the command samples for one second. CPU is the change in user and system ticks during each interval, with 100% for one logical CPU. RSS, PSS and private dirty memory are in MiB. The peak is the maximum sampled RSS. Rising descriptor and thread counts that fail to settle after closing a panel deserve investigation. Optional GPU time sums engine milliseconds across unique DRM clients of this process. A dash means unavailable counters or a changing set of clients. The command excludes other applications, the compositor, wallpaper helpers and recorder processes. It stops on PID reuse. The final summary adds a time-weighted p95 of **interval-average** CPU, memory/descriptor/thread deltas and GPU coverage. Compare baseline and candidate using the same sample interval; this is not a frame-time p95 or a compositor FPS measurement.
+
+For each physical output separately, repeat the overlay-open, search reversal, wallpaper and widget sequences at 60/120/144 Hz if supported. Record compositor presentation timestamps or an external frame pacing trace, plus native screen captures and the output scale. Do not equate timer ticks or an offscreen Qt test with frames presented by Hyprland.
 
 ## 2. Run the full validator
 

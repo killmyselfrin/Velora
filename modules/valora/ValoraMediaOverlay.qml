@@ -295,7 +295,7 @@ Scope {
                         && panelWindow.visible
                         && ValoraMedia.isPlaying
                         && !root.gamingScene
-                        && ValoraMotion.panelMotionEnabled
+                        && ValoraMotion.transformMotionEnabled
 
                     onEffectModeRequested: {
                         const choices = ["off", "gentle", "expressive"]

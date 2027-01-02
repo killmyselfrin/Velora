@@ -110,6 +110,12 @@ Variants {
             anchors.fill: parent
             screen: desktopWindow.modelData
             shown: desktopWindow.canvasVisible
+            // Keep the configured widget state, but stop flight clocks when
+            // the wallpaper is behind fullscreen content or primary overlays.
+            ambientMotionAllowed: desktopWindow.canvasVisible && !desktopWindow.fullscreenActive
+                && !ValoraState.controlCenterOpen && !ValoraState.radioPanelOpen
+                && !ValoraState.overlayOpen && !ValoraState.sessionOpen
+                && !ValoraState.screenTranslatorOpen && !ValoraState.taskManagerOpen
             sideClearance: {
                 if (!ValoraConfig.barVertical || !ValoraState.barOpen)
                     return 0

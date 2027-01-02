@@ -92,6 +92,22 @@ Window {
             case 9:
                 win.check(!vela.greetingActive && !vela.animating && !vela.fold && !vela.trailingFold,
                           "return cue did not return to idle")
+                vela.externalClock = true
+                vela.airborne = true
+                vela.flutter = true
+                win.check(vela.animating && !vela.localClockRunning, "flight started a duplicate frame clock")
+                const previousBeat = vela.beat
+                // The caller supplies real elapsed seconds, at different refresh rates.
+                for (let i = 0; i < 12; i++) vela.advanceStroke(1 / 120)
+                win.check(vela.beat !== previousBeat && vela.fold > 0, "external clock did not drive wings")
+                vela.motionAllowed = false
+                const stoppedBeat = vela.beat
+                vela.advanceStroke(1 / 60)
+                win.check(!vela.animating && vela.beat === stoppedBeat && !vela.fold,
+                          "covered flight still animated")
+                vela.motionAllowed = true
+                vela.externalClock = false
+                win.check(vela.localClockRunning, "standalone clock did not restore")
                 probe.stop()
                 console.log("Vela motion checks passed")
                 Qt.quit()
