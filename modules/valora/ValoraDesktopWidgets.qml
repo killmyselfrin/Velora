@@ -11,6 +11,7 @@ Item {
 
     property var screen
     property bool shown: true
+    property bool ambientMotionAllowed: true
     property int sideClearance: 0
 
     function railX(right: bool, columnWidth: real): real {
@@ -42,7 +43,7 @@ Item {
         sourceComponent: Item {
             id: sky
             // Keep the landing point while large panels cover the desktop.
-            readonly property bool inFlight: visible && !perch.running && !ValoraStartupState.introVisible
+            readonly property bool inFlight: visible && root.ambientMotionAllowed && !perch.running && !ValoraStartupState.introVisible
                 && !ValoraState.settingsOpen
                 && !ValoraState.overviewOpen && !ValoraState.regionSelectorOpen
             readonly property var home: ValoraConfig.desktopWidgetPlacement(root.monitorName, "vela", root.initial)
@@ -107,6 +108,7 @@ Item {
                 running: sky.inFlight
                 onTriggered: {
                     sky.fly(Math.min(0.05, frameTime))
+                    insect.advanceStroke(frameTime)
                     if (sky.rest > 0 && Math.hypot(sky.vx, sky.vy) < 20)
                         perch.start()
                 }
@@ -121,6 +123,8 @@ Item {
                 width: 154
                 height: 138
                 flutter: sky.inFlight
+                externalClock: true
+                motionAllowed: root.ambientMotionAllowed
                 airborne: true
                 gliding: sky.glide > 0
                 resting: sky.rest > 0

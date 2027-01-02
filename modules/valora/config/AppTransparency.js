@@ -13,12 +13,32 @@ function adapter(id) {
     case "foot": case "footclient": return "foot"
     case "ghostty": case "com.mitchellh.ghostty": return "ghostty"
     case "alacritty": case "org.alacritty.alacritty": return "alacritty"
+    case "rio": case "com.rioterm.rio": return "rio"
+    case "wezterm": case "org.wezfurlong.wezterm": return "wezterm"
     default: return ""
     }
 }
 
+// Native UI controls are distinct from the writable adapters. These apps
+// must never be passed to the config writer or persisted as background rules.
+function guide(id) {
+    switch (appId(id).toLowerCase().replace(/\.desktop$/, "")) {
+    case "zen": case "zen browser": case "zen-browser": case "zen-browser-bin":
+    case "app.zen_browser.zen": case "app.zen-browser.zen":
+        return "zen"
+    case "konsole": case "org.kde.konsole":
+        return "konsole"
+    default:
+        return ""
+    }
+}
+
+function capability(id) {
+    return adapter(id) ? "automatic" : guide(id) ? "manual" : "unsupported"
+}
+
 function identity(id) {
-    return adapter(id) || appId(id).toLowerCase()
+    return adapter(id) || guide(id) || appId(id).toLowerCase()
 }
 
 function sanitize(value) {
@@ -62,7 +82,7 @@ function catalog(running, installed) {
         seen.add(identity(id))
         const supported = adapter(id)
         apps.push({ appId: id, name: entry?.name || id, icon: entry?.icon || "",
-            running: !!item.runningId, desktopId: String(entry?.id ?? ""), supported: !!supported })
+            running: !!item.runningId, desktopId: String(entry?.id ?? ""), supported: !!supported, capability: capability(id) })
     }
     return apps
 }
@@ -71,11 +91,11 @@ function matches(apps, query) {
     const key = query.trim().toLowerCase()
     const ranked = []
     for (const app of apps) {
-        if (!key && !app.running && !app.supported) continue
+        if (!key && !app.running && !app.supported && !guide(app.appId)) continue
         const name = app.name.toLowerCase()
         const id = app.appId.toLowerCase()
         const exact = !!key && (key === id || key === name || key === app.desktopId.toLowerCase()
-            || (adapter(key) && adapter(key) === adapter(id)))
+            || ((adapter(key) || guide(key)) && identity(key) === identity(id)))
         if (!exact && !name.includes(key) && !id.includes(key)) continue
         const rank = exact ? 0 : (name.startsWith(key) || id.startsWith(key)) ? 2 : 4
         ranked.push({ app: app, rank: rank + (app.running ? 0 : 1) + (!key && !app.supported ? 5 : 0) })
@@ -83,7 +103,7 @@ function matches(apps, query) {
     ranked.sort((a, b) => a.rank - b.rank || a.app.name.localeCompare(b.app.name))
     const results = ranked.slice(0, 4).map(row => row.app)
     const literal = appId(query)
-    if (literal && (!ranked.length || (adapter(literal) && !ranked.some(row => row.rank <= 1))))
-        results.push({ appId: literal, name: literal, icon: "", running: false, manual: true, supported: !!adapter(literal) })
+    if (literal && (!ranked.length || ((adapter(literal) || guide(literal)) && !ranked.some(row => row.rank <= 1))))
+        results.push({ appId: literal, name: literal, icon: "", running: false, manual: true, supported: !!adapter(literal), capability: capability(literal) })
     return results
 }

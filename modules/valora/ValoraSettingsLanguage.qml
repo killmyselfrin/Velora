@@ -100,10 +100,42 @@ Item {
                                     iconSize: 20
                                 }
                             }
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: languageSample.implicitHeight + 20
+                                radius: ValoraTheme.radius
+                                color: ValoraTheme.surfaceRaised
+                                ColumnLayout {
+                                    id: languageSample
+                                    width: Math.max(0, parent.width - 18)
+                                    anchors.centerIn: parent
+                                    spacing: 5
+                                    Text {
+                                        Layout.fillWidth: true
+                                        // The sample is deliberately localized per card,
+                                        // independently of the active interface language.
+                                        text: languageCard.modelData.code.startsWith("ru") ? "Добро пожаловать!" : "Welcome!"
+                                        color: ValoraTheme.text
+                                        font.family: ValoraTheme.interfaceFont
+                                        font.pixelSize: ValoraTheme.typeTitle
+                                        font.weight: Font.DemiBold
+                                        wrapMode: Text.Wrap
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: new Date().toLocaleDateString(languageCard.locale, "dddd, d MMMM")
+                                            + "  ·  " + Number(1234.5).toLocaleString(languageCard.locale, "f", 1)
+                                        color: ValoraTheme.textMuted
+                                        font.family: ValoraTheme.interfaceFont
+                                        font.pixelSize: ValoraTheme.typeClock
+                                        wrapMode: Text.Wrap
+                                    }
+                                }
+                            }
                             Text {
                                 Layout.fillWidth: true
                                 text: languageCard.modelData.code + "   ·   "
-                                    + new Date().toLocaleDateString(languageCard.locale, "dddd, d MMMM")
+                                    + (languageCard.selected ? qsTr("Selected") : modelData.nativeName)
                                 font.family: ValoraTheme.interfaceFont
                                 font.pixelSize: ValoraTheme.typeClock
                                 color: ValoraTheme.textMuted

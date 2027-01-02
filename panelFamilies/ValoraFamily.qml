@@ -19,18 +19,7 @@ Scope {
     Binding { target: ValoraFocusTime; property: "locked"; value: ValoraState.screenLocked }
     Binding { target: ValoraRecorder; property: "blocked"; value: ValoraState.screenLocked || ValoraState.authenticating }
 
-    Binding { target: ValoraNotifications; property: "focusActive"; value: ValoraState.focusDeadline > 0 }
-    Timer {
-        running: ValoraState.focusDeadline > 0
-        repeat: true
-        interval: 1000
-        onTriggered: {
-            if (Date.now() >= ValoraState.focusDeadline) {
-                ValoraState.focusDeadline = 0
-                ValoraState.focusRemaining = 1500
-            }
-        }
-    }
+    Binding { target: ValoraNotifications; property: "focusActive"; value: ValoraState.focusCounting }
 
     Component.onCompleted: ValoraAutostart.runOnce()
 

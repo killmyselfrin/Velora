@@ -111,11 +111,12 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        gradient: ValoraLockTint {}
+        gradient: ValoraLockTint { dim: stage.effectiveDim }
     }
 
     ValoraLockStage {
         id: stage
+        outputName: root.outputName
         anchors.centerIn: parent
         now: root.now
         entered: root.entered

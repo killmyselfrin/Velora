@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "AppTransparency.js" as AppTransparency
+import "LockComposition.js" as LockComposition
 
 Singleton {
     id: root
@@ -90,6 +91,11 @@ Singleton {
     property string lockStyle: "dashboard"
     property bool lockPrivate: false
     property real lockWallpaperDim: 0.28
+    property var lockOutputCompositions: ({})
+
+    function lockCompositionForScreen(screenName): var {
+        return LockComposition.forScreen(root.lockOutputCompositions, screenName)
+    }
 
     property int overviewWorkspaceCount: 6
     property int overviewColumns: 3
@@ -849,7 +855,8 @@ Singleton {
                 dim: root.wallpaperDim,
                 lockStyle: root.lockStyle,
                 lockPrivate: root.lockPrivate,
-                lockDim: root.lockWallpaperDim
+                lockDim: root.lockWallpaperDim,
+                lockCompositions: LockComposition.sanitize(root.lockOutputCompositions)
             },
             overview: {
                 workspaceCount: root.overviewWorkspaceCount,
@@ -1092,6 +1099,8 @@ Singleton {
             ["cinematic", "minimal"].includes(value) ? value : "dashboard")
         root.assignIfPresent(wallpaper, "lockPrivate", value => root.lockPrivate = Boolean(value))
         root.assignIfPresent(wallpaper, "lockDim", value => root.lockWallpaperDim = Math.max(0, Math.min(0.9, Number(value) || 0)))
+        // Old profiles keep their global lock style and receive an empty override map.
+        root.lockOutputCompositions = LockComposition.sanitize(wallpaper.lockCompositions)
 
         root.assignIfPresent(overview, "workspaceCount", value => root.overviewWorkspaceCount = Math.max(2, Math.min(12, Number(value) || 6)))
         root.assignIfPresent(overview, "columns", value => root.overviewColumns = Math.max(1, Math.min(4, Number(value) || 3)))
@@ -1384,6 +1393,7 @@ Singleton {
     onLockStyleChanged: scheduleSave()
     onLockPrivateChanged: scheduleSave()
     onLockWallpaperDimChanged: scheduleSave()
+    onLockOutputCompositionsChanged: scheduleSave()
     onOverviewWorkspaceCountChanged: scheduleSave()
     onOverviewColumnsChanged: scheduleSave()
     onDockEnabledChanged: scheduleSave()

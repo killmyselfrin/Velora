@@ -77,6 +77,7 @@ ValoraSysTray 1.0 ValoraSysTray.qml
 ValoraContextIsland 1.0 ValoraContextIsland.qml
 ValoraControlCenter 1.0 ValoraControlCenter.qml
 ValoraControlCenterHeader 1.0 ValoraControlCenterHeader.qml
+ValoraControlCenterSections 1.0 ValoraControlCenterSections.qml
 ValoraProfileAvatar 1.0 ValoraProfileAvatar.qml
 ValoraHint 1.0 ValoraHint.qml
 ValoraControlCenterFooter 1.0 ValoraControlCenterFooter.qml
@@ -99,6 +100,7 @@ ValoraSettingsOpening 1.0 ValoraSettingsOpening.qml
 ValoraDisplaySettings 1.0 ValoraDisplaySettings.qml
 ValoraDisplayColorSettings 1.0 ValoraDisplayColorSettings.qml
 ValoraIntro 1.0 ValoraIntro.qml
+ValoraIntroScene 1.0 ValoraIntroScene.qml
 ValoraNewYearCelebration 1.0 ValoraNewYearCelebration.qml
 ValoraSettingsFilter 1.0 ValoraSettingsFilter.qml
 ValoraSettingsSearch 1.0 ValoraSettingsSearch.qml
@@ -170,6 +172,7 @@ ValoraWallpaperTransitionEffect 1.0 ValoraWallpaperTransitionEffect.qml
 ValoraWallpaperTransitions 1.0 ValoraWallpaperTransitions.qml
 ValoraWallpaperStudio 1.0 ValoraWallpaperStudio.qml
 ValoraWallpaperHero 1.0 ValoraWallpaperHero.qml
+ValoraWallpaperShellPreview 1.0 ValoraWallpaperShellPreview.qml
 ValoraWallpaperCinema 1.0 ValoraWallpaperCinema.qml
 ValoraVideoPoster 1.0 ValoraVideoPoster.qml
 ValoraDesktopMenu 1.0 ValoraDesktopMenu.qml

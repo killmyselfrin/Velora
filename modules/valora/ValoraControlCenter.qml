@@ -14,8 +14,41 @@ import "ValoraPanelPlacement.js" as Placement
 Scope {
     id: root
 
-    readonly property var focusedScreen: Quickshell.screens.find(screen => screen.name === Hyprland.focusedMonitor?.name)
-        ?? Quickshell.screens[0]
+    // Keep the output and anchor stable during the exit animation even
+    // when the global request has already been cleared.
+    property var presentationRequest: null
+    readonly property var focusedScreen: presentationRequest?.output
+        ? Quickshell.screens.find(screen => screen.name === presentationRequest.output)
+        : Quickshell.screens.find(screen => screen.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
+    readonly property string currentBarEdge: ValoraConfig.barVertical
+        ? (ValoraConfig.barRight ? "right" : "left") : (ValoraConfig.barBottom ? "bottom" : "top")
+    readonly property bool attached: !!presentationRequest?.anchor && ValoraState.barOpen
+        && presentationRequest.anchor.edge === currentBarEdge
+    property string section: "controls"
+    readonly property bool controlsVisible: expanded || section === "controls"
+    readonly property bool mediaVisible: expanded || section === "media"
+    readonly property bool activityVisible: expanded || section === "activity"
+
+    function chooseSection(next: string): void {
+        if (!["controls", "media", "activity"].includes(next))
+            return
+        section = next
+        quickControls.pickerMode = ""
+        panelScroll.contentY = 0
+    }
+
+    function acceptRequest(): void {
+        if (!ValoraState.controlCenterOpen)
+            return
+        presentationRequest = ValoraState.controlCenterRequest
+        expanded = false
+        chooseSection(presentationRequest?.section ?? "controls")
+    }
+
+    onFocusedScreenChanged: {
+        if (!focusedScreen && ValoraState.controlCenterOpen && presentationRequest?.output)
+            ValoraState.setPrimaryOpen("controlCenter", false)
+    }
     readonly property string profileDisplayName: String(ValoraConfig.profileDisplayName ?? "").trim()
     readonly property string systemIdentity: {
         const user = String(ValoraSystemInfo.username ?? "").trim()
@@ -31,13 +64,18 @@ Scope {
     // beyond the currently focused output (including fractional scaling).
     readonly property int screenWidth: Math.max(1, Math.round(root.focusedScreen?.width ?? 1600))
     readonly property int screenHeight: Math.max(1, Math.round(root.focusedScreen?.height ?? 900))
-    readonly property var placement: Placement.systemPanel(screenWidth, screenHeight,
+    readonly property var fallbackPlacement: Placement.systemPanel(screenWidth, screenHeight,
         ValoraConfig.barVertical, ValoraConfig.barRight, ValoraConfig.barBottom, ValoraConfig.barHeight, 0)
+    readonly property var placement: root.attached
+        ? Placement.controlDockLimits(screenWidth, screenHeight, presentationRequest.anchor)
+        : fallbackPlacement
+    readonly property var dockPlacement: root.attached ? Placement.controlDockPanel(screenWidth, screenHeight,
+        presentationRequest.anchor, panelWidth, panelHeight) : fallbackPlacement
     property bool expanded: false
     readonly property int panelWidth: Math.max(1, Math.min(root.placement.width,
-        !root.expanded ? 496 : Math.min(1240, Math.max(820, Math.round(root.screenWidth * 0.81)))))
+        !root.expanded ? 428 : Math.min(1240, Math.max(820, Math.round(root.screenWidth * 0.81)))))
     readonly property int panelHeight: Math.max(1, Math.min(root.placement.height,
-        !root.expanded ? root.placement.height : 760))
+        !root.expanded ? (section === "controls" ? 462 : section === "media" ? 530 : 580) : 760))
     // Give each lane at least 300 logical pixels. A 1280px output can
     // show the whole dashboard without scrolling past a full-width spacer.
     readonly property int dashboardColumns: panelWidth < 740 ? 1 : panelWidth < 980 ? 2 : 3
@@ -56,9 +94,25 @@ Scope {
         target: ValoraState
 
         function onFocusPowerActions(): void { Qt.callLater(() => powerStrip.focusActions()) }
+        function onControlCenterRequestChanged(): void {
+            if (ValoraState.controlCenterOpen && ValoraState.controlCenterRequest)
+                root.acceptRequest()
+        }
+        function onScreenLockedChanged(): void {
+            if (ValoraState.screenLocked) {
+                openRefresh.stop()
+                closeHold.stop()
+                panelWindow.heldVisible = false
+                quickControls.pickerMode = ""
+                panelSurface.entered = false
+                ValoraFocusGrab.removeDismissable(panelWindow)
+                panelWindow.hide()
+            }
+        }
 
         function onControlCenterOpenChanged(): void {
             if (ValoraState.controlCenterOpen) {
+                root.acceptRequest()
                 closeHold.stop()
                 openRefresh.stop()
                 panelScroll.contentY = 0
@@ -91,34 +145,35 @@ Scope {
 
         property bool heldVisible: false
 
-        visible: heldVisible && !!root.focusedScreen
+        visible: heldVisible && !!root.focusedScreen && !ValoraState.screenLocked
         screen: root.focusedScreen
         exclusiveZone: 0
+        exclusionMode: root.attached ? ExclusionMode.Ignore : ExclusionMode.Normal
         implicitWidth: root.panelWidth
         implicitHeight: root.panelHeight
         mask: Region {
-            width: ValoraState.controlCenterOpen ? panelWindow.width : 0
-            height: ValoraState.controlCenterOpen ? panelWindow.height : 0
+            width: ValoraState.controlCenterOpen && !ValoraState.screenLocked ? panelWindow.width : 0
+            height: ValoraState.controlCenterOpen && !ValoraState.screenLocked ? panelWindow.height : 0
         }
         color: "transparent"
 
         WlrLayershell.namespace: "quickshell:valora-control-center"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: ValoraState.controlCenterOpen
+        WlrLayershell.keyboardFocus: ValoraState.controlCenterOpen && !ValoraState.screenLocked
             ? WlrKeyboardFocus.OnDemand
             : WlrKeyboardFocus.None
 
         anchors {
-            top: !root.placement.bottom
-            bottom: root.placement.bottom
-            right: root.placement.right
-            left: !root.placement.right
+            top: !root.dockPlacement.bottom
+            bottom: root.dockPlacement.bottom
+            right: root.dockPlacement.right
+            left: !root.dockPlacement.right
         }
         margins {
-            top: root.placement.topMargin
-            bottom: root.placement.bottomMargin
-            right: root.placement.rightMargin
-            left: root.placement.leftMargin
+            top: root.dockPlacement.topMargin
+            bottom: root.dockPlacement.bottomMargin
+            right: root.dockPlacement.rightMargin
+            left: root.dockPlacement.leftMargin
         }
 
         function hide(): void {
@@ -137,6 +192,7 @@ Scope {
 
         Component.onCompleted: {
             if (ValoraState.controlCenterOpen) {
+                root.acceptRequest()
                 heldVisible = true
                 ValoraFocusGrab.addDismissable(panelWindow)
                 Qt.callLater(() => {
@@ -184,7 +240,12 @@ Scope {
             id: panelSurface
             idleColor: opaqueFallback ? Qt.alpha(matte, 1) : Qt.alpha(ValoraTheme.surface, 0.98)
             entered: false
-            entryOffset: Qt.point(root.placement.enterX, root.placement.enterY)
+            // The compact drawer grows back toward the actual module it
+            // came from, rather than always emerging from a screen corner.
+            transformOrigin: root.dockPlacement.enterX < 0 ? Item.Left
+                : root.dockPlacement.enterX > 0 ? Item.Right
+                : root.dockPlacement.enterY > 0 ? Item.Bottom : Item.Top
+            entryOffset: Qt.point(root.dockPlacement.enterX, root.dockPlacement.enterY)
             anchors.fill: parent
             focus: ValoraState.controlCenterOpen
             enabled: ValoraState.controlCenterOpen
@@ -200,14 +261,15 @@ Scope {
                 asynchronous: true
                 sourceComponent: ValoraGlassBackdrop {
                     transientPanel: true
+                    transientSand: true
                     outputName: panelWindow.screen?.name ?? ""
                     viewport: Qt.size(root.screenWidth, root.screenHeight)
-                    offset: Qt.point((root.placement.right
-                        ? root.screenWidth - panelWindow.width - root.placement.rightMargin
-                        : root.placement.leftMargin) + 1,
-                        (root.placement.bottom
-                        ? root.screenHeight - panelWindow.height - root.placement.bottomMargin
-                        : root.placement.topMargin) + 1)
+                    offset: Qt.point((root.dockPlacement.right
+                        ? root.screenWidth - panelWindow.width - root.dockPlacement.rightMargin
+                        : root.dockPlacement.leftMargin) + 1,
+                        (root.dockPlacement.bottom
+                        ? root.screenHeight - panelWindow.height - root.dockPlacement.bottomMargin
+                        : root.dockPlacement.topMargin) + 1)
                     paneRadius: Math.max(1, panelSurface.surfaceRadius - 1)
                     paneCorners: Qt.vector4d(Math.max(0, panelSurface.topLeftRadius - 1),
                         Math.max(0, panelSurface.topRightRadius - 1), Math.max(0, panelSurface.bottomRightRadius - 1),
@@ -221,6 +283,23 @@ Scope {
                 }
             }
 
+            // A small accent marker, aligned to the invoking module, makes
+            // the relationship visible without a separate capsule/backdrop.
+            Rectangle {
+                visible: root.attached && panelSurface.reveal > 0
+                readonly property bool horizontal: !ValoraConfig.barVertical
+                width: horizontal ? 30 : 3
+                height: horizontal ? 3 : 30
+                radius: 1.5
+                color: Qt.alpha(ValoraTheme.accent, 0.8)
+                x: horizontal ? Math.max(0, Math.min(parent.width - width,
+                    root.dockPlacement.anchorPosition - width / 2))
+                    : (root.dockPlacement.right ? parent.width - width - 1 : 1)
+                y: horizontal ? (root.dockPlacement.bottom ? parent.height - height - 1 : 1)
+                    : Math.max(0, Math.min(parent.height - height,
+                        root.dockPlacement.anchorPosition - height / 2))
+            }
+
             // The switcher moves between the dashboard, fixed footer and
             // scrollable footer. Only the visible placement instantiates it.
             Component {
@@ -230,7 +309,7 @@ Scope {
 
             Loader {
                 id: sceneDock
-                active: !root.expanded && !quickControls.pickerOpen && root.panelHeight >= 400
+                active: !root.expanded && root.controlsVisible && !quickControls.pickerOpen && root.panelHeight >= 400
                 visible: active
                 sourceComponent: sceneSwitcherComponent
                 anchors.bottom: parent.bottom
@@ -317,6 +396,16 @@ Scope {
                         onSettingsRequested: panelWindow.openSurface("settings")
                     }
 
+                    ValoraControlCenterSections {
+                        id: sections
+                        visible: !root.expanded && !quickControls.pickerOpen
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: visible ? implicitHeight : 0
+                        section: root.section
+                        unread: ValoraNotifications.unread
+                        onChosen: next => root.chooseSection(next)
+                    }
+
                     GridLayout {
                         id: dashboard
                         Layout.fillWidth: true
@@ -350,6 +439,7 @@ Scope {
                         columnSpacing: ValoraTheme.spacing
 
                         ValoraSurface {
+                            visible: root.controlsVisible
                             readonly property int padding: root.expanded ? ValoraTheme.spacing : 0
                             transparentIdle: !root.expanded
                             Layout.preferredWidth: root.compactPanel ? -1 : 430
@@ -405,7 +495,7 @@ Scope {
                                     tileColumns: 2
                                     drawer: !root.expanded
                                     condensed: root.shortDashboard
-                                    showTileLabels: root.expanded || root.panelHeight >= 610
+                                    showTileLabels: root.expanded || root.panelWidth >= 390
                                     onPickerModeChanged: panelScroll.contentY = 0
                                 }
 
@@ -414,7 +504,7 @@ Scope {
                         }
 
                         ColumnLayout {
-                            visible: root.expanded && !quickControls.pickerOpen
+                            visible: root.mediaVisible && !quickControls.pickerOpen
                             Layout.preferredWidth: root.compactPanel ? -1 : (visible ? 320 : 0)
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
@@ -479,19 +569,19 @@ Scope {
                         }
 
                         ValoraNotificationCenter {
-                            visible: !quickControls.pickerOpen
+                            visible: root.activityVisible && !quickControls.pickerOpen
                             Layout.fillWidth: true
                             Layout.columnSpan: root.dashboardColumns === 2 ? 2 : 1
                             Layout.preferredWidth: root.compactPanel ? -1 : 280
                             Layout.fillHeight: !root.compactPanel || !root.expanded
-                            Layout.preferredHeight: !root.expanded ? (root.panelHeight < 610 ? 86 : 156)
+                            Layout.preferredHeight: !root.expanded ? Math.max(160, Math.min(350, root.panelHeight - 170))
                                 : root.dashboardColumns === 3 ? 250 : 208
                             Layout.minimumWidth: 0
                         }
                     }
 
                     Loader {
-                        active: !root.expanded && !quickControls.pickerOpen && !sceneDock.active
+                        active: !root.expanded && root.controlsVisible && !quickControls.pickerOpen && !sceneDock.active
                         visible: active
                         sourceComponent: sceneSwitcherComponent
                         Layout.fillWidth: true

@@ -209,6 +209,19 @@ Variants {
                 sourceComponent: Item {
                     anchors.fill: parent
 
+                    // The cached still keeps a useful background while Qt
+                    // opens a video, when paused before playback, or on an
+                    // unsupported codec. Release the texture after playback.
+                    Image {
+                        anchors.fill: parent
+                        source: !videoPlayer.startedPlayback || videoPlayer.error !== MediaPlayer.NoError
+                            ? ValoraWallpapers.generatedVideoPosterUrl(backgroundWindow.currentPath) : ""
+                        sourceSize.width: 1920
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: false
+                    }
+
                     VideoOutput {
                         id: videoOutput
                         anchors.fill: parent
@@ -220,6 +233,11 @@ Variants {
                         source: ValoraPaths.fileUrl(backgroundWindow.currentPath)
                         videoOutput: videoOutput
                         loops: MediaPlayer.Infinite
+                        property bool startedPlayback: false
+                        onPositionChanged: {
+                            if (position > 0 && hasVideo)
+                                startedPlayback = true
+                        }
 
                         // Wallpaper audio is never part of the desktop experience.
                         // Muting an AudioOutput still makes FFmpeg decode the audio
@@ -232,7 +250,8 @@ Variants {
                         // the output behind Settings is obscured. A manual
                         // preview pause still owns playback after uncovering.
                         readonly property bool playbackPaused: ValoraState.screenLocked
-                            || ValoraSettingsRouter.covers(backgroundWindow.modelData?.name)
+                            || (ValoraSettingsRouter.covers(backgroundWindow.modelData?.name)
+                                && !backgroundWindow.previewingVideo)
                             || (backgroundWindow.previewingVideo && ValoraWallpapers.videoPreviewPaused)
                         function syncPlayback(): void {
                             if (playbackPaused)
@@ -241,7 +260,10 @@ Variants {
                                 play()
                         }
                         Component.onCompleted: syncPlayback()
-                        onSourceChanged: Qt.callLater(syncPlayback)
+                        onSourceChanged: {
+                            startedPlayback = false
+                            Qt.callLater(syncPlayback)
+                        }
                         onPlaybackPausedChanged: Qt.callLater(syncPlayback)
                     }
                 }

@@ -43,6 +43,15 @@ assert evaluate('matches(apps, "fir").length') == 1
 assert evaluate('adapter("com.mitchellh.ghostty.desktop")') == "ghostty"
 assert evaluate('adapter("org.alacritty.Alacritty")') == "alacritty"
 assert evaluate('adapter("demo.kitty")') == ""
+assert evaluate('adapter("com.rioterm.Rio.desktop")') == "rio"
+assert evaluate('adapter("org.wezfurlong.wezterm")') == "wezterm"
+assert evaluate('capability("zen-browser")') == "manual"
+assert evaluate('capability("org.kde.konsole.desktop")') == "manual"
+assert evaluate('adapter("app.zen_browser.zen")') == ""
+assert evaluate('guide("app.zen_browser.zen")') == "zen"
+assert evaluate('capability("firefox")') == "unsupported"
+assert evaluate('matches([], "Zen Browser")[0].capability') == "manual"
+assert evaluate('sanitize([{appId:"zen",percent:10,background:true}])') == [{"appId":"zen","percent":10}]
 assert evaluate('sanitize([{appId:"foot",percent:42,background:true},{appId:"footclient",percent:32}])') == [
     {"appId": "foot", "percent": 42, "background": True}]
 assert evaluate('sanitize([{appId:"Firefox",percent:10,background:true}])') == [{"appId": "Firefox", "percent": 10}]

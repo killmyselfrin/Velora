@@ -93,11 +93,23 @@ scene = root.findChild(QObject, "scene")
 assert session.property("currentIndex") == 1
 assert username is None, "username input must not exist"
 assert root.property("loginAccount") == "valora"
-for width, height in [(1920, 1080), (1366, 768), (800, 600)]:
+for width, height in [(1920, 1080), (1366, 768), (800, 600), (540, 860)]:
     view.resize(width, height)
     QTest.qWait(300)
     assert scene.width() * scene.scale() <= width - 40
     assert scene.height() * scene.scale() <= height - 80
+    compact = width < 1000 or width / height < 1.24
+    assert root.property("compact") == compact
+    assert root.findChild(QObject, "sideCards").property("visible") == (not compact)
+    assert root.findChild(QObject, "compactClock").property("visible") == compact
+    assert root.findChild(QObject, "compactPower").property("visible") == compact
+    login = root.findChild(QObject, "loginColumn")
+    if compact:
+        clock = root.findChild(QObject, "compactClock")
+        power = root.findChild(QObject, "compactPower")
+        assert login.y() >= clock.y() + clock.height()
+        assert login.y() + login.height() <= power.y()
+
     if os.environ.get("VALORA_TEST_RENDER"):
         # Let asynchronous image decoding finish before exporting a preview.
         QTest.qWait(600)
@@ -140,5 +152,12 @@ proxy.loginSucceeded.emit()
 assert root.property("leaving")
 assert password.property("text") == ""
 QTest.qWait(30)
+assert not scene.property("enabled") and scene.opacity() == 0
+handoff = root.findChild(QObject, "handoff")
+assert handoff.property("visible") and handoff.opacity() == 1, "reduced-motion success must be immediately visible"
+assert handoff.width() * handoff.scale() <= view.width() - 30
+assert handoff.height() * handoff.scale() <= view.height() - 30
+if os.environ.get("VALORA_TEST_RENDER"):
+    view.grabWindow().save("/tmp/valora-sddm-handoff.png")
 assert not warnings, "\n".join(warnings)
-print("PASS: QML creation, three viewport sizes, hidden account resolution/session validation, keyboard/button submission, duplicate-submit guard, failure recovery and success cleanup")
+print("PASS: QML creation, four viewport sizes, compact/portrait reflow, hidden account resolution/session validation, keyboard/button submission, duplicate-submit guard, failure recovery, success handoff and credential cleanup")

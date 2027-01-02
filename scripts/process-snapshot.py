@@ -262,6 +262,24 @@ def engine_ms(previous: dict, current: dict):
     return sum(current[k] - previous[k] for k in current) / 1e6
 
 
+def weighted_percentile(samples, fraction):
+    """Quantile of interval-average CPU, weighted by measured wall time."""
+    valid = sorted((value, seconds) for value, seconds in samples if seconds > 0)
+    if not valid:
+        return None
+    threshold = sum(seconds for _, seconds in valid) * fraction
+    elapsed = 0.0
+    for value, seconds in valid:
+        elapsed += seconds
+        if elapsed >= threshold:
+            return value
+    return valid[-1][0]
+
+
+def metric_delta(before, after):
+    return None if before is None or after is None else after - before
+
+
 def measure(arguments):
     import argparse
     parser = argparse.ArgumentParser(prog="valora doctor performance",
@@ -275,6 +293,9 @@ def measure(arguments):
     start, initial, gpu = runtime_sample(pid_path)
     previous = start
     peak = initial[0]
+    cpu_intervals = []
+    gpu_total = 0.0
+    gpu_covered_seconds = 0.0
     print("Elapsed seconds   CPU %    RSS MiB    PSS MiB   Private dirty MiB   Threads   FDs   GPU engine ms")
     print("GPU time sums per-process DRM engines. A dash means the counter is unavailable.", flush=True)
     while True:
@@ -284,7 +305,13 @@ def measure(arguments):
         elapsed = current[2] - start[2]
         cpu = interval_cpu(*current, previous)
         peak = max(peak, stats[0])
-        row = (elapsed, cpu, *stats, engine_ms(gpu, engines))
+        span = current[2] - previous[2]
+        cpu_intervals.append((cpu, span))
+        gpu_ms = engine_ms(gpu, engines)
+        if gpu_ms is not None:
+            gpu_total += gpu_ms
+            gpu_covered_seconds += span
+        row = (elapsed, cpu, *stats, gpu_ms)
         print("".join(f"{value:>{width}.2f}" if isinstance(value, float) else
                       str(value if value is not None else "-").rjust(width)
                       for value, width in zip(row, (15, 8, 11, 11, 20, 10, 6, 16))), flush=True)
@@ -293,6 +320,18 @@ def measure(arguments):
         previous, gpu = current, engines
     print(f"Mean CPU {interval_cpu(*current, start):.2f}%   Sampled peak RSS {peak:.2f} MiB   "
           f"RSS change {stats[0] - initial[0]:+.2f} MiB")
+    p95 = weighted_percentile(cpu_intervals, 0.95)
+    print(f"Interval CPU p95 {p95:.2f}% ({len(cpu_intervals)} samples)" if p95 is not None
+          else "Interval CPU p95 unavailable")
+    for label, before, after in zip(("PSS MiB", "Private dirty MiB", "Threads", "FDs"),
+                                    initial[1:], stats[1:]):
+        delta = metric_delta(before, after)
+        print(f"{label} change {delta:+.2f}" if delta is not None else f"{label} change unavailable")
+    if gpu_covered_seconds > 0:
+        print(f"GPU mean {gpu_total / gpu_covered_seconds:.2f} engine ms/s over "
+              f"{gpu_covered_seconds:.2f}/{elapsed:.2f} sampled seconds")
+    else:
+        print("GPU mean unavailable (no comparable DRM engine counters)")
     return 0
 
 

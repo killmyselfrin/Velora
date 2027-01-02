@@ -91,8 +91,12 @@ rg -Fq 'source: root.privateMode || !visible ? ""' "$stage" || fail 'private loc
 rg -Fq 'preview: true' "$preview" || fail 'lock preview enables live actions'
 rg -Fq 'enabled: false' "$preview" || fail 'designer stage may accept input'
 rg -Fq 'ValoraConfig.editGroup(next)' "$preview" || fail 'designer must use the existing committed setting owner'
-rg -Fq 'preview ? previewLayout : ValoraConfig.lockStyle' "$stage" || fail 'runtime lock may read the draft layout'
+rg -Fq 'preview ? previewLayout : committedComposition.style ?? ValoraConfig.lockStyle' "$stage" || fail 'runtime lock may read the draft layout'
 rg -Fq 'preview ? previewPrivate : ValoraConfig.lockPrivate' "$stage" || fail 'runtime lock may read draft privacy'
+rg -Fq 'outputName: root.outputName' "$surface" || fail 'live lock composition is not output-bound'
+rg -Fq 'gradient: ValoraLockTint { dim: stage.effectiveDim }' "$surface" || fail 'live dim does not follow output composition'
+rg -Fq 'previewPositions: root.displayComposition.positions' "$preview" || fail 'preview does not share composition geometry'
+rg -Fq 'preview ? previewPositions : committedComposition.positions' "$stage" || fail 'runtime lock may read draft positions'
 if rg -q 'TextInput|Password|PamContext|ValoraLock(Surface|Context)|tryUnlock|currentText' "$stage" "$preview"; then
   fail 'The shared lock preview may not accept credentials or start authentication'
 fi

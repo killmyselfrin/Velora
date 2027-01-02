@@ -25,6 +25,17 @@ Item {
     // overlay is open, do not repeat the same track in two places; fall
     // through to the active Scene/window while keeping recording, privacy and
     // transient events at their higher priorities.
+    // A genuine incoming notification takes the island briefly while its
+    // popup is active; never mirror message text or override focus/DND.
+    readonly property bool notificationActive: !ValoraState.screenLocked
+        && !ValoraNotifications.popupInhibited && !ValoraState.controlCenterOpen
+        && ValoraNotifications.popupList.some(entry => !entry.isTransient
+            && entry.notificationId > ValoraNotifications.readThrough)
+    readonly property int notificationCount: ValoraNotifications.unread
+    readonly property bool timerActive: ValoraState.focusSessionActive
+    readonly property bool timerRunning: ValoraState.focusCounting
+    readonly property real timerProgress: ValoraState.focusSeconds / ValoraState.focusDuration
+
     readonly property bool mediaOverlayVisible: ValoraState.mediaOverlayOpen
     readonly property bool mediaActive: ValoraMedia.available && !root.mediaOverlayVisible
     readonly property string mediaTitle: ValoraMedia.title
@@ -45,6 +56,8 @@ Item {
     readonly property string mode: recording ? "recording"
         : (camera || microphone) ? "privacy"
         : eventTitle.length > 0 ? "event"
+        : notificationActive ? "notification"
+        : timerActive ? "timer"
         : mediaActive ? "media"
         : sceneActive ? "scene"
         : windowTitle.length > 0 ? "window"
@@ -55,6 +68,8 @@ Item {
         : camera ? "videocam"
         : microphone ? "mic"
         : eventTitle.length > 0 ? eventIcon
+        : notificationActive ? "notifications"
+        : timerActive ? "timer"
         : mediaActive ? "music_note"
         : sceneActive ? ValoraScenes.describe(root.sceneId).icon
         : windowTitle.length > 0 ? "web_asset"
@@ -66,6 +81,8 @@ Item {
         : camera ? qsTr("Camera in use")
         : microphone ? qsTr("Microphone in use")
         : eventTitle.length > 0 ? eventTitle
+        : notificationActive ? qsTr("Notifications")
+        : timerActive ? ValoraState.focusTime
         : mediaActive ? (mediaTitle.length > 0 ? mediaTitle : qsTr("Media"))
         : sceneActive ? root.sceneLabel(root.sceneId)
         : windowTitle.length > 0 ? windowTitle
@@ -86,6 +103,10 @@ Item {
             return ValoraPrivacy.microphoneApp || qsTr("Privacy capture active")
         if (eventTitle.length > 0)
             return eventDetail
+        if (notificationActive)
+            return qsTr("%1 unread").arg(notificationCount)
+        if (timerActive)
+            return timerRunning ? qsTr("Focus timer") : qsTr("Focus paused")
         if (mediaActive)
             return mediaArtist
         if (sceneActive)
@@ -230,6 +251,11 @@ Item {
             windowTitle: windowTitle,
             title: title,
             detail: detail,
+            notificationActive: notificationActive,
+            notificationCount: notificationCount,
+            timerActive: timerActive,
+            timerRunning: timerRunning,
+            timerProgress: timerProgress,
             eventTone: eventTone,
             eventProgress: eventProgress,
             scene: sceneId,

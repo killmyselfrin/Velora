@@ -46,6 +46,7 @@ required=(
   modules/valora/config/ValoraLocale.qml
   modules/valora/config/ValoraUserFile.qml
   modules/valora/config/ValoraStorage.qml
+  modules/valora/config/LockComposition.js
   modules/valora/services/ValoraBackup.qml
   modules/valora/ValoraBackupSettings.qml
   modules/valora/ValoraShortcuts.js
@@ -77,9 +78,12 @@ required=(
   modules/valora/ValoraDesktopEditGrid.qml
   modules/valora/ValoraDesktop{Vela,Timer,Calendar,Weather}Widget.qml
   modules/valora/ValoraWallpaperCinema.qml
+  modules/valora/ValoraWallpaperShellPreview.qml
+  modules/valora/ValoraIntroScene.qml
   modules/valora/ValoraBarChromaticWash.qml
   modules/valora/shaders/reveal.frag.qsb
   modules/valora/ValoraGlassBackdrop.qml
+  modules/valora/ValoraControlCenterSections.qml
   modules/valora/ValoraFishTheme.qml
   modules/valora/ValoraCursorPicker.qml
   modules/valora/ValoraDesktopStyle.qml
@@ -175,9 +179,9 @@ grep -Fxq 'ValoraBarChromaticWash 1.0 ValoraBarChromaticWash.qml' \
 grep -Fq 'Qt.resolvedUrl("ValoraWallpaperCinema.qml")' \
   "$TARGET/modules/valora/ValoraWallpaperSelector.qml" \
   || fail 'wallpaper selector lost lazy cinematic view fallback'
-for type_name in ValoraDesktopClockStyles ValoraDesktopMediaStyles ValoraDesktopSystemStyles ValoraDesktopWidgetStyleStudio; do
+for type_name in ValoraDesktopClockStyles ValoraDesktopMediaStyles ValoraDesktopSystemStyles ValoraDesktopWidgetStyleStudio ValoraWallpaperShellPreview ValoraIntroScene ValoraControlCenterSections; do
   grep -Fxq "$type_name 1.0 $type_name.qml" "$TARGET/modules/valora/qmldir" \
-    || fail "widget style $type_name is not registered in qmldir"
+    || fail "required component $type_name is not registered in qmldir"
 done
 
 

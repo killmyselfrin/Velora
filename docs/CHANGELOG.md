@@ -2,9 +2,17 @@
 
 ## Unreleased · Éther
 
+- Keep one Context Island as it changes between actual media transport, timer, notification count and attached search; recording and privacy always take precedence.
+- Edit independent per-display lock compositions and move the clock and side cards safely. Privacy remains global and the unlock area stays fixed.
+- Audition a local wallpaper and Material You palette in the interactive shell preview; use bounded transitions and a poster fallback for live wallpaper.
+- Open compact Control Center sections from the originating bar, including vertical bars; expand to the full dashboard and use the restrained sand finish.
+- Match the first-run Welcome and responsive SDDM visual identity. Add distinct weather, search, screen-time, integration, capture, backup, language and motion previews.
+- Add background-only adapters for Rio and simple WezTerm configurations plus native transparency guidance for Zen and Konsole. Unsupported apps remain unchanged.
+- Reuse the Vela flight frame driver, pause covered ambient motion, and extend performance diagnostics with interval CPU p95 and memory/thread/FD changes.
+
 - Edit the real desktop in a reduced, aspect-preserving canvas beside a scrollable widget catalog. Preview actual widget faces, select or add them, and edit placement without scaling the controls. Narrow screens use a compact bottom catalog.
 - Follow the same quantized seam throughout the Context Island/Launcher transition. Partial reversals use the remaining travel; glass follows individual corner contours and fades refraction at joined edges. Sand and Satin have distinct stationary texture, with a rounded matte fallback.
-- Preview lock layout, privacy and dimming against each display's real wallpaper and aspect ratio, then apply or cancel as a single edit without starting authentication. The selected style is shared across displays.
+- Preview lock layout, privacy and dimming against each display's real wallpaper and aspect ratio, then apply or cancel as a single edit without starting authentication. The shared style is the fallback for display overrides.
 - Refine the Nocturne briar network with layered roses and adaptive spacing; focus highlights the corresponding branch. Vela makes a short contextual return gesture and rests when idle.
 - Polish all 24 Settings headers and the shared navigation, tab and form components. Long localized tabs scroll instead of clipping; keyboard deep links reveal even oversized cards.
 
@@ -18,9 +26,17 @@
 
 **Изменения в разработке**
 
+- Единый Dynamic Island плавно меняется между плеером, таймером, числом уведомлений и поиском. Приоритет записи и приватности сохранён.
+- Позиции часов и боковых карточек блокировки сохраняются для каждого дисплея. Приватность общая; ввод пароля остаётся на месте.
+- Предпросмотр обоев и палитры Material You показывает несколько поверхностей оболочки без сохранения до применения. Плавная смена палитры и постер для видео.
+- Центр управления открывается из соответствующего модуля панели на нужном дисплее. Компактные вкладки, полная панель и песочная текстура.
+- Единое оформление приветствия и SDDM, адаптивная раскладка; специализированные разделы погоды, поиска, экранного времени, интеграций, захвата, резервного копирования, языка и анимаций.
+- Добавлена нативная прозрачность фона Rio и простых конфигураций WezTerm, инструкции для Zen и Konsole. Неподдерживаемые приложения не изменяются.
+- Vela использует общий кадр полёта и не анимируется под закрывающими поверхностями. Диагностика нагрузки показывает p95 интервальных значений CPU и изменения памяти, потоков и дескрипторов.
+
 - Рабочий стол уменьшается с сохранением пропорций, рядом открывается прокручиваемый каталог с живыми предпросмотрами виджетов. На узких экранах каталог располагается снизу; элементы управления не масштабируются.
 - Поиск следует за краем центрального островка на каждом кадре; при развороте анимации учитывается оставшийся путь. Стекло повторяет отдельные скругления, соединённые края не преломляют фон как отдельные поверхности. Sand и Satin различаются текстурой, упрощённый режим использует матовую форму.
-- Редактор блокировки показывает обои и пропорции выбранного монитора. Компоновку, приватность и затемнение можно проверить, применить или отменить без запуска аутентификации. Применённый стиль общий для всех экранов.
+- Редактор блокировки показывает обои и пропорции выбранного монитора. Компоновку, приватность и затемнение можно проверить, применить или отменить без запуска аутентификации. Общий стиль используется, если нет индивидуальной настройки экрана.
 - Улучшены многослойные розы, ветви и размещение цветов на карте Nocturne; активное устройство подсвечивает ветвь. Vela коротко реагирует на завершение события и возвращается в покой.
 - Доработаны заголовки всех 24 разделов, навигация, общие вкладки и поля настроек. Длинные локализованные вкладки прокручиваются, переход из поиска сохраняет доступность нужного поля.
 

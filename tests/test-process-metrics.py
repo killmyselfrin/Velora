@@ -15,6 +15,13 @@ assert metrics.interval_cpu(40, 100 + 2 * metrics.CLK_TCK, 11., (40, 100, 10.)) 
 assert metrics.interval_cpu(41, 90, 11., (40, 100, 10.)) == 0
 assert metrics.interval_cpu(40, 102, 10., (40, 100, 10.)) == 0
 
+# The last sample may be shorter than --interval; weight quantiles by time.
+assert metrics.weighted_percentile([(10, 5), (100, .1)], .95) == 10
+assert metrics.weighted_percentile([(5, 2), (25, 2), (80, 5)], .95) == 80
+assert metrics.weighted_percentile([], .95) is None
+assert metrics.metric_delta(None, 12) is None
+assert metrics.metric_delta(3, 5) == 2
+
 with tempfile.TemporaryDirectory() as temp:
     proc = Path(temp)
     (proc / "status").write_text(f"Uid:\t{os.getuid()}\nVmRSS:\t10240 kB\nThreads:\t12\n")
@@ -80,5 +87,6 @@ with tempfile.TemporaryDirectory() as temp:
     assert doctor(session, "--seconds", "0").returncode == 2
     result = doctor(session, "--seconds", "1")
     assert result.returncode == 0 and "Mean CPU" in result.stdout and "PSS MiB" in result.stdout, result
+    assert "Interval CPU p95" in result.stdout and "FDs change" in result.stdout and "GPU mean" in result.stdout, result
 
 print("Interval CPU, PID reuse, memory rollup, optional GPU counters and shared GPU descriptors passed.")

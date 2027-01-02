@@ -77,32 +77,43 @@ Flickable {
         y: 10
         spacing: 10
 
-        ValoraSettingsSummary {
+        GridLayout {
             Layout.fillWidth: true
-            icon: "archive"
-            title: qsTr("Create backup")
-            detail: qsTr("Save your theme, shortcuts, widgets, display profiles, current wallpapers and avatar. The archive can include notification history. Keep it private.")
-            actions: ValoraActionButton {
-                objectName: "backup-export"
-                label: qsTr("Export backup")
-                icon: "save_alt"
-                emphasized: !ValoraBackup.canRestore && !root.restored
-                enabled: ValoraBackup.ready
-                onTriggered: ValoraDialogs.show(exportDialog, "settings")
-            }
-        }
+            columns: width >= 660 ? 2 : 1
+            columnSpacing: 10
+            rowSpacing: 10
 
-        ValoraSettingsSummary {
-            Layout.fillWidth: true
-            icon: "restore"
-            title: qsTr("Restore backup")
-            detail: qsTr("Review the file before replacing your profile. Valora saves a recovery copy first.")
-            actions: ValoraActionButton {
-                objectName: "backup-select"
-                label: qsTr("Choose backup")
-                icon: "folder_open"
-                enabled: ValoraBackup.ready
-                onTriggered: ValoraDialogs.show(restoreDialog, "settings")
+            ValoraSettingsSummary {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.preferredWidth: 1
+                icon: "archive"
+                title: qsTr("Create backup")
+                detail: qsTr("Save your theme, shortcuts, widgets, display profiles, current wallpapers and avatar. The archive can include notification history. Keep it private.")
+                actions: ValoraActionButton {
+                    objectName: "backup-export"
+                    label: qsTr("Export backup")
+                    icon: "save_alt"
+                    emphasized: !ValoraBackup.canRestore && !root.restored
+                    enabled: ValoraBackup.ready
+                    onTriggered: ValoraDialogs.show(exportDialog, "settings")
+                }
+            }
+
+            ValoraSettingsSummary {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.preferredWidth: 1
+                icon: "restore"
+                title: qsTr("Restore backup")
+                detail: qsTr("Review the file before replacing your profile. Valora saves a recovery copy first.")
+                actions: ValoraActionButton {
+                    objectName: "backup-select"
+                    label: qsTr("Choose backup")
+                    icon: "folder_open"
+                    enabled: ValoraBackup.ready
+                    onTriggered: ValoraDialogs.show(restoreDialog, "settings")
+                }
             }
         }
 
