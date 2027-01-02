@@ -55,6 +55,7 @@ jobs:
           python tests/test-settings-depth.py
           python tests/test-settings-navigation.py
           python tests/test-settings-layout.py
+          python tests/test-settings-previews.py
           python tests/test-time-source.py
           python tests/test-settings-policies.py
           python tests/test-display-settings.py
@@ -71,6 +72,7 @@ jobs:
           python tests/test-day-board.py
           python tests/test-lock-stage.py
           python tests/test-bar-viewport.py
+          python tests/test-context-island.py
           python tests/test-bar-styles.py
           python tests/test-bar-editor.py
           python tests/test-winter.py
