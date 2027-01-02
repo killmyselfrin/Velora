@@ -176,12 +176,20 @@ ValoraAppearanceStudio {
     preview = page.findChild(QQuickItem, "backgroundPreview")
     label = page.findChild(QQuickItem, "opaquePreviewText")
     assert page.property("writes") == 1 and preview.opacity() == label.opacity() == 1
-    assert 0.45 < preview.property("color").alphaF() < 0.51
+    assert 0.22 < preview.property("color").alphaF() < 0.30
     QTest.mouseRelease(view, Qt.LeftButton, Qt.NoModifier, pos(slider, 0.74))
     value = slider.property("value")
-    assert 50 <= value <= 54 and page.property("writes") == 2, value
+    assert 72 <= value <= 76 and page.property("writes") == 2, value
     QTest.keyClick(view, Qt.Key_Right)
     assert slider.property("value") == value + 1
+    hide = page.findChild(QQuickItem, "backgroundOnly")
+    image = page.findChild(QQuickItem, "opaquePreviewImage")
+    QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, pos(hide))
+    QTest.qWait(50)
+    assert slider.property("value") == 100 and preview.property("color").alphaF() == 0
+    assert preview.opacity() == image.opacity() == label.opacity() == 1
+    QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, pos(hide))
+    assert slider.property("value") == 0 and preview.property("color").alphaF() == 1
     QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, pos(page.findChild(QQuickItem, "removeCurrentRule")))
     assert page.property("snapshot") == "[]"
     QTest.keyClick(view, Qt.Key_Return)

@@ -221,22 +221,24 @@ Flickable {
                         radius: ValoraTheme.radiusSmall
                         objectName: "backgroundPreview"
                         color: Qt.alpha(ValoraTheme.presetSurfaceDeep, 1 - root.preview / 100)
-                        border.color: ValoraTheme.borderStrong
+                        border.color: Qt.alpha(ValoraTheme.borderStrong, 1 - root.preview / 100)
                         Column {
                             anchors.centerIn: parent
                             width: parent.width - 18
                             spacing: 5
                             Row {
+                                opacity: 1 - root.preview / 100
                                 spacing: 4
                                 Repeater {
                                     model: 3
                                     Rectangle { width: 5; height: 5; radius: 3; color: ValoraTheme.accent }
                                 }
                             }
-                            Rectangle { width: parent.width; height: 1; color: ValoraTheme.borderStrong }
+                            Rectangle { width: parent.width; height: 1; color: ValoraTheme.borderStrong; opacity: 1 - root.preview / 100 }
                             Row {
                                 spacing: 6
                                 Image {
+                                    objectName: "opaquePreviewImage"
                                     width: 26; height: 26
                                     source: previewWall.source
                                     fillMode: Image.PreserveAspectCrop
@@ -321,13 +323,21 @@ Flickable {
                         Layout.fillWidth: true
                         Layout.topMargin: 5
                         from: 0
-                        to: 70
+                        to: 100
                         stepSize: 1
                         wheelEnabled: false
                         value: root.current?.percent ?? root.initialPercent
                         Accessible.name: qsTr("Background transparency")
                         onActiveFocusChanged: if (activeFocus) root.reveal(sample)
                         onCommitted: value => root.setPercent(value)
+                    }
+                    ValoraActionButton {
+                        objectName: "backgroundOnly"
+                        visible: root.supported
+                        Layout.fillWidth: true
+                        label: root.preview === 100 ? qsTr("Restore solid background") : qsTr("Hide background")
+                        icon: root.preview === 100 ? "layers" : "layers_clear"
+                        onTriggered: root.setPercent(root.preview === 100 ? 0 : 100)
                     }
                 }
             }
