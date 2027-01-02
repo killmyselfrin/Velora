@@ -191,7 +191,14 @@ Item {
             root.setProperty("targetWidth", width)
             for i in range(root.property("pageCount")):
                 root.pageAt(i)
+                # The subtitle starts out hidden on Home. When it first
+                # becomes visible the parent layout assigns its width in
+                # the next polish pass, which may take more than 8 ms.
                 QTest.qWait(8)
+                for _ in range(25):
+                    if not title.property("truncated") and not subtitle.property("truncated"):
+                        break
+                    QTest.qWait(10)
                 assert title.property("lineCount") <= 2 and subtitle.property("lineCount") <= 3
                 assert not title.property("truncated"), (i, width, title.property("text"))
                 assert not subtitle.property("truncated"), (i, width, subtitle.property("text"))
