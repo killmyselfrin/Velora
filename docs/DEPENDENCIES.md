@@ -67,7 +67,7 @@ These packages are outside both default profiles. Keep Quickshell and Qt on comp
 | `qt6ct` | Export the current colors under Appearance and choose the Valora palette in qt6ct. Launch one app with `valora themed --dark PROGRAM`. | The app keeps its normal Qt integration. |
 | `adw-gtk-theme` | Use adw-gtk3 or adw-gtk3-dark for that program with `--light` or `--dark`. | The app keeps its GTK theme. |
 | `kvantum` | Preview the selected Qt widget style in Appearance, or use `valora themed --kvantum PROGRAM`. | The app keeps its normal style. |
-| `papirus-icon-theme` | Inspect four installed folder color variants in Appearance. Choose Papirus in your application icon settings. | No preview; existing icons stay as they are. |
+| `papirus-icon-theme` | Inspect installed folder colors or export a separate Valora-Papirus user icon theme. Choose it in your application icon settings; [guide](DESIGN-EXTRAS.md). | No preview; existing icons stay as they are. |
 | `qt6-quicktimeline` | Finite keyframed Vela welcome reveal with a single Qt Quick Particles burst (Particles already ships with `qt6-declarative`). | The normal welcome animation remains, as it does under software rendering or reduced motion. |
 | `qt6-lottie` | Play the original Vela animation once on the About page. | The same mark appears as SVG. |
 | `qt6-canvaspainter` | Opt into accelerated drawing of winter effects on compatible Qt 6.12+ builds. | Qt Quick Canvas draws the same scene. |

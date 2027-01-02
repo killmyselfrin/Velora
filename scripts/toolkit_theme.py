@@ -151,6 +151,7 @@ def main():
     modes.add_argument("--light", action="store_true", help="use adw-gtk3")
     modes.add_argument("--dark", action="store_true", help="use adw-gtk3-dark (default)")
     modes.add_argument("--kvantum", action="store_true", help="use the selected Kvantum style for this launch only")
+    modes.add_argument("--papirus", choices=("status", "export", "remove"), help="manage separately named user-level Papirus folder overlays")
     modes.add_argument("--icons", action="store_true", help="list installed Papirus preview URLs, without changes")
     modes.add_argument("--palette", choices=("status", "write", "remove"), help="manage only the Valora qt6ct palette")
     parser.add_argument("command", nargs=argparse.REMAINDER, metavar="PROGRAM [ARGS...]")
@@ -159,6 +160,12 @@ def main():
     try:
         if args.palette:
             print(palette(args.palette, command))
+            return 0
+        if args.papirus:
+            from papirus_overlay import operate
+            if len(command) > 1:
+                parser.error("--papirus accepts only one color")
+            print(json.dumps(operate(args.papirus, command[0] if command else None)))
             return 0
         if args.icons:
             if command:

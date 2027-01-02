@@ -32,10 +32,37 @@ This mode sets `QT_STYLE_OVERRIDE=kvantum` only for the launched process and
 its children, not for the session. It does not change Qt6ct or GTK settings.
 Launch the application normally to stop applying this override. Programs that
 ignore widget styles and sandboxed programs may not see the host plugin.
-The Papirus panel previews four installed package icons; choose Papirus in
-your application's icon theme preferences if supported. Valora neither
-rewrites the icon theme nor changes system icons or builds a cache. No
-third-party theme/icon assets are bundled by this feature.
+The Papirus panel previews four installed package icons. The **Folder icon
+theme** card can now export a separate theme for Violet, Blue or Grey. Use
+**Export icon theme**, then select `Valora-Papirus-Violet`, `Valora-Papirus-Blue`
+or `Valora-Papirus-Grey` in a compatible application's icon theme preferences
+(for example, the icon theme selector in qt6ct). Launch/restart the application
+if needed. Valora does not make the exported theme active for you.
+
+The overlays follow the [freedesktop icon theme specification](https://specifications.freedesktop.org/icon-theme/latest/):
+they inherit `Papirus` and use links to installed package icons for the seven
+common folder names only. The optional sizes are detected from the source
+package; 48 px is required, and existing monochrome 16 px variants are linked
+unchanged when available. Other names inherit Papirus normally. No icon files
+are copied, recolored or distributed; see the [Papirus project](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme)
+for the original SVGs. Symbolic icons and application-specific folder names
+remain unaffected unless the toolkit falls back to one of the exported names.
+
+```bash
+valora themed --papirus status
+valora themed --papirus export violet
+valora themed --papirus remove violet
+```
+
+Substitute `blue` or `grey` as desired. Exports are published exclusively into
+`$XDG_DATA_HOME/icons/Valora-Papirus-*` (default `~/.local/share/icons`), never
+replace a pre-existing directory, and require a regular user without sudo.
+Symbolic links in the destination directory path are refused. Switch away from
+the exported theme first, then use **Remove icon theme** or the CLI. Removal
+checks the exact generated index, manifest and known links without following
+output symlinks. Existing or edited themes are preserved; an intact overlay
+can still be removed after uninstalling Papirus. Theme selection, system icons,
+icon caches and application configurations are not changed.
 
 ## Русский
 
@@ -50,15 +77,21 @@ third-party theme/icon assets are bundled by this feature.
   `valora themed --kvantum PROGRAM` применяет уже выбранный стиль Kvantum
   только к запущенной программе и её дочерним процессам. Обычный запуск
   программы ничего не переопределяет. Настройки Qt6ct, GTK и Kvantum сохраняются.
-- Здесь же можно посмотреть четыре цвета папок Papirus, установленных
-  локально. Сам выбор темы значков остаётся в настройках приложения.
-  Valora не заменяет общесистемные значки и не меняет цвет чужих ресурсов.
+- Здесь же можно просмотреть цвета папок Papirus и экспортировать отдельную
+  пользовательскую тему Violet, Blue или Grey. В настройках значков приложения
+  выберите `Valora-Papirus-Violet`, `Valora-Papirus-Blue` либо `Valora-Papirus-Grey`.
+  Valora не активирует тему самостоятельно и не меняет общесистемные значки.
+  Стандартные значки наследуются от Papirus; семь распространённых значков
+  папок получают ссылки на уже установленные цветовые варианты. Команды:
+  `valora themed --papirus status`, `valora themed --papirus export violet`,
+  `valora themed --papirus remove violet`. Перед удалением переключитесь на другую
+  тему. Изменённые и чужие темы остаются нетронутыми.
 
 ## Validation boundary
 
 The Qt offscreen tests exercise real Timeline keyframes, the optional module,
 software fallback, intro input and teardown policy, plus native Settings
 geometry and pointer actions. A temporary package fixture exercises per-process
-Kvantum override and Papirus read-only discovery. Real Hyprland/GPU frame
+Kvantum override, Papirus discovery, collision and symlink protection, plus actual Qt icon lookup and inheritance. Real Hyprland/GPU frame
 pacing, physical display refresh and actual Kvantum-rendered external
 applications must be verified separately; these tests do not establish them.

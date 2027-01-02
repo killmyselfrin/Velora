@@ -119,6 +119,7 @@ required=(
   scripts/runtime-tools.py
   scripts/display-color.py
   scripts/toolkit_theme.py
+  scripts/papirus_overlay.py
   scripts/prune-runtime.sh
   scripts/validate-runtime-payload.sh
   scripts/runtime-smoke-check.sh
