@@ -110,6 +110,7 @@ required=(
   scripts/autostart.sh
   scripts/uninstall.py
   scripts/app_backgrounds.py
+  scripts/plugin_studio.py
   scripts/fish-theme.sh
   scripts/valora-nocturne.fish
   scripts/cursor-theme.py

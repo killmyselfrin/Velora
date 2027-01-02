@@ -177,7 +177,7 @@ Item {
 
     # Every current page descriptor uses this header/navigation; route changes
     # preserve accessible page labels and do not fade the scrolled delegates.
-    assert root.property("pageCount") == 24
+    assert root.property("pageCount") == 25
     translator = RussianCatalog()
     for localized in (False, True):
         if localized:
@@ -245,4 +245,4 @@ Item {
     assert not warnings, warnings
     view.close()
 
-print("All 24 Settings headers and navigation rows, localized scrolling tabs and responsive form controls passed")
+print("All 25 Settings headers and navigation rows, localized scrolling tabs and responsive form controls passed")
